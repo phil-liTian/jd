@@ -1,0 +1,189 @@
+{% extends "base/layout.njk" %}
+{% block title %}支付账号列表{% endblock %}
+{% block css %}{% endblock %}
+{% block content %}
+    <div id="a-container">
+        <script type="text/template" id="a-template">
+            {% raw %}
+            <div class="row" >
+                <div class="col-md-12">
+                    <div class="topbreadcrumb clearfix">
+                        <div class="sub">支付账号列表</div>
+                    </div>
+                    <div class="portlet box green">
+                        <div class="portlet-title">
+                            <div class="caption">
+                                <i class="icon-search"></i>查询
+                            </div>
+                        </div>
+                        <div class="portlet-body form">
+                            <form role="form" class="form-horizontal">
+                                <div class="form-body">
+                                    <div class="row">
+                                        <div class="col-md-4">
+                                            <div class="form-group">
+                                                <label class="col-md-5 control-label">账号类型：</label>
+                                                <div class="col-md-7">
+                                                    <select class="form-control" id="accountType" name="AccountType" data-placeholder="账号类型">
+                                                        <option value="0">全部</option>
+                                                        {% for type in accountTypeDic %}
+                                                            <option value="{{ type.Key }}">{{ type.Value }}</option>
+                                                        {% endfor %}
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-4">
+                                            <div class="form-group">
+                                                <label class="col-md-5 control-label">项目：</label>
+                                                <div class="col-md-7">
+                                                    <select id="mallId" name="MallId" class="form-control select2me required" placeholder="项目">
+                                                        <option value="0">全部</option>
+                                                        {% if mallList and mallList.length > 0 %}
+                                                            {% for item in mallList %}
+                                                                <option value="{{ item.ID }}">{{ '[' + item.ID + ']|' + item.Name }}</option>
+                                                            {% endfor %}
+                                                        {% endif %}
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-4">
+                                            <div class="form-group">
+                                                <label class="col-md-5 control-label">应用编号：</label>
+                                                <div class="col-md-7">
+                                                    <select id="appId" name="AppId" class="form-control select2me required" placeholder="应用编号">
+                                                        <option value="0">全部</option>
+                                                        {% if appList and appList.length > 0 %}
+                                                            {% for item in appList %}
+                                                                <option value="{{ item.ID }}">{{ '[' + item.ID + ']|' + item.Name }}</option>
+                                                            {% endfor %}
+                                                        {% endif %}
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-1"></div>
+                                        <div class="col-md-11">
+                                            <button id="btnSearch" class="btn green" type="button">
+                                                <i class="icon-search"></i>查询</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="portlet box green">
+                        <div class="portlet-title">
+                            <div class="caption">
+                                <i class="icon-reorder"></i>支付账号列表</div>
+                            <div class="actions">
+                                <a class="btn green" data-toggle="modal" id="btnModel" role="button" style="margin-left: 30px">
+                                    <i class="icon-img-down"></i>添加账号
+                                </a>
+                            </div>
+                        </div>
+                        <div class="portlet-body">
+                            <div class="table-responsive" id="divList"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal fade" id="myModal">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <button type="button" class="close" data-dismiss="modal">
+                                <span aria-hidden="true">&times;</span>
+                                <span class="sr-only">Close</span>
+                            </button>
+                            <h4 class="modal-title">请选择账号类型</h4>
+                        </div>
+                        <div class="modal-body">
+                            <div class="row col-md-12">
+                                {% for item in accountTypeDic %}
+                                    <div style="float: left;margin-right: 10px">
+                                        <a href="javascript:void(0);" data-href="/PayAccount/AddCustomerAccount?typeid={{ item.Key }}" class="btn btn-default">添加{{ item.Value }}</a>
+                                    </div>
+                                {% endfor %}
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="divTipsForm" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+                <div class="modal-dialog">
+                    <div class="modal-content">
+                        <div class="modal-header">
+                            <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                            <h4 class="modal-title">提示</h4>
+                        </div>
+                        <div id="divMsg" class="modal-body"></div>
+                    </div>
+                </div>
+            </div>
+            {% endraw %}
+        </script>
+    </div>
+  
+    {% include "PayAccount/ListView.njk" %}
+{% endblock %}
+{% block scripts %}
+    <script src="/assets/scripts/accountconfig/accountlist.js"></script>
+    <script type="text/javascript">
+        function loadData(callback) {
+            var data = {
+                accountTypeDic: [],
+                mallList: [],
+                appList: []
+            };
+            $.ajax({
+                url: mpGlobalUtils.createRequestPath('/PayAccount/List'),
+                method: 'POST',
+                async: false,
+                success: function (res) {
+                    var accountTypeDic = res.d.AccountTypeDic || {};
+                    window.accountTypeDic = accountTypeDic;
+                    var tempDic = []
+                    for (var key in accountTypeDic) {
+                        if (accountTypeDic.hasOwnProperty(key)) {
+                            var item = accountTypeDic[key];
+                            tempDic.push({Key: key, Value: item})
+                        }
+                    }
+                    data.accountTypeDic = tempDic;
+                    data.mallList = res.d.MallList || [];
+                    data.appList = res.d.AppList || [];
+                    mpGlobalUtils.renderNjkTemplate({
+                        containerId: 'a-container',
+                        templateId: 'a-template',
+                        data: data
+                    });
+                    callback();
+                },
+                error: function () {
+                    mpGlobalUtils.renderNjkTemplate({
+                        containerId: 'a-container',
+                        templateId: 'a-template',
+                        data: data
+                    });
+                    callback();
+                }
+            });
+        }
+        
+        window.appInit = function () {
+            loadData(function() {
+                accountList.init();
+            });
+        }
+    </script>
+{% endblock %}

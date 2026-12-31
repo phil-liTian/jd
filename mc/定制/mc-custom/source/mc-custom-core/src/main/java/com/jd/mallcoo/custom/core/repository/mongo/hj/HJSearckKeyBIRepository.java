@@ -1,0 +1,11 @@
+package com.jd.mallcoo.custom.core.repository.mongo.hj;
+
+import com.jd.mallcoo.custom.core.repository.mongo.BaseRepository;
+import com.jd.mallcoo.custom.pojo.mongo.custom.hj.HJSearckKeyBI;
+
+import org.springframework.stereotype.Repository;
+
+@Repository
+public class HJSearckKeyBIRepository extends BaseRepository<HJSearckKeyBI> {
+    
+}

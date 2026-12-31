@@ -1,0 +1,115 @@
+﻿@using ShoppingMall.Entity;
+@using ShoppingMall.CMS.WebSite.Core;
+@using ShoppingMall.CMS.BusinessModel;
+@model CustomerCategorysModel
+@{
+    Layout = null;
+    bool IsEdit = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.CustomerCategoryEdit);
+    bool IsDelete = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.CustomerCategoryDelete);
+
+    ShoppingMall.Enum.ProductSource productSource = ViewBag.IsPCL == 1 ? ShoppingMall.Enum.ProductSource.PublicProduct : ShoppingMall.Enum.ProductSource.SelfCreated;
+
+    bool isParent = ViewBag.IsParent;
+    var cType = isParent ? 1 : 2;
+    var sortList = ViewBag.SortList as List<SortModel>;
+    if (sortList == null) { sortList = new List<SortModel>(); }
+
+}
+<table class="table table-striped table-bordered table-hover table-full-width" id="orderTableInfo">
+    @{ 
+        var rank = "sorting sorting_disabled";
+        var rankSort = sortList.FirstOrDefault(x => x.SortField == "rank");
+        if (rankSort != null && !string.IsNullOrWhiteSpace(rankSort.SortType))
+        {
+            rank = "sorting_" + rankSort.SortType + " sorting_disabled";
+        }
+
+        var status_rank = "sorting sorting_disabled";
+        var statusSort = sortList.FirstOrDefault(x => x.SortField == "status");
+        if (statusSort != null && !string.IsNullOrWhiteSpace(statusSort.SortType))
+        {
+            status_rank = "sorting_" + statusSort.SortType + " sorting_disabled";
+        }
+
+    }
+    <thead>
+        <tr role="row">
+            <th style="text-align:center">名称</th>
+            <th style="text-align:center">@(isParent ? "二级分类名称" : "所属一级分类")</th>
+            <th style="text-align:center">@(isParent ? "推荐位" : "图片")</th>
+            <th style="text-align:center">描述</th>
+            <th style="text-align:center" class="@rank" onclick="toggleSort(this, 'rank')">排序 <i class="sorticon" style="cursor:pointer;"></i></th>
+            <th style="text-align:center" class="@status_rank" onclick="toggleSort(this, 'status')">状态 <i class="sorticon" style="cursor:pointer;"></i></th>
+            <th style="text-align:center">操作</th>
+        </tr>
+    </thead>
+    <tbody role="alert" aria-live="polite" aria-relevant="all">
+        @foreach (var customerCategory in Model.CustomerCategoryDomain.CustomerCategorys)
+        {
+            <tr>
+                <td align="center" valign="middle" style="text-align:center">
+                    @customerCategory.Name
+                    @if (productSource == ShoppingMall.Enum.ProductSource.SelfCreated && customerCategory.LinkedID > 0)
+                    {
+                        <br />
+                        <label style="color:blue">(猫酷公共商品库)</label>
+                    }
+                </td>
+                <td align="center" valign="middle" style="text-align:center">
+                    @{
+                        string reNames = CategoryHelper.GetNames(isParent, customerCategory.ID, customerCategory.ParentID
+                            , Model.CustomerCategoryDomain.ParentCustomerCategorys, Model.CustomerCategoryDomain.ChildCustomerCategorys);
+                    }
+                    @reNames
+                </td>
+                <td align="center" valign="middle" style="text-align:center">
+                    @if (!string.IsNullOrWhiteSpace(customerCategory.Picture))
+                    {
+                        var pic = string.IsNullOrWhiteSpace(customerCategory.Picture) == true ? "" : ShoppingMall.Web.Util.ImageUtility.GetPhotoByUrl(customerCategory.Picture, 100, 100, ShoppingMall.Web.Util.PhotoResizeTypeEnum.WidthBase);
+                        <img src="@pic" alt="" />
+                    }
+                </td>
+                <td align="center" valign="middle" style="text-align:center">
+                    @customerCategory.Description
+                </td>
+                <td align="center" valign="middle" style="text-align:center">
+                    @customerCategory.Rank
+                </td>
+                <td align="center" valign="middle" style="text-align:center">
+                    @customerCategory.Status.GetDescription()
+                </td>
+                <td align="center" valign="middle" style="text-align:center">
+                    @if (IsEdit && customerCategory.LinkedID == 0)
+                    {
+                        string editUrl = string.Format("/CustomerCategory/Update/{0}?mallID={1}&ctype={2}", customerCategory.ID, customerCategory.MallID, cType);
+                        if (ViewBag.IsPCL == 1) { editUrl = string.Format("/PCL/CustomerCategory/Update/{0}?ctype={1}", customerCategory.ID, cType); }
+                        <a href="@editUrl" target="_blank" class="btn default btn-xs purple">编辑</a>
+                    }
+                    @if (IsDelete)
+                    {
+                        <div class="btn-group">
+                            <button type="button" class="btn btn-xs @(ShoppingMall.CMS.WebSite.Core.Util.Common.GetStatusExtCss((int)customerCategory.Status)) dropdown-toggle" data-toggle="dropdown" data-hover="dropdown" data-delay="1000" data-close-others="true">@customerCategory.Status.GetDescription()<i class="icon-angle-down"></i></button>
+                            <ul class="dropdown-menu pull-right" role="menu">
+                                <li><a href="javascript:;" onclick="CustomerCategory.statusChange(@customerCategory.ID, @((int)Mallcoo.Lib.Enum.Status.Normal))"><i class="icon-pencil"></i>@Mallcoo.Lib.Enum.Status.Normal.GetDescription()</a></li>
+                                <li><a data-toggle="modal" href="#Offline" onclick="CustomerCategory.statusChange(@customerCategory.ID, @((int)Mallcoo.Lib.Enum.Status.Freezed))"><i class="icon-refresh"></i>@Mallcoo.Lib.Enum.Status.Freezed.GetDescription()</a></li>
+                            </ul>
+                        </div>
+                    }
+                    @if (isParent)
+                    {
+                        string parentListUrl = string.Format("/CustomerCategory/index?mallID={0}&ctype=2&parentID={1}", customerCategory.MallID, customerCategory.ID);
+                        if (ViewBag.IsPCL == 1) { parentListUrl = string.Format("/PCL/CustomerCategory/index?ctype=2&parentID={0}", customerCategory.ID); }
+                        <a href="@parentListUrl" target="_blank" class="btn default btn-xs dark">二级分类</a>
+
+                        <a href="javascript:void(0);" class="btn default btn-xs dark copyBtn" data-clipboard-text="@(WebConfig.SiteDoamin_Shopping_M+customerCategory.MallID+"/product/list?parentID="+customerCategory.ID+"&parentName="+customerCategory.Name)" data-clipboard-action="copy" data-clipboard-target="">复制链接</a>
+                    }
+                    else
+                    {
+                        <a href="javascript:void(0);" class="btn default btn-xs dark copyBtn" data-clipboard-text="@(WebConfig.SiteDoamin_Shopping_M+customerCategory.MallID+"/product/list?cateID="+customerCategory.ID)" data-clipboard-action="copy" data-clipboard-target="">复制链接</a>
+                    }
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+@Html.Raw(Model.Page)

@@ -1,0 +1,82 @@
+﻿@{
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+@section scripts{
+    <script type="text/javascript">
+        var page = {
+            parkCode: decodeURIComponent(util.getQueryString("pid")),
+            deviceId: decodeURIComponent(util.getQueryString("did")),
+            sp: decodeURIComponent(util.getQueryString("sp") || "pk"),
+            //getPlateNo: function () {
+            //    invokeAPI($SiteDomain_API + "XCWY/GetRealTimePlateNo", { MallID: $mid, ParkCode: this.parkCode, DeviceId: this.deviceId, Type: 2 }, {
+            //        successCallback: function (res) {
+            //            if (res.d.Plate) {
+            //                var url = $SiteDomain_Parking + $mid + "/ParkFee/FeeDetails?pid=" + res.d.ParkID + "&plate=" + encodeURIComponent(res.d.Plate) + "&barcode=";
+            //                app.gotoPage(url)
+            //            }
+            //            else {
+            //                lib.mcAlert('未查询到待通行的车辆信息');
+            //            }
+            //        },
+            //        errorCallback: function (err) {
+            //            lib.mcAlert(err.e)
+            //        }
+            //    });
+            //},
+            getPlateNo: function () {
+                invokeAPI($SiteDomain_API + "XCWY/GetOutPlateNo", { MallID: $mid, ParkCode: this.parkCode, DeviceId: this.deviceId, Type: 2, Supplier: this.sp }, {
+                    successCallback: function (res) {
+                        if (res.d.Plate)
+                        {
+                            var url = $SiteDomain_Parking + $mid + "/ParkFee/FeeDetails?pid=" + res.d.ParkID + "&plate=" + encodeURIComponent(res.d.Plate) + "&barcode=";
+                            app.gotoPage(url)
+                        }
+                        else {
+                            lib.showError('未查询到待通行的车辆信息');
+                        }
+                    },
+                    errorCallback: function (err) {
+                        if (err.m == -101)
+                        {
+                            // 无牌车
+                            page.getExit();
+                        }
+                        else {
+                             lib.mcAlert(err.e)
+                        }
+                    }
+                });
+            },
+            getExit: function () {
+                if (!'@ViewBag.OpenID') {
+                    if ($IsFromAli)
+                        lib.showError("支付宝授权配置有误，请使用微信扫一扫出场!");
+                    else
+                        lib.showError("微信授权配置有误!");
+                    return
+                }
+                invokeAPI($SiteDomain_API + "XCWY/NoCarNotify", { OpenID: '@ViewBag.OpenID' , ParkCode: this.parkCode, DeviceId: this.deviceId, MallID: $mid, Type: 2, Supplier: this.sp }, {
+                    successCallback: function (res) {
+                        if (res.d.IsFree)
+                        {
+                            app.gotoPage($SiteDomain + $mid + "/parke/ExitResult?pid=" + util.getQueryString("pid"))
+                        }
+                        else if (res.d.Plate) {
+                            var url = $SiteDomain_Parking + $mid + "/ParkFee/FeeDetails?pid=" + res.d.ParkID + "&plate=" + encodeURIComponent(res.d.Plate) + "&barcode=";
+                            app.gotoPage(url)
+                        }
+                        else {
+                            lib.mcAlert("未查询到待通行的车辆信息")
+                        }
+                    },
+                    errorCallback: function (err) {
+                        lib.mcAlert(err.e)
+                    }
+                });
+            }
+        };
+        app.onReady(function () {
+            page.getPlateNo();
+        });
+    </script>
+}

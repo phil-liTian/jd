@@ -1,0 +1,351 @@
+﻿@{
+    ViewBag.Title = "邀请付费会员";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+
+@section styles{
+    <link href="@StyleUrl("~/assets/cydyc/css/invite.css?v=3")" rel="stylesheet" />
+}
+
+
+
+
+<div class="wrap wrap_gift">
+    <!--右侧按钮-->
+    <img src="https://i1.mallcoo.cn/sp_mall/68j797b0-3b98-4e7d-874c-44700ddfd8e8.png" width="100%" class="giftpg" />
+
+    <div class="linkbox">
+        <!--奖励列表-->
+        <a id="inviteReward" class="ibtn2">奖励列表</a>
+        <!--邀请记录-->
+        <a id="inviteRecord" class="ibtn2">邀请记录</a>
+    </div>
+
+    <!--分享-->
+    <div class="shareboxes">
+        <div class="xheditorReset fc_default"></div>
+        <img src="https://i1.mallcoo.cn/sp_mall/6eje5ed1-01d4-46c6-bf49-b0972dcdfb3f.png" id="sharefriends" />
+        <img src="https://i1.mallcoo.cn/sp_mall/66j55ddf-ccce-4e89-9044-7dd2d5f5ce24.png" id="sharecicle" />
+    </div>
+
+    <!--活动内容-->
+    <img src="https://i1.mallcoo.cn/sp_mall/6ejc5753-0a0a-4d03-853d-a1b8ecc63796.jpg" width="100%" />
+    <div class="actibox">
+        <div class="inner">
+            <div class="bar">
+                <label>活动时间</label>
+                <div class="con" id="inviteTime"></div>
+            </div>
+            <div class="bar">
+                <label>奖励规则</label>
+                <div class="con" id="inviteContent"></div>
+            </div>
+            <div class="bar">
+                <label>奖励说明</label>
+                <div class="con" id="inviteDes"></div>
+            </div>
+        </div>
+    </div>
+    <img src="https://i1.mallcoo.cn/sp_mall/66j455dd-f0c0-4b83-b1f2-f67b13ec1c29.jpg" width="100%" />
+</div>
+
+<!--分享好友弹框-->
+<div class="friendsbox">
+    <div class="mask"></div>
+    <img src="https://i1.mallcoo.cn/sp_mall/60jb554a-cc21-4bcc-94ae-ca01debffb27.png" class="tip" />
+</div>
+
+<!--canvas生成实际内容-->
+<div class="mask"></div>
+<div class="screenshot-con" id="screenshotBody">
+    <div class="popinvited">
+        <div class="inner">
+            <img src="" id="ssGoodsPic" class="invitepic" />
+            <div class="infor dis_flex">
+                <div class="box_flex">
+                    <strong class="name">昵称</strong>
+                    <img id="ssText" src="" class="word" />
+                </div>
+                <div class="codebox"><img src="" class="codeimg" id="ssGoodsCode" /></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 分享朋友圈框架弹窗 -->
+<div class="pm-screenshot-dialog popinvited" style="display: none;">
+    <div class="inner">
+        <img id="screenImg" src="" class="invitepic" />
+
+        <div class="fd">
+            <p class="tipword" id="saveImgID">长按保存图片 分享至朋友圈</p>
+            <i class="Sicon-close" id="shareClose"></i>
+        </div>
+    </div>
+</div>
+
+
+
+
+
+
+
+@section scripts{
+
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/jquery/2.2.4/jquery.min.js"></script>  @*影响 ui_ctrl.mcDialog() 调用*@
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/html2canvas/v1.0.0-rc.4/html2canvas.min.js"></script>
+    <script src="@(BasicWebConfig.SiteDomain_Res)libs/zebra_dialog/1.3.8/zebra_dialog.src.js"></script>
+
+    <script>
+        //分享好友
+        $("#sharefriends").click(function () {
+
+            if ($IsFromApp) {
+                if (!util.isNullOrEmpty(page.sharePath)) {
+
+                    appNative.webview.share(page.shareContent, page.shareContent, page.sharePath, '', page.shareImg, page.shareTitle);
+                }
+            } else {
+                $(".friendsbox").show();
+            }
+        })
+
+        $(".friendsbox .mask").click(function () {
+            $(".friendsbox").hide();
+        })
+
+        //分享朋友圈
+
+        var getPixelRatio = function (context) {
+            var backingStore = context.backingStorePixelRatio ||
+                context.webkitBackingStorePixelRatio ||
+                context.mozBackingStorePixelRatio ||
+                context.msBackingStorePixelRatio ||
+                context.oBackingStorePixelRatio ||
+                context.backingStorePixelRatio || 1;
+            return (window.devicePixelRatio || 1) / backingStore;
+        }
+
+        function getBase64Image(img, width, height) {
+            var canvas = document.createElement("canvas");
+            canvas.width = width ? width : img.width;
+            canvas.height = height ? height : img.height;
+            var ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            var dataURL = canvas.toDataURL();
+            return dataURL;
+        };
+
+        function getCanvasBase64(img) {
+            var image = new Image();
+            image.crossOrigin = '';
+            image.src = img;
+            var deferred = $.Deferred();
+            if (img) {
+                image.onload = function () {
+                    deferred.resolve(getBase64Image(image));
+                }
+                return deferred.promise();
+            }
+        }
+
+
+        function screenShow() {
+            var canvas = document.createElement("canvas");
+            var width = $ele.outerWidth(true);
+            var height = $ele.outerHeight(true);
+            var context = canvas.getContext("2d");
+            var scaleBy = getPixelRatio(context);
+
+            canvas.width = width * scaleBy;
+            canvas.height = height * scaleBy;
+
+            var opts = {
+                canvas: canvas,
+                width: width,
+                height: height,
+                tainttest: true,
+                scale: scaleBy,
+                imageTimeout: 0,
+                backgroundColor: null,
+                allowTaint: true,
+            };
+
+            html2canvas($ele[0], opts).then(function (canvas) {
+                console.log(canvas)
+                var url = canvas.toDataURL("image/png", 1.0);
+                $(".mask").show();
+                $('.pm-screenshot-dialog').show();
+                $('#screenImg').attr('src', url)
+            });
+
+        }
+        $("#sharecicle").click(function () {
+
+            if ($IsFromApp) {
+                if (!util.isNullOrEmpty(page.sharePath)) {
+
+                    appNative.webview.share(page.shareContent, page.shareContent, page.sharePath, '', page.shareImg, page.shareTitle);
+                }
+            } else {
+
+                window.scrollTo(0, 0);
+                screenShow();
+                $("#shareClose,.mask").click(function () {
+                    $(".mask").hide();
+                    $(".pm-screenshot-dialog").hide();
+                })
+
+            }
+
+        })
+
+    </script>
+
+    <script type="text/javascript">
+    var $SiteDomain_VIP_WebSite = '@WebConfig.SiteDomain_VIP_WebSite';
+        var $ele = $("#screenshotBody");
+        var $SiteDomain_Home_WebSite = '@BasicWebConfig.SiteDomain_Home';
+
+    app.onAction(function () {
+
+    })
+    app.onReady(function () {
+
+        var userid = util.getCookie("_uid");
+        if (util.isNullOrEmpty(userid)) {
+            var regparam = "_ops_id=20000&_ops_data=" + encodeURIComponent("邀请付费会员")+"&";
+            let loginUrl = $SiteDomain_UserCenter_WebSite + $mid + '/login/?'+regparam+'redirectUrl=' + encodeURIComponent(window.location.href);
+            app.gotoPage(loginUrl);
+        } else {
+            page.GetInvitingActivity();
+            page.getInvitedUser();//邀请人信息
+        }
+
+        $("#inviteRecord").click(function () {
+            let recordUrl = $SiteDomain + $mid + "/CYDYC/InviteRecord";
+            app.gotoPage(recordUrl);
+        })
+
+        $("#inviteReward").click(function () {
+            let rewardUrl = $SiteDomain + $mid + "/CYDYC/inviteRewardList";
+            app.gotoPage(rewardUrl);
+        })
+
+
+    })
+
+        var page = {
+            shareImg: '',
+            shareTitle: '',
+            shareContent: '',
+            sharePath: '',
+        GetInvitingActivity: function () {
+            let self = this
+             var postData = {
+                MallID: $mid,
+            }
+            invokeAPI($SiteDomain_API + "XTD/GetInvitingActivity", postData, {
+                successCallback: function (res) {
+                    if (res.d) {
+
+                        var datas = res.d;
+                        $('.xheditorReset').html(datas.InviteDetail);
+                        var timeShow = util.dateFormat(datas.StartTime, 'yyyy.MM.dd') + '-' + util.dateFormat(datas.EndTime, 'yyyy.MM.dd')
+                        $('#inviteTime').text(timeShow);
+                        $('#inviteContent').html(datas.RewardRule);
+                        $('#inviteDes').html(datas.RewardNote);
+
+                        $mcShare.Title = res.d.UserShareContent.Title;
+                        var img = util.formatImgUrl(res.d.UserShareContent.Poster, 128, 128, null, 80);
+                        if (img.indexOf("//") == 0) {
+                            img = window.location.protocol + img;
+                        }
+                        $mcShare.Image = img;
+                        var url = $SiteDomain + $mid + "/CYDYC/InvitePoster?id=" + res.d.ID + "&uid=" + util.getCookie("_uid");
+                        if (url.indexOf("//") == 0) {
+                            url = window.location.protocol + url;
+                        }
+                        $mcShare.URL = url;
+                        $mcShare.Content = res.d.UserShareContent.Desc;
+
+                        if ($IsFromMp) {
+                            wx.miniProgram.postMessage({
+                                data: {
+                                    title: datas.UserShareContent.Title,
+                                    path: url,
+                                    imageUrl: img,
+                                }
+                            })
+                        }
+
+                        self.shareImg = img;
+                        self.shareTitle = datas.UserShareContent.Title;
+                        self.shareContent = datas.UserShareContent.Desc;
+                        self.sharePath = url;
+
+
+                        var goodsPic = util.formatImgUrl(res.d.ShareContent.Poster, 688, 1036, null, 80);
+                        if (goodsPic.indexOf("//") == 0) {
+                            goodsPic = window.location.protocol + goodsPic;
+                        }
+                        var goodsCode = $SiteDomain_Home_WebSite + $mid + "/service/CreateQrCode?code=" + encodeURIComponent(url) + "&w=200&h=200";
+                        if (goodsCode.indexOf("//") == 0) {
+                            goodsCode = window.location.protocol + goodsCode;
+                        }
+
+                        $ele.show();
+                        $.when(
+                            getCanvasBase64(goodsPic),
+                            getCanvasBase64(goodsCode),
+                            //getCanvasBase64(TextPic),
+                        ).then(function (resp1, resp2) {
+                            $('#ssGoodsPic').attr("src", resp1);
+                            $('#ssGoodsCode').attr("src", resp2);
+                            //$('#ssText').attr("src", resp3);
+                        });
+                    }
+                },
+                errorCallback: function (err) {
+                    lib.showError(err.e);
+                },
+                showLoadingFun: function () {
+                    lib.showLoading();
+                },
+                hideLoadingFun: function () {
+                    lib.hideLoading();
+                }
+            });
+        },
+         getInvitedUser: function () {
+
+                var postData = {
+                    MallID: $mid,
+                    InvitedUID: util.getCookie("_uid")
+                }
+                invokeAPI($SiteDomain_API + "invite/GetInvitedUser", postData, {
+                    successCallback: function (res) {
+                        var data = res.d;
+                        $('.name').text("昵称 " + data.NickName);
+                    },
+                    errorCallback: function (err) {
+
+                        if (err.m == 320) { app.gotoPage($login_url); return false; }
+                        if (err.m == 403) {
+                            var centerurl = $SiteDomain_UserCenter_WebSite + $mid + '/center';
+                            ui_ctrl.mcDialog(err.e, "确定", function () { app.gotoPage(centerurl); });
+                            return false;
+                        }
+                        lib.showError(err.e);
+
+                    },
+                })
+            },
+
+
+
+    }
+
+    </script>
+}
+

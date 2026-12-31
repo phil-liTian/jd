@@ -1,0 +1,226 @@
+﻿
+@{
+    ViewBag.Title = "会员中心";
+    ViewBag.BodyClass = "bodyClass";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+
+}
+
+@section styles{
+    <link href="@StyleUrl("~/assets/cydyc/css/cydyc.css")" rel="stylesheet" />
+}
+
+<div class="wrap">
+    <header class="hd_nav">
+        <a href="#" class="icon-back_previous"></a>
+        <h3 class="tit">会员中心</h3>
+        <a class="icon-s-show" href="#"></a>
+    </header>
+    <div class="all-scroll">
+        <div class="infocon">
+            <div class="font20 marb10"></div>
+            <div class="cardtype"></div>
+        </div>
+        <!--tab切-->
+        <div class="cgrade">
+            <ul class="dis_flex"></ul>
+        </div>
+        <!--九宫格-->
+        <div class="privitabs" id="sudoku">
+
+        </div>
+    </div>
+</div>
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script>
+        function Page() { }
+
+        Page.prototype = {
+            categoryList: [],
+            articleList: [],
+            carTitle: "",
+            event: function () {
+                var _this = this;
+
+                $(".cgrade").on("click", "li", function () {
+
+                    var index = $(this).index();
+                    $(this).addClass("cur").siblings().removeClass("cur");
+                    _this.getArticleList(index);
+                });
+
+            },
+            getMallCard: function () {
+                var postData = {
+                    MallID: $mid
+                }
+                var _this = this;
+                invokeAPI($SiteDomain_API + "common/GetMallCard", postData, {
+                    successCallback: function (res) {
+                        var username = res.d.UserName;
+                        if (username == null || username == '') {
+                            _this.getUserInfo();
+                        } else {
+                            $(".infocon .font20").text(username)
+                        }
+                        $(".infocon .cardtype").text(res.d.CardTitle)
+                        _this.carTitle = res.d.CardTitle;
+                    },
+                    errorCallback: function (res) {
+                        if (res.m == 320) { app.gotoPage($login_url); return false; }
+                        lib.showError(res.e);
+                    },
+                    showLoadingFun: function () {
+                        lib.showLoading();
+                    },
+                    hideLoadingFun: function () {
+                        lib.hideLoading();
+                    }
+                }, 1);
+            },
+            getUserInfo: function () {
+                var postData = {
+                    MallID: $mid
+                }
+                invokeAPI($SiteDomain_API + "common/GetUserInfo", postData, {
+                    successCallback: function (res) {
+                        var username = res.d.NickName;
+                        $(".infocon .font20").text(username)
+
+                    },
+                    errorCallback: function (res) {
+                        if (res.m == 320) { app.gotoPage($login_url); return false; }
+                        lib.showError(res.e);
+                    },
+                    showLoadingFun: function () {
+                        lib.showLoading();
+                    },
+                    hideLoadingFun: function () {
+                        lib.hideLoading();
+                    }
+                }, 1);
+            },
+            getCYDYCRights: function () {
+                var _this = this;
+                var postData = {
+                    MallID: $mid,
+                    ConfigKey: "CYDYCRights"
+                }
+                invokeAPI($SiteDomain_API + "MallExtentionConfig/GetMallExtentionConfig", postData, {
+                    successCallback: function (res) {
+                        var ConfigValue = res.d.ConfigValue;
+                        _this.getCategoryList(ConfigValue);
+                    },
+                    errorCallback: function (err) {
+
+                    }
+                });
+            },
+            getCategoryList: function (pid) {
+                var _this = this;
+                pid = pid || '193';
+
+                var postData = {
+                    MallID: $mid,
+                    PID: pid
+                }
+                invokeAPI($ContentServiceUrl + "category/getList", postData, {
+                    successCallback: function (res) {
+
+                        var count = res.d.l.length;
+
+                        if (count > 0) {
+                            _this.categoryList = res.d.l;
+                            $(".dis_flex").find("li").remove();
+                            var html = "";
+                            var index = 0;
+                            for (i in res.d.l) {
+                                var listinfo = res.d.l[i];
+
+                                if (_this.carTitle == listinfo.t) {
+                                    index = i;
+                                }
+                                html += "<li><span>" + listinfo.t + "</span><i></i></li>";
+                            }
+                            _this.getArticleList(index);
+                            $(".dis_flex").html(html);
+                            $(".dis_flex li:eq(" + index + ")").addClass("cur").siblings().removeClass("cur");
+                        }
+                    },
+                    errorCallback: function (err) {
+
+                    }
+                });
+            },
+            getArticleList: function (index) {
+                var _this = this;
+                var scid = _this.categoryList[index].ID;
+                var pid = _this.categoryList[index].pid;
+
+                var postData = {
+                    MallID: $mid,
+                    CID: pid,
+                    SCID: scid,
+                    PS: 100
+                }
+                invokeAPI($ContentServiceUrl + "Article/GetList", postData, {
+                    successCallback: function (res) {
+                        var count = res.d.l.length;
+                        if (count > 0) {
+                            if (_this.carTitle == res.d.c.t) {
+                                $("#sudoku").attr("class", "privitabs");
+                            } else {
+                                $("#sudoku").attr("class", "privitabs disabled");
+                            }
+
+                            var html = '';
+                            for (i in res.d.l) {
+                                var article = res.d.l[i];
+                                var imgps = article.ps;
+                                if (imgps == null || imgps == '') {
+                                    imgps = article.p;
+                                }
+                                var imgurl = util.formatImageUrl(imgps, 88, 88, 4, 100, 'png');
+                                var title = article.t;
+                                var href = $SiteDomain + $mid + "/CYDYC/RightsDetail?t=" + encodeURIComponent(title) + "&id=" + article.ID;
+
+                                html += "<div class=\"item\" data-href=" + href + "><img src=" + imgurl + "><h3 class=\"font14 mart10\">" + title + "</h3></div>";
+                            }
+
+                            $(".privitabs").html(html);
+                        }
+                    },
+                    errorCallback: function (err) {
+
+                    },
+
+                });
+            }
+
+        }
+
+        var page = new Page();
+
+        app.onAction(function () {
+            page.event();
+
+        })
+
+        app.onReady(function () {
+            var userid = util.getCookie("_uid");
+            if (util.isNullOrEmpty(userid)) {
+                var regparam = "_ops_id=20000&_ops_data=" + encodeURIComponent("会员权益列表") + "&";
+                let loginUrl = $SiteDomain_UserCenter_WebSite + $mid + '/login/?' + regparam + 'redirectUrl=' + encodeURIComponent(window.location.href);
+                app.gotoPage(loginUrl);
+            } else {
+                page.getCYDYCRights();
+                page.getMallCard();
+                //page.getUserInfo();
+            }
+
+        })
+
+    </script>
+}

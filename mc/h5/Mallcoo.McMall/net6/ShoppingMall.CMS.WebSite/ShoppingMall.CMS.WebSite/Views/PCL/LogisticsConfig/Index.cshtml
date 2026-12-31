@@ -1,0 +1,184 @@
+﻿@using ShoppingMall.CMS.WebSite.Core.Util;
+@using ShoppingMall.CMS.BusinessModel;
+@using ShoppingMall.Enum;
+@using Mc.Mall.Service.ContractModel;
+@{
+    ViewBag.Title = "物流配置";
+    ViewBag.ParentMenuName = "运营工具";
+
+}
+@section styles {
+    <link href="~/assets/plugins/elementui/index.css" rel="stylesheet" />
+    <link href="~/assets/plugins/json-viewer/jquery.jsonview.min.css" rel="stylesheet" />
+    <style>
+        .page-header.navbar.navbar-fixed-top{
+            z-index: 1000;
+        }
+        .el-checkbox__inner {
+            display: none;
+        }
+
+        .el-picker-panel__footer .el-picker-panel__link-btn.el-button--text {
+            display: none;
+        }
+
+    </style>
+}
+<style>
+    /*模态框遮罩层会把模态框盖住，特加此样式*/
+    .modal-backdrop {
+        z-index: 0 !important;
+    }
+</style>
+<style type="text/css">
+    .table td {
+        white-space: nowrap;
+    }
+</style>
+
+<div id="app" style="padding:0 20px 0 20px;">
+    <template>
+        <el-container>
+            <el-header style="border-bottom:1px solid #ddd;margin-bottom:20px;"><strong style="font-size:20px;">物流配置</strong></el-header>
+            <el-form label-width="120px" size="large">
+                <el-row :gutter="24">
+                    <el-col :span="8">
+                        <el-form-item label="模糊查询">
+                            <el-input v-model.trim="searchForm.searchWord" placeholder="请输入关键字" clearable></el-input>
+                        </el-form-item>
+                    </el-col>
+                </el-row>
+                <el-form-item>
+                    <el-row>
+                        <el-col>
+                            <el-button size="small" icon="el-icon-search" round @@click="getList(1)" plain>查询</el-button>
+                            <el-button size="small" icon="el-icon-circle-plus-outline" round plain @@click="addLogistics()">新增物流</el-button>
+                        </el-col>
+                    </el-row>
+                </el-form-item>
+            </el-form>
+
+            <el-row :gutter="24">
+                <el-col :span="24">
+                    <el-table :data="tableData.data"
+                              border
+                              max-height="650"
+                              v-loading="tableData.isLoad"
+                              :header-cell-style="{'background-color': '#f5f7fa'}"
+                              style="width: 100%">
+                        <el-table-column prop="ID"
+                                         label="ID"
+                                         width="100">
+                            <template slot-scope="scope">
+                                {{ scope.row.ID }}
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="CompanyName"
+                                         label="快递公司"
+                                         width="">
+                        </el-table-column>
+                        <el-table-column prop="CompanyCode"
+                                         label="快递公司编号" width="" show-overflow-tooltip>
+                        </el-table-column>
+
+                        <el-table-column prop="WxDeliveryID"
+                                         label="微信运力Id" width="">
+                        </el-table-column>
+                        <el-table-column prop="WxDeliveryName"
+                                         label="微信运力名称" width="" show-overflow-tooltip>
+                        </el-table-column>
+
+                        <el-table-column prop="Desc"
+                                         label="创建时间" width="" show-overflow-tooltip>
+                            <template slot-scope="scope">
+                                {{ formatTime(scope.row.CreateTime) }}
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="operation" label="操作" width="" fixed="right">
+                            <template slot-scope="scope">
+                                <el-button type="text" size="small" @@click="editLogistics(scope.row)">编辑</el-button>
+                            </template>
+                        </el-table-column>
+                    </el-table>
+                </el-col>
+            </el-row>
+            <el-row style="text-align:right;margin-top:20px;margin-bottom:50px;">
+                <el-pagination background
+                               layout="total,prev, pager, next"
+                               @@current-change="getList"
+                               @@prev-click="getList"
+                               @@next-click="getList"
+                               :page-size="searchForm.pageSize"
+                               :current-page="searchForm.pageIndex"
+                               :total="tableData.total">
+                </el-pagination>
+            </el-row>
+        </el-container>
+
+        <el-dialog :title="'物流配置'" :visible.sync="dialogLogVisible" width="800px">
+            <el-form>
+                <el-form-item>
+                    <el-row>
+                        <el-col :span="4">
+                            <div>ID</div>
+                        </el-col>
+                        <el-col :span="18">
+                            <el-input v-model="configForm.id" placeholder="请输入当前最大的ID" :disabled="configForm.isDisabled"></el-input>
+                        </el-col>
+                    </el-row>
+                </el-form-item>
+                <el-form-item>
+                    <el-row>
+                        <el-col :span="4">
+                            <div> 物流名称</div>
+                        </el-col>
+                        <el-col :span="18">
+                            <el-input v-model="configForm.companyName" placeholder="快递100物流"></el-input>
+                        </el-col>
+                    </el-row>
+                </el-form-item>
+                <el-form-item>
+                    <el-row>
+                        <el-col :span="4">
+                            <div> 物流编号称</div>
+                        </el-col>
+                        <el-col :span="18">
+                            <el-input v-model="configForm.companyCode" placeholder="快递100物流编号"></el-input>
+                        </el-col>
+                    </el-row>
+                </el-form-item>
+                <el-form-item>
+                    <el-row>
+                        <el-col :span="4">
+                            <div> 微信运力</div>
+                        </el-col>
+                        <el-col :span="18">
+                            <el-select v-model="configForm.wxDeliveryID" filterable placeholder="请选择" clearable>
+                                <el-option v-for="item in wxLogisticsList"
+                                           :key="item.delivery_id"
+                                           :label="item.delivery_name"
+                                           :value="item.delivery_id">
+                                </el-option>
+                            </el-select>
+                        </el-col>
+                    </el-row>
+                </el-form-item>
+            </el-form>
+            <div slot="footer" class="dialog-footer">
+                <el-button @@click="dialogLogVisible = false">取 消</el-button>
+                <el-button type="primary" @@click="saveConfig()">确 定</el-button>
+            </div>
+        </el-dialog>
+
+    </template>
+</div>
+
+@section scripts {
+    <script src="~/assets/plugins/vue/vue.js"></script>
+    <script src="~/assets/scripts/templateJs/pageTempalte.js?v=@ShoppingMall.CMS.WebSite.Core.WebConfig.JS_VERSION"></script>
+    @*     <link href="~/assets/css/select2/select2.css" rel="stylesheet" />
+    <script src="~/assets/scripts/select2/select2.min.js"></script> *@
+    <script src="~/assets/plugins/elementui/index.js"></script>
+    <script src="~/assets/scripts/pcl/logisticsconfig.js?v=@ShoppingMall.CMS.WebSite.Core.WebConfig.JS_VERSION"></script>
+}
+

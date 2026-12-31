@@ -1,0 +1,202 @@
+﻿@{
+    ViewBag.Title = "积分抵现";
+    ViewBag.ParentMenuName = "营销活动";
+
+    var mallID = ViewBag.mallID;
+    bool AuthEdit = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.PointsCashEdit);
+}
+
+<style>
+
+    [v-cloak] {
+        display: none;
+    }
+</style>
+
+@Html.Partial("BreadCrumb")
+
+<div id="app" v-cloak>
+    <div class="row">
+        <div class="col-md-12">
+            <div class="portlet box light grey ">
+                <div class="portlet-title">
+                    <div class="caption">
+                        <i class="icon-search"></i>查询
+                    </div>
+                    <div class="tools">
+                        <a class="collapse" href="javascript:;"></a>
+                    </div>
+                </div>
+                <div class="portlet-body form">
+                    <form role="form" class="form-horizontal" id="form1">
+                        <div class="form-body">
+                            <input id="MallID" name="MallID" type="hidden" value="@mallID" />
+                            <input id="PageIndex" name="PageIndex" type="hidden" value="1" />
+                            <div class="form-group">
+                                <label class="col-md-2 control-label">活动名称：</label>
+                                <div class="col-md-2">
+                                    <input id="Name" v-model="formData.name" name="Name" type="text" placeholder="请输入活动名称" class="form-control">
+                                </div>
+                                <label class="col-md-1 control-label">活动状态：</label>
+                                <div class="col-md-2">
+                                    <select id="IsOnline" v-model="formData.OnlineStatus" name="IsOnline" class="form-control">
+                                        <option value="0">全部</option>
+                                        <option value="1">上线</option>
+                                        <option value="2">下线</option>
+                                    </select>
+                                </div>
+
+                            </div>
+                        </div>
+                        <div class="form-actions fluid">
+                            <div class="col-md-offset-3 col-md-9">
+                                <button id="btnSearch" class="btn green" type="button" @@click="getList(1)"><i class="icon-search"></i>查询</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-12">
+            <div class="portlet box green">
+                <div class="portlet-title">
+                    <div class="caption"><i class="icon-reorder"></i>积分抵现</div>
+                    <div class="actions">
+                        @if (AuthEdit)
+                        {
+                            <a href="@Url.Action("Add", "PointsCash", new { mallID = mallID })" target="_blank" class="btn green btn-sm"><i class="icon-plus"></i>新增</a>
+                        }
+                        <a href="javascript:void(0);" class="btn green btn-sm" @@click="showCardLevelConfig()"><i class="icon-settings"></i>兑换比例配置</a>
+                        <a href="javascript:void(0);" class="btn green btn-sm" @@click="getList(1)"><i class="icon-refresh"></i>刷新</a>
+                        @if (AuthEdit)
+                        {
+                            <a id="exportId" class="btn green btn-sm" @@click="exportData()"><i class="icon-arrow-down"></i>导出Excel</a>
+                        }
+                    </div>
+                </div>
+                <div class="portlet-body">
+                    <div class="table-responsive" id="divList">
+                        <table id="table_items" class="table table-striped table-bordered table-hover">
+                            <thead>
+                                <tr>
+                                    <th>活动名称</th>
+                                    <th>活动有效期</th>
+                                    <th>剩余预算/活动总预算（元）</th>
+                                    <th>参与商户</th>
+                                    <th style="width:500px;">优惠规则</th>
+                                    <th>当前状态</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="item in productTable.list">
+                                    <td>{{item.Name}}</td>
+                                    <td>
+                                        {{item.StartTime}}~{{item.EndTime}}
+                                    </td>
+                                    <td v-if="item.OpenBudget">{{item.RemainBudget/100}}/{{item.TotalBudget/100}}</td>
+                                    <td v-if="!item.OpenBudget">---</td>
+                                    <td>
+                                        <span v-if="item.JoinType==1">全部商户</span>
+                                        <span v-if="item.JoinType==2" v-for="it in item.ShopList">{{it}};</span>
+                                    </td>
+                                    <td>{{item.RuleDesc}}</td>
+                                    <td>{{item.IsOnline?"已上线":"已下线"}}</td>
+                                    <td>
+                                        @if (AuthEdit)
+                                        {
+                                            <a :href="'/PointsCash/Edit?mallId='+formData.mallId+'&id='+item.ID" target="_blank" class="btn default btn-xs purple" v-if="!item.IsOnline">编辑</a>
+                                        }
+                                        <a :href="'/PointsCash/Detail?mallId='+formData.mallId+'&id='+item.ID" target="_blank" class="btn default btn-xs " v-if="item.IsOnline">查看</a>
+                                        @if (AuthEdit)
+                                        {
+                                            <a class="btn default btn-xs purple" v-if="!item.IsOnline" @@click="online(item.ID)">上线</a>
+                                            <a class="btn default btn-xs purple" v-if="item.IsOnline" @@click="offline(item.ID)">下线</a>
+                                            <a class="btn default btn-xs red" @@click="del(item.ID)"><i class="icon-trash"></i>删除</a>
+                                        }
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <pager v-show="productTable.total>0" ref="pageRef" :pindex="productTable.pageIndex" :psize="productTable.pageSize" :ptotal="productTable.total"> </pager>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="cardLevelConfig" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false" aria-hidden="false">
+        <div class="modal-dialog" style="margin-top:20px !important;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                    <h4 class="modal-title">会员积分兑换比例<span style="font-size:14px;color:red;">（不配置则统一按默认积分抵现比例计算）</span></h4>
+                </div>
+                <div class="modal-body" style="padding-right: 50px;max-height: 500px; overflow: hidden; overflow-y: auto;">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <form>
+                                <div class="form-body">
+                                    <div class="form-group">
+                                        <label class="control-label" style="margin-bottom:10px;font-size:13px;">
+                                            默认比例<span class="required">*</span>
+                                        </label>
+                                        <div style="display:flex;">
+                                            <div> <input type="text" style="" v-model="rateForm.ratePoints" id="" placeholder="" class="form-control" autocomplete="off" @@input="formatToNumberPlaces('rateForm','ratePoints')"></div>
+                                            <div class="line_height" style="margin-left:10px;margin-right:10px;">积分抵现</div>
+                                            <div><input type="text" style="" v-model="rateForm.rateMoney" id="" placeholder="" class="form-control" autocomplete="off" @@input="formatToTwoDecimalPlaces('rateForm','ratePoints')"></div>
+                                            <div class="line_height" style="margin-left:10px;margin-right:10px;">元</div>
+                                        </div>
+                                    </div>
+                                    <div class="form-group" v-for="(item,index) in cardLevelList">
+                                        <label class="control-label" style="margin-bottom:10px;font-size:13px;">
+                                            {{item.name}}
+                                        </label>
+                                        <div style="display:flex;">
+                                            <div> <input type="text" style="" v-model="item.ratePoints" id="" placeholder="" class="form-control" autocomplete="off" @@input="formatToNumberPlaces('cardLevelList','ratePoints',index)"></div>
+                                            <div class="line_height" style="margin-left:10px;margin-right:10px;">积分抵现</div>
+                                            <div><input type="text" style="" v-model="item.rateMoney" id="" placeholder="" class="form-control" autocomplete="off" @@input="formatToTwoDecimalPlaces('cardLevelList','rateMoney',index)"></div>
+                                            <div class="line_height" style="margin-left:10px;margin-right:10px;">元</div>
+                                        </div>
+                                    </div>
+                                    <div class="form-group" v-for="(item,index) in preCardLevelList">
+                                        <label class="control-label" style="margin-bottom:10px;font-size:13px;">{{item.name}}（{{plusCardName}}）</label>
+                                        <div style="display:flex;">
+                                            <div> <input type="text" style="" v-model="item.ratePoints" id="" placeholder="" class="form-control" autocomplete="off" @@input="formatToNumberPlaces('preCardLevelList','ratePoints',index)"></div>
+                                            <div class="line_height" style="margin-left:10px;margin-right:10px;">积分抵现</div>
+                                            <div><input type="text" style="" v-model="item.rateMoney" id="" placeholder="" class="form-control" autocomplete="off" @@input="formatToTwoDecimalPlaces('preCardLevelList','rateMoney',index)"></div>
+                                            <div class="line_height" style="margin-left:10px;margin-right:10px;">元</div>
+                                        </div>
+                                    </div>
+
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button data-dismiss="modal" class="btn default" type="button">取消</button>
+                    @if (AuthEdit)
+                    {
+                        <button id="btnLingConfig" class="btn blue" @@click="saveConfig()" type="button">确认</button>
+                    }
+                </div>
+            </div>
+            <!-- /.modal-content -->
+        </div>
+    </div>
+
+</div>
+@Html.Partial("Template_View")
+@section scripts {
+    <script src="~/assets/plugins/vue/vue.js"></script>
+    <script src="~/assets/scripts/templateJs/pageTempalte.js"></script>
+    <script>
+        var mallId = "@ViewBag.MallID";
+
+    </script>
+    <script src="~/assets/scripts/pointscash/index.js?v=@DateTime.Now.ToString("yyyyMMddHHmmss")"></script>
+}

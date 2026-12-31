@@ -1,0 +1,1171 @@
+﻿@using ShoppingMall.Entity;
+@using ShoppingMall.CMS.BusinessModel;
+@using ShoppingMall.CMS.WebSite.Core.Util;
+
+@{
+
+    var productIDBag = ViewBag.ProductIDBag == null ? "0" : ViewBag.ProductIDBag as string;
+
+    var list = ViewBag.TypePropertyBasic == null ? new List<ProductTypePropertyBasic>() : ViewBag.TypePropertyBasic as List<ProductTypePropertyBasic>;
+    var allvalueList = ViewBag.TypePropertyBasicValue == null ? new List<ProductTypePropertyValueBasic>() : ViewBag.TypePropertyBasicValue as List<ProductTypePropertyValueBasic>;
+    var ObjSaleArr = Newtonsoft.Json.JsonConvert.SerializeObject(ViewBag.ObjSale);
+
+    var templateList = ViewBag.TemplateModel == null ? new List<DeliverTemplate>() : ViewBag.TemplateModel as List<DeliverTemplate>;
+
+    var TypeID = ViewBag.TypeID;
+
+    //品牌
+    //var BrandList = ViewBag.BrandList == null ? new List<Brand>() : ViewBag.BrandList as List<Brand>;
+    //客户端分类
+    var CustomerCategoryList = ViewBag.CurrentCustomerCategoryList == null ? new List<CustomerCategory>() : ViewBag.CurrentCustomerCategoryList as List<CustomerCategory>;
+    //对应关系
+    var categoryMap = ViewBag.ProductCategoryMap == null ? new ProductCategoryMap() : ViewBag.ProductCategoryMap as ProductCategoryMap;
+
+    //获取规格数据与计费
+    var interFix = ViewBag.InterfixBag == null ? new ShopProductModel() : ViewBag.InterfixBag as ShopProductModel;
+
+    var speEntityList = interFix.Spec.FindAll(x => x.IsDefault == false && x.PropertyIds != "-1");
+    var speExpenList = interFix.SpecExpenses;
+    var ProductEntity = interFix.ProductEntity;
+
+    ViewBag.ParentMenuName = "商品管理";
+    if (ProductEntity.ID > 0)
+    {
+        ViewBag.Title = "商品编辑";
+    }
+    else
+    {
+        ViewBag.Title = "商品新增";
+    }
+    ViewBag.ParentMenuUrl = Url.Action("ProductList", "Product", new { shopID = ViewBag.shopID });
+    //var brand = ViewBag.Brand as Mall.Entity.Brand;
+
+    var ProductPropertyValueEntity = interFix.ValueList;
+    var ProductPhotoList = interFix.Photo;
+    var productDesc = interFix.Desc == null ? new ProductDesc() : interFix.Desc;
+
+    var currentProperty = "";//商品属性名称
+    if (speEntityList.Count > 0)
+    {
+        currentProperty = speEntityList.FirstOrDefault().PropertyNames;
+    }
+
+    var sSkuValue = "";
+    foreach (var item in speEntityList)
+    {
+        var speExpenses = speExpenList.Find(x => x.ProductSpecID == item.ID);
+        decimal price = 0;
+        if (speExpenses != null)
+        {
+            price = speExpenses.Price;
+        }
+        var idLink = "";
+        var arrid = item.BasePropertyIds.Split(',');
+        var arrname = item.BasePropertyValueIds.Split(',');
+        if (arrid.Length == arrname.Length)
+        {
+            for (int i = 0; i < arrid.Length; i++)
+            {
+                if (string.IsNullOrEmpty(idLink))
+                {
+                    idLink = arrid[i] + ":" + arrname[i];
+                }
+                else
+                {
+                    idLink += "," + arrid[i] + ":" + arrname[i];
+                }
+            }
+        }
+        //数量  价格  code
+
+        if (string.IsNullOrEmpty(sSkuValue))
+        {
+            sSkuValue = item.StoreCount + "/" + price + "/" + item.Code + "/" + idLink;
+        }
+        else
+        {
+            sSkuValue += "|" + item.StoreCount + "/" + price + "/" + item.Code + "/" + idLink;
+        }
+
+
+    }
+
+    bool IsEdit = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.ProductEdit);
+    <link href="~/assets/css/order.css" rel="stylesheet" />
+}
+@Html.Partial("ShopBreadCrumb")
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet green box">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-user"></i>新增/编辑商品</div>
+            </div>
+            <div class="portlet-body">
+                <div class="portlet">
+                    <div class="portlet-title"><div class="caption">商品分组</div></div>
+                </div>
+                <form id="formItem" class="form-horizontal" action="#">
+                    <input type="hidden" id="MallID" name="MallID" value="@ViewBag.mallID" />
+                    <input type="hidden" id="ShopID" name="ShopID" value="@ViewBag.shopID" />
+                    <input type="hidden" id="ProductTypeID" name="ProductTypeID" value="@(TypeID)" />
+                    <input type="hidden" id="ID" name="ID" value="@(ProductEntity.ID)" />
+                    <input type="hidden" id="u" name="u" value="@ViewBag.u" />
+                    <div class="form-body">
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">商品分组：<span class="required">*</span></label>
+                                    <div class="col-md-9">
+                                        <table id="categoryMap" class="table table-striped table-bordered table-hover">
+                                            <tbody>
+                                                <tr style="border: 1px solid gray;">
+                                                    <td class="form-group">
+                                                        <div>
+                                                            @{
+                                                                foreach (var item in CustomerCategoryList)
+                                                                {
+                                                                    if (categoryMap.CustomerCategoryIDList != null && categoryMap.CustomerCategoryIDList.Contains(item.ID))
+                                                                    {
+                                                                        <label style="width:100px;max-width:100px;">
+                                                                            <input type="checkbox" checked name="CustomerCategoryID" value="@item.ID" />@item.Name
+                                                                        </label>
+                                                                    }
+                                                                    else
+                                                                    {
+                                                                        <label style="width:100px;max-width:100px;">
+                                                                            <input type="checkbox" name="CustomerCategoryID" value="@item.ID" />@item.Name
+                                                                        </label>
+                                                                    }
+                                                                }
+                                                            }
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="portlet">
+                            <div class="portlet-title"><div class="caption">商品属性</div></div>
+                        </div>
+                        @if (ProductEntity.ID > 0)
+                        {
+                            if (ProductEntity.ProductPrepaidType == ShoppingMall.Enum.ProductPrepaidType.Common)
+                            {
+                                <input id="ProductPrepaidType" name="ProductPrepaidType" type="hidden" value="0" />
+                            }
+                            else
+                            {
+                                <input id="ProductPrepaidType" name="ProductPrepaidType" type="hidden" value="1" />
+                            }
+                        }
+                        else
+                        {
+                            <input id="ProductPrepaidType" name="ProductPrepaidType" type="hidden" value="@ViewBag.t" />
+                        }
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">商品类型：</label>
+                                    <div class="col-md-5">
+                                        <input type="text" disabled id="ProductType" name="ProductType" placeholder="" class="form-control" value="@ViewBag.TypeName">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">编码：<span class="required">*</span></label>
+                                    <div class="col-md-5">
+                                        <input type="text" id="Code" name="Code" placeholder="" class="form-control" value="@ProductEntity.Code">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">名称：<span class="required">*</span></label>
+                                    <div class="col-md-5">
+                                        <input type="text" id="Name" name="Name" placeholder="" class="form-control" value="@ProductEntity.Name">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        @*<div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">品牌：<span class="required">*</span></label>
+                                        <div class="col-md-5">
+                                            @if (brand != null)
+                                            {
+                                                var brandUrl = "https://i1.mallcoo.cn/mc/0c4c2838-5fa8-49b0-aa47-9a3077789681_50x50_3_0_0.png";
+                                                if (!string.IsNullOrWhiteSpace(brand.Logo))
+                                                {
+                                                    brandUrl = ShoppingMall.Web.Util.ImageUtility.GetPhotoByUrl(brand.Logo, 50, 50, ShoppingMall.Web.Util.PhotoResizeTypeEnum.WidthBase);
+                                                }
+                                                <input type="hidden" id="BrandID" name="BrandID" class="form-control select2" value="@brand.ID">
+                                                <div id="divBrandsInfo" class="thumbnail" style="margin-top:10px;">
+                                                    <table id="tabBrandsInfo" style="width: 100%">
+                                                        <tr style="border-bottom:dashed gray 1px;">
+                                                            <td>
+                                                                <img src="@brandUrl" id="brandUrl">
+                                                            </td>
+                                                            <td>
+                                                                <span id="spanBrandName">@brand.Name</span>
+                                                            </td>
+                                                        </tr>
+                                                    </table>
+                                                </div>
+                                            }
+                                            else
+                                            {
+                                                <input type="hidden" id="BrandID" name="BrandID" class="form-control select2" value="">
+                                                <div id="divBrandsInfo" class="thumbnail" style="margin-top:10px;display: none;">
+                                                    <table id="tabBrandsInfo" style="width: 100%">
+                                                        <tr style="border-bottom:dashed gray 1px;">
+                                                            <td>
+                                                                <img id="brandUrl" src="https://i1.mallcoo.cn/mc/0c4c2838-5fa8-49b0-aa47-9a3077789681_50x50_3_0_0.png">
+                                                            </td>
+                                                            <td>
+                                                                <span id="spanBrandName"></span>
+                                                            </td>
+                                                        </tr>
+                                                    </table>
+                                                </div>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>*@
+
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">市场价：<span class="required">*</span></label>
+                                    <div class="col-md-5">
+                                        <input type="text" id="MarketPrice" name="MarketPrice" placeholder="" class="form-control cRequired cNumber" value="@ProductEntity.MarketPrice">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">商城价：<span class="required">*</span></label>
+                                    <div class="col-md-5">
+                                        <input type="text" id="Price" name="Price" placeholder="" class="form-control cRequired cNumber" value="@ProductEntity.Price">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        @{
+                            var isSaleList = list.FindAll(x => x.IsSale);
+                            if (isSaleList.Count == 0)
+                            {
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">库存：<span class="required">*</span></label>
+                                            <div class="col-md-5">
+                                                <input type="text" id="StoreCount" name="StoreCount" placeholder="" class="form-control cRequired cDigits" value="@ProductEntity.StoreCount">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        }
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">单位：<span class="required">*</span></label>
+                                    <div class="col-md-5">
+                                        <select style="border:1px #e5e5e5 solid" id="Unit" name="Unit" class="form-control  cRequired col-md-5">
+                                            @foreach (var unit in ShoppingMall.CMS.WebSite.Core.Util.ShoppingMall_DataDict.UnitDict)
+                                            {
+                                                <option value="@(unit.Key)" @(ProductEntity.Unit == unit.Key ? "selected" : "")>@unit.Value</option>
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">是否限购：</label>
+                                    <div class="col-md-5">
+                                        @{
+                                            if (ProductEntity.HasQtyLimit)
+                                            {
+                                                <input type="checkbox" id="ckbHasQtyLimit" name="ckbHasQtyLimit" class="make-switch" checked data-on="success" data-off="warning">
+                                            }
+                                            else
+                                            {
+                                                <input type="checkbox" id="ckbHasQtyLimit" name="ckbHasQtyLimit" class="make-switch" data-on="success" data-off="warning">
+                                            }
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row" id="DivQtyLimit" @(ProductEntity.HasQtyLimit == false ? "style='display:none;'" : "")>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"></label>
+                                    <div class="col-md-9 form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>限购数量：</label>
+                                        <div class="col-md-9">
+                                            <input type="text" id="QtyLimit" name="QtyLimit" placeholder="" class="form-control cDigits" value="@ProductEntity.QtyLimit">
+                                            <label><span style="color:red;">如果限购数量为0则按20计算</span></label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row" style="display:none;">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">是否预约：</label>
+                                    <div class="col-md-5">
+                                        <input type="checkbox" id="chkIsNeedBooking" @(ProductEntity.IsNeedBooking == true ? "checked" : "") name="chkIsNeedBooking" class="make-switch" data-on="success" data-off="warning">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="portlet">
+                            <div class="portlet-title"><div class="caption">商品定价</div></div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">销售属性：</label>
+                                    <div class="col-md-9">
+                                        <table id="tblProp" class="table table-striped table-bordered table-hover">
+                                            <tbody id="tbodyProp">
+                                                <tr style="border: 1px solid gray;">
+                                                    <td class="form-group">
+                                                        <label class="control-label col-md-9" style="text-align:center;">
+                                                            <span style="font-size:15px;color:blue;">您需要选择所有的销售属性，才能组合成完整的规格信息。</span>
+                                                            <span style="color:red;">先修改属性 后续在进行选中操作</span>
+                                                        </label>
+                                                    </td>
+                                                </tr>
+                                                @{
+                                                    var index = 0;
+                                                    foreach (var item in list)
+                                                    {
+                                                        if (item.IsSale)
+                                                        {
+                                                            var valueList = allvalueList.FindAll(x => x.PropertyID == item.PropertyID && x.ProductTypeBasicID == item.ProductTypeBasicID);
+                                                            if (valueList != null && valueList.Count > 0)
+                                                            {
+                                                                <tr style="border: 1px solid gray;">
+                                                                    <td class="form-group">
+                                                                        <label class="control-label col-md-3">
+                                                                            @Html.Raw((item.IsMust == true ? "<span class='required'>*</span>" : ""))
+                                                                            @item.Name
+                                                                            @if (item.IsEnum && item.IsMulti)
+                                                                            {
+                                                                                var addId = "add" + index;
+                                                                                @*<a href="#add" data-toggle="modal" onclick="PreAdd('@addId')" id="@addId"><i class="fa fa-plus"></i></a>*@
+                                                                            }
+                                                                        </label>
+                                                                        <div class="col-md-9">
+                                                                            @{
+                                                                if (item.IsEnum)
+                                                                {
+                                                                    if (item.IsMulti)//复选
+                                                                    {
+                                                                        //var valueList = allvalueList.FindAll(x => x.PropertyID == item.PropertyID && x.ProductTypeBasicID == item.ProductTypeBasicID);
+                                                                        <div>
+                                                                            <div>
+                                                                                @{
+                                                                        var id = 0;
+                                                                        foreach (var valueItem in valueList)
+                                                                        {
+                                                                            var newid = index.ToString() + id.ToString();
+                                                                            var spanid = "span" + newid;
+                                                                            var valueE = ProductPropertyValueEntity.Find(x => x.ProductTypePropertyValueID == valueItem.ID);
+                                                                            if (valueE != null)
+                                                                            {
+                                                                                <label class="col-md-6">
+                                                                                    <input id="@newid" type="checkbox" productpropertyid='@(valueE.ID)' userpropertyid="@(valueE.ProductPropertyID)" checked="checked" onclick='setSaleTable(@Html.Raw(ObjSaleArr),this)' flag="chkItemSpec" propertyid="@(valueItem.PropertyID)" propertyname="@(item.Name)" propertyvaluename="@(valueE.Name)" attributeid="@(valueItem.PropertyID)" name="propertyID@(valueItem.PropertyID)" propertyvalueissale="true" propertyvalueiscolor="@(item.IsColor.ToString())" value="@(valueItem.ID)" />
+                                                                                    <span id="@spanid">@valueE.Name</span>
+                                                                                    <a href="#edit" data-toggle="modal" onclick="PreEdit('@newid')"><i class="fa fa-edit"></i></a>
+                                                                                </label>
+                                                                            }
+                                                                            else
+                                                                            {
+                                                                                <label class="col-md-6">
+                                                                                    <input id="@newid" type="checkbox" productpropertyid='0' userpropertyid="0" onclick='setSaleTable(@Html.Raw(ObjSaleArr),this)' flag="chkItemSpec" propertyid="@(valueItem.PropertyID)" propertyname="@(item.Name)" name="propertyID@(valueItem.PropertyID)" propertyvalueissale="true" propertyvaluename="@(valueItem.Name)" attributeid="@(valueItem.PropertyID)" propertyvalueiscolor="@(item.IsColor.ToString())" value="@(valueItem.ID)" />
+                                                                                    <span id="@spanid">@valueItem.Name</span>
+                                                                                    <a href="#edit" data-toggle="modal" onclick="PreEdit('@newid')"><i class="fa fa-edit"></i></a>
+                                                                                </label>
+                                                                            }
+                                                                            id = id + 1;
+                                                                        }
+                                                                        var adds = interFix.ValueList.Where(r => r.Value == "0" && r.ProductTypePropertyID == item.PropertyID && r.Status == Mallcoo.Lib.Enum.Status.Normal).ToList();
+                                                                        foreach (var add in adds)
+                                                                        {
+                                                                            var newid = index.ToString() + id.ToString();
+                                                                            var spanid = "span" + newid;
+                                                                            <label class="col-md-6">
+                                                                                <input id="@newid" type="checkbox" productpropertyid='@(add.ID)' userpropertyid="@(add.ProductPropertyID)" checked="checked" onclick='setSaleTable(@Html.Raw(ObjSaleArr),this)' flag="chkItemSpec" propertyid="@(add.ProductTypePropertyID)" propertyname="@(item.Name)" propertyvaluename="@(add.Name)" attributeid="@(add.ProductTypePropertyID)" name="propertyID@(add.ProductTypePropertyID)" propertyvalueissale="true" propertyvalueiscolor="@(item.IsColor.ToString())" value="0" />
+                                                                                <span id="@spanid">@add.Name</span>
+                                                                                <a href="#edit" data-toggle="modal" onclick="PreEdit('@newid')"><i class="fa fa-edit"></i></a>
+                                                                            </label>
+
+                                                                            id = id + 1;
+                                                                        }
+                                                                                }
+
+                                                                            </div>
+                                                                        </div>
+
+                                                                    }
+                                                                    else
+                                                                    {
+                                                                        <select class="form-control" name="PropertyID@(item.ID)">
+
+                                                                            @{
+                                                                        //var valueList = allvalueList.FindAll(x => x.PropertyID == item.PropertyID && x.ProductTypeBasicID == item.ProductTypeBasicID);
+                                                                        foreach (var valueItem in valueList)
+                                                                        {
+                                                                            <option flag="selItemProp" value="@(valueItem.ID)">
+                                                                                @valueItem.Name
+                                                                            </option>
+                                                                        }
+                                                                            }
+
+                                                                        </select>
+                                                                    }
+                                                                }
+                                                                index = index + 1;
+                                                                            }
+                                                                        </div>
+                                                                    </td>
+                                                                </tr>
+                                                            }
+                                                        }
+                                                    }
+                                                }
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <label class="control-label col-md-3"></label>
+                                <div class="col-md-9">
+                                    @{
+                                        var t = list.FindAll(x => x.IsSale);
+                                        if (t.Count > 0)
+                                        {
+                                            if (ProductEntity.ID > 0)
+                                            {
+                                                <div id="aaa" style="display:none;">
+                                                    <label class="control-label"><span class="required">库存：（不勾选任何销售属性请填写库存）</span></label>
+                                                    <div>
+                                                        <input type="text" id="StoreCount" name="StoreCount" placeholder="" class="form-control cRequired cDigits" value="@ProductEntity.StoreCount">
+                                                    </div>
+                                                </div>
+                                            }
+                                            else
+                                            {
+                                                <div id="aaa">
+                                                    <label class="control-label"><span class="required">库存：（不勾选任何销售属性请填写库存）</span></label>
+                                                    <div>
+                                                        <input type="text" id="StoreCount" name="StoreCount" placeholder="" class="form-control cRequired cDigits" value="0">
+                                                    </div>
+                                                </div>
+                                            }
+                                        }
+                                    }
+                                    <table id="tblSku" class="table table-striped table-bordered table-hover">
+                                        <thead>
+                                        </thead>
+                                        <tbody></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="portlet">
+                            <div class="portlet-title"><div class="caption">图片与介绍</div></div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-2">
+                                        <span class="required">*</span>商品图片：
+                                    </label>
+                                    @{
+                                        var defaultSrc = ShoppingMall.CMS.WebSite.Core.WebConfig.DynamicImagePath + "mc/0c4c2838-5fa8-49b0-aa47-9a3077789681_200x1_3_0_0.png";
+                                        var src = "";
+                                        string picUrl = "", picID = "0", pWidth = "0", pHeight = "0";
+                                    }
+                                    <div class="col-md-10 editgoods">
+                                        <div class="col-md-1">
+                                            <div id="pic1" class="fileupload fileupload-new" data-provides="fileupload" style="float:left">
+                                                @{
+                                                    picUrl = ""; picID = "0"; pWidth = "0"; pHeight = "0";
+                                                    if (ProductPhotoList != null)
+                                                    {
+                                                        for (int i = 0; i < ProductPhotoList.Count; i++)
+                                                        {
+                                                            if (ProductPhotoList[i].Rank == 1)
+                                                            {
+                                                                picUrl = ProductPhotoList[i].Url;
+                                                                picID = ProductPhotoList[i].ID.ToString();
+                                                                pWidth = ProductPhotoList[i].Width.ToString();
+                                                                pHeight = ProductPhotoList[i].Height.ToString();
+                                                                break;
+                                                            }
+                                                        }
+                                                    }
+                                                    src = ShoppingMall.Web.Util.ImageUtility.GetPhotoByUrl(picUrl, 200, 1, ShoppingMall.Web.Util.PhotoResizeTypeEnum.WidthBase);
+                                                    src = string.IsNullOrEmpty(src) ? defaultSrc : src;
+                                                }
+                                                <div class="fileupload-new thumbnail" style="width: 100px; height:100px; ">
+                                                    <img id="imgPhoto1" style="height: 100px;width:100px;" alt="" defaultsrc="@defaultSrc" src="@src" />
+                                                    <div class="operate">
+                                                        <i class="m-icon-swapright m-icon-white" onclick="GoNext(1)"></i>
+                                                        <i class="icon-trash" id="btnRemovePhoto1"></i>
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <input id="Photo1Uploadify" type="file" style="width: 160px; display: none;" />
+                                                    <input id="Photo1" name="Photo1" type="hidden" class=" m-wrap" value="@picUrl" picid="@picID" pwidth="@pWidth" pheight="@pHeight">
+                                                </div>
+                                                <div id="divQueueForUploadify1" style="margin-top:5px;"></div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-1">
+                                            @{
+                                                var p2 = "none";
+                                                picUrl = ""; picID = "0"; pWidth = "0"; pHeight = "0";
+                                                if (ProductPhotoList != null)
+                                                {
+                                                    for (int i = 0; i < ProductPhotoList.Count; i++)
+                                                    {
+                                                        if (ProductPhotoList[i].Rank == 2)
+                                                        {
+                                                            picUrl = ProductPhotoList[i].Url;
+                                                            picID = ProductPhotoList[i].ID.ToString();
+                                                            pWidth = ProductPhotoList[i].Width.ToString();
+                                                            pHeight = ProductPhotoList[i].Height.ToString();
+                                                            p2 = "";
+                                                            break;
+                                                        }
+                                                    }
+                                                }
+                                                src = ShoppingMall.Web.Util.ImageUtility.GetPhotoByUrl(picUrl, 200, 1, ShoppingMall.Web.Util.PhotoResizeTypeEnum.WidthBase);
+                                                src = string.IsNullOrEmpty(src) ? defaultSrc : src;
+                                            }
+                                            <div id="pic2" class="fileupload fileupload-new" data-provides="fileupload" style="float:left;display:@p2;">
+
+                                                <div class="fileupload-new thumbnail" style="width: 100px; height: 100px; ">
+                                                    <img id="imgPhoto2" style="height: 100px;width:100px;" alt="" defaultsrc="@defaultSrc" src="@src" />
+                                                    <div class="operate">
+                                                        <i class="m-icon-swapleft m-icon-white" onclick="GoBack(2)"></i>
+                                                        <i class="m-icon-swapright m-icon-white" onclick="GoNext(2)"></i>
+                                                        <i class="icon-trash" id="btnRemovePhoto2"></i>
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <input id="Photo2Uploadify" type="file" style="width: 160px; display: none;" />
+
+                                                    <input id="Photo2" name="Photo2" type="hidden" class=" m-wrap" value="@picUrl" picid="@picID" pwidth="@pWidth" pheight="@pHeight">
+                                                </div>
+                                                <div id="divQueueForUploadify2" style="margin-top:5px;"></div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-1">
+                                            @{
+                                                var p3 = "none";
+                                                picUrl = ""; picID = "0"; pWidth = "0"; pHeight = "0";
+                                                if (ProductPhotoList != null)
+                                                {
+                                                    for (int i = 0; i < ProductPhotoList.Count; i++)
+                                                    {
+                                                        if (ProductPhotoList[i].Rank == 3)
+                                                        {
+                                                            picUrl = ProductPhotoList[i].Url;
+                                                            picID = ProductPhotoList[i].ID.ToString();
+                                                            pWidth = ProductPhotoList[i].Width.ToString();
+                                                            pHeight = ProductPhotoList[i].Height.ToString();
+                                                            p3 = "";
+                                                            break;
+                                                        }
+                                                    }
+                                                }
+                                                src = ShoppingMall.Web.Util.ImageUtility.GetPhotoByUrl(picUrl, 200, 1, ShoppingMall.Web.Util.PhotoResizeTypeEnum.WidthBase);
+                                                src = string.IsNullOrEmpty(src) ? defaultSrc : src;
+                                            }
+                                            <div id="pic3" class="fileupload fileupload-new" data-provides="fileupload" style="float: left; display: @p3;">
+                                                <div class="fileupload-new thumbnail" style="width: 100px; height: 100px; ">
+                                                    <img id="imgPhoto3" style="height: 100px;width:100px;" alt="" defaultsrc="@defaultSrc" src="@src" />
+                                                    <div class="operate">
+                                                        <i class="m-icon-swapleft m-icon-white" onclick="GoBack(3)"></i>
+                                                        <i class="m-icon-swapright m-icon-white" onclick="GoNext(3)"></i>
+                                                        <i class="icon-trash" id="btnRemovePhoto3"></i>
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <input id="Photo3Uploadify" type="file" style="width: 160px; display: none;" />
+
+                                                    <input id="Photo3" name="Photo3" type="hidden" class=" m-wrap" value="@picUrl" picid="@picID" pwidth="@pWidth" pheight="@pHeight">
+                                                </div>
+                                                <div id="divQueueForUploadify3" style="margin-top:5px;"></div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-1">
+                                            @{
+                                                var p4 = "none";
+                                                picUrl = ""; picID = "0"; pWidth = "0"; pHeight = "0";
+                                                if (ProductPhotoList != null)
+                                                {
+                                                    for (int i = 0; i < ProductPhotoList.Count; i++)
+                                                    {
+                                                        if (ProductPhotoList[i].Rank == 4)
+                                                        {
+                                                            picUrl = ProductPhotoList[i].Url;
+                                                            picID = ProductPhotoList[i].ID.ToString();
+                                                            pWidth = ProductPhotoList[i].Width.ToString();
+                                                            pHeight = ProductPhotoList[i].Height.ToString();
+                                                            p4 = "";
+                                                            break;
+                                                        }
+                                                    }
+                                                }
+                                                src = ShoppingMall.Web.Util.ImageUtility.GetPhotoByUrl(picUrl, 200, 1, ShoppingMall.Web.Util.PhotoResizeTypeEnum.WidthBase);
+                                                src = string.IsNullOrEmpty(src) ? defaultSrc : src;
+                                            }
+                                            <div id="pic4" class="fileupload fileupload-new" data-provides="fileupload" style="float: left; display: @p4;">
+                                                <div class="fileupload-new thumbnail" style="width: 100px; height: 100px;">
+                                                    <img id="imgPhoto4" style="height: 100px" alt="" defaultsrc="@defaultSrc" src="@src" />
+                                                    <div class="operate">
+                                                        <i class="m-icon-swapleft m-icon-white" onclick="GoBack(4)"></i>
+                                                        <i class="m-icon-swapright m-icon-white" onclick="GoNext(4)"></i>
+                                                        <i class="icon-trash" id="btnRemovePhoto4"></i>
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <input id="Photo4Uploadify" type="file" style="width: 160px; display: none;" />
+                                                    <input id="Photo4" name="Photo4" type="hidden" class=" m-wrap" value="@picUrl" picid="@picID" pwidth="@pWidth" pheight="@pHeight">
+                                                </div>
+                                                <div id="divQueueForUploadify4" style="margin-top:5px;"></div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-2">
+                                            @{
+                                                var p5 = "none";
+                                                picUrl = ""; picID = "0"; pWidth = "0"; pHeight = "0";
+                                                if (ProductPhotoList != null)
+                                                {
+                                                    for (int i = 0; i < ProductPhotoList.Count; i++)
+                                                    {
+                                                        if (ProductPhotoList[i].Rank == 5)
+                                                        {
+                                                            picUrl = ProductPhotoList[i].Url;
+                                                            picID = ProductPhotoList[i].ID.ToString();
+                                                            pWidth = ProductPhotoList[i].Width.ToString();
+                                                            pHeight = ProductPhotoList[i].Height.ToString();
+                                                            p5 = "";
+                                                            break;
+                                                        }
+                                                    }
+                                                }
+                                                src = ShoppingMall.Web.Util.ImageUtility.GetPhotoByUrl(picUrl, 200, 1, ShoppingMall.Web.Util.PhotoResizeTypeEnum.WidthBase);
+                                                src = string.IsNullOrEmpty(src) ? defaultSrc : src;
+                                            }
+                                            <div id="pic5" class="fileupload fileupload-new" data-provides="fileupload" style="float: left; display: @p5; ">
+                                                <div class="fileupload-new thumbnail" style="width: 100px; height: 100px; ">
+                                                    <img id="imgPhoto5" style="height: 100px" alt="" defaultsrc="@defaultSrc" src="@src" />
+                                                    <div class="operate">
+                                                        <i class="m-icon-swapleft m-icon-white" onclick="GoBack(5)"></i>
+                                                        <i class="icon-trash" id="btnRemovePhoto5"></i>
+                                                    </div>
+                                                </div>
+                                                <div>
+                                                    <input id="Photo5Uploadify" type="file" style="width: 160px; display: none;" />
+                                                    <input id="Photo5" name="Photo5" type="hidden" class=" m-wrap" value="@picUrl" picid="@picID" pwidth="@pWidth" pheight="@pHeight">
+                                                </div>
+                                                <div id="divQueueForUploadify5" style="margin-top:5px;"></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <label class="control-label col-md-2">
+                                    </label>
+                                    <div class="col-md-10">
+                                        <button class="btn btn-default" onclick="return AddPicture()">新增图片</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-2"></label>
+                                    <div class="col-md-9">
+                                        <span style="margin:10px auto;color:red;">最多可上传5张图片，图片尺寸限制：640*640；图片格式支持：PNG、JPG、GIF、JPEG、BMP；最大支持4M</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!--/row-->
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-2"><span class="required">*</span>商品简介：</label>
+                                    <div class="col-md-6">
+                                        <textarea id="Content" name="Content" class="form-control" rows="20">@(productDesc.Desc)</textarea>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="portlet">
+                            <div class="portlet-title"><div class="caption">物流服务</div></div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span>运送方式：</label>
+                                    <div class="col-md-6">
+                                        <div class="checkbox-list">
+                                            @{
+                                                foreach (var deliverTypeDict in ShoppingMall.CMS.WebSite.Core.Util.ShoppingMall_DataDict.DeliverTypeDict)
+                                                {
+                                                    bool isChecked = (int)((int)(ProductEntity.DeliverType) & (int)deliverTypeDict.Key) == (int)deliverTypeDict.Key;
+                                                    int deliverIndex = (int)deliverTypeDict.Key;
+                                                    <label class="checkbox-inline">
+                                                        <input type="checkbox" name="DeliverType" id="DeliverType@(deliverIndex)" @(isChecked == true ? "checked" : "") onclick="checkBoxChecked(this,@((int)deliverTypeDict.Key))" value="@(deliverTypeDict.Key)" />
+                                                        @deliverTypeDict.Value
+                                                    </label>
+                                                }
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        @{
+                            bool isDisplay = (int)((int)(ProductEntity.DeliverType) & (int)ShoppingMall.Enum.DeliverType.Logistics) == (int)ShoppingMall.Enum.DeliverType.Logistics;
+                        }
+                        <div class="row" id="deliverTemplateIDDiv" style="display:@(isDisplay == true ? "block" : "none")">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span>运费模版：</label>
+                                    <div class="col-md-6">
+                                        <div class="checkbox-list">
+                                            @{
+                                                <select class="form-control cRequired" id="DeliverTemplateID" name="DeliverTemplateID">
+                                                    @{
+                                                        foreach (var item in templateList)
+                                                        {
+                                                            bool isSeled = ProductEntity.DeliverTemplateID == item.ID;
+                                                            <option @(isSeled == true ? "selected" : "") value="@(item.ID)">@item.Name</option>
+                                                        }
+                                                    }
+                                                </select>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row" style="display:none;">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span>支持退款：</label>
+                                    <div class="col-md-5">
+                                        <input type="checkbox" id="ckbIsAllowRefund" @(ProductEntity.IsAllowRefund == true ? "checked" : "") name="ckbIsAllowRefund" class="make-switch" data-on="success" data-off="warning">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row" id="DivIsAllow" style="display:none;" @*style='@(ProductEntity.IsAllowRefund == true ? "" : "display:none;")'*@>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span>退款有效期(天)</label>
+                                    <div class="col-md-9">
+                                        <input type="text" id="RefundDays" name="RefundDays" placeholder="" class="form-control cDigits" value="@ProductEntity.RefundDays">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="portlet" style="display:none;">
+                            <div class="portlet-title"><div class="caption">上架设置</div></div>
+                        </div>
+                        <div class="row" style="display:none;">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">上架时间：<span class="required">*</span></label>
+                                    <div class="col-md-6">
+                                        <div class="radio-list">
+                                            <label class="radio-inline">
+                                                <input type="radio" name="OnSaleStatus" value="" />立刻
+                                            </label>
+                                            <label class="radio-inline">
+                                                <input type="radio" name="OnSaleStatus" value="" />放入仓库
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="portlet">
+                            <div class="portlet-title"><div class="caption">排序</div></div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">排序</label>
+                                    <div class="col-md-6">
+                                        <input type="text" id="Rank" name="Rank" placeholder="" class="form-control" value="@ProductEntity.Rank">
+                                        <span style="color:red;">数值越大商品显示越靠前</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+
+
+                        <div class="portlet">
+                            <div class="portlet-title"><div class="caption">备用字段</div></div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">备用字段1：</label>
+                                    <div class="col-md-6">
+                                        <input type="text" id="Remark1" name="Remark1" placeholder="" class="form-control" value="@ProductEntity.Remark1">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">备用字段2：</label>
+                                    <div class="col-md-6">
+                                        <input type="text" id="Remark2" name="Remark2" placeholder="" class="form-control" value="@ProductEntity.Remark2">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+
+                        <div class="portlet">
+                            <div class="portlet-title"><div class="caption">上下线设置</div></div>
+                        </div>
+
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">自动上线时间：</label>
+                                    <div class="col-md-6 form_datetime">
+                                        <div style="display:table;">
+                                            <input id="PutawayStartTime" name="PutawayStartTime"  type="text" size="16"  value="@ProductEntity.PutawayStartTime.ToString("yyyy-MM-dd HH:mm:ss")" class="form-control col-md-5" placeholder="自动上线时间" autocomplete="off">
+                                            <span class="input-group-btn">
+                                                <button type="button" class="btn default date-reset" onclick="ClearEndTime()"><i class="fa fa-times"></i></button>
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">自动下线时间：</label>
+                                    <div class="col-md-6">
+                                        <div style="display:table;">
+                                            <input id="PutawayEndTime" name="PutawayEndTime" type="text" size="16" value="@ProductEntity.PutawayEndTime.ToString("yyyy-MM-dd HH:mm:ss")" class="form-control" placeholder="自动下线时间" autocomplete="off">
+                                            <span class="input-group-btn">
+                                                <button type="button" class="btn default date-reset" onclick="ClearEndTime()"><i class="fa fa-times"></i></button>
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div style="background-color: #f5f5f5; border-top: 1px solid #e5e5e5; padding: 20px 10px;">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="col-md-6">
+                                        <div class="col-md-offset-3 col-md-9">
+                                            @if (IsEdit)
+                                            {
+                                                <input type="button" id="btnSave" class="btn light" value="提 交" />
+                                            }
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="edit" class="modal fade" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">重命名销售属性</h4>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <div class="col-md-6">
+                                <input type="hidden" id="yuanid" value="" />
+                                <input id="yuan" name="yuan" type="text" placeholder="" class="form-control">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button id="btnSend" class="btn blue" type="button" onclick="return rename()">确定</button>
+                    <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">关闭</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<div id="add" class="modal fade" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">添加销售属性</h4>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <div class="col-md-6">
+                                <input type="hidden" name="cloneid" id="cloneid" />
+                                <input type="text" id="newclone" placeholder="" class="form-control">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button id="btnSend" class="btn blue" type="button" onclick="return add()">确定</button>
+                    <button type="button" data-dismiss="modal" class="btn default" id="btnCancel" onclick="return sclose();">关闭</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+@section scripts{
+    <link href="~/assets/css/select2/select2.css" rel="stylesheet" />
+    <script src="https://res.mallcoo.net/libs/xheditor/1.1.14/xheditor-1.1.14-zh-cn.min.js"></script>
+    <script src="~/assets/scripts/product/productshopedit.js?v=201707121652"></script>
+    <script src="~/assets/scripts/select2/select2.js"></script>
+    <script type="text/javascript">
+        function ClearStartTime() {
+            $("#PutawayStartTime").val("");
+        }
+
+        function ClearEndTime() {
+            $("#PutawayEndTime").val("");
+        }
+
+        function AddPicture() {
+            for (var i = 2; i <= 5; i++) {
+                var pic = $("#pic" + i).is(":visible");
+                if (pic == false) {
+                    $("#pic" + i).show();
+                    return false;
+                }
+            }
+            App.showTips('最多只能5张图片');
+            return false;
+        }
+
+        function PreEdit(id) {
+            var name = $("#span" + id).text();
+            $("#yuan").val(name);
+            $("#yuanid").val(id);
+            $("#yuan").focus();
+        }
+
+        function PreAdd(addid) {
+            $("#cloneid").val(addid);
+        }
+
+
+        function add() {
+            var text = $("#newclone").val();
+            if (text == '') {
+                alert("请输入属性名称");
+                return;
+            }
+            var addid = $("#cloneid").val();
+            var parentDiv = $("#" + addid).parent().parent().find('>div');
+            var elements = $("#" + addid).parent().parent().find('>div').find('.col-md-6');
+            var id = elements.last().find('input').attr("id");
+            var last = elements.last().clone(false).hide();
+            elements.last().parent().append(last);
+            var newlast = $("#" + addid).parent().parent().find('>div').find('.col-md-6').last();
+            var newId = id + "0";
+            newlast.find('input').first().attr("id", newId).val("0").attr("propertyvaluename", text).attr("clone", "1");
+            newlast.find('a').first().attr("onclick", "PreEdit('" + newId + "')");
+            newlast.find('span').last().attr("id", "span" + newId).text(text);
+            last.show();
+            $('#add').modal('hide');
+        }
+
+        function rename() {
+            var id = $("#yuanid").val();
+            var name = $("#yuan").val();
+            $("#" + id).attr("propertyvaluename", name);
+            $("#span" + id).text(name);
+            $('#edit').modal('hide');
+        }
+
+        function sclose() {
+            $("#newclone").val("");
+            $('#add').modal('hide');
+        }
+
+        $('#Content').xheditor({
+            tools: 'skin1',
+            loadCSS: "https://res.mallcoo.net/libs/xheditor/1.1.14/xheditorResetSet.css",
+            upImgUrl: "!https://res.mallcoo.net/libs/xheditor/1.1.14/upload.html", upImgExt: "jpg,jpeg,gif,png",
+        });
+
+        var brandFormatResult = function (brand) {
+            var folder = "mc";
+            var markup = "<table class='movie-result'><tr>";
+
+            if (brand.Logo !== "" && brand.Logo !== null && brand.Logo !== undefined) {
+                markup += "<td valign='top'><img src='" + App.ImgBaseURL + folder + "/" + App.getNewImage(brand.Logo, 50, 50) + "'/></td>";
+            } else {
+                markup += "<td valign='top'><img src='" + App.ImgBaseURL + "mc/0c4c2838-5fa8-49b0-aa47-9a3077789681_50x50_3_0_0.png'/></td>";
+            }
+            markup += "<td valign='top'><h5 style='margin-left:5px;'>" + brand.Name + "</h5>";
+            markup += "</td></tr></table>"
+            return markup;
+        }
+
+        var brandFormatSelection = function (brand) {
+            addBrand(brand);
+            return "";//
+        }
+
+        //添加品牌
+        var addBrand = function (brand) {
+            var folder = "mc";
+            if (brand.Logo !== "" && brand.Logo !== null && brand.Logo !== undefined) {
+                var url = App.ImgBaseURL + folder + "/" + App.getNewImage(brand.Logo, 50, 50);
+                $("#brandUrl").attr("src", url);
+            }
+            else {
+                $("#brandUrl").attr("src", "https://i1.mallcoo.cn/mc/0c4c2838-5fa8-49b0-aa47-9a3077789681_50x50_3_0_0.png");
+            }
+            $("#spanBrandName").text(brand.Name);
+            $('#divBrandsInfo').show();
+        }
+
+
+        var skuArray = [];
+        jQuery(document).ready(function () {
+
+            //$("#BrandID").select2({
+            //    placeholder: "请输入品牌名称",
+            //    minimumInputLength: 1,
+            //    ajax: {
+            //        type: "POST",
+            //        url: "/MallcooBrand/Search",
+            //        dataType: 'json',
+            //        data: function (term, page) {
+            //            return {
+            //                key: term,
+            //            };
+            //        },
+            //        results: function (data, page) {
+            //            return {
+            //                results: data.brands
+            //            };
+            //        }
+            //    },
+            //    id: function (obj) {
+            //        return obj.ID;
+            //    },
+            //    formatResult: brandFormatResult,
+            //    formatSelection: brandFormatSelection,
+            //    dropdownCssClass: "bigdrop",
+            //    escapeMarkup: function (m) {
+            //        return m;
+            //    }
+            //});
+
+
+
+
+            //编辑商品的时候，初始化商品SKU属性
+            if ($("#ID").val() > "0") {
+                var info = {};
+                @{
+                    //通过js将服务端变量赋值到客户端变量
+
+                @Html.Raw("var sSkuValue = \"" + sSkuValue + "\";\n");
+                    //根据SKU数据，构建skuArray数组
+                @Html.Raw("var arrSkuValue = sSkuValue.split('|');\n");
+                @Html.Raw("for (var i = 0; sSkuValue > '' && i < arrSkuValue.length; i++) {\n");
+                @Html.Raw("     var arrOneSku = arrSkuValue[i].split('/');\n");
+                @Html.Raw("     info = {};\n");
+                @Html.Raw("     info.StoreCount = arrOneSku[0];\n");
+                @Html.Raw("     info.SkuPrice = arrOneSku[1];\n");
+                @Html.Raw("     info.ItemSkuCode = arrOneSku[2];\n");
+                @Html.Raw("     info.oldSkuData = arrOneSku[3];\n");
+                @Html.Raw("     skuArray.push(info);\n");
+                @Html.Raw("};\n");
+                }
+            }
+
+            ShopProductEdit.init();
+            setSaleTable(@Html.Raw(ObjSaleArr));
+        });
+
+        $(".editgoods .fileupload-new").hover(function () {
+            $(this).find(".operate").show()
+        }, function () { $(this).find(".operate").hide() });
+    </script>
+}

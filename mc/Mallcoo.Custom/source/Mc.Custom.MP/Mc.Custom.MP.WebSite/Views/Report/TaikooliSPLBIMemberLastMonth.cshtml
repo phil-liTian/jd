@@ -1,0 +1,361 @@
+﻿@model Mc.Custom.Entity.TGL.TGLConsumeMemberReport
+
+@{
+    ViewBag.Title = "月度封存表";
+}
+
+@section css{
+    <link href="/assets/css/report.css" rel="stylesheet" />
+    <link href="//i0.mallcoo.net/public/cms/mp/plugins/bootstrap-datepicker/1.5.1/css/bootstrap-datepicker3.min.css" rel="stylesheet" />
+    <style type="text/css">
+        tr > td.minus.percentage {
+            color: #C00000;
+        }
+
+        tr > td.minus.value {
+            color: #C00000;
+        }
+
+        tr > td.increased.percentage {
+            color: #00b0f0;
+        }
+
+        tr > td.increased.value {
+            /*color: #00b0f0;*/
+        }
+
+        .pad4 {
+            padding: 4px;
+        }
+
+        .padt11, .form-horizontal .control-label.padt11 {
+            padding-top: 11px;
+        }
+    </style>
+}
+
+
+<div class="row">
+    <div class="col-md-12">
+        @*@Html.Partial("NoticeView")*@
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>@ViewBag.Title
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <div class="form-body">
+                    <form role="form" id="formSearch" class="form-horizontal">
+                        <input type="hidden" name="MallID" value="@Model.MallID" />
+                        <div class="form-group">
+                            <label class="col-md-1 padt11 control-label">月份：</label>
+                            <div class="col-md-2">
+                                <div class="input-group date datepicker">
+                                    <input type="text" name="date" value="@Model.Date.ToString("yyyy-MM")" class="form-control" readonly="readonly">
+                                    <span class="input-group-btn">
+                                        <button class="btn default" type="button">
+                                            <i class="fa fa-calendar"></i>
+                                        </button>
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="col-md-6 pad4">
+                                <button id="btnSearch" class="btn btn-primary">查看</button>
+                            </div>
+                        </div>
+                    </form>
+                    <div class="form-group table-responsive">
+                        <table class="table table-border table-hover">
+                            <thead>
+                                <tr>
+                                    <th width="50"></th>
+                                    <th>非0消费会员总数</th>
+                                    <th>比例</th>
+                                    <th>当月新增人数</th>
+                                    <th>比例</th>
+                                    <th>当年新增人数</th>
+                                    <th>比例</th>
+                                    <th>当月CRM销售</th>
+                                    <th>比例</th>
+                                    <th>本年CRM累计销售</th>
+                                    <th>比例</th>
+                                    <th>去年CRM累计销售</th>
+                                    <th>比例</th>
+                                    @*<th>当年日平均新增人数</th>
+                                        <th>比例</th>
+                                        <th>上个月非0消费会员总人数</th>
+                                        <th>比例</th>
+                                        <th>本月升级人数</th>
+                                        <th>比例</th>
+                                        <th>日平均升级人数</th>
+                                        <th>比例</th>
+                                        <th>当月新注册(日)</th>
+                                        <th>比例</th>*@
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @{
+                                    Mc.Custom.Entity.TGL.TGLConsumeMemberReport prevMonth = ViewBag.PrevMonth;
+                                    Mc.Custom.Entity.TGL.TGLConsumeMemberReport prevYear = ViewBag.PrevYear;
+                                    //计算天数
+                                    int dayOfYear = (Model.Date.Year == DateTime.Now.Year && Model.Date.Month == DateTime.Now.Month) ? DateTime.Now.DayOfYear : Model.Date.AddMonths(1).AddDays(-1).DayOfYear;
+                                    int dayOfMonth = (Model.Date.Year == DateTime.Now.Year && Model.Date.Month == DateTime.Now.Month) ? DateTime.Now.Day : Model.Date.AddMonths(1).AddDays(-1).Day;
+                                    List<decimal[]> temp = new List<decimal[]>();
+                                    temp.Add(new decimal[2] { 0, 0 });
+                                    foreach (var item in Model.Datas.OrderByDescending(o => o.Value.Level).ToList())
+                                    {
+                                        //var prevMonthItem = prevMonth.Datas[item.Key] ?? new Mc.Custom.Entity.TGL.TGLConsumeMemberReportCardLevelItem();
+                                        var _item = new decimal[2] { item.Value.YearNewMember / dayOfYear, item.Value.Increased - item.Value.NewMember };
+                                        temp.Add(_item);
+                                        temp[0][0] += _item[0];
+                                        if (item.Value.Level > 1)
+                                        {
+                                            temp[0][1] += _item[1];
+                                        }
+                                    }
+                                    int index = 0;
+                                }
+                                @foreach (var item in Model.Datas.OrderByDescending(o => o.Value.Level).ToList())
+                                {
+                                    index++;
+                                    <tr>
+                                        <td>@item.Value.Title</td>
+                                        <td>@item.Value.ConsumeMember.ToString("N0")</td>
+                                        <td>@((item.Value.ConsumeMember / (decimal)Model.ConsumeMemberTotal).ToString("P"))</td>
+                                        <td>@(item.Value.Increased.ToString("N0"))</td>
+                                        <td>@(Model.IncreasedTotal != 0 ? (item.Value.Increased / (decimal)Model.IncreasedTotal).ToString("P") : "0%")</td>
+                                        <td>@(item.Value.YearIncreased.ToString("N0"))</td>
+                                        <td>@(Model.YearIncreasedTotal != 0 ? (item.Value.YearIncreased / (decimal)Model.YearIncreasedTotal).ToString("P") : "0%")</td>
+                                        <td>@(item.Value.CRMConsumeAmount.ToString("N2"))</td>
+                                        <td>@(Model.CRMConsumeAmountTotal != 0 ? (item.Value.CRMConsumeAmount / Model.CRMConsumeAmountTotal).ToString("P") : "0%")</td>
+                                        <td>@(item.Value.YearCRMConsumeAmount.ToString("N2"))</td>
+                                        <td>@(Model.YearCRMConsumeAmountTotal != 0 ? (item.Value.YearCRMConsumeAmount / Model.YearCRMConsumeAmountTotal).ToString("P") : "0%")</td>
+                                        @if (prevYear != null && prevYear.Datas.ContainsKey(item.Key))
+                                        {
+                                            var prevYearItem = prevYear.Datas[item.Key];
+                                            <td>@prevYearItem.YearCRMConsumeAmount.ToString("N2")</td>
+                                            <td>@(prevYearItem.YearCRMConsumeAmount > 0 ? (prevYearItem.YearCRMConsumeAmount / prevYear.YearCRMConsumeAmountTotal).ToString("P") : "0%")</td>
+                                        }
+                                        else
+                                        {
+                                            <td>-</td>
+                                            <td>-</td>
+                                        }
+
+
+                                        @*<td>@temp[index][0].ToString("N0")</td>
+                                            <td>@((temp[index][0] / temp[0][0]).ToString("P"))</td>
+
+                                            @if (prevMonth != null)
+                                            {
+                                                var prevMonthItem = prevMonth.Datas[item.Key];
+                                                <td>@prevMonthItem.ConsumeMember.ToString("N0")</td>
+                                                <td>@((prevMonthItem.ConsumeMember / (decimal)prevMonth.ConsumeMemberTotal).ToString("P"))</td>
+                                            }
+                                            else
+                                            {
+                                                <td>-</td>
+                                                <td>-</td>
+                                            }
+                                            @if (item.Value.Level > 1)
+                                            {
+                                                <td>@(temp[index][1])</td>
+                                                <td>@((temp[index][1] / temp[0][1]).ToString("P"))</td>
+                                            }
+                                            else
+                                            {
+                                                <td></td>
+                                                <td></td>
+                                            }
+                                            <td></td>
+                                            <td></td>
+                                            <td>@((item.Value.NewMember/dayOfMonth).ToString("N0"))</td>
+                                            <td>@((item.Value.NewMember/Model.NewMemberTotal).ToString("P"))</td>*@
+                                    </tr>
+                                }
+                                <tr>
+                                    <td>Total</td>
+                                    <td>@Model.ConsumeMemberTotal.ToString("N0")</td>
+                                    <td>100%</td>
+                                    <td>@Model.IncreasedTotal.ToString("N0")</td>
+                                    <td>@(Model.IncreasedTotal != 0 ? "100%" : "")</td>
+                                    <td>@Model.YearIncreasedTotal.ToString("N0")</td>
+                                    <td>@(Model.YearIncreasedTotal != 0 ? "100%" : "")</td>
+                                    <td>@Model.CRMConsumeAmountTotal.ToString("N2")</td>
+                                    <td>@(Model.CRMConsumeAmountTotal != 0 ? "100%" : "")</td>
+                                    <td>@Model.YearCRMConsumeAmountTotal.ToString("N2")</td>
+                                    <td>@(Model.YearCRMConsumeAmountTotal != 0 ? "100%" : "")</td>
+                                    @if (prevYear != null)
+                                    {
+                                        <td>@prevYear.YearCRMConsumeAmountTotal.ToString("N2")</td>
+                                        <td>@(prevYear.YearCRMConsumeAmountTotal > 0 ? "100%" : "")</td>
+                                    }
+                                    else
+                                    {
+                                        <td></td>
+                                        <td></td>
+                                    }
+
+                                    @*<td>@temp[0][0].ToString("N0")</td>
+                                        <td>100%</td>
+                                        @if (prevMonth != null)
+                                        {
+                                            <td>@prevMonth.ConsumeMemberTotal.ToString("N0")</td>
+                                            <td>@(prevMonth.ConsumeMemberTotal > 0 ? "100%" : "")</td>
+                                        }
+                                        else
+                                        {
+                                            <td></td>
+                                            <td></td>
+                                        }
+                                        <td>@(temp[0][1])</td>
+                                        <td>100%</td>
+                                        <td></td>
+                                        <td></td>
+                                        <td>@((Model.NewMemberTotal/dayOfMonth).ToString("N0"))</td>
+                                        <td>100%</td>*@
+                                </tr>
+                            </tbody>
+                        </table>
+                        <table class="table table-border table-hover">
+                            <thead>
+                                <tr>
+                                    <th width="50"></th>
+                                    <th>当年日平均新增人数</th>
+                                    <th>比例</th>
+                                    <th>上个月非0消费会员总人数</th>
+                                    <th>比例</th>
+                                    <th>本月升级人数</th>
+                                    <th>比例</th>
+                                    <th>当月新注册</th>
+                                    <th>比例</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @{
+                                    index = 0;
+                                }
+                                @foreach (var item in Model.Datas.OrderByDescending(o => o.Value.Level).ToList())
+                                {
+                                    index++;
+                                    <tr>
+                                        <td>@item.Value.Title</td>
+                                        <td>@temp[index][0].ToString("N0")</td>
+                                        <td>@(temp[0][0]!=0?(temp[index][0] / temp[0][0]).ToString("P"):"-")</td>
+
+                                        @if (prevMonth != null && prevMonth.Datas.ContainsKey(item.Key))
+                                        {
+                                            var prevMonthItem = prevMonth.Datas[item.Key];
+                                            <td>@prevMonthItem.ConsumeMember.ToString("N0")</td>
+                                            <td>@((prevMonthItem.ConsumeMember / (decimal)prevMonth.ConsumeMemberTotal).ToString("P"))</td>
+                                        }
+                                        else
+                                        {
+                                            <td>-</td>
+                                            <td>-</td>
+                                        }
+                                        @if (item.Value.Level > 1)
+                                        {
+                                            <td>@(temp[index][1])</td>
+                                            <td>@((temp[index][1] / temp[0][1]).ToString("P"))</td>
+                                        }
+                                        else
+                                        {
+                                            <td></td>
+                                            <td></td>
+                                        }
+                                        @*<td>@((item.Value.NewMember/dayOfMonth).ToString("N0"))</td>*@
+                                        <td>@((item.Value.NewMember).ToString("N0"))</td>
+                                        @*<td>@((item.Value.NewMember/Model.NewMemberTotal).ToString("P"))</td>*@
+                                        <td>@((Model.NewMemberTotal > 0 ? (item.Value.NewMember/Model.NewMemberTotal) : 0).ToString("P"))</td>
+                                    </tr>
+                                }
+                                <tr>
+                                    <td>Total</td>
+                                    <td>@temp[0][0].ToString("N0")</td>
+                                    <td>100%</td>
+                                    @if (prevMonth != null)
+                                    {
+                                        <td>@prevMonth.ConsumeMemberTotal.ToString("N0")</td>
+                                        <td>@(prevMonth.ConsumeMemberTotal > 0 ? "100%" : "")</td>
+                                    }
+                                    else
+                                    {
+                                        <td></td>
+                                        <td></td>
+                                    }
+                                    <td>@(temp[0][1])</td>
+                                    <td>100%</td>
+                                    @*<td>@((Model.NewMemberTotal/dayOfMonth).ToString("N0"))</td>*@
+                                    <td>@((Model.NewMemberTotal).ToString("N0"))</td>
+                                    <td>100%</td>
+                                </tr>
+                            </tbody>
+                        </table>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts
+{
+    <script src="/assets/scripts/Report/ReportCommon.js"></script>
+    <script src="//i0.mallcoo.net/public/cms/mp/plugins/bootstrap-datepicker/1.5.1/js/bootstrap-datepicker.min.js"></script>
+    <script src="//i0.mallcoo.net/public/cms/mp/plugins/bootstrap-datepicker/1.5.1/locales/bootstrap-datepicker.zh-CN.min.js"></script>
+    <script type="text/javascript">
+        Window.appInit = function () {
+            report_common.init();
+            $('.minus.value').each(function () {
+                $this = $(this);
+                $this.html('(' + $this.html().replace('-', '') + ')');
+            })
+            $(".datepicker").datepicker({
+                language: 'zh-CN',
+                format: 'yyyy-mm',     //此处格式可自定义，例：mm/yyyy
+                startView: 2,
+                endView: 1,
+                maxViewMode: 2,
+                minViewMode: 1,
+                endDate: '0d',
+                //defaultViewDate: new Date().format('yyyy-MM-01'),
+                autoclose: true
+            });
+        }
+        function isNullOrEmpty(value) {
+
+            if (value == null || String.prototype.trim.call(value) === "") {
+                return true;
+            }
+            else {
+                return false;
+            }
+        }
+        Date.prototype.format = function (fmt) {
+            var week = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+            var o = {
+                "M+": this.getMonth() + 1,                 //月份
+                "d+": this.getDate(),                    //日
+                "h+": this.getHours(),                   //小时
+                "m+": this.getMinutes(),                 //分
+                "s+": this.getSeconds(),                 //秒
+                "q+": Math.floor((this.getMonth() + 3) / 3), //季度
+                "S": this.getMilliseconds(),             //毫秒
+                "Week": week[this.getDay()]
+            };
+            if (/(y+)/.test(fmt)) {
+                fmt = fmt.replace(RegExp.$1, (this.getFullYear() + "").substr(4 - RegExp.$1.length));
+            }
+            for (var k in o) {
+                if (new RegExp("(" + k + ")").test(fmt)) {
+                    fmt = fmt.replace(RegExp.$1, (RegExp.$1.length == 1) ? (o[k]) : (("00" + o[k]).substr(("" + o[k]).length)));
+                }
+            }
+            return fmt;
+
+        };
+    </script>
+}

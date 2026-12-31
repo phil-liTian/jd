@@ -1,0 +1,237 @@
+﻿
+@using Mc.ClientUser.Service.ContractModel;
+@using Mc.Custom.Entity.Deposit;
+@model IEnumerable<DepositExchangeOrder>
+@{
+    ViewBag.Title = "积分兑换记录";
+    var defaultSrc = CommonBLL.DynamicImagePath + WebConfig.img_folder + WebConfig.DefaultSrc;
+
+
+}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>查询
+                </div>
+                <div class="tools">
+                    <a class="collapse" href="javascript:;"></a>
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formSearch" class="form-horizontal">
+                    <div class="form-body">
+                        <input id="MallID" name="MallID" type="hidden" value="@ViewBag.MallID" />
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">用户ID</label>
+                                    <div class="col-md-9">
+                                        <input id="UserID" name="UserID" type="text" placeholder="用户ID" class="form-control input-large">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">订单号</label>
+                                    <div class="col-md-9">
+                                        <input id="OrderNo" name="OrderNo" type="text" placeholder="订单号" class="form-control input-large">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">兑换时间</label>
+                                    <div class="input-group col-md-8">
+                                        <div class="input-group date-picker input-daterange" data-date="10/11/2021" data-date-format="mm/dd/yyyy">
+                                            <input type="text" id="TimeStart" name="TimeStart" class="form-control" value="" readonly="" autocomplete="off">
+                                            <span class="input-group-addon" style="width:40px;height:34px;">至</span>
+                                            <input type="text" id="TimeEnd" name="TimeEnd" class="form-control" value="" readonly="" autocomplete="off">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="form-actions fluid">
+                                <div class="col-md-offset-1 col-md-11">
+                                    <button id="btnSearch" class="btn green" type="button" onclick="Page.getList()"><i class="icon-search"></i>查询</button>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-reorder"></i>积分兑换列表
+                </div>
+                <div class="actions">
+                    <a href="@Url.Action("ExchangeConfig", "Deposit", new { mallid = ViewBag.MallID, groupID = ViewBag.groupID })" class="btn green btn-sm"><i class="icon-plus"></i>兑换配置</a>
+                </div>
+            </div>
+            <div class="portlet-body" id="divList">
+
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- 日志Modal -->
+<div class="modal fade" id="logModal" tabindex="-1" role="dialog" aria-labelledby="logModalTitle">
+    <div class="modal-dialog modal-wide" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true"></span></button>
+                <h4 class="modal-title" id="logModalTitle">订单日志</h4>
+            </div>
+            <div class="modal-body form-horizontal">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>序号</th>
+                            @*<th>ID</th>*@
+                            @*<th>操作人</th>*@
+                            <th>操作内容</th>
+                            <th>时间</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logModalContent"></tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts
+{
+    <script type="text/javascript">
+
+        Window.appInit = function () {
+            Page.init();
+        }
+        var Page = function () {
+            var init = function () {
+
+            }
+
+            //获取分页列表
+            var getList = function (pageIndex) {
+
+                var pageContent = $('#divList');
+                var postData = $('#formSearch').serializeObject();
+                postData.jsFunc = "Page.getList";
+                postData.pageIndex = (pageIndex == null) ? 1 : pageIndex;
+                postData.pageSize = App.PageSize;
+                App.blockUI(pageContent, false);
+
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    url: "/Deposit/ExchangeRecordListView?groupID=" + App.getQueryStringByName('groupID'),
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+
+                        if (res != null && res != "") {
+                            $('#divList').html(res);
+                        } else {
+                            $('#divList').html("暂无数据");
+                        }
+                        $(".all-loading").hide();
+                        //fixedTableColumn();
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+
+                    }
+                });
+            }
+
+            var logModal = function (orderNo) {
+                var pageContent = $('#divList');
+                $logContent = $('#logModalContent');
+                $logContent.html('');
+                App.blockUI(pageContent, false);
+                $.ajax({
+                    type: "POST",
+                    data: { mallId: $('#MallID').val(), orderNo: orderNo },
+                    async: false,
+                    url: "/deposit/ShowExchangeOrderLog",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+
+                        if (res != null && res != "") {
+                            console.log(res);
+                            $.each(res.data, function (i) {
+                                $_tr = $('<tr>');
+                                $_tr.append($('<td>').html(i + 1));
+                                $_tr.append($('<td>').html(this.Operation));
+                                $_tr.append($('<td>').html(this.UpdateTime));
+                                $logContent.append($_tr);
+                            });
+                            $('#logModal').modal('show');
+                        }
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            }
+
+            var reissuePoints = function (orderNo, bonus) {
+                var msg = "您确定要给该用户补发积分么？";
+                if (!confirm(msg)) {
+                    return;
+                }
+                var pageContent = $('#divList');
+                App.blockUI(pageContent, false);
+                $.ajax({
+                    url: "/Deposit/ReissuePoints",
+                    type: "POST",
+                    data: { mallId: $('#MallID').val(), orderNo: orderNo },
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res.success) {
+                            App.showTips('操作成功！');
+                            setTimeout(function () { window.location.href = "/Deposit/ExchangeRecordList?mallID=" + $("#mallID").val() + "&groupID=6"; }, 1500);
+                        } else {
+                            App.showTips(res.message);
+                        }
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            };
+
+
+            return {
+                init: function () {
+                    init();
+                    getList();
+                },
+                logModal: logModal,
+                getList: getList,
+                reissuePoints: reissuePoints,
+            };
+
+        }();
+    </script>
+}

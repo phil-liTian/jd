@@ -1,0 +1,21 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace Mc.Gift.ClientApp.ContractModel
+{
+    public  class GetVCodeModel
+    {
+        /// <summary>
+        /// 图片
+        /// </summary>
+        public string Image { get; set; }
+
+        /// <summary>
+        /// 图形验证码时生成的GUID
+        /// </summary>
+        public string Keyword { get; set; }
+    }
+}

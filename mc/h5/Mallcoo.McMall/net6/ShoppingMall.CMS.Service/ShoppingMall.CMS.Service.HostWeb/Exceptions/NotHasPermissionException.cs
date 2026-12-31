@@ -1,0 +1,32 @@
+﻿using ShoppingMall.Enum;
+
+namespace ShoppingMall.CMS.Service.HostWeb.Exceptions
+{
+    /// <summary>
+    /// 
+    /// </summary>
+    public class NotHasPermissionException : Exception
+    {
+        /// <summary>
+        /// 
+        /// </summary>
+        public PermissionType PermissionType { get; set; }
+
+        /// <summary>
+        /// 
+        /// </summary>
+        public NotHasPermissionException()
+        { }
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <param name="message"></param>
+        /// <param name="permissionType"></param>
+        public NotHasPermissionException(string message, PermissionType permissionType)
+            : base(message)
+        {
+            PermissionType = permissionType;
+        }
+    }
+}

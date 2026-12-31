@@ -1,0 +1,383 @@
+﻿@using Mc.Mall.Enum;
+@using ShoppingMall.CMS.BusinessModel.Custom.Dto;
+@using ShoppingMall.CMS.BusinessModel.Custom.Response;
+@using Newtonsoft.Json;
+@using ShoppingMall.Entity;
+@using ShoppingMall.CMS.WebSite;
+@{
+    Layout = null;
+    var model = ViewBag.Models as GetCOrderListResponse;
+    var list = model.COrderListModels;
+    var invoices = model.Invoices;
+
+    ShoppingMall.Enum.PermissionType[] orderDetail = { ShoppingMall.Enum.PermissionType.CustomOrderDetail, ShoppingMall.Enum.PermissionType.JiuCustom };
+    bool orderDetailAuth = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(orderDetail);
+    ShoppingMall.Enum.PermissionType[] cutomConfirm = { ShoppingMall.Enum.PermissionType.CutomConfirm, ShoppingMall.Enum.PermissionType.JiuCustom };
+    bool cutomConfirmAuth = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(cutomConfirm);
+    ShoppingMall.Enum.PermissionType[] customCancel = { ShoppingMall.Enum.PermissionType.CustomCancel, ShoppingMall.Enum.PermissionType.JiuCustom };
+    bool customCancelAuth = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(customCancel);
+    ShoppingMall.Enum.PermissionType[] customOrderInvoice = { ShoppingMall.Enum.PermissionType.CustomOrderInvoice, ShoppingMall.Enum.PermissionType.JiuCustom };
+    bool customOrderInvoiceAuth = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(customOrderInvoice);
+    bool customOrderNoteAuth = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.CustomOrderNoteSave);
+
+}
+<table id="table_selectProduct2" class="table table-striped table-bordered table-hover" style="width: 120%; max-width: 120%;">
+    <thead>
+        <tr>
+            <th style="text-align: center">订单编号</th>
+            <th style="text-align: center">订单类型</th>
+            <th style="text-align: center">定制商品名称</th>
+            <th style="text-align: center">下单时间</th>
+            <th style="text-align: center">定制单开始时间</th>
+            <th style="text-align: center">定制单完成时间</th>
+            <th style="text-align: center">下单人昵称</th>
+            <th style="text-align: center">下单人手机号</th>
+            <th style="text-align: center">预计定制周期（天）</th>
+            <th style="text-align: center">寄存方式</th>
+            <th style="text-align: center">订单总价</th>
+            <th style="text-align: center">酒币抵扣数</th>
+            <th style="text-align: center">酒币优惠（元）</th>
+            <th style="text-align: center">优惠券优惠（元）</th>
+            <th style="text-align: center">会员优惠（元）</th>
+            <th style="text-align: center">实付金额（元）</th>
+            <th style="text-align: center">转赠状态</th>
+            <th style="text-align: center">定制单状态</th>
+            <th style="text-align: center">定制商品数量</th>
+            <th style="text-align: center">支付类型</th>
+            <th style="text-align: center">是否需要开票</th>
+            <th style="text-align: center">是否自提</th>
+            <th style="text-align: center">开票类型</th>
+            <th style="text-align: center">批量下单编号</th>
+            <th style="text-align: center">操作</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        @foreach (var item in list)
+        {
+            <tr>
+                <td style="vertical-align:middle;">@item.OrderNo</td>
+                <td style="vertical-align:middle;">@item.DeliverType.GetDescription()</td>
+                <td style="vertical-align:middle;">@item.ProductNames</td>
+                <td style="vertical-align:middle;">@item.OrderTime.ToString("yyyy-MM-dd HH:mm")</td>
+                <td style="vertical-align:middle;">@item.StartTime.ToString("yyyy-MM-dd HH:mm")</td>
+                <td style="vertical-align:middle;">@item.EndTime.ToString("yyyy-MM-dd HH:mm")</td>
+                <td style="vertical-align:middle;">@item.UserName</td>
+                <td style="vertical-align:middle;">@item.Mobile</td>
+                <td style="vertical-align:middle;">@item.EstimateTime</td>
+                <td style="vertical-align:middle;">@item.DepositNames</td>
+                @{
+                    var totalPrice = Convert.ToDecimal(item.SubTotalPrice) + item.BonusAmount + item.CouponPromotion + item.MemberPromotion;
+                }
+                <td style="vertical-align:middle;text-align:right;">@(totalPrice.ToString("f2"))</td>
+                <td style="vertical-align:middle;text-align:right;">@item.Bonus.ToString("f2")</td>
+                <td style="vertical-align:middle;text-align:right;">@item.BonusAmount.ToString("f2")</td>
+                <td style="vertical-align:middle;text-align:right;">@item.CouponPromotion.ToString("f2")</td>
+                <td style="vertical-align:middle;text-align:right;">@item.MemberPromotion.ToString("f2")</td>
+                <td style="vertical-align:middle;text-align:right;">@item.SubTotalPrice.ToString("f2")</td>
+                <td style="vertical-align:middle;">@item.GiftStatusDesc</td>
+                <td style="vertical-align:middle;">
+                    @{
+                        if (item.IsRemitPay && item.COrderStatus == ShoppingMall.Enum.Custom.COrderStatus.UnPay && item.RemitStatus == ShoppingMall.Enum.Custom.RemitStatusEnum.UnAudit)
+                        {
+                            @:支付待审核
+                        }
+                        else
+                        {
+                            @item.COrderStatus.GetDescription()
+
+                        }
+                    }
+                </td>
+                <td style="vertical-align:middle;">@item.Quantity</td>
+                <td style="vertical-align:middle;">@(item.PayType == PayType.NoSelect ? "无" : item.PayType.GetDescription())</td>
+                <td style="text-align:center;">
+                    @{
+                        var config = model.MallConfigs.FirstOrDefault(x => x.MallID == item.MallID) ?? new MallConfig();
+                        var invoice = invoices.FirstOrDefault(x => x.OrderID == item.OrderID);
+                    }
+                    @if (invoice != null)
+                    {
+
+
+                        <span>
+                            是
+                            <br />
+                            @if (customOrderInvoiceAuth)
+                            {
+                                <a href="javascript:;" class="btn default btn-xs purple" onclick="showInvoice(@JsonConvert.SerializeObject(invoice))">详情</a>
+                            }
+                        </span>
+                    }
+                    else if (!config.IsSupportInvoice)
+                    {
+                        <span>--</span>
+                    }
+                    else
+                    {
+                        <span>否</span>
+                    }
+                </td>
+
+
+                <td style="vertical-align:middle;">
+                    @{
+                        if (item.OrderType == ShoppingMall.Enum.Custom.CustomOrderType.SelfBuy)
+                        {
+                            @:是
+                        }
+                        else if (item.OrderType == ShoppingMall.Enum.Custom.CustomOrderType.StaffBuy)
+                        {
+                            @:是（员工代下单）
+                        }
+                        else if (item.OrderType == ShoppingMall.Enum.Custom.CustomOrderType.SellorBuy)
+                        {
+                            @:是（平台代下单）
+                        }
+                        else
+                        {
+                            @:否
+                        }
+                    }
+                </td>
+                <td style="text-align:center;">
+                    @if (invoice != null)
+                    {
+                        <span>@invoice.InvoiceType.GetDescription()</span>
+                    }
+                    else
+                    {
+                        <span>--</span>
+                    }
+                </td>
+                <td style="vertical-align:middle;">@item.BCOrderNo</td>
+           
+                <td style="vertical-align:middle;">
+                    @if (orderDetailAuth)
+                    {
+                        if (item.ActType == ShoppingMall.Enum.Custom.ActTypeEnum.Creation || item.ActType == ShoppingMall.Enum.Custom.ActTypeEnum.Normal)
+                        {
+                            <a href="@Url.Action("Detail", new { id = item.ID, mallID = ViewBag.MallID })" target="_blank" class="btn default btn-xs purple">查看详情</a>
+                        }
+                        else
+                        {
+                            <a href="/Order/OrderDetail?id=@(item.OrderID)&mallID=@ViewBag.MallID" target="_blank" class="btn default btn-xs purple">查看详情</a>
+                        }
+                    }
+                    @if (cutomConfirmAuth && item.IsRemitPay && item.COrderStatus == ShoppingMall.Enum.Custom.COrderStatus.UnPay && item.RemitStatus == ShoppingMall.Enum.Custom.RemitStatusEnum.UnAudit)
+                    {
+
+                        <a href="javascript:void(0);" onclick="confirmRemit(@ViewBag.MallID,@item.OrderTradeID)" class="btn default btn-xs purple">确认收款</a>
+
+                    }
+
+                    @if (customCancelAuth && item.IsRemitPay && item.COrderStatus == ShoppingMall.Enum.Custom.COrderStatus.UnPay && item.RemitStatus != ShoppingMall.Enum.Custom.RemitStatusEnum.Completed)
+                    {
+                        <a href="javascript:void(0);" onclick="orderCancel(@ViewBag.MallID,@item.OrderTradeID)" class="btn default btn-xs">订单取消</a>
+
+                    }
+                    <a href="javascript:void(0);" onclick="orderRemark(@item.ID,this)" class="btn default btn-xs">备注</a>
+                    <input value="@item.Note" class="txtNote" hidden />
+                    @{
+                        var cOrderStatus = new List<ShoppingMall.Enum.Custom.COrderStatus>() {
+                        ShoppingMall.Enum.Custom.COrderStatus.UnPay,
+                        ShoppingMall.Enum.Custom.COrderStatus.SystemClose,
+                        ShoppingMall.Enum.Custom.COrderStatus.UserClose,
+                        ShoppingMall.Enum.Custom.COrderStatus.SaleAftered,
+                        ShoppingMall.Enum.Custom.COrderStatus.Refunded,
+                        ShoppingMall.Enum.Custom.COrderStatus.Refunding,
+                        ShoppingMall.Enum.Custom.COrderStatus.SaleAftering,
+                        };
+                    }
+                    @if (item.ActType == ShoppingMall.Enum.Custom.ActTypeEnum.TastWineBoxDeposit && !cOrderStatus.Contains(item.COrderStatus))
+                    {
+                        <a href="javascript:void(0);" onclick="returnDeposit(@item.ID)" class="btn default btn-xs red">退押金</a>
+                    }
+                </td>
+            </tr>
+        }
+
+        @if (list.Count == 0)
+        {
+            <tr>
+                <td colspan="99" style="text-align: center;">暂无数据</td>
+            </tr>
+        }
+    </tbody>
+</table>
+@*分页*@
+@Html.Raw(ViewBag.Page)
+
+<div id="div_showInvoice" class="modal fade" aria-hidden="true">
+    <div class="modal-dialog" style="width:30%; margin: 30px auto!important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title">
+                    发票详情
+                    <span style="padding: 1px 30px; border: 1px dashed; border-radius: 10px !important; margin-left: 10px;">可根据自身情况为用户邮寄电子发票或纸质发票</span>
+                </h4>
+            </div>
+
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row">
+                    <div class="form-group">
+                        <div class="control-label col-md-3" id="divTitleType" style="margin-top:10px">发票类型：</div>
+                        <div class="col-md-8" style="margin-top:10px">
+                            <div id="labTitleType"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group">
+                        <div class="control-label col-md-3" id="labelChannelToChange" style="margin-top:10px">发票抬头：</div>
+                        <div class="col-md-8" style="margin-top:10px">
+                            <div id="invoiceTitle"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group">
+                        <div class="control-label col-md-3" id="labelChannelToChange" style="margin-top:10px">税号：</div>
+                        <div class="col-md-8" style="margin-top:10px">
+                            <div id="invoiceTaxNo"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="form-group">
+                        <div class="control-label col-md-3" id="labelChannelToChange" style="margin-top:10px">Email：</div>
+                        <div class="col-md-8" style="margin-top:10px">
+                            <div id="invoiceEmail"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group">
+                        <div class="control-label col-md-3" id="labelChannelToChange" style="margin-top:10px">邮寄地址：</div>
+                        <div class="col-md-8" style="margin-top:10px">
+                            <div>
+                                <span id="invoiceReceiver"></span>
+                                &nbsp;&nbsp;&nbsp;
+                                <span id="invoiceReceiverTel"></span>
+
+                            </div>
+                            <div id="invoiceAddress"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group">
+                        <div class="control-label col-md-3" id="divCompanyAddr" style="margin-top:10px">企业地址：</div>
+                        <div class="col-md-8" style="margin-top:10px">
+                            <div id="labCompanyAddr"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group">
+                        <div class="control-label col-md-3" id="divMobile" style="margin-top:10px">电话号码：</div>
+                        <div class="col-md-8" style="margin-top:10px">
+                            <div id="labMobile"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group">
+                        <div class="control-label col-md-3" id="divBank" style="margin-top:10px">开户银行：</div>
+                        <div class="col-md-8" style="margin-top:10px">
+                            <div id="labBank"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group">
+                        <div class="control-label col-md-3" id="divAccount" style="margin-top:10px">银行账户：</div>
+                        <div class="col-md-8" style="margin-top:10px">
+                            <div id="labAccount"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group">
+                        <div class="control-label col-md-3" id="divAccount" style="margin-top:10px">平台开票状态：</div>
+                        <div class="col-md-8 control-label" style="margin-top:10px">
+                            <div id="labStatus1"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group">
+                        <div class="control-label col-md-3" id="divAccount" style="margin-top:10px">经销商开票状态：</div>
+                        <div class="col-md-8 control-label" style="margin-top:10px">
+                            <div id="labStatus2"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn default" style="" data-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="orderNote" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog " style="width:30%; margin: 30px auto!important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">添加备注信息</h4>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="orderNoteform" role="form" class="form-horizontal" novalidate="novalidate">
+                            <input type="hidden" id="OrderNoteOrderId" name="OrderNoteOrderId" value="0" />
+                            <div class="form-body">
+                                <!--/row-->
+                                <div class="row mb15">
+                                    <div class="col-md-12">
+                                        <textarea id="TxtOrderNote" name="OrderNote" style="margin: 0px; width: 100%; height: 150px;resize:none;" rows="3" maxlength="200" onchange="this.value=this.value.substring(0, 200)" onkeydown="this.value=this.value.substring(0, 200)" onkeyup="this.value=this.value.substring(0, 200)"></textarea>
+                                    </div>
+                                </div>
+                                <label style="color:grey;float:right">限200个字</label>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                @if (customOrderNoteAuth)
+                {
+                    <button id="btnSaveNote" onclick="saveNote()" class="btn blue" type="button">保存</button>
+                }
+                <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    var showInvoice = function (obj) {
+        $("#invoiceTitle").html(obj.Title);
+        $("#invoiceTaxNo").html(obj.TaxNO);
+        $("#invoiceEmail").html(obj.Email);
+        $("#invoiceReceiver").html(obj.Receiver);
+        $("#invoiceReceiverTel").html(obj.ReceiverTel);
+        $("#invoiceAddress").html(obj.Address);
+        if (obj.InvoiceType == 2) {
+            $("#labTitleType").html("增值税发票")
+        } else {
+            $("#labTitleType").html(obj.TitleType == 1 ? "普通发票(个人)" : "普通发票(企业)");
+        }
+        $("#labCompanyAddr").html(obj.CompanyAddress);
+        $("#labMobile").html(obj.CompanyMobile);
+        $("#labBank").html(obj.CompanyBank);
+        $("#labAccount").html(obj.BackAccount);
+        $("#labStatus2").html(obj.AgentStatus == 0 ? "无需开票" : obj.AgentStatus == 1 ? "待开票" : obj.AgentStatus == 2 ? "已开票" : "");
+        $("#labStatus1").html(obj.PlatformStatus == 0 ? "无需开票" : obj.PlatformStatus == 1 ? "待开票" : obj.PlatformStatus == 10 ? "已开票" : obj.PlatformStatus == 20 ? "开票失败" : "");
+
+        $("#div_showInvoice").modal("show");
+    }
+</script>

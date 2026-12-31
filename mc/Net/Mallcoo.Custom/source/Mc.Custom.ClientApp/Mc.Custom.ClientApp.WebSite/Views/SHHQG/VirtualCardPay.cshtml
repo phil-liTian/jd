@@ -1,0 +1,258 @@
+﻿
+@{
+    ViewBag.Title = "付钱";
+}
+@section styles{
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)mobile/css/1.0.0/reset.css">
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)libs/jquery-weui/css/jquery-weui.css">
+    <link href="../../assets/SHHQG/css/index.css" rel="stylesheet" />
+    <style>
+        body {
+            background: #B0A16B;
+        }
+    </style>
+}
+
+<div class="wrap">
+    <header class="hd_nav">
+        <a href="#" class="icon-back_previous" data-back></a>
+        <h3 class="tit">付钱</h3>
+    </header>
+    <div class="all-scroll">
+        <div class="paymoney" style="display: none">
+            <div class="username">
+            </div>
+
+            <div class="bd">
+                <div class="tit"></div>
+                <img src=""  class="barcode" />
+                <img src=""  class="qrcode" />
+
+                <div class="chosebank" >
+                    <div class="box_flex">
+                        <img src="https://i1.mallcoo.cn/sp_mall/68j3vbd2-1090-4995-a02f-e58939540eec.png" />
+                        <div class="con">
+                            <div class="bname cardpicker"></div>
+                            <div class="sectit">优先使用此储蓄卡付钱</div>
+                        </div>
+                    </div>
+                    <div class="count"><i class="arrow-r"></i></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script type="text/x-dot-template" id="username">
+    <div class="pic"><img src="{{=it.photo}}" /></div>
+    <span>{{=it.UserName}}</span>
+</script>
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script src="@(BasicWebConfig.SiteDomain_Res)libs/jquery-weui/js/jquery-weui.js"></script>
+    <script>
+
+        var $SiteDomain_Home_WebSite = '@BasicWebConfig.SiteDomain_Home';
+        let page = {
+            CardCode: util.getQueryString("CardCode"),
+            CardName: "环球通卡1 " + util.getQueryString("CardCode").substring(util.getQueryString("CardCode").length-4),
+            virtualCards: [],
+            settimeout:[],
+            virtualCardCodes: [],
+            getPersonalCenterInfo: function () {
+                var postData = {
+                    MallID: $mid
+                }
+                invokeAPI($SiteDomain_Custom_API + 'Common/GetUserAndMallCard', postData, {
+                    successCallback: function (res) {
+                        if (res.m == 1 && res.d != null) {
+                            let userinfo = res.d;
+                            let t = userinfo.Avatar;
+                            if (util.isNullOrEmpty(t)) {
+                                t = util.formatImgUrl("mc/56/46/5f/b0-7d5f-4940-bb9e-a09cb3002f0b.png", 64, 64);
+                            }
+                            else {
+                                if (t.indexOf("http") == 0) {
+                                } else {
+                                    t = util.formatImgUrl(t, 64, 64);
+                                }
+                            }
+                            userinfo.photo = t;
+                            if (util.isNullOrEmpty(userinfo.UserName)) {
+                                userinfo.UserName = userinfo.NickName
+                            }
+                            var str = doT.template($('#username').html())(userinfo);
+                            $('.username').html(str);
+                        }
+                    }, errorCallback: function (res) {
+                        if (res.d == null) {
+                            lib.showError("网络错误，请重新加载")
+                            return false;
+                        }
+                    }
+                });
+
+            },
+            initCards: function () {
+                var postdata = {
+                    MallID: $mid,
+                }
+                invokeAPI($SiteDomain_Custom_API + "SHHQGVirtualCard/QueryVirtualCardIsBind", postdata, {
+                    successCallback: function (res) {
+                        if (res.m == 1 && res.d != null) {
+                            var data = res.d;
+                            if (data.IsBind) {
+                                data.VirtualCards.forEach((item, index) => {
+                                    page.virtualCards.push("环球通卡" + (index + 1) + " " + item.CardCode.substring(item.CardCode.length - 4));
+                                    page.virtualCardCodes.push(item.CardCode);
+                                });
+                            }
+                        }
+                    },
+                    errorCallback: function (res) {
+                        if (res.d == null) {
+                            return false;
+                        }
+                    }
+                });
+            },
+            initContrll: function () {
+                //证件选择
+                $(".cardpicker").picker({
+                    title: "请选择付款卡",
+                    cols: [
+                        {
+                            textAlign: 'center',
+                            values: page.virtualCards
+                        }
+                    ],
+                    onClose: function (p) {
+                        if (p.value[0] != page.CardName) {
+                            page.virtualCards.forEach((item, index) => {
+                                if (item == p.value[0]) {
+                                    page.CardName = p.value[0];
+                                    page.CardCode = page.virtualCardCodes[index];
+                                    page.CardDetail();
+                                    page.settimeout.forEach(item => {
+                                        clearTimeout(item);
+                                    })
+                                    page.LoadQr();
+                                }
+                            });
+                        }
+                    }
+                });
+            },
+            CardDetail: function () {
+                let Cardpostdata = {
+                    MallID: $mid,
+                    CardCode: page.CardCode
+                };
+                invokeAPI($SiteDomain_Custom_API + "SHHQGVirtualCard/QueryVirtualCard", Cardpostdata, {
+                    successCallback: function (res) {
+                        if (res.m == 1 && res.d != null) {
+                            $(".bname").text(page.CardName)
+                            $(".count").text("￥" + res.d.Balance)
+                            $(".bd .tit").text(page.CardName)
+                        }
+                    },
+                    errorCallback: function (res) {
+                        if (res.d == null) {
+                            return false;
+                        }
+                    }
+                });
+            },
+            LoadQr: function () {
+                let LoadToken = function () {
+                    let Cardpostdata = {
+                        MallID: $mid,
+                        CardCode: page.CardCode,
+                        TransNum: page.guid().substr(0, 15) + new Date().getTime()
+                    };
+                    invokeAPI($SiteDomain_Custom_API + "SHHQGVirtualCard/QueryVirtualCardPay", Cardpostdata, {
+                        successCallback: function (res) {
+                            if (res.m == 1 && res.d != null) {
+                                page.thenTokenInfo =res.d.tokenInfo
+                                $(".qrcode").attr("src", $SiteDomain + "Common/QrCode?qr=" + res.d.tokenInfo + "&w=336&h=336")
+                                $(".barcode").attr("src", $SiteDomain_Home_WebSite + $mid + "/service/CreateBarCode?code=" + res.d.tokenInfo + "&w=622&h=200")
+                                $(".paymoney").css("display", "block")
+                                page.settimeout.push(setTimeout(function () {
+                                    page.LoadQr();
+                                }, res.d.duration));
+                            }
+                        },
+                        errorCallback: function (res) {
+                            
+                            if (res.d == null) {
+                                return false;
+                            }
+                        }
+                    });
+                }
+                page.reloadToken(LoadToken)
+            },
+            reloadToken: function (callBack) {
+                if (!page.thenTokenInfo) {
+                    if (callBack) {
+                        callBack()
+                    }
+                } else {
+                    let queryVConsumeResultRequest = {
+                        MallID: $mid,
+                        CardCode: page.CardCode,
+                        VirtualCardPayToken: page.thenTokenInfo
+                    }
+                    invokeAPI($SiteDomain_Custom_API + "SHHQGVirtualCard/QueryVConsumeResult", queryVConsumeResultRequest, {
+                        successCallback: function (res) {
+                            if (res.m == 1) {
+                                if (res.d) {
+                                    if (res.d.retCode == 0000) {
+                                        app.gotoPage($SiteDomain + $mid + "/SHHQG/VirtualCardPayResult?Status=1")
+                                    } else {
+                                        app.gotoPage($SiteDomain + $mid + "/SHHQG/VirtualCardPayResult?Status=0")
+                                    }
+                                }
+                                else if (callBack) {
+                                    callBack()
+                                }
+                            }
+                        },
+                        errorCallback: function (res) {
+                            if (res.d == null) {
+                                return false;
+                            }
+                        },
+                        showLoadingFun: function () { }
+                    });
+                }
+            },
+            guid: function () {
+                function S4() {
+                    return (((1 + Math.random()) * 0x10000) | 0).toString(16).substring(1);
+                }
+                return (S4() + S4() + S4() + S4() + S4() + S4() + S4() + S4());
+            },
+            init() {
+                this.initCards();
+                this.initContrll();
+                this.getPersonalCenterInfo();
+                this.CardDetail();
+                this.LoadQr();
+                setInterval(this.reloadToken, 5000);
+            }
+        }
+
+        app.onReady(function () {
+            if ($IsLogin) {
+                page.init();
+            } else {
+                var loginurl = $SiteDomain_UserCenter_WebSite + $mid + '/login/?_ops_id=20000&_ops_data=' + encodeURIComponent("上海环球港定制储值卡") +'redirectUrl=' + encodeURIComponent(parent.location.href);
+                app.gotoPage(loginurl);
+            }
+        });
+        app.onAction(function () {
+
+        });
+    </script>
+}

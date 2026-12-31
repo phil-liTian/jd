@@ -1,0 +1,153 @@
+﻿
+@{
+    //港汇恒隆车位锁页面定制
+    ViewBag.Title = "停车场";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+
+@section styles{
+    <link href="../../assets/GHHL/css/vicclub.css?v=1" rel="stylesheet" />
+}
+<div class="wrap wrap_index">
+    <header class="header-main">
+        <img id="indexPhoto" src="" alt="">
+        <div class="title">
+            <div class="left">
+                <div class="img"><img src="https://i1.mallcoo.cn/sp_mall/68h240d4-b9a1-4c09-bb2b-519e9a963f01.png" alt=""></div>
+                <div class="text1" id="parkName"></div>
+            </div>
+            <div class="right" id="parkFeeDetail"><a href="#">缴费说明</a></div>
+        </div>
+    </header>
+    <div class="center">
+        <p>输入车位号缴费</p>
+        <div class="ipt"><input type="text" id="parkNo"></div>
+        <div class="btn" id="parkFee">查缴停车费</div>
+    </div>
+    <div class="bottom-btn" id="parkLogin" style="display:none;">登录享停车优惠</div>
+</div>
+
+
+
+@section scripts{
+    <script>
+        var page = {
+            init: function () {
+
+                if ($IsLogin) {
+                    $("#parkLogin").hide();
+                } else {
+                    $("#parkLogin").show();
+                }
+
+                var parkid = util.getQueryString('pid');
+
+                $("#parkLogin").on('click', function () {
+                    app.gotoPage($login_url);
+                });
+
+                $("#parkFeeDetail").on('click', function () {
+                    var url = $SiteDomain_Parking + $mid + '/home/FeeDetails?pid=' + parkid;
+                    app.gotoPage(url);
+                });
+
+                $("#parkFee").on('click', function () {
+
+                    var parkNo = $("#parkNo").val();
+
+                    if (util.isNullOrEmpty(parkNo)) {
+                        lib.showError("请输入车位号！");
+                        return false;
+                    }
+
+                    page.GetParkFee(parkNo);
+
+                    //var url = $SiteDomain_Parking + $mid + '/ParkFee/FeeDetails?pid=' + parkid + '&barcode=' + parkNo;
+                    //app.gotoPage(url);
+                });
+
+
+            },
+            ParkBaseInfo: function () {
+                var _this = this;
+                var parkid = util.getQueryString('pid');
+                var postData = {
+                    ParkID: parkid
+                }
+                invokeAPI($SiteDomain_Park_API + 'Park/ParkBaseInfo', postData, {
+                    successCallback: function (res) {
+                        if (res.d != null) {
+                            if (!util.isNullOrEmpty(res.d.MallName)) {
+                                document.title = res.d.MallName + "停车场";
+                            }
+                            if (!util.isNullOrEmpty(res.d.ParkName)) {
+                                $('#parkName').text(res.d.ParkName);
+                            }
+
+                            var photo = util.formatImageUrl(res.d.ParkIndexLogo, 750, 340, 1, 100);
+                            $('#indexPhoto').attr('src', photo);
+                        }
+
+                    }, errorCallback: function (err) {
+                        lib.showError(err.e);
+                    }
+                })
+            },
+            GetParkFee: function (barCode) {
+                var _this = this;
+                var parkid = util.getQueryString('pid');
+
+                var postData = {
+                    MallID: $mid,
+                    ParkID: parkid,
+                    BarCode: barCode
+                }
+                invokeAPI($SiteDomain_Park_API + 'ParkFee/GetParkFeeV3', postData, {
+                    successCallback: function (res) {
+             
+                        if (res != null ) {
+                            if (res.m == 1) {
+                                //curHandle.data.hasFee = true;
+                                var url = $SiteDomain_Parking + $mid + '/ParkFee/FeeDetails?pid=' + parkid + '&barcode=' + barCode;
+                                app.gotoPage(url);
+                            } else {
+                                //curHandle.data.hasFee = false;
+                                //var msg = "未查询到该车位的停车信息";
+                                ui_ctrl.mcDialog("未查询到该车位的停车信息")
+                            }
+    
+                        } else {
+                            //curHandle.data.hasFee = false;
+                            ui_ctrl.mcDialog("未查询到该车位的停车信息")
+
+                        }
+
+
+                    }, errorCallback: function (err) {
+                        lib.showError(err.e);
+                    }
+                })
+            },
+
+        }
+
+
+        app.onAction(function () {
+        })
+        app.onReady(function () {
+            var parkid = util.getQueryString('pid');
+
+            if (util.isNullOrEmpty(parkid)) {
+
+                lib.showError("车场地址不正确！");
+                return false;
+            }
+
+            page.init();
+            page.ParkBaseInfo();
+
+        })
+
+    </script>
+
+}

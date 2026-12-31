@@ -1,0 +1,406 @@
+﻿@model ReturnOrdersModel
+@using ShoppingMall.CMS.WebSite;
+@using ShoppingMall.CMS.WebSite.Core
+@using ShoppingMall.Web.Util;
+@{
+    Layout = null;
+
+    bool IsReturnOrderProcess = false;
+    bool IsReturnOrderDelivered = false;
+    bool IsReturnOrderReturn = false;
+    bool IsOrderExpress = false;
+    var OrderDetailChannel = Model.ReturnOrderDomain.OrderDetailChannel;
+    if (ViewBag.groupID > 0)
+    {
+        IsReturnOrderProcess = IsReturnOrderDelivered = IsReturnOrderReturn = IsOrderExpress = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.GroupOrder);
+    }
+    else
+    {
+        bool pclAuth = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.PCL_OperateTool);
+        IsReturnOrderProcess = ViewBag.IsPCL != 1 ? ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.ReturnOrderProcess) : pclAuth;
+        IsReturnOrderDelivered = ViewBag.IsPCL != 1 ? ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.ReturnOrderDelivered) : pclAuth;
+        IsReturnOrderReturn = ViewBag.IsPCL != 1 ? ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.ReturnOrderReturn) : pclAuth;
+        IsOrderExpress = ViewBag.IsPCL != 1 ? ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.OrderExpress) : pclAuth;
+    }
+}
+<div style="overflow-x:auto;">
+    <table class="table table-striped table-bordered table-hover table-full-width" id="orderTableInfo" style="width:150% !important;max-width:150%">
+        <thead>
+            <tr role="row">
+                @if (IsReturnOrderDelivered && (ViewBag.IsPCL != 1 || ViewBag.groupID > 0))
+                {
+                    <td style="text-align:center"><input type="checkbox" class="checkAll" /></td>
+                }
+
+                <th style="text-align:center">订单编号</th>
+                <th style="text-align:center">收货方式</th>
+                <th style="text-align:center">支付方式</th>
+                <th style="text-align:center">退款金额</th>
+                <th style="text-align: center; max-width: 160px;">退款原因</th>
+                <th style="text-align: center; max-width: 160px; ">退款说明</th>
+                <th style="text-align:center">申请时间</th>
+                <th style="text-align:center">审核时间</th>
+                <th style="text-align:center">完成时间</th>
+                <th style="text-align:center;">商品名称</th>
+                <th style="text-align:center;">商品规格</th>
+                @if (ViewBag.IsPCL == 1 || ViewBag.groupID > 0)
+                {
+                    <th style="text-align:center;">商场名称</th>
+                    <th style="text-align:center;">商铺名称</th>
+                    <th style="text-align:center;">所属渠道</th>
+                }
+                <th style="text-align:center">价格</th>
+                <th style="text-align:center">数量</th>
+                <th style="text-align:center">下单人ID/名称/手机</th>
+                <th style="text-align:center;">退款状态</th>
+                @* <th style="text-align:center;">第三方退款状态</th> *@
+                <th style="text-align:center;">商家回寄地址</th>
+                <th style="text-align: center; max-width: 160px;">驳回/失败原因</th>
+                <th style="text-align:center">收货人信息</th>
+                <th style="text-align:center">自提商品核销</th>
+                <th style="text-align:center">操作</th>
+            </tr>
+        </thead>
+        <tbody role="alert" aria-live="polite" aria-relevant="all">
+            @foreach (var returnOrder in Model.ReturnOrderDomain.ReturnOrderRoot)
+            {
+                //var order = Model.ReturnOrderDomain.OrderRoots.FirstOrDefault(r => r.ID == returnOrder.ReturnOrder.OrderID);
+                var order = returnOrder.Order;
+                //查看订单详情跳转链接
+                string orderDetailUrl = string.Format("/Order/OrderDetail/{0}?mallID={1}", returnOrder.ReturnOrder.OrderID, returnOrder.ReturnOrder.MallID);
+
+                ///物流信息地址
+                var returnOrderExpressURL = string.Format("/Order/OrderExpress?orderId={0}&returnOrderID={1}&mallID={2}", returnOrder.ReturnOrder.OrderID, returnOrder.ReturnOrder.ID, returnOrder.ReturnOrder.MallID);
+
+                //当前订单是虚拟商户的订单时，跳转到公共商品层的订单详情页
+                var isPclOrder = 0;
+                if (returnOrder.ReturnOrder.ShopID == ShoppingMall.CMS.WebSite.Core.WebConfig.VirtulShopID)
+                {
+                    isPclOrder = 1;
+                    if (ViewBag.IsPCL == 1)
+                    {
+                        orderDetailUrl = string.Format("/PCL/Order/OrderDetail/{0}?mallID={1}", returnOrder.ReturnOrder.OrderID, returnOrder.ReturnOrder.MallID);
+                        returnOrderExpressURL = string.Format("/PCL/Order/OrderExpress?orderId={0}&returnOrderID={1}", returnOrder.ReturnOrder.OrderID, returnOrder.ReturnOrder.ID);
+                    }
+                    else
+                    {
+                        orderDetailUrl = string.Format("/Order/OrderDetail/{0}?mallID={1}", returnOrder.ReturnOrder.OrderID, returnOrder.ReturnOrder.MallID);
+                        returnOrderExpressURL = string.Format("/Order/OrderExpress?orderId={0}&returnOrderID={1}", returnOrder.ReturnOrder.OrderID, returnOrder.ReturnOrder.ID);
+                    }
+
+                }
+
+                if (ViewBag.groupID > 0)
+                {
+                    orderDetailUrl = string.Format("/PCL/Order/OrderDetailGroup/{0}?mallID={1}&mgroupId={2}", returnOrder.ReturnOrder.OrderID, returnOrder.ReturnOrder.MallID, order.GroupID);
+                    returnOrderExpressURL = string.Format("/PCL/Order/OrderExpressGroup?orderId={0}&returnOrderID={1}&mgroupId={2}", returnOrder.ReturnOrder.OrderID, returnOrder.ReturnOrder.ID, order.GroupID);
+                }
+                else if (ViewBag.IsPCL == 1)
+                {
+                    orderDetailUrl = string.Format("/PCL/Order/OrderDetailPCL/{0}?mallID={1}", returnOrder.ReturnOrder.OrderID, returnOrder.ReturnOrder.MallID);
+                    returnOrderExpressURL = string.Format("/PCL/Order/OrderExpressPCL?orderId={0}&returnOrderID={1}", returnOrder.ReturnOrder.OrderID, returnOrder.ReturnOrder.ID);
+                }
+
+                var count = returnOrder.OrderDetails.Count;
+
+                for (int i = 0; i < count; i++)
+                {
+                    var orderDetail = returnOrder.OrderDetails[i];
+                    var shop = Model.ReturnOrderDomain.Shops.FirstOrDefault(r => r.ShopID == returnOrder.ReturnOrder.ShopID && r.MallID == returnOrder.ReturnOrder.MallID);
+                    var MallName = shop != null ? shop.MallName : "";
+                    var ShopName = shop != null ? shop.ShopName : "";
+                    var ChannelName = OrderDetailChannel != null && OrderDetailChannel.Count > 0 && string.IsNullOrEmpty(OrderDetailChannel[orderDetail.ID]) == false ? OrderDetailChannel[orderDetail.ID] : "自建";
+
+                    if (i == 0)
+                    {
+                        <tr>
+                            @if (IsReturnOrderDelivered && (ViewBag.IsPCL != 1 || ViewBag.groupID > 0))
+                            {
+                                <td rowspan="@count" align="center" valign="middle">
+                                    @if (returnOrder.ReturnOrder.ReturnOrderStatus == ShoppingMall.Enum.ReturnOrderStatus.Approved && ((returnOrder.ReturnOrder.SourceMallID == 0 && ViewBag.groupID > 0) || returnOrder.ReturnOrder.SourceMallID == ViewBag.MallID || returnOrder.ReturnOrder.MallID == ViewBag.MallID))
+                                    {
+                                        <input type="checkbox" data-id="@returnOrder.ReturnOrder.ID" name="refundSelect" class="refundSelect" id="@returnOrder.ReturnOrder.ID" />
+                                    }
+                                </td>
+                            }
+
+                            <td rowspan="@count" align="center" valign="middle">
+                                @returnOrder.ReturnOrder.OrderNo
+                                <br />
+                                （@returnOrder.ReturnOrder.RefundNo）
+                            </td>
+                            <td rowspan="@count" align="center" valign="middle">
+                                @if (returnOrder.Order != null)
+                                {
+                                    @returnOrder.Order.DeliverType.GetDescription()
+                                }
+                            </td>
+                            <td rowspan="@count" align="center" valign="middle">
+                                @if (returnOrder.Order != null)
+                                {
+                                    @OrderHelper.GetPayDesc(returnOrder.Order.OrderPayStatus, returnOrder.Order.PayType, returnOrder.Order.MemberPay)
+                                }
+                            </td>
+                            <td rowspan="@count" align="center" valign="middle">@ProductHelper.GetPriceDesc(returnOrder.ReturnOrder.ReturnAmount, returnOrder.ReturnOrder.ReturnBonus)</td>
+                            <td rowspan="@count" align="center" valign="middle">@returnOrder.ReturnOrder.ReturnReason</td>
+                            <td rowspan="@count" align="center" valign="middle">@returnOrder.ReturnOrder.ReturnNote</td>
+                            <td rowspan="@count" align="center" valign="middle">@returnOrder.ReturnOrder.ApplyReturnTime.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                            <td rowspan="@count" align="center" valign="middle">
+                                @if (returnOrder.ReturnOrder.CheckReturnTime.HasValue)
+                                {
+                                    @returnOrder.ReturnOrder.CheckReturnTime.Value.ToString("yyyy-MM-dd HH:mm:ss")
+                                }
+                            </td>
+                            <td rowspan="@count" align="center" valign="middle">
+                                @if (returnOrder.ReturnOrder.ReturnedTime.HasValue)
+                                {
+                                    @returnOrder.ReturnOrder.ReturnedTime.Value.ToString("yyyy-MM-dd HH:mm:ss")
+                                }
+                            </td>
+                            <td style="white-space: normal;min-width: 120px;">@orderDetail.ProductName</td>
+                            <td>@orderDetail.PropertyValueNames</td>
+                            @if (ViewBag.IsPCL == 1)
+                            {
+                                <td>@MallName</td>
+                                <td>@ShopName</td>
+                                <td>@ChannelName</td>
+                            }
+                            <td>@ProductHelper.GetPriceDesc(orderDetail.SalePrice, orderDetail.Points)</td>
+                            <td>
+                                @if (returnOrder.ReturnOrder.OrderDetailID > 0)//新逻辑
+                                {
+                                    @orderDetail.BackQuantity
+                                }
+                                else
+                                {
+                                    @orderDetail.Quantity
+                                    //为了支持退单老逻辑
+                                }
+                            </td>
+                            <td rowspan="@count" align="center" valign="middle">
+                                <div>
+                                    @order.UID
+                                </div>
+                                <div>
+                                    @order.UserName
+                                </div>
+                                <div>
+                                    @order.Mobile
+                                </div>
+                            </td>
+                            <td rowspan="@count" align="center" valign="middle">
+                                @returnOrder.ReturnOrder.ReturnOrderStatus.GetDescription()
+                                @if (returnOrder.ReturnOrder.ReturnOrderStatus == ShoppingMall.Enum.ReturnOrderStatus.ReturnFail && ((returnOrder.ReturnOrder.SourceMallID == 0 && ViewBag.groupID > 0) || returnOrder.ReturnOrder.MallID == ViewBag.MallID || returnOrder.ReturnOrder.SourceMallID == ViewBag.MallID))
+                                {
+                                    <br />
+                                    <a href="javascript:void(0);" onclick="Order.reDelivered(@returnOrder.ReturnOrder.ID)">重试</a>
+                                    <a href="javascript:void(0);" onclick="Order.orderRemarkModal(@returnOrder.ReturnOrder.ID)">标记</a>
+                                }
+                                else if (returnOrder.ReturnOrder.ReturnOrderStatus == ShoppingMall.Enum.ReturnOrderStatus.Returned && returnOrder.ReturnOrder.IsOffline)
+                                {
+                                    <br />
+                                    @:(线下)
+                                    <br />
+                                    <a href="javascript:void(0);" onclick="Order.getOrderRemark(@returnOrder.ReturnOrder.ID)">查看标记</a>
+                                }
+                            </td>
+                            @*   <td rowspan="@count" align="center" valign="middle">
+                                @returnOrder.ReturnOrder.ThirdPartyReturnOrderStatus.GetDescription()
+                            </td> *@
+                            <td rowspan="@count" align="center" valign="middle">
+                                @returnOrder.ReturnAddressDetail
+
+                                @*创建售后单后异步去获取售后单对应的商家退货地址 可能会有问题，因为该能力需要售后单实际被审核通过后才能正常获取到，所以要在此处加一个手动重试按钮*@
+                                @if (returnOrder.Order.ProductSource3TP == ShoppingMall.Enum.ProductSource3TP.JDCPT && string.IsNullOrWhiteSpace(returnOrder.ReturnAddressDetail) && returnOrder.ReturnOrder.CreateTime <= DateTime.Now.AddMinutes(-5))
+                                {
+                                    <a href="#" onclick="return Order.regainShopAddress(@returnOrder.ReturnOrder.OrderID,@returnOrder.ReturnOrder.ID)" class="btn default btn-xs purple">重新获取</a>
+                                }
+                            </td>
+                            <td rowspan="@count" align="center" valign="middle">
+                                @if (returnOrder.ReturnOrder.ReturnOrderStatus == ShoppingMall.Enum.ReturnOrderStatus.ReturnFail)
+                                {
+                                    @returnOrder.ReturnOrder.ReturnFailReason
+                                }
+                                else
+                                {
+                                    @returnOrder.ReturnOrder.RejectReason
+                                }
+                            </td>
+                            <td rowspan="@count" align="center" valign="middle" style="text-align:center">
+                                @if (returnOrder.Order != null)
+                                {
+                                    if (!string.IsNullOrWhiteSpace(returnOrder.Order.Receiver))
+                                    {
+                                        @returnOrder.Order.Receiver
+                                        <br />
+                                    }
+                                    if (!string.IsNullOrWhiteSpace(returnOrder.Order.ReceiverPhone))
+                                    {
+                                        @returnOrder.Order.ReceiverPhone
+                                        <br />
+                                    }
+                                }
+                            </td>
+                            <td style="text-align:center">
+                                @if (order.DeliverType == ShoppingMall.Enum.DeliverType.StorePickup)
+                                {
+                                    var pickUp = returnOrder.OrderDetailPickUp;
+                                    if (pickUp.PickUpRecords == null)
+                                    {
+                                        pickUp.PickUpRecords = new List<ShoppingMall.Entity.PickUpRecord>();
+                                    }
+                                    pickUp.PickUpRecords = pickUp.PickUpRecords.OrderByDescending(x => x.CreateTime).ToList();
+                                    <a href="javascript:void(0);" data-toggle="modal" data-target="#returnOrder_@returnOrder.ReturnOrder.ID">
+                                        @(pickUp.PickUpRecords.Count > 0 ? pickUp.PickUpRecords.OrderByDescending(x => x.CreateTime).FirstOrDefault().Quantity : 0) / @returnOrder.OrderDetailInfo.Quantity
+                                    </a>
+                                    <div id="returnOrder_@returnOrder.ReturnOrder.ID" class="modal fade" tabindex="-1" aria-hidden="true">
+                                        <div class="modal-dialog modal-wide">
+                                            <div class="modal-content">
+                                                <div class="modal-header">
+                                                    <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                                                    <h4 class="modal-title"><span style="color:red;">日志记录</span></h4>
+                                                </div>
+                                                <div class="modal-body">
+                                                    <div class="row">
+                                                        <div class="form-group col-md-12">
+                                                            <table class="table table-striped table-bordered table-hover ">
+                                                                <thead>
+                                                                    <tr style="border: 1px solid gray; background-color:lightgray;">
+                                                                        <th style="text-align:left;">说明</th>
+                                                                        <th style="text-align:left;">操作人编号</th>
+                                                                        <th style="text-align:left;">操作人</th>
+                                                                        <th style="text-align:left;">操作时间</th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody>
+                                                                    @if (returnOrder.DeliveryLogs != null && returnOrder.DeliveryLogs.Count > 0)
+                                                                    {
+                                                                        foreach (var item in returnOrder.DeliveryLogs)
+                                                                        {
+                                                                            <tr>
+                                                                                <td>
+                                                                                    @item.Remark
+                                                                                </td>
+                                                                                <td>
+                                                                                    @item.OperatorID
+                                                                                </td>
+                                                                                <td>
+                                                                                    @item.OperatorName
+                                                                                </td>
+                                                                                <td>
+                                                                                    @item.OperationTime.ToString("yyyy-MM-dd HH:mm:ss")
+                                                                                </td>
+
+                                                                            </tr>
+                                                                        }
+
+                                                                    }
+                                                                    else
+                                                                    {
+                                                                        <tr>
+                                                                            <td colspan="4" style="text-align:center;">
+                                                                                暂无数据
+                                                                            </td>
+                                                                        </tr>
+                                                                    }
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                    </div>
+                                                    <div class="modal-footer">
+
+                                                        <button type="button" data-dismiss="modal" class="btn default">关闭</button>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    @:--
+                                }
+                            </td>
+                            <td rowspan="@count" align="center" valign="middle">
+                                @{
+                                    bool hideBtn = ViewBag.groupID > 0 && returnOrder.ReturnOrder.GroupID > 0 && returnOrder.ReturnOrder.SourceMallID > 0;
+                                }
+                                @if (!hideBtn && returnOrder.Order.ProductSource3TP != ShoppingMall.Enum.ProductSource3TP.JDJingXuan &&returnOrder.ReturnOrder.ReturnOrderStatus == ShoppingMall.Enum.ReturnOrderStatus.Request && IsReturnOrderProcess && !returnOrder.AutoRefund)
+                                {
+                                    bool showSpecTips = returnOrder.PromotionItems?.Exists(x => x.PromotionType == ShoppingMall.Enum.PromotionCatetory.Promotion) ?? false;
+                                    if (returnOrder.Order.OrderStatus == ShoppingMall.Enum.OrderStatus.Accomplished && returnOrder.Order.ProductSource3TP != ShoppingMall.Enum.ProductSource3TP.JDCPT
+                                    && returnOrder.Order.ProductSource3TP != ShoppingMall.Enum.ProductSource3TP.JDWorldwide && returnOrder.Order.ProductSource3TP != ShoppingMall.Enum.ProductSource3TP.JDVOP
+                                    && returnOrder.Order.DeliverType != ShoppingMall.Enum.DeliverType.Coupon)
+                                    {
+                                        <a data-toggle="modal" href="#approveReturnModal" class="btn default btn-xs purple" onclick="ReturnUtil.approveCheck(@returnOrder.ReturnOrder.ID,@(returnOrder.ReturnOrder.MallID),@(returnOrder.ReturnOrder.ShopID),3,@isPclOrder)">审核通过</a>
+                                    }
+                                    else
+                                    {
+                                        <a href="#" onclick="return Order.approve(@returnOrder.ReturnOrder.ID,@returnOrder.ReturnOrder.MallID,@(showSpecTips?1:0))" class="btn default btn-xs purple">审核通过</a>
+                                    }
+
+                                    <a data-toggle="modal" href="#reject" class="btn default btn-xs purple" onclick="rejectcheck(@returnOrder.ReturnOrder.ID,@returnOrder.ReturnOrder.MallID)">审核驳回</a>
+                                }
+                                @if (!hideBtn && returnOrder.Order.ProductSource3TP != ShoppingMall.Enum.ProductSource3TP.JDJingXuan &&(returnOrder.ReturnOrder.ReturnOrderStatus == ShoppingMall.Enum.ReturnOrderStatus.Approved
+                               || returnOrder.ReturnOrder.ReturnOrderStatus == ShoppingMall.Enum.ReturnOrderStatus.Delivering)
+                               && IsReturnOrderDelivered && !returnOrder.AutoRefund)
+                                {
+                                    if (returnOrder.Order.ProductSource3TP == ShoppingMall.Enum.ProductSource3TP.JDCPT || returnOrder.Order.ProductSource3TP == ShoppingMall.Enum.ProductSource3TP.JDWorldwide)
+                                    {
+                                        <a href="#" onclick="return Order.approveReset(@returnOrder.ReturnOrder.ID,@returnOrder.ReturnOrder.MallID)" class="btn default btn-xs purple">重置审核</a>
+                                    }
+                                    <a href="#" onclick="return Order.delivered(@returnOrder.ReturnOrder.ID,@returnOrder.ReturnOrder.MallID)" class="btn default btn-xs purple">确认退款</a>
+                                }
+                                <a href="@orderDetailUrl" target="_blank" class="btn default btn-xs green">详情</a>
+
+                                @if (!string.IsNullOrWhiteSpace(returnOrder.ReturnOrder.ENumber))
+                                {
+                                    if (IsOrderExpress)
+                                    {
+                                        <br />
+
+                                        <a href="@returnOrderExpressURL" target="_blank" class="link">查看物流信息</a>
+                                    }
+                                }
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        <tr>
+                            <td>@orderDetail.ProductName</td>
+                            @if (ViewBag.IsPCL == 1 || ViewBag.groupID > 0)
+                            {
+                                <td>@MallName</td>
+                                <td>@ShopName</td>
+                                <td>@ChannelName</td>
+                            }
+                            <td>@ProductHelper.GetPriceDesc(orderDetail.SalePrice, orderDetail.Points)</td>
+                            <td>
+                                @if (returnOrder.ReturnOrder.OrderDetailID > 0)//新逻辑
+                                {
+                                    @orderDetail.BackQuantity
+                                }
+                                else
+                                {
+                                    @orderDetail.Quantity
+                                    //为了支持退单老逻辑
+                                }
+                            </td>
+                        </tr>
+                    }
+
+                }
+            }
+        </tbody>
+    </table>
+</div>
+@if (IsReturnOrderDelivered && (ViewBag.IsPCL != 1 || ViewBag.groupID > 0))
+{
+    <div>
+        <input type="checkbox" class="checkAll" /> 全选
+        <a href="javascripjavascript:void(0);" id="batchDelivered">批量确认退款</a>
+    </div>
+}
+
+@Html.Raw(Model.Page)

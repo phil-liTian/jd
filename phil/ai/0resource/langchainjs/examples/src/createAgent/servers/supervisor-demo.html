@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>AI Agent 监督系统演示</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+
+      body {
+        font-family: "Segoe UI", Tahoma, Geneva, Verdana, sans-serif;
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        height: 100vh;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+      }
+
+      .chat-container {
+        width: 90%;
+        max-width: 900px;
+        height: 85vh;
+        background: white;
+        border-radius: 20px;
+        box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1);
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+
+      .chat-header {
+        background: linear-gradient(135deg, #ff6b6b 0%, #ee5a24 100%);
+        color: white;
+        padding: 20px;
+        text-align: center;
+        font-size: 18px;
+        font-weight: bold;
+      }
+
+      .chat-messages {
+        flex: 1;
+        overflow-y: auto;
+        padding: 20px;
+        background: #f8f9fa;
+      }
+
+      .message {
+        margin-bottom: 15px;
+        display: flex;
+        align-items: flex-start;
+      }
+
+      .message.user {
+        justify-content: flex-end;
+      }
+
+      .message.agent {
+        justify-content: flex-start;
+      }
+
+      .message.system {
+        justify-content: center;
+      }
+
+      .message-avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        margin: 0 10px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 20px;
+        flex-shrink: 0;
+      }
+
+      .message.user .message-avatar {
+        background: #007bff;
+        color: white;
+      }
+
+      .message.agent .message-avatar {
+        background: #28a745;
+        color: white;
+      }
+
+      .message.system .message-avatar {
+        background: #ffc107;
+        color: #333;
+      }
+
+      .message-content {
+        max-width: 70%;
+        padding: 12px 16px;
+        border-radius: 18px;
+        word-wrap: break-word;
+      }
+
+      .message.user .message-content {
+        background: #007bff;
+        color: white;
+        border-bottom-right-radius: 4px;
+      }
+
+      .message.agent .message-content {
+        background: white;
+        color: #333;
+        border: 1px solid #e9ecef;
+        border-bottom-left-radius: 4px;
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      }
+
+      .message.system .message-content {
+        background: #fff3cd;
+        color: #856404;
+        border: 1px solid #ffeaa7;
+        border-radius: 10px;
+        font-size: 14px;
+        font-style: italic;
+      }
+
+      .approval-panel {
+        background: #f8f9fa;
+        border: 2px solid #dee2e6;
+        border-radius: 10px;
+        padding: 15px;
+        margin: 10px 0;
+        display: none;
+      }
+
+      .approval-panel.active {
+        display: block;
+      }
+
+      .approval-title {
+        font-weight: bold;
+        color: #495057;
+        margin-bottom: 10px;
+      }
+
+      .approval-content {
+        background: white;
+        padding: 10px;
+        border-radius: 5px;
+        margin-bottom: 10px;
+        font-family: monospace;
+        font-size: 12px;
+        white-space: pre-wrap;
+      }
+
+      .approval-buttons {
+        display: flex;
+        gap: 10px;
+        justify-content: flex-end;
+      }
+
+      .approval-btn {
+        padding: 8px 16px;
+        border: none;
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: bold;
+        transition: all 0.3s;
+      }
+
+      .approve-btn {
+        background: #28a745;
+        color: white;
+      }
+
+      .approve-btn:hover {
+        background: #218838;
+      }
+
+      .edit-btn {
+        background: #ffc107;
+        color: #212529;
+      }
+
+      .edit-btn:hover {
+        background: #e0a800;
+      }
+
+      .reject-btn {
+        background: #dc3545;
+        color: white;
+      }
+
+      .reject-btn:hover {
+        background: #c82333;
+      }
+
+      .typing-indicator {
+        display: none;
+        padding: 10px 20px;
+        color: #6c757d;
+        font-style: italic;
+      }
+
+      .chat-input-container {
+        padding: 20px;
+        background: white;
+        border-top: 1px solid #e9ecef;
+        display: flex;
+        gap: 10px;
+      }
+
+      .chat-input {
+        flex: 1;
+        padding: 12px 16px;
+        border: 2px solid #e9ecef;
+        border-radius: 25px;
+        outline: none;
+        font-size: 14px;
+        transition: border-color 0.3s;
+      }
+
+      .chat-input:focus {
+        border-color: #ff6b6b;
+      }
+
+      .send-button {
+        padding: 12px 20px;
+        background: #ff6b6b;
+        color: white;
+        border: none;
+        border-radius: 25px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: bold;
+        transition: background-color 0.3s;
+      }
+
+      .send-button:hover {
+        background: #ee5a24;
+      }
+
+      .send-button:disabled {
+        background: #6c757d;
+        cursor: not-allowed;
+      }
+
+      .suggestions {
+        padding: 10px 20px;
+        background: #f8f9fa;
+        border-top: 1px solid #e9ecef;
+        display: flex;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+
+      .suggestion-btn {
+        padding: 6px 12px;
+        background: #e9ecef;
+        border: 1px solid #dee2e6;
+        border-radius: 15px;
+        cursor: pointer;
+        font-size: 12px;
+        transition: all 0.3s;
+      }
+
+      .suggestion-btn:hover {
+        background: #ff6b6b;
+        color: white;
+        border-color: #ff6b6b;
+      }
+
+      .error-message {
+        background: #f8d7da;
+        color: #721c24;
+        padding: 10px;
+        border-radius: 5px;
+        margin: 10px 0;
+        border: 1px solid #f5c6cb;
+      }
+
+      @media (max-width: 768px) {
+        .chat-container {
+          width: 95%;
+          height: 90vh;
+        }
+
+        .message-content {
+          max-width: 85%;
+        }
+
+        .approval-buttons {
+          flex-direction: column;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="chat-container">
+      <div class="chat-header">🤖 AI Agent 监督系统演示</div>
+
+      <div class="chat-messages" id="chatMessages">
+        <div class="message system">
+          <div class="message-avatar">⚡</div>
+          <div class="message-content">
+            欢迎使用AI监督系统演示！本系统展示了多智能体协作和人工介入机制。
+          </div>
+        </div>
+        <div class="message agent">
+          <div class="message-avatar">🤖</div>
+          <div class="message-content">
+            我是监督智能体，可以协调日历和邮件智能体。我可以帮您安排会议和发送邮件，所有敏感操作都需要您的确认。
+          </div>
+        </div>
+      </div>
+
+      <div class="approval-panel" id="approvalPanel">
+        <div class="approval-title">🔍 操作待审批</div>
+        <div class="approval-content" id="approvalContent"></div>
+        <div class="approval-buttons">
+          <button class="approval-btn edit-btn" onclick="editAction()">编辑</button>
+          <button class="approval-btn reject-btn" onclick="rejectAction()">拒绝</button>
+          <button class="approval-btn approve-btn" onclick="approveAction()">批准</button>
+        </div>
+      </div>
+
+      <div class="typing-indicator" id="typingIndicator">🤖 监督智能体正在思考...</div>
+
+      <div class="suggestions">
+        <button
+          class="suggestion-btn"
+          onclick="sendSuggestion('安排一个会议')"
+        >
+          安排会议
+        </button>
+        <button
+          class="suggestion-btn"
+          onclick="sendSuggestion('发送邮件提醒')"
+        >
+          发送邮件
+        </button>
+        <button
+          class="suggestion-btn"
+          onclick="sendSuggestion('安排明天下午2点的团队会议')"
+        >
+          明天下午会议
+        </button>
+        <button
+          class="suggestion-btn"
+          onclick="sendSuggestion('给团队发送会议提醒')"
+        >
+          会议提醒
+        </button>
+      </div>
+
+      <div class="chat-input-container">
+        <input
+          type="text"
+          class="chat-input"
+          id="chatInput"
+          placeholder="输入您的请求，例如：安排一个会议..."
+          onkeypress="handleKeyPress(event)"
+        />
+        <button class="send-button" id="sendButton" onclick="sendMessage()">
+          发送
+        </button>
+      </div>
+    </div>
+
+    <script>
+      // 聊天功能
+      const chatMessages = document.getElementById("chatMessages");
+      const chatInput = document.getElementById("chatInput");
+      const sendButton = document.getElementById("sendButton");
+      const typingIndicator = document.getElementById("typingIndicator");
+      const approvalPanel = document.getElementById("approvalPanel");
+      const approvalContent = document.getElementById("approvalContent");
+
+      let currentApprovalRequest = null;
+      let isWaitingForApproval = false;
+
+      async function sendMessage() {
+        const message = chatInput.value.trim();
+        if (!message) return;
+
+        // 添加用户消息
+        addMessage(message, "user");
+        chatInput.value = "";
+        sendButton.disabled = true;
+
+        // 显示输入指示器
+        showTypingIndicator();
+
+        try {
+          // 发送到服务器
+          const response = await fetch("http://localhost:3000/api/supervisor", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({ 
+              message,
+              thread_id: "demo-thread-1"
+            }),
+          });
+
+          const data = await response.json();
+
+          // 隐藏输入指示器
+          hideTypingIndicator();
+
+          if (data.success) {
+            if (data.requires_approval) {
+              // 显示审批面板
+              showApprovalPanel(data.approval_request);
+            } else {
+              // 正常响应
+              setTimeout(() => {
+                addMessage(data.response, "agent");
+                sendButton.disabled = false;
+                chatInput.focus();
+              }, 1000);
+            }
+          } else {
+            addMessage("抱歉，处理您的请求时出现了错误。", "agent");
+            sendButton.disabled = false;
+          }
+        } catch (error) {
+          hideTypingIndicator();
+          addMessage("抱歉，连接到服务器时出现了错误。", "agent");
+          sendButton.disabled = false;
+        }
+      }
+
+      function sendSuggestion(suggestion) {
+        chatInput.value = suggestion;
+        sendMessage();
+      }
+
+      function showApprovalPanel(approvalRequest) {
+        currentApprovalRequest = approvalRequest;
+        isWaitingForApproval = true;
+        
+        approvalContent.textContent = JSON.stringify(approvalRequest.details, null, 2);
+        approvalPanel.classList.add('active');
+        
+        addMessage(`我需要您的确认才能继续：${approvalRequest.description}`, "agent");
+      }
+
+      async function approveAction() {
+        if (!currentApprovalRequest) return;
+
+        approvalPanel.classList.remove('active');
+        showTypingIndicator();
+
+        try {
+          const response = await fetch("http://localhost:3000/api/supervisor/approve", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              thread_id: "demo-thread-1",
+              request_id: currentApprovalRequest.id,
+              decision: "approve"
+            }),
+          });
+
+          const data = await response.json();
+          hideTypingIndicator();
+
+          if (data.success) {
+            addMessage("✅ 操作已批准，正在执行...", "system");
+            setTimeout(() => {
+              addMessage(data.response, "agent");
+              resetApprovalState();
+            }, 1000);
+          } else {
+            addMessage("批准操作失败。", "agent");
+            resetApprovalState();
+          }
+        } catch (error) {
+          hideTypingIndicator();
+          addMessage("连接到服务器时出现了错误。", "agent");
+          resetApprovalState();
+        }
+      }
+
+      async function rejectAction() {
+        if (!currentApprovalRequest) return;
+
+        approvalPanel.classList.remove('active');
+        
+        try {
+          const response = await fetch("http://localhost:3000/api/supervisor/reject", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              thread_id: "demo-thread-1",
+              request_id: currentApprovalRequest.id,
+              decision: "reject"
+            }),
+          });
+
+          const data = await response.json();
+
+          if (data.success) {
+            addMessage("❌ 操作已拒绝。", "system");
+            resetApprovalState();
+          }
+        } catch (error) {
+          addMessage("连接到服务器时出现了错误。", "agent");
+          resetApprovalState();
+        }
+      }
+
+      function editAction() {
+        if (!currentApprovalRequest) return;
+
+        const newDetails = prompt("请编辑操作详情：", JSON.stringify(currentApprovalRequest.details, null, 2));
+        if (newDetails) {
+          try {
+            const editedDetails = JSON.parse(newDetails);
+            approvalContent.textContent = JSON.stringify(editedDetails, null, 2);
+            
+            // 这里可以发送编辑后的请求到服务器
+            addMessage("📝 操作已编辑，请确认后继续。", "system");
+          } catch (error) {
+            alert("无效的JSON格式，请重新编辑。");
+          }
+        }
+      }
+
+      function resetApprovalState() {
+        currentApprovalRequest = null;
+        isWaitingForApproval = false;
+        sendButton.disabled = false;
+        chatInput.focus();
+      }
+
+      function addMessage(content, sender) {
+        const messageDiv = document.createElement("div");
+        messageDiv.className = `message ${sender}`;
+
+        const avatarDiv = document.createElement("div");
+        avatarDiv.className = "message-avatar";
+        
+        if (sender === "user") {
+          avatarDiv.textContent = "👤";
+        } else if (sender === "agent") {
+          avatarDiv.textContent = "🤖";
+        } else {
+          avatarDiv.textContent = "⚡";
+        }
+
+        const contentDiv = document.createElement("div");
+        contentDiv.className = "message-content";
+        contentDiv.textContent = content;
+
+        if (sender === "user") {
+          messageDiv.appendChild(contentDiv);
+          messageDiv.appendChild(avatarDiv);
+        } else {
+          messageDiv.appendChild(avatarDiv);
+          messageDiv.appendChild(contentDiv);
+        }
+
+        chatMessages.appendChild(messageDiv);
+        scrollToBottom();
+      }
+
+      function showTypingIndicator() {
+        typingIndicator.style.display = "block";
+        scrollToBottom();
+      }
+
+      function hideTypingIndicator() {
+        typingIndicator.style.display = "none";
+      }
+
+      function scrollToBottom() {
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+      }
+
+      function handleKeyPress(event) {
+        if (event.key === "Enter" && !event.shiftKey) {
+          event.preventDefault();
+          if (!isWaitingForApproval) {
+            sendMessage();
+          }
+        }
+      }
+
+      // 初始化
+      chatInput.focus();
+    </script>
+  </body>
+</html>

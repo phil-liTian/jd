@@ -1,0 +1,136 @@
+{% extends "base/layout.njk" %}
+{% block title %}支付配置{% endblock %}
+
+{% block css %}
+    <link href="/assets/css/owncss.css" rel="stylesheet" />
+{% endblock %}
+
+{% block content %}
+<div class="row" id="a-container">
+    <script type="text/template" id="a-template">
+        {% raw %}
+        <div class="col-md-12">
+            <div class="portlet box green">
+                <div class="portlet-title">
+                    <div class="caption"><i class="icon-reorder"></i>{{ title }}</div>
+                    <div class="actions">
+                    </div>
+                </div>
+                <div class="portlet-body form">
+                    <form role="form" id="formInfo" class="form-horizontal" novalidate="novalidate">
+                        <br />
+                        <input type="hidden" id="CreateTime" value="{{ data.CreateTime }}" />
+                        <input type="hidden" id="id" value="{{ data.ID }}" />
+                        <div class="row">
+                            <div class="col-md-10">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">项目：<span class="required">*</span></label>
+                                    <div class="col-md-4">
+                                        {% if not data.ID or data.ID == 0 %}
+                                            <select id="mallId" name="MallId" class="form-control select2me required" placeholder="项目">
+                                                <option value="0">请选择项目</option>
+                                                {% for item in mallList %}
+                                                    <option value="{{ item.ID }}'{{ item.Name }}">[{{ item.ID }}]|{{ item.Name }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        {% else %}
+                                            {% if mallInfo %}
+                                                <label class="control-label">[{{ mallInfo.ID }}]|{{ mallInfo.Name }}</label>
+                                                <input type="hidden" id="mallId" value="{{ mallInfo.ID }}'{{ mallInfo.Name }}" />
+                                            {% else %}
+                                                <label class="control-label"></label>
+                                                <input type="hidden" id="mallId" value="" />
+                                            {% endif %}
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-actions fluid">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="col-md-offset-1 col-md-9">
+                                        <button type="button" class="btn green" id="btnSave">保 存</button>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endraw %}
+    </script>
+</div>
+{% endblock %}
+
+{% block scripts %}
+    <script type="text/javascript">
+        function loadData(callback) {
+            var id = Tools.GetParam('id') || '';
+
+            var data = {
+                title: '新增支付配置',
+                data: {
+                    ID: "",
+                    CreateTime: ''
+                },
+                mallList: [],
+                mallInfo: null
+            };
+
+            var pageContent = $('.form');
+            App.blockUI(pageContent, false);
+
+            $.ajax({
+                type: "GET",
+                data: { id: id },
+                url: mpGlobalUtils.createRequestPath("/MallSpecialChannel/Add"),
+                success: function (res) {
+                    App.unblockUI(pageContent);
+                    if (res && res.m === 1) {
+                        data.mallList = res.d.MallList || [];
+                        if (res.d.Model) {
+                            data.data = res.d.Model;
+                        }
+                        if (data.data.ID && data.data.ID > 0) {
+                            data.title = '编辑支付配置';
+                            for (var i = 0; i < data.mallList.length; i++) {
+                                if (data.mallList[i].ID == data.data.ID) {
+                                    data.mallInfo = data.mallList[i];
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                    mpGlobalUtils.renderNjkTemplate({
+                        containerId: 'a-container',
+                        templateId: 'a-template',
+                        data: data
+                    });
+                    callback();
+                },
+                error: function () {
+                    App.unblockUI(pageContent);
+                    mpGlobalUtils.renderNjkTemplate({
+                        containerId: 'a-container',
+                        templateId: 'a-template',
+                        data: data
+                    });
+                    callback();
+                }
+            });
+        }
+
+        window.appInit = function () {
+            loadData(function () {
+                Tools.CreateJs('/assets/scripts/mallspecialchannel/add.js', function () {
+                    mpGlobalUtils.loadPluginStyle(['select2']);
+                    mallSpecialAdd.init();
+                });
+            });
+        };
+    </script>
+{% endblock %}

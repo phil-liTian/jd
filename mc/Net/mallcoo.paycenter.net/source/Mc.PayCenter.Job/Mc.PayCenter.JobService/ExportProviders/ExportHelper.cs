@@ -1,0 +1,26 @@
+﻿using System.IO;
+
+namespace Mc.PayCenter.JobService.ExportProviders
+{
+    public static class ExportHelper
+    {
+        /// <summary>
+        /// 删除文件夹
+        /// </summary>
+        /// <param name="dir"></param>
+        public static void DeleteFolder(string dir)
+        {
+            if (Directory.Exists(dir)) //如果存在这个文件夹删除之 
+            {
+                foreach (string d in Directory.GetFileSystemEntries(dir))
+                {
+                    if (System.IO.File.Exists(d))
+                        System.IO.File.Delete(d); //直接删除其中的文件                        
+                    else
+                        DeleteFolder(d); //递归删除子文件夹 
+                }
+                Directory.Delete(dir, true); //删除已空文件夹                 
+            }
+        }
+    }
+}

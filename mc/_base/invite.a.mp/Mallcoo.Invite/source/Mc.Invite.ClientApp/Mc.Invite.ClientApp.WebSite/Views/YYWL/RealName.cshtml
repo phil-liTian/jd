@@ -1,0 +1,197 @@
+﻿
+@{
+    ViewBag.Title = "会员实名制";
+    ViewBag.BodyClass = "bodyClass";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+
+@section styles{
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)2.0.0/smc_user/css/smc_user.css">
+    <link href="@StyleUrl("~/assets/cydyc/css/cydyc.css")" rel="stylesheet" />
+
+}
+<div class="wrap">
+    <header class="hd_nav">
+        <a href="javascript:void(0);" class="icon-back_previous" data-back=""></a>
+        <h3 class="tit font18">会员实名制</h3>
+    </header>
+    <div class="registerpg cy-real" id="tag" style="display:none;">
+        <!--描述-->
+        <div class="r_step">
+            <div class="tit font18 marb10 taC">
+                <strong>实名认证</strong>
+            </div>
+            <p>为了保障您的账户安全，请您尽快实名认证，若未认证，您将无法正常使用积分（积分可用于：抵扣停车费、积分抵现、积分换礼等）</p>
+        </div>
+        <!--实名认证-->
+        <div class="inforcon padlr10">
+            <h3 class="font14 taC">请填写以下信息进行实名认证</h3>
+            <div class="inforbox">
+                <div class="enterbar">
+                    <span class="type">
+                        <i class="slicon-UserName"></i>
+                    </span>
+                    <input type="text" class="sm-input font16" placeholder="请输入真实姓名" id="name" />
+                </div>
+                <div class="enterbar">
+                    <span class="type">
+                        <i class="slicon-IDNum"></i>
+                    </span>
+                    <input type="text" class="sm-input font16" placeholder="请输入身份证号" id="idNo" />
+                </div>
+                <i class="realsuc" style="display:none"></i>
+            </div>
+            <button class="s_btn_lg font16">立刻认证</button>
+        </div>
+    </div>
+</div>
+
+@section scripts{
+<script src="@(BasicWebConfig.SiteDomain_Res)/mobile/js/app/1.0.3/app.js"></script>
+
+    <script type="text/javascript">
+        var page = {
+            cardNo: "",
+            //验证姓名
+            testname: function (name) {
+                var regName = /^[\u4e00-\u9fa5]{2,4}$/;
+                if (!regName.test(name)) {
+                    ui_ctrl.mcDialog("真实姓名填写有误");
+                    return false;
+                }
+                return true;
+            },
+            //验证身份证号
+            testidNo: function (idNo) {
+                var regIdNo = /(^\d{15}$)|(^\d{18}$)|(^\d{17}(\d|X|x)$)/;
+                if (!regIdNo.test(idNo)) {
+                    ui_ctrl.mcDialog("身份证号填写有误");
+                    return false;
+                }
+                return true;
+            },
+            testsuccess: function () {
+                var _this = this;
+                $(".r_step").remove();
+                $(".s_btn_lg").remove();
+                $(".realsuc").show();
+                $(".inforcon h3").text("实名信息");
+
+                var num = $("#idNo").val();
+                var newnum = _this.replaceNum(num);
+                $("#idNo").val(newnum);
+
+                $("#name").attr("disabled", "disabled");
+                $("#idNo").attr("disabled", "disabled");
+
+            },
+            replaceNum: function (num) {
+                var newnum = num[0] + "xxxxxxxxxxxxxx" + num[num.length - 1];
+                return newnum;
+            },
+            getMallCard: function () {
+                var postData = {
+                    MallID: $mid
+                }
+                var _this = this;
+                invokeAPI($SiteDomain_API + "common/GetMallCard", postData, {
+                    successCallback: function (res) {
+                        _this.cardNo = res.d.CardNo;
+                    },
+                    errorCallback: function (res) {
+                        if (res.m == 320) { app.gotoPage($login_url); return false; }
+                        lib.showError(res.e);
+                    }
+                }, 1);
+            },
+            realName: function () {
+                var _this = this;
+                var name = $("#name").val();
+                var idcard = $("#idNo").val();
+                if (!_this.testname(name)) {
+                    return;
+                }
+                if (!_this.testidNo(idcard)) {
+                    return;
+                }
+
+
+                var postData = {
+                    MallID: $mid,//10513
+                    UID:@ViewBag.UID,
+                    IDCard: idcard,
+                    Name: name, BusinessSourceID: 20000,
+                    BusinessSourceData: "朝大定制实名制"
+                }
+
+                invokeAPI($SiteDomain_API + 'YYWL/GetIdCheck', postData, {
+                    successCallback: function (res) {
+
+                        //var data = res.d;
+                        //var resultCode = data.result_code;
+                        //var code = data.code;
+                        //var resultmes = data.ResultMsg;
+                        //if (resultCode == 0 && code == 0) {
+
+                        page.testsuccess();
+
+                        //}
+
+                    }, errorCallback: function (res) {
+                        ui_ctrl.mcDialog(res.e);
+                    },
+                    showLoadingFun: function () {
+                        lib.showLoading();
+                    },
+                    hideLoadingFun: function () {
+                        lib.hideLoading();
+                    }
+                });
+            },
+            realNameCheck: function () {
+                invokeAPI($SiteDomain_API + 'YYWL/IdCheckPass', {MallID: $mid,UID:@ViewBag.UID}, {
+                    successCallback: function (res) {
+
+                        var data = res.d;
+                        var error_code = data.error_code;
+                        if (error_code == 0) {
+                            $("#name").val(data.realName);
+                            $("#idNo").val(data.cardNo);
+                            $("#name").attr("disabled", "disabled");
+                            $("#idNo").attr("disabled", "disabled");
+                            $(".r_step").remove();
+                            $(".s_btn_lg").remove();
+                            $(".realsuc").show();
+                            $(".inforcon h3").text("实名信息");
+                        }
+
+                        $('#tag').show();
+
+                    }, errorCallback: function (res) {
+                        ui_ctrl.mcDialog("实名信息查询失败，请返回重试")
+                    },
+                    showLoadingFun: function () {
+                        lib.showLoading();
+                    },
+                    hideLoadingFun: function () {
+                        lib.hideLoading();
+                    }
+                });
+            }
+        }
+
+        $(".s_btn_lg").click(function () {
+            page.realName();
+        })
+
+        app.onReady(function () {
+            page.getMallCard();
+            page.realNameCheck();
+        })
+
+
+    </script>
+
+
+}
+

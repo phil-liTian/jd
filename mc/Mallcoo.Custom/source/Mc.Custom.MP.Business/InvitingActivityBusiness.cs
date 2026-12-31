@@ -1,0 +1,128 @@
+﻿using Mc.Custom.Entity.YDYun;
+using Mc.Custom.Enum;
+using Mc.Custom.MP.Repository;
+using MongoDB.Driver;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using Mc.Mall.Enum;
+using Mc.Custom.Entity;
+using MongoDB.Repository;
+
+namespace Mc.Custom.MP.Business
+{
+    /// <summary>
+    /// 邀请活动
+    /// </summary>
+    public class InvitingActivityBusiness
+    {
+        private static InvitingActivityRepository invitingActivityRepository => RepositoryContainer.Resolve<InvitingActivityRepository>();
+
+        private static AutoIncrementedRepository autoIncrementedRepository => RepositoryContainer.Resolve<AutoIncrementedRepository>();
+
+        /// <summary>
+        /// 生成活动编码
+        /// </summary>
+        /// <param name="mallID"></param>
+        /// <returns></returns>
+        public static async Task<string> GenerateActivityNo(long mallID)
+        {
+            return await autoIncrementedRepository.GetSerialNumberWidthMallID("InvitingActivity", "ActivityNo", mallID);
+        }
+
+        /// <summary>
+        /// 生成阶梯奖励规则编码
+        /// </summary>
+        /// <param name="mallID"></param>
+        /// <returns></returns>
+        public static async Task<string> GenerateInviteRewardRuleNo(long mallID)
+        {
+            return await autoIncrementedRepository.GetSerialNumberWidthMallID("InvitingActivity", "InviteRewardRuleNo", mallID);
+        }
+
+        public static async Task<InvitingActivity> GetInvitingActivityById(long id)
+        {
+            return await invitingActivityRepository.GetAsync(e=>e.ID == id);
+        }
+        public static async Task<InvitingActivity> GetInvitingActivityById(long mallId, long id)
+        {
+            return await invitingActivityRepository.GetAsync(e => e.MallID == mallId && e.ID == id);
+        }
+
+        public static async Task Update(InvitingActivity model)
+        {
+            await invitingActivityRepository.UpdateOneAsync(e=>e.ID == model.ID, model);
+        }
+
+        public static async Task Insert(InvitingActivity model)
+        {
+            await invitingActivityRepository.InsertAsync(model);
+        }
+
+
+        public static async Task<Tuple<long,List<InvitingActivity>>> GeInvitingActivityList(long mallId, string name, InviteStatus? status, DateTime? startTime, DateTime? endTime, int pageIndex = 0, int pageSize = 10, InviteActivityType activityType = 0)
+        {
+            var filter = InvitingActivityRepository.Filter.Where(e => e.MallID == mallId);
+            if (activityType != 0)
+            {
+                filter = InvitingActivityRepository.Filter.And(filter, InvitingActivityRepository.Filter.Where(e => e.ActivityType == activityType));
+            }
+            else
+            {
+                filter = InvitingActivityRepository.Filter.And(filter, InvitingActivityRepository.Filter.Where(e => e.ActivityType != InviteActivityType.NomalInvite && e.ActivityType != InviteActivityType.WXInvite));
+            }
+            if (!string.IsNullOrEmpty(name))
+            {
+                filter = InvitingActivityRepository.Filter.And(filter, InvitingActivityRepository.Filter.Where(e=>e.Name.Contains(name)));
+            }
+            if (status.HasValue)
+            {
+                filter = InvitingActivityRepository.Filter.And(filter, InvitingActivityRepository.Filter.Where(e => e.Status == status));
+            }
+            if (startTime.HasValue)
+            {
+                filter = InvitingActivityRepository.Filter.And(filter, InvitingActivityRepository.Filter.Where(e => e.StartTime>=startTime));
+            }
+            if (endTime.HasValue)
+            {
+                filter = InvitingActivityRepository.Filter.And(filter, InvitingActivityRepository.Filter.Where(e => e.EndTime <= endTime));
+            }
+            if(pageIndex == 0)
+            {
+                var allList = await invitingActivityRepository.GetListAsync(filter, sort: InvitingActivityRepository.Sort.Descending(e => e.Status).Descending(e => e.UpdateTime));
+                return new Tuple<long, List<InvitingActivity>>(0,allList);
+            }
+            var count = await invitingActivityRepository.CountAsync(filter);
+            var list = await invitingActivityRepository.GetListAsync(filter, sort: InvitingActivityRepository.Sort.Descending(e => e.Status).Descending(e => e.UpdateTime), limit: pageSize, skip: (pageIndex - 1) * pageSize);
+            return new Tuple<long, List<InvitingActivity>>(count,list);
+        }
+
+        public static async Task<bool> UpdateInvitingActivityStatus(InvitingActivity activity)
+        {
+            var filter = InvitingActivityRepository.Filter.Where(e => e.ID == activity.ID);
+            var updator = Builders<InvitingActivity>.Update.Set(e=>e.Status, activity.Status).Set(e => e.UpdateTime, activity.UpdateTime)
+                .Set(e => e.UpdatorID, activity.UpdatorID).Set(e => e.Updator, activity.Updator);
+               return await invitingActivityRepository.FindOneAndUpdateAsync(filter, update: updator) !=null;
+        }
+
+        public  static async Task<bool> IsHasOnlineActivity(long mallID, long? id)
+        {
+            var filter = InvitingActivityRepository.Filter.Where(e => e.MallID == mallID && e.Status == InviteStatus.OnLine);
+            if (id.HasValue && id.Value > 0)
+            {
+                filter = InvitingActivityRepository.Filter.And(filter, InvitingActivityRepository.Filter.Where(e => e.ID != id));
+            }
+
+            return await invitingActivityRepository.ExistsAsync(filter);
+        }
+
+        public static async Task<bool> UpdateInvitingActivityOffline(long mallid , long id)
+        {
+            var filter = InvitingActivityRepository.Filter.Where(e => e.MallID == mallid && e.ID != id);
+            var updator = Builders<InvitingActivity>.Update.Set(e => e.Status, InviteStatus.offLine);
+            return await invitingActivityRepository.UpdateManyAsync(filter, update: updator) != null;
+        }
+    }
+}

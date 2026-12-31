@@ -1,0 +1,154 @@
+package com.jd.mallcoo.cardvoucher.contract.dto.openapi.entity;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+import com.jd.mallcoo.cardvoucher.contract.entity.DailyPartTime;
+import io.swagger.v3.oas.annotations.media.Schema;
+import lombok.Data;
+
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * [实体]获取当前用户在特点商户下可以核销的券列表接口
+ */
+@Data
+@Schema(description = "[实体]获取当前用户在特点商户下可以核销的券列表接口")
+public class GetCouponByUserAndShop_CouponInfo {
+
+    /**
+     * 券ID
+     */
+    @JsonProperty("CouponID")
+    @Schema(description = "券ID")
+    private Long couponID;
+
+    /**
+     * 券标题(名称)
+     */
+    @JsonProperty("CouponName")
+    @Schema(description = "券标题(名称)")
+    private String couponName;
+
+    /**
+     * 卡券模板编号
+     */
+    @JsonProperty("CouponRuleNo")
+    @Schema(description = "卡券模板编号")
+    private String couponRuleNo;
+
+    /**
+     * 券副标题
+     */
+    @JsonProperty("CouponSubtitle")
+    @Schema(description = "券副标题")
+    private String couponSubtitle;
+
+    /**
+     * 卡券类型
+     */
+    @JsonProperty("CouponType")
+    @Schema(description = "卡券类型")
+    private Integer couponType;
+
+    /**
+     * 券码
+     */
+    @JsonProperty("VCode")
+    @Schema(description = "券码")
+    private String vCode;
+
+    /**
+     * 启用时间
+     */
+    @JsonProperty("EnableTime")
+    @Schema(description = "启用时间")
+    private LocalDateTime enableTime;
+
+    /**
+     * 过期时间
+     */
+    @JsonProperty("OverdueTime")
+    @Schema(description = "过期时间")
+    private LocalDateTime overdueTime;
+
+    /**
+     * 部分时段集合(存储：1 [代表周一]，2 [代表周二]...)
+     */
+    @JsonProperty("PartTimeList")
+    @Schema(description = "部分时段集合(存储：1 [代表周一]，2 [代表周二]...)")
+    private List<Integer> partTimeList;
+
+    /**
+     * 每日可用时段
+     */
+    @JsonProperty("DPTList")
+    @Schema(description = "每日可用时段")
+    private List<DailyPartTime> dptList;
+
+    /**
+     * 券简介
+     */
+    @JsonProperty("CouponDesc")
+    @Schema(description = "券简介")
+    private String couponDesc;
+
+    /**
+     * 减免金额【代金券专用】
+     */
+    @JsonProperty("ReduceMoney")
+    @Schema(description = "减免金额【代金券专用】")
+    private BigDecimal reduceMoney;
+
+    /**
+     * 抵扣条件(消费满多少元可用。如不写则默认：消费满任意金额可用)[元]【代金券专用】
+     */
+    @JsonProperty("Deductible")
+    @Schema(description = "抵扣条件(消费满多少元可用。如不写则默认：消费满任意金额可用)[元]【代金券专用】")
+    private BigDecimal deductible;
+
+    /**
+     * 折扣额度【折扣券专用】
+     */
+    @JsonProperty("DiscountAmount")
+    @Schema(description = "折扣额度【折扣券专用】")
+    private BigDecimal discountAmount;
+
+    /**
+     * 抵用金额(元)【停车券专用】
+     */
+    @JsonProperty("InsteadMoney")
+    @Schema(description = "抵用金额(元)【停车券专用】")
+    private BigDecimal insteadMoney;
+
+    /**
+     * 抵消时常(分钟)【停车券专用】
+     */
+    @JsonProperty("InsteadTime")
+    @Schema(description = "抵消时常(分钟)【停车券专用】")
+    private Long insteadTime;
+
+    /**
+     * 兑换说明【兑换券专用】
+     */
+    @JsonProperty("ExchangeInfo")
+    @Schema(description = "兑换说明【兑换券专用】")
+    private String exchangeInfo;
+
+    /**
+     * 优惠说明【优惠券专用】
+     */
+    @JsonProperty("PromotionInfo")
+    @Schema(description = "优惠说明【优惠券专用】")
+    private String promotionInfo;
+
+    /**
+     * 默认构造函数
+     */
+    public GetCouponByUserAndShop_CouponInfo() {
+        this.partTimeList = new ArrayList<>();
+        this.dptList = new ArrayList<>();
+    }
+
+}

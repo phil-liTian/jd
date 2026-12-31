@@ -1,0 +1,556 @@
+﻿using Mc.Mall.ClientApp.Repository;
+using Mc.Mall.ClientApp.Service.ContractModel;
+using Mc.Mall.Code;
+using Mc.Mall.Entity;
+using Mc.Mall.Enum;
+using Mc.Util;
+using MongoDB.Repository;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Web;
+
+namespace Mc.Mall.ClientApp.Service
+{
+    /// <summary>
+    /// 首页模板相关 
+    /// </summary>
+    public class HomeService
+    {
+        private static IndexPageRepo indexPageRepo = RepositoryContainer.Resolve<IndexPageRepo>();
+        private static IndexMenuRepo indexMenuRepo = RepositoryContainer.Resolve<IndexMenuRepo>();
+        private static FocusPhotosRepo focusPhotosRepo = RepositoryContainer.Resolve<FocusPhotosRepo>();
+        private static TempleteActivityRepo templeteActivityRepo = RepositoryContainer.Resolve<TempleteActivityRepo>();
+        private static MallRepo mallRepo = RepositoryContainer.Resolve<MallRepo>();
+        private static ShopRepo shopRepo = RepositoryContainer.Resolve<ShopRepo>();
+        private static MovieCinemaRepo movieCinemaRepo = RepositoryContainer.Resolve<MovieCinemaRepo>();
+        private static IndexHeadRepo indexHeadRepo = RepositoryContainer.Resolve<IndexHeadRepo>();
+        private static IndexNavigatorRepo indexNvaiRepo = RepositoryContainer.Resolve<IndexNavigatorRepo>();
+        private static RowHtmlRepo rowHtmlRepo = RepositoryContainer.Resolve<RowHtmlRepo>();
+
+        #region 首页模板
+        /// <summary>
+        /// 获取首页模板需要的所有数据（url地址用占位符代替域名）
+        /// </summary>
+        /// <param name="request"></param>
+        /// <returns></returns>
+        public async Task<HomeIndexAllResponse> GetIndexAll_toKey(HomeIndexRequest request)
+        {
+            HomeIndexAllResponse response = new HomeIndexAllResponse();
+            HomeModel model = new HomeModel();
+            model.IndexPage = new IndexPageModel();
+            model.IndexNavigator = new IndexNavigatorModel();
+            model.IndexMenu = new IndexMenu();
+            model.IndexHeadModel = new IndexHeadModel();
+            model.FocusPhotosList = new List<FocusPhotoModel>();
+            model.TempleteActivityList = new List<TempleteActivityModel>();
+            model.MovieCinemaList = new List<MovieCinemaModel>();
+            model.RowHtmlCodeList = new List<string>();
+
+            //获取首页结构
+            IndexNavigatorResponse indexNavigatorResponse = null;
+            var indexPageResponse = await GetIndexPageByMallID(request);
+            if (indexPageResponse != null)
+            {
+                model.IndexPage = ModelConverter.ConvertObject<IndexPage, IndexPageModel>(indexPageResponse.Data);
+            }
+            List<PageItem> pageItemList = null;
+            if (model.IndexPage != null)
+            {
+                pageItemList = model.IndexPage.PageItemList;
+            }
+            //导航条/侧边栏
+            if (pageItemList != null && pageItemList.Count > 0)
+            {
+                foreach (var pageItem in pageItemList)
+                {
+                    switch (pageItem.PageAsse)
+                    {
+                        case PageAsse.Navigator://获取首页导航 
+                            indexNavigatorResponse = await GetIndexNavigatorByMallID(request);
+                            var indexNavigator = ModelConverter.ConvertObject<IndexNavigator, IndexNavigatorModel>(indexNavigatorResponse.Data);
+                            model.IndexNavigator = indexNavigator;
+                            break;
+                        case PageAsse.FocusPhotos://获取首页滚屏数据
+                            var focusPhotosListResponse = await GetFPByMallIDAndShopID(request);
+                            if (focusPhotosListResponse != null)
+                            {
+                                focusPhotosListResponse.Data.PageAsse = PageAsse.FocusPhotos;
+                                model.FocusPhotosList.Add(focusPhotosListResponse.Data);
+                            }
+                            break;
+                        case PageAsse.Menu://获取首页菜单
+                            //var indexMenuResponse = await GetIndexMenuByMallID(request);
+                            ////对首页菜单数据做处理
+                            //if (indexMenuResponse != null && indexMenuResponse.Data != null)
+                            //{
+                            //    foreach (var imr in indexMenuResponse.Data.MenuItemList)
+                            //    {
+                            //        imr.Url = GetUrlByType_toKey(request.MallID, imr.ActivityID, imr.Type, imr.TargetPageType, imr.CategoryID, imr.SubCategoryID, imr.Url);
+                            //    }
+                            //    model.IndexMenuList.Add(indexMenuResponse.Data);
+                            //}
+                            break;
+                        case PageAsse.TempleteActivity://获取首页活动模板（活动、团购、特卖、美食）
+                            List<TempleteActivityModel> taList = new List<TempleteActivityModel>();
+                            var templeteActivityListResponse = await GetTAByMallIDAndShopID(request);
+                            if (templeteActivityListResponse != null)
+                            {
+                                foreach (var ta in templeteActivityListResponse.Data)
+                                {
+                                    TempleteActivityModel taModel = new TempleteActivityModel(ta);
+                                    taModel.Url = GetUrlByType_toKey(request.MallID, 0, ta.Type, ta.TargetPageType, ta.CategoryID, ta.SubCategoryID, "");
+                                    taList.Add(taModel);
+                                    for (int i = 0; i < taModel.ActivityInfoList.Count; i++)
+                                    {
+                                        var tai = taModel.ActivityInfoList[i];
+                                        tai.Url = GetUrlByType_toKey(request.MallID, tai.ActivityID, tai.Type, tai.TargetPageType, tai.CategoryID, tai.SubCategoryID, tai.Url);
+
+                                        string dicKey = string.Format("{0}_{1}", taModel.TempleteID, i + 1);
+                                        Util.TempleteSizeEntity tseModel = Util.DataDict.TempleteSizeDic[dicKey];
+                                        if (tseModel != null)
+                                        {
+                                            tai.Width = tseModel.Width;
+                                            tai.Height = tseModel.Height;
+                                        }
+                                    }
+                                }
+                            }
+
+                            model.TempleteActivityList = taList;
+                            break;
+                        case PageAsse.Row:
+                            //row html code
+                            var rowHtmlList = await rowHtmlRepo.GetListAsync(t => t.MallID == request.MallID && t.Status == Status.Normal && t.rowID == pageItem.PageAsseID);
+                            var rowHtmlCodeList = rowHtmlList.Select(t => t.HtmlCode).ToList();
+                            if (rowHtmlCodeList != null && rowHtmlCodeList.Count > 0)
+                            {
+                                model.RowHtmlCodeList.Add(rowHtmlCodeList[0].ToString());
+                            }
+                            break;
+                    }
+                }
+
+                var indexMenuResponse = await GetIndexMenuByMallID(request);
+                //对首页菜单数据做处理
+                if (indexMenuResponse != null && indexMenuResponse.Data != null)
+                {
+                    model.IndexMenuList = new List<IndexMenu>();
+                    foreach (var imItem in indexMenuResponse.Data)
+                    {
+                        foreach (var imr in imItem.MenuItemList)
+                        {
+                            imr.Url = GetUrlByType_toKey(request.MallID, imr.ActivityID, imr.Type, imr.TargetPageType, imr.CategoryID, imr.SubCategoryID, imr.Url);
+                        }
+                        imItem.PageAsse = PageAsse.Menu;
+                        model.IndexMenuList.Add(imItem);
+                    }
+                } 
+            } 
+            response.Data = model;
+
+
+            return response;
+        }
+
+        #region 根据不同类别拼接不同的跳转地址（首页） 新版
+        /// <summary>
+        /// 根据不同类别拼接不同的跳转地址（首页），域名和mallID用占位符表示
+        /// </summary>
+        /// <param name="mallID"></param>
+        /// <param name="activityID"></param>
+        /// <param name="activityType"></param>
+        /// <param name="targetPageType"></param>
+        /// <param name="categoryID"></param>
+        /// <param name="subCategoryID"></param>
+        /// <param name="menuUrl"></param>
+        /// <returns></returns>
+        public string GetUrlByType_toKey(long mallID, long activityID, ActivityType activityType, TargetPageType targetPageType, long categoryID, long subCategoryID, string menuUrl)
+        {
+            string url = string.Empty;
+            if (targetPageType == TargetPageType.List)
+            {
+                switch (activityType)
+                {
+                    case ActivityType.Activity:
+                        if (categoryID > 0 || categoryID == -2)
+                        {
+                            url = "{{SiteDomain_Home}}{{MallID}}/promotion/List?t=" + (int)activityType + "&cateID=" + categoryID + "&isNew=true";
+                        }
+                        else
+                        {
+                            url = "{{SiteDomain_Home}}{{MallID}}/promotion/index?t=" + (int)activityType + "&isNew=true";
+                        }
+                        //如果活动/优惠有一级和二级分类，则跳转到二级分类的列表
+                        if (subCategoryID > 0)
+                        {
+                            url = "{{SiteDomain_Home}}{{MallID}}/promotion/List?t=" + (int)activityType + "&cateID=" + categoryID + "&subCateID=" + subCategoryID + "&isNew=true";
+                        }
+                        break;
+                    case ActivityType.Promotion:
+                        //url = "/" + mallID + "/promotion/index?" + parasStandard + "&_activityName=" + HttpUtility.UrlEncode(ActivityType.Promotion.GetDesc() + "" + TargetPageType.List.GetDesc());
+                        //如果活动/优惠没有一级分类，则跳到首页,有则跳转到一级分类的列表
+                        if (categoryID > 0 || categoryID == -2)
+                        {
+                            url = "{{SiteDomain_Home}}{{MallID}}/promotion/List?t=" + (int)activityType + "&cateID=" + categoryID + "&isNew=true";
+                        }
+                        else
+                        {
+                            url = "{{SiteDomain_Home}}{{MallID}}/promotion/index?t=" + (int)activityType + "&isNew=true";
+                        }
+                        //如果活动/优惠有一级和二级分类，则跳转到二级分类的列表
+                        if (subCategoryID > 0)
+                        {
+                            url = "{{SiteDomain_Home}}{{MallID}}/promotion/List?t=" + (int)activityType + "&cateID=" + categoryID + "&subCateID=" + subCategoryID + "&isNew=true";
+                        }
+                        break;
+                    case ActivityType.Shop:
+                        url = "{{SiteDomain_Home}}{{MallID}}/shop/list";
+                        break;
+                    case ActivityType.ResShop:
+                        url = "{{SiteDomain_Home}}{{MallID}}/food/list";
+                        break;
+                    case ActivityType.Movie:
+                        url = "{{SiteDomain_Movie}}{{MallID}}";
+                        break;
+                    case ActivityType.MallGroupon:
+                        url = "{{SiteDomain_Tuan}}{{MallID}}/tuan/index?cid=" + categoryID;
+                        break;
+                }
+            }
+            else if (targetPageType == TargetPageType.Detail)
+            {
+                switch (activityType)
+                {
+                    case ActivityType.Activity:
+                        url = "{{SiteDomain_Home}}{{MallID}}/activity/Detail?id=" + activityID + "&isNew=true";
+                        break;
+                    case ActivityType.Promotion:
+                        url = "{{SiteDomain_Home}}{{MallID}}/Promotion/Detail?id=" + activityID + "&isNew=true";
+                        break;
+                    case ActivityType.Shop:
+                        url = "{{SiteDomain_Home}}{{MallID}}/shop/detail?id=" + activityID;
+                        break;
+                    case ActivityType.Food:
+                        url = "{{SiteDomain_Home}}{{MallID}}/shop/detail?id=" + activityID;
+                        break;
+                    case ActivityType.Movie:
+                        url = "{{SiteDomain_Home}}{{MallID}}/shop/detail?id=" + activityID;
+                        //url = "{{SiteDomain_Movie}}{{MallID}}/movie/MovieShopDetail?shopid=" + activityID;
+                        break;
+                    case ActivityType.MallGroupon:
+                        url = "{{SiteDomain_Tuan}}{{MallID}}/tuan/detail?tid=" + activityID;
+                        break;
+                }
+            }
+            else if (targetPageType == TargetPageType.WebView)
+            {
+                url = HttpUtility.UrlEncode(menuUrl);
+            }
+            else if (targetPageType == TargetPageType.Link)
+            {
+                switch (activityType)
+                {
+                    case ActivityType.Mine:
+                        url = "{{SiteDomain_UserCenter}}{{MallID}}/center";
+                        break;
+                    case ActivityType.Map:
+                        //url = Util.Common.Site_MP_Home + "shop/map_p0?" + parasStandard + "&_activityName=" + Uri.EscapeDataString(ActivityType.Park.GetDesc() + "" + TargetPageType.Detail.GetDesc());
+                        break;
+                    case ActivityType.BonusSearch:
+                        url = "{{SiteDomain_UserCenter}}{{MallID}}/Point/List";
+                        break;
+                    case ActivityType.MemberBenefits:
+                        url = "{{SiteDomain_UserCenter}}{{MallID}}/Right/Privilege";
+                        break;
+                    case ActivityType.CheckIn:
+                        url = "{{SiteDomain_UserCenter}}{{MallID}}/Checkin/Detail";
+                        break;
+                    case ActivityType.Notice:
+                        url = "{{SiteDomain_UserCenter}}{{MallID}}/Notice/List";
+                        break;
+                    case ActivityType.Park:
+                        url = "{{SiteDomain_Park}}{{MallID}}/park/list";
+                        break;
+                    case ActivityType.Wait:
+                        url = "{{SiteDomain_Home}}{{MallID}}/other/ComingSoon";
+                        break;
+                    case ActivityType.SelfIntegral:
+                        url = "{{SiteDomain_UserCenter}}{{MallID}}/SelfIntegral";
+                        break;
+                }
+            }
+            return url;
+        }
+
+        #endregion
+
+        #endregion
+        /// <summary>
+        /// 首页结构
+        /// </summary>
+        /// <param name="request"></param>
+        /// <returns></returns>
+        public async Task<IndexPageResponse> GetIndexPageByMallID(HomeIndexRequest request)
+        {
+            IndexPageResponse response = new IndexPageResponse();
+            if (request == null)
+            {
+                response.Code = CodeEnum.ParamsError.GetValue();
+                response.Message = CodeEnum.ParamsError.GetDesc();
+                return response;
+            }
+
+            response.Data = await indexPageRepo.GetByMallID(request.MallID, request.PlatForm);
+            return response;
+        }
+
+        /// <summary>
+        /// 导航条/侧边栏
+        /// </summary>
+        /// <param name="request"></param>
+        /// <returns></returns>
+        public async Task<IndexNavigatorResponse> GetIndexNavigatorByMallID(HomeIndexRequest request)
+        {
+            IndexNavigatorResponse result = new IndexNavigatorResponse();
+            if (request == null)
+            {
+                result.Code = CodeEnum.ParamsError.GetValue();
+                result.Message = CodeEnum.ParamsError.GetDesc();
+                return result;
+            }
+            result.Data = await indexNvaiRepo.GetByMallID(request.MallID, request.PlatForm);
+            return result;
+        }
+
+        /// <summary>
+        /// 获取首页滚屏数据
+        /// </summary>
+        /// <param name="request"></param>
+        /// <returns></returns>
+        public async Task<FocusPhotosListResponse> GetFPByMallIDAndShopID(HomeIndexRequest request)
+        {
+            FocusPhotosListResponse response = new FocusPhotosListResponse();
+            response.Data = new FocusPhotoModel();
+            if (request == null)
+            {
+                response.Code = CodeEnum.ParamsError.GetValue();
+                response.Message = CodeEnum.ParamsError.GetDesc();
+                return response;
+            }
+            FocusPhotos fp = null;
+            if (request.ShopID.HasValue)
+            {
+                fp = await focusPhotosRepo.GetByMallIDAndShopID(request.MallID, request.ShopID.Value);
+            }
+            else
+            {
+                fp = await focusPhotosRepo.GetByMallID(request.MallID);
+            }
+            List<PhotoInfoModel> fpmList = new List<PhotoInfoModel>();
+            if (fp != null && fp.PhotoInfoList != null && fp.PhotoInfoList.Count > 0)
+            {
+                //fp.PhotoInfoList = fp.PhotoInfoList.OrderByDescending(x => x.Rank).ToList();
+                fp.PhotoInfoList = fp.PhotoInfoList.ToList();
+                foreach (var p in fp.PhotoInfoList)
+                {
+                    PhotoInfoModel fpmModel = new PhotoInfoModel()
+                    {
+                        ID = p.ActivityID,
+                        TargetPageType = p.TargetPageType,
+                        ActivityType = p.Type,
+                        Photo = p.Photo,
+                        Url = p.Url,
+                        ActivityName = p.ActivityName,
+                        StartTime = p.StartTime,
+                        EndTime = p.EndTime,
+                        Content = p.Content,
+                        CategoryID = p.CategoryID,
+                        SubCategoryID = p.SubCategoryID,
+                        SysfunctionResID = p.SysfunctionResID,
+                        Name = p.Name,
+                        ResDesc = p.ResDesc
+                    };
+                    fpmList.Add(fpmModel);
+                }
+                response.Data.DisplayHeight = fp.DisplayHeight;
+                response.Data.DisplayWidth = fp.DisplayWidth;
+                response.Data.PhotoInfoList = fpmList;
+                response.Data.FocusPhotoStyle = fp.FocusPhotoStyle;
+                response.Data.IsBow = fp.IsBow;
+            }
+            else
+            {
+                //FocusPhotosModel fpmModel1 = new FocusPhotosModel()
+                //{
+                //    ID = -1,
+                //    TargetPageType = TargetPageType.List,
+                //    ActivityType = (ActivityType)System.Enum.Parse(typeof(ActivityType), "-1"),
+                //    Photo = "mc/df/6c/b8/98-9165-4e23-97c1-d43a8d387245.jpg",
+                //    CategoryID = 0
+                //};
+                //fpmList.Add(fpmModel1);
+
+                PhotoInfoModel fpmModel2 = new PhotoInfoModel()
+                {
+                    ID = -1,
+                    TargetPageType = TargetPageType.List,
+                    ActivityType = (ActivityType)System.Enum.Parse(typeof(ActivityType), "-1"),
+                    Photo = "mc/4a/f7/0b/d9-84b4-4d27-a03b-523756521b7c.png",
+                    CategoryID = 0
+                };
+                fpmList.Add(fpmModel2);
+
+                PhotoInfoModel fpmModel3 = new PhotoInfoModel()
+                {
+                    ID = -1,
+                    TargetPageType = TargetPageType.List,
+                    ActivityType = (ActivityType)System.Enum.Parse(typeof(ActivityType), "-1"),
+                    Photo = "mc/09/ee/cd/44-9405-42b0-ae77-8bce655780a6.png",
+                    CategoryID = 0
+                };
+                fpmList.Add(fpmModel3);
+
+                PhotoInfoModel fpmModel4 = new PhotoInfoModel()
+                {
+                    ID = -1,
+                    TargetPageType = TargetPageType.List,
+                    ActivityType = (ActivityType)System.Enum.Parse(typeof(ActivityType), "-1"),
+                    Photo = "mc/d4/10/92/f7-e613-4dbd-a41e-db9fcd6cb5f6.png",
+                    CategoryID = 0
+                };
+                fpmList.Add(fpmModel4);
+
+                PhotoInfoModel fpmModel5 = new PhotoInfoModel()
+                {
+                    ID = -1,
+                    TargetPageType = TargetPageType.List,
+                    ActivityType = (ActivityType)System.Enum.Parse(typeof(ActivityType), "-1"),
+                    Photo = "mc/6a/9e/f5/59-9ab1-4e31-a4cd-9124f3d3e0ae.png",
+                    CategoryID = 0
+                };
+                fpmList.Add(fpmModel5);
+
+                PhotoInfoModel fpmModel6 = new PhotoInfoModel()
+                {
+                    ID = -1,
+                    TargetPageType = TargetPageType.List,
+                    ActivityType = (ActivityType)System.Enum.Parse(typeof(ActivityType), "-1"),
+                    Photo = "mc/7c/1c/c8/be-07d9-468b-947a-0bfbed9b98cf.png",
+                    CategoryID = 0
+                };
+                fpmList.Add(fpmModel6);
+
+                FocusPhotos fpnew = new FocusPhotos();
+                response.Data.DisplayHeight = fpnew.DisplayHeight;
+                response.Data.DisplayWidth = fpnew.DisplayWidth;
+                response.Data.PhotoInfoList = fpmList;
+            }
+
+            return response;
+        }
+
+        /// <summary>
+        /// 首页菜单
+        /// </summary>
+        /// <param name="request"></param>
+        /// <returns></returns>
+        public async Task<IndexMenuResponse> GetIndexMenuByMallID(HomeIndexRequest request)
+        {
+            IndexMenuResponse response = new IndexMenuResponse();
+            if (request == null)
+            {
+                response.Code = CodeEnum.ParamsError.GetValue();
+                response.Message = CodeEnum.ParamsError.GetDesc();
+                return response;
+            }
+
+            response.Data = await indexMenuRepo.GetListByMallID(request.MallID);
+            return response;
+        }
+
+        /// <summary>
+        /// 获取首页活动模板（活动、团购、特卖、美食）
+        /// </summary>
+        /// <param name="request"></param>
+        /// <returns></returns>
+        public async Task<TempleteActivityListResponse> GetTAByMallIDAndShopID(HomeIndexRequest request)
+        {
+            TempleteActivityListResponse response = new TempleteActivityListResponse();
+            if (request == null)
+            {
+                response.Code = CodeEnum.ParamsError.GetValue();
+                response.Message = CodeEnum.ParamsError.GetDesc();
+                return response;
+            }
+            if (request.ShopID.HasValue)
+            {
+                response.Data = await templeteActivityRepo.GetList(request.MallID, request.ShopID, status: Enum.Status.Normal, pageSize: Int32.MaxValue);
+            }
+            else
+            {
+                response.Data = await templeteActivityRepo.GetList(request.MallID);
+            }
+            return response;
+        }
+
+
+        /// <summary>
+        /// 获取该商场下的所有电影院配置
+        /// </summary>
+        /// <param name="request"></param>
+        /// <returns></returns>
+        //public async Task<MovieCinemaListResponse> GetMovieCinemaByShopID(HomeIndexRequest request)
+        //{
+        //    MovieCinemaListResponse response = new MovieCinemaListResponse();
+        //    if (request == null)
+        //    {
+        //        response.Code = CodeEnum.ParamsError.GetValue();
+        //        response.Message = CodeEnum.ParamsError.GetDesc();
+        //        return response;
+        //    }
+        //    long count = 0;
+        //    var shopList = await shopRepo.GetListByMallIDAndShopType(request.MallID, request.ShopType);
+        //    if (shopList != null && shopList.Count > 0)
+        //    {
+        //        count = shopList.Count;
+        //        //获取其对应的所有电影院配置信息
+        //        var movieCinemaList = await movieCinemaRepo.GetListByShopIDList(shopList.Select(x => x.ID));
+
+        //        //按是否能买票排序
+        //        Dictionary<long, MovieCinema> cinemaDict = new Dictionary<long, MovieCinema>();
+        //        foreach (var shop in shopList)
+        //        {
+        //            var cinema = movieCinemaList.FirstOrDefault(x => x.ShopID == shop.ID);
+        //            if (cinema != null && cinema.IsCanBuyTickets)
+        //            {
+        //                shop.Distance = 0;
+        //            }
+        //            else
+        //            {
+        //                shop.Distance = 99;
+        //            }
+        //            cinemaDict.Add(shop.ID, cinema);
+        //        }
+        //        shopList = shopList.OrderBy(s => s.Distance).ToList();
+        //        List<MovieCinemaModel> mcmList = new List<MovieCinemaModel>();
+        //        foreach (var shop in shopList)
+        //        {
+        //            MovieCinemaModel mcm = new MovieCinemaModel()
+        //            {
+        //                ShopID = shop.ID,
+        //                ShopName = shop.Name,
+        //                Logo = !string.IsNullOrEmpty(shop.Logo) ? shop.Logo : shop.Photo,
+        //                 BlockID = shop.BlockID,
+        //                  BlockName = shop.BlockName,
+        //                   FloorID = 
+        //            };
+        //        }
+        //    }
+
+        //    return response;
+        //}
+    }
+}

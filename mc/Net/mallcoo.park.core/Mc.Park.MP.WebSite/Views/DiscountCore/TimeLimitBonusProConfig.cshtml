@@ -1,0 +1,263 @@
+﻿@using Mc.Park.Entity;
+@using Mc.ClientUser.Service.ContractModel;
+@using Mc.Park.Enum;
+@using Newtonsoft.Json;
+@{
+    Layout = null;
+    var item = ViewBag.model == null ? new TimeLimitBonusProConfig()
+            {
+                IsLimitByCard = false,
+                BonusLimitType = 0,
+                DateValidityType = DateValidityType.Long,
+                Days = new List<int>(),
+                LimitSets = new List<TimeLimitSet>(),
+            } : ViewBag.model as TimeLimitBonusProConfig;
+    var DaysList = new List<Tuple<int, string>>()
+{
+        new Tuple<int, string>(1, "周一"),
+        new Tuple<int, string>(2, "周二"),
+        new Tuple<int, string>(3, "周三"),
+        new Tuple<int, string>(4, "周四"),
+        new Tuple<int, string>(5, "周五"),
+        new Tuple<int, string>(6, "周六"),
+        new Tuple<int, string>(0, "周日")
+    };
+
+    var memberCardConfigList = ViewBag.MemberCardConfigList == null ? new List<MemberCardConfigModel>() : ViewBag.MemberCardConfigList;
+
+
+}
+@section css{
+    <style>
+        .tips {
+            margin-top: 15px;
+            color: #999;
+        }
+
+        .fieldset {
+            margin-left: 15px;
+            margin-top: 15px;
+            padding-left: 20px;
+            margin-bottom: 15px;
+        }
+
+        .cardTitle {
+            margin-bottom: 14px;
+        }
+
+            .cardTitle a {
+                color: #409eff;
+                cursor: pointer;
+                font-size: 14px;
+            }
+
+                .cardTitle a:hover {
+                    color: #66b1ff;
+                    text-decoration: underline;
+                }
+
+        .BonusConfig input {
+            margin-left: 4px;
+            margin-right: 4px;
+        }
+    </style>
+}
+<div class="fieldset">
+    <input id="OrderIndex" name="OrderIndex" type="hidden" value="@item.OrderIndex" />
+    <input id="StartTimeI" name="StartTimeI" type="hidden" value="@(item.StartTime.HasValue ? item.StartTime.Value.ToString("yyyy-MM-dd") : "")" />
+    <input id="EndTimeI" name="EndTimeI" type="hidden" value="@(item.EndTime.HasValue ? item.EndTime.Value.ToString("yyyy-MM-dd") : "")" />
+    <input id="ConfigID" name="ConfigID" type="hidden" value="@item.ConfigID" />
+    <fieldset>
+        <legend>基本配置</legend>
+        <div class="row">
+            <div class="form-group margin-bottom-25">
+                <label class="control-label col-md-2"><span class="required">*</span>备注配置名称：</label>
+                <div class="col-md-10">
+                    <label class="control-label">
+                        <input type="text" value="@(item.DiscountName)" style="width:350px" class="form-control" placeholder="例如：店庆活动特定积分优惠" name="DiscountName">
+                    </label>
+                    <div class="tips">
+                        此处名称仅做后台展示
+                    </div>
+                </div>
+            </div>
+            <div class="form-group margin-bottom-25">
+                <label class="control-label col-md-2"><span class="required">*</span>有效期类型：</label>
+                <div class="col-md-10">
+                    <div class="col-md-6  allowances-pl">
+                        <div class="from-group radio-list">
+                            <label class="radio-inline margin-right-10">
+                                <input type="radio" name="DateValidityType" value="1" @(item.DateValidityType == DateValidityType.Long ? "checked" : "")> 长期优惠
+                            </label>
+                            <label class="radio-inline margin-right-10">
+                                <input type="radio" name="DateValidityType" value="2" @(item.DateValidityType == DateValidityType.Fixed ? "checked" : "")> 定期优惠
+                            </label>
+                            <label class="radio-inline">
+                                <input type="radio" name="DateValidityType" value="3" @(item.DateValidityType == DateValidityType.Regular ? "checked" : "")> 周期优惠
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="form-group" data-group="Fixed" style="@(item.DateValidityType == DateValidityType.Fixed ? "" : "display:none;")">
+                <label class="control-label col-md-2">活动时间段：</label>
+                <div class="col-md-10">
+                    <div class="col-md-3" style="padding-left:0">
+                        <div class="form-search">
+                            <input type="text" id="TimeRange" class="form-control daterangepicker-large">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="form-group" data-group="Regular" style="@(item.DateValidityType == DateValidityType.Regular ? "" : "display:none;")">
+                <label class="control-label col-md-2">周期规则：</label>
+                <div class="col-md-10">
+                    <div class="col-md-3" style="padding-left:0">
+                        <select id="ConvertTimeType" name="ConvertTimeType" class="form-control" data-placeholder="请选择">
+                            <option value="0" @(item.ConvertTimeType == ConvertTimeType.None ? "selected" : "")>请选择</option>
+                            <option value="2" @(item.ConvertTimeType == ConvertTimeType.Workday ? "selected" : "")>工作日</option>
+                            <option value="1" @(item.ConvertTimeType == ConvertTimeType.Holiday ? "selected" : "")>节假日</option>
+                            <option value="3" @(item.ConvertTimeType == ConvertTimeType.WeekDays ? "selected" : "")>指定星期</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="form-group" data-group="week" style="@(item.ConvertTimeType == ConvertTimeType.WeekDays ? "" : "display:none;")">
+                <label class="control-label col-md-2">星期配置：</label>
+                <div class="col-md-10">
+                    <div class="col-md-12">
+                        @foreach (var v in DaysList)
+                        {
+                            <label class="checkbox-inline">
+                                <input type="checkbox" data-type="@(v.Item1)" name="Days" value="@(v.Item1)" @(item.Days.Contains(v.Item1) ? "checked" : "") onchange="">@(v.Item2)
+                            </label>
+                        }
+                    </div>
+                </div>
+            </div>
+            @*<div class="form-group">
+            <label class="control-label col-md-2">积分使用限制：</label>
+            <div class="col-md-10">
+            <div id="BonusLimitType-switch" class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+            <input name="BonusLimitType" id="BonusLimitType" @(item.BonusLimitType == 1 ? "checked" : "") type="checkbox" class="toggle" />
+            </div>
+            <div id="BonusLimitTypeList" style="@(item.BonusLimitType == 1 ? "" : "display:none;")">
+            <div class="margin-top-20">
+            <label class="control-label">
+            <input name="MaxNumberCheckBox" @(item.MaxNumber > 0 ? "checked" : "") type="checkbox" value="0">&nbsp;每天积分可抵扣
+            </label>
+            <label class="control-label">
+            <input type="text" class="form-control-input1" value="@(item.MaxNumber==0?"":item.MaxNumber.ToString())" placeholder="请输入限积分次数" name="MaxNumber"> 次
+            </label>
+            </div>
+            <div class="margin-top-20">
+            <label class="control-label">
+            <input name="MaxBonbusCheckBox" @(item.MaxBonbus > 0 ? "checked" : "") type="checkbox" value="1">&nbsp;每天积分可抵扣
+            </label>
+            <label class="control-label">
+            <input type="text" class="form-control-input1" value="@(item.MaxBonbus==0?"":item.MaxBonbus.ToString())" placeholder="请输入限积分数" name="MaxBonbus"> 积分
+            </label>
+            </div>
+            </div>
+            </div>
+            </div>*@
+            <div class="form-group margin-top-20 display-none">
+                <label class="control-label col-md-2"><span class="required">*</span>积分抵扣单位：</label>
+                <div class="col-md-10">
+                    <div class="col-md-6  allowances-pl">
+                        <div class="from-group radio-list">
+                            <label class="radio-inline margin-right-10">
+                                <input type="radio" name="BonusDeduceUnit" value="0" @(item.BonusDeduceUnit == 0 ? "checked" : "")> 抵扣金额
+                            </label>
+                            <label class="radio-inline margin-right-10">
+                                <input type="radio" name="BonusDeduceUnit" value="1" @(item.BonusDeduceUnit == 1 ? "checked" : "")> 抵扣时长
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </fieldset>
+</div>
+<div class="fieldset">
+    <fieldset>
+        <legend>优惠比例配置</legend>
+        <div class="row">
+            <div class="form-group margin-bottom-25">
+                <label class="control-label col-md-2">按会员卡等级配置：</label>
+                <div class="col-md-10">
+                    <div id="IsLimitByCard-switch" class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                        <input name="IsLimitByCard" id="IsLimitByCard" type="checkbox" @(!item.IsLimitByCard ? "" : "checked") class="toggle" />
+                    </div>
+                </div>
+            </div>
+            <div id="memberCardConfigList" class="form-group margin-top-10 ">
+                <label class="control-label col-md-2">积分兑换比例配置：</label>
+                <div class="col-md-10 margin-top-10">
+                    <div id="memberCardBonusConfigDiv" style="@(item.IsLimitByCard ? "" : "display:none;")">
+                        @foreach (var card in memberCardConfigList)
+                        {
+                            var json = "[]";
+                            var jsonData = JsonConvert.SerializeObject(new TimeLimitSet() { BonusLimitType = 0, MaxUpperAmount = 0 });
+                            if (item.CardScoreSetList != null && item.CardScoreSetList.Count > 0 && item.IsLimitByCard)
+                            {
+                                var data = item.CardScoreSetList.Where(n => n.CardGradeID == card.ID)
+                                .Select(n => new { score = n.Score, price = (n.Price / (double)100.0), index = n.IndexValue });
+                                json = JsonConvert.SerializeObject(data);
+                            }
+                            if (item.LimitSets != null && item.LimitSets.Count > 0 && item.IsLimitByCard)
+                            {
+                                var dataLimit = item.LimitSets.FirstOrDefault(n => n.CardGradeID == card.ID);
+                                if (dataLimit != null)
+                                {
+                                    jsonData = JsonConvert.SerializeObject(new
+                                    {
+                                        CardGradeID = dataLimit.CardGradeID,
+                                        CardGradeTitle = dataLimit.CardGradeTitle,
+                                        BonusLimitType = dataLimit.BonusLimitType,
+                                        MaxUpperAmount = dataLimit.MaxUpperAmount / 100.0
+                                    });
+                                }
+                            }
+                            <p data-cardID="@(card.ID)" data-Limit="@(jsonData)" data-cardConfig="@(json)" data-cardTitle="@card.Title" class="cardTitle"><a>@(card.Title)积分兑换比例></a></p>
+                        }
+                    </div>
+                    <div id="BonusConfigDiv" style="@(!item.IsLimitByCard ? "" : "display:none;")">
+                        @{
+                            var json1 = "[]";
+                            var jsonData1 = JsonConvert.SerializeObject(new TimeLimitSet() { BonusLimitType = 0, MaxUpperAmount = 0 });
+                            if (item.CardScoreSetList != null && item.CardScoreSetList.Count > 0 && !item.IsLimitByCard)
+                            {
+                                var data1 = item.CardScoreSetList.Select(n => new { score = n.Score, price = (n.Price / (double)100.0), index = n.IndexValue });
+                                json1 = JsonConvert.SerializeObject(data1);
+
+                            }
+                            if (item.LimitSets != null && item.LimitSets.Count > 0 && !item.IsLimitByCard)
+                            {
+                                var dataLimit1 = item.LimitSets.First(n => n.CardGradeID == 0);
+                                if (dataLimit1 != null)
+                                {
+                                    jsonData1 = JsonConvert.SerializeObject(new
+                                    {
+                                        CardGradeID = dataLimit1.CardGradeID,
+                                        CardGradeTitle = dataLimit1.CardGradeTitle,
+                                        BonusLimitType = dataLimit1.BonusLimitType,
+                                        MaxUpperAmount = dataLimit1.MaxUpperAmount / 100.0
+                                    });
+                                }
+                            }
+                        }
+                        <p data-Limit="@(jsonData1)" data-cardConfig="@(json1)" class="cardTitle"><a>积分兑换比例></a></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </fieldset>
+</div>
+@section scripts{
+    <script>
+        $(document).ready(function () {
+
+        });
+    </script>
+}

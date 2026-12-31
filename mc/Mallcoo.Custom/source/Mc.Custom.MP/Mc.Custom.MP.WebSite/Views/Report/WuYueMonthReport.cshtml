@@ -1,0 +1,560 @@
+﻿
+
+
+
+@{
+    ViewBag.Title = "吾悦会员报表";
+}
+
+
+<div class="row">
+    <div class="col-md-12">
+        @*@Html.Partial("NoticeView")*@
+        <div class="portlet box light-grey">
+                <div class="portlet-title">
+                    <div class="caption">
+                        <i class="icon-search"></i>吾悦会员统计月报表
+                    </div>
+                </div>
+                <div class="portlet-body form">
+                    <form role="form" id="formSearch2" class="form-horizontal">
+                        <div class="form-body">
+                            <div class="form-group">
+                                <div class="form-group">
+                                    <label class="col-md-2 control-label">日期：</label>
+                                    <div class="col-md-2">
+                                        <input id="dayMonth" name="dayMonth" value="" readonly class="form-control date-picker1" placeholder="日期">
+                                    </div>
+                                    <div class="col-md-offset-1">
+                                        <button id="btnSearch" class="btn green" type="button" onclick="List1.getMonthModuleList()"><i class="icon-search"></i>查询</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-actions fluid">
+                            <div class="col-md-offset-1 col-md-10" id="btnDiv">
+                                <button id="btnSealUp" style="margin-left: 10%"  class="btn green" type="button" data-loading-text="下载中..."><i class="glyphicon glyphicon-save"></i>会员封存表 &nbsp;    &nbsp;     </button>
+                            </div>
+                        </div>
+                        <div class="portlet-body" id="divMonthList">
+
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+    </div>
+</div>
+
+@section scripts
+{
+    <script type="text/javascript">
+        var a = null;
+        Window.appInit = function () {
+             List.init();
+               Tools.CreateJs(Menu.siteUrl + '/assets/scripts/Report/MonthSealList.js', function () {
+                List1.init();
+            });
+        }
+        var List = function () {
+
+            var pageContent = $('#divList');
+            var dateRangePicker = new Object();
+            var getList = function (pageIndex) {
+                App.blockUI(pageContent, false);
+
+            };
+            var form = $("#formList");
+            var handleForm = function () {
+                var error = $('.alert-danger', form);
+                var success = $('.alert-success', form);
+
+                var now = new Date(new Date().toLocaleDateString());
+                var startTime = new Date(now.getTime() - (7 * 86400000));
+
+       $('.date-picker1').datepicker({
+           format: 'yyyy-mm',
+           weekStart: 1,         
+           autoclose: true,
+           startView: 2,  
+           maxViewMode: 1,minViewMode:1,
+           minView: 3,         
+           forceParse: false,         
+           language: 'cn'       
+
+       });
+                   $('.date-picker1').val('@ViewBag.LastMonth');
+                 $('.daterangepicker-biglarge').on('apply.daterangepicker', function (ev, picker) {
+                    $(this).next().val(picker.startDate.format('YYYY-MM-DD'));
+                    $(this).next().next().val(picker.endDate.format('YYYY-MM-DD'));
+                    $(this).val(picker.startDate.format('YYYY-MM-DD') + ' ~ ' + picker.endDate.format('YYYY-MM-DD'));
+                });
+
+                $('.daterangepicker-biglarge').on('apply.daterangepicker', function (ev, picker) {
+                    $(this).next().val(picker.startDate.format('YYYY-MM-DD'));
+                    $(this).next().next().val(picker.endDate.format('YYYY-MM-DD'));
+                    $(this).val(picker.startDate.format('YYYY-MM-DD') + ' ~ ' + picker.endDate.format('YYYY-MM-DD'));
+                });
+
+                $('.daterangepicker-biglarge').on('cancel.daterangepicker', function (ev, picker) {
+                    $(this).val('');
+                });
+                $('.daterangepicker-biglarge').each(function () {
+                    $this = $(this);
+                    $this.val(startTime.format('yyyy-MM-dd') + ' ~ ' + now.format('yyyy-MM-dd'));
+                    $this.next().val(startTime.format('yyyy-MM-dd'));
+                    $this.next().next().val(now.format('yyyy-MM-dd'));
+                })
+
+                  $("#DateType").on('change', function () {
+            alert($("#DateType").val());
+                                         });
+                     $('#demo4').on('apply.daterangepicker', function (ev, picker) {
+                    $('#StartTime').val(picker.startDate.format('YYYY-MM-DD'));
+                    $('#EndTime').val(picker.endDate.format('YYYY-MM-DD'));
+                    $(this).val(picker.startDate.format('YYYY-MM-DD') + ' ~ ' + picker.endDate.format('YYYY-MM-DD'));
+                });
+
+                $('#demo4').on('cancel.daterangepicker', function (ev, picker) {
+                    $(this).val('');
+                });
+
+                $('#StartTime').val('@ViewBag.LastStartWeek'.format('yyyy-MM-dd'));
+                $('#EndTime').val('@ViewBag.LastEndWeek'.format('yyyy-MM-dd'));
+                $('#demo4').val('@ViewBag.LastStartWeek'.format('yyyy-MM-dd') + ' ~ ' + '@ViewBag.LastEndWeek'.format('yyyy-MM-dd'));
+
+
+                $("#btnSouthWuYuePlanningReport").click(function () {
+                    btnSouthWuYuePlanningReport();
+                });
+
+                $("#btnSouthWuYueMultipleReport").click(function () {
+                    btnSouthWuYueMultipleReport();
+                });
+
+                 $("#btnNorthWuYueReport").click(function () {
+                    btnNorthWuYueReport();
+                });
+
+                $("#btnSealUp").click(function () {
+                    showSealUp();
+                });
+                 $("#btnCardLevelExport").click(function () {
+                    showCardLevelExport();
+                });
+
+            }
+
+            return {
+                init: function () {
+                    handleForm();
+                    getList();
+                },
+                getList: getList
+                //deleteConfig: deleteConfig
+            };
+        }();
+        var valid = function (postData) {
+            if (postData.IBRID === undefined || postData.IBRID === '') {
+                App.showTips("请输入满赠活动ID");
+                return false;
+            } else if (postData.IBRID < 0) {
+                App.showTips("请输入正确的满赠活动ID");
+                return false;
+            }
+            if (postData.StartTime === undefined || postData.EndTime === undefined || postData.StartTime.length === 0 || postData.EndTime.length === 0) {
+                App.showTips("请选择活动时间");
+                return false;
+            }
+            return true;
+        }
+        var valid2 = function (postData) {
+            if (postData.StartTime === undefined || postData.EndTime === undefined || postData.StartTime.length === 0 || postData.EndTime.length === 0) {
+                App.showTips("请选择活动时间");
+                return false;
+            }
+            return true;
+        }
+        function showCardLevelExport() {
+            var rqData = "";
+            var formJson = $('#formSearch2').serializeObject();
+            btnLoading('btnCardLevelExport');
+            $.each(formJson, function (i, v) {
+                rqData += i + "=" + v + "&";
+            });
+              rqData += Math.random();
+           $.ajax("/report/CardLevelCountReport?" + rqData, {
+                method:"get",
+                success: function (res) {
+                    if (res.code == "success") {
+                        createDownload(res);
+                    } else {
+                        App.showTips(res.message);
+                    }
+                },
+                error: function (res) {
+                    console.log(res);
+                    App.showTips("查询出错");
+                },
+                complete: function () {
+                    btnReset('btnCardLevelExport');
+                }
+            })
+        }
+
+        function btnSouthWuYuePlanningReport() {
+              var rqData = "";
+            var formJson = $('#formSearch').serializeObject();
+            btnLoading('btnSouthWuYuePlanningReport');
+            $.each(formJson, function (i, v) {
+                rqData += i + "=" + v + "&";
+            });
+            rqData += Math.random();
+                    $.ajax("/report/SouthWuYuePlanningReport?" + rqData, {
+                method:"get",
+                success: function (res) {
+                    if (res.code == "success") {
+                        createDownload(res);
+                    } else {
+                        App.showTips(res.message);
+                    }
+                },
+                error: function (res) {
+                    console.log(res);
+                    App.showTips("查询出错");
+                },
+                complete: function () {
+                    btnReset('btnSouthWuYuePlanningReport');
+                }
+            })
+        }
+        function btnSouthWuYueMultipleReport() {
+              var rqData = "";
+            var formJson = $('#formSearch').serializeObject();
+            btnLoading('btnSouthWuYueMultipleReport');
+            $.each(formJson, function (i, v) {
+                rqData += i + "=" + v + "&";
+            });
+            rqData += Math.random();
+                    $.ajax("/report/SouthWuYueMultipleReport?" + rqData, {
+                method:"get",
+                success: function (res) {
+                    if (res.code == "success") {
+                        createDownload(res);
+                    } else {
+                        App.showTips(res.message);
+                    }
+                },
+                error: function (res) {
+                    console.log(res);
+                    App.showTips("查询出错");
+                },
+                complete: function () {
+                    btnReset('btnSouthWuYueMultipleReport');
+                }
+            })
+        }
+         function btnNorthWuYueReport() {
+              var rqData = "";
+            var formJson = $('#formSearch').serializeObject();
+            btnLoading('btnNorthWuYueReport');
+            $.each(formJson, function (i, v) {
+                rqData += i + "=" + v + "&";
+            });
+            rqData += Math.random();
+                    $.ajax("/report/NorthWuYueReport?" + rqData, {
+                method:"get",
+                success: function (res) {
+                    if (res.code == "success") {
+                        createDownload(res);
+                    } else {
+                        App.showTips(res.message);
+                    }
+                },
+                error: function (res) {
+                    console.log(res);
+                    App.showTips("查询出错");
+                },
+                complete: function () {
+                    btnReset('btnNorthWuYueReport');
+                }
+            })
+        }
+        function  showSealUp() {
+              var rqData = "";
+            var formJson = $('#formSearch2').serializeObject();
+            btnLoading('btnSealUp');
+            $.each(formJson, function (i, v) {
+                rqData += i + "=" + v + "&";
+            });
+            rqData += Math.random();
+                    $.ajax("/report/MonthSealUpReport?" + rqData, {
+                method:"get",
+                success: function (res) {
+                    if (res.code == "success") {
+                        createDownload(res);
+                    } else {
+                        App.showTips(res.message);
+                    }
+                },
+                error: function (res) {
+                    console.log(res);
+                    App.showTips("查询出错");
+                },
+                complete: function () {
+                    btnReset('btnSealUp');
+                }
+            })
+        }
+        function exportAreaList() {
+            var rqData = "";
+            var formJson = $('#formSearch').serializeObject();
+            if (!valid(formJson)) {
+                return false;
+            }
+            btnLoading('btnAreaExport');
+            //$('#btnAreaExport').button('loading');
+            //$('#btnShopExport').attr('disabled', 'disabled');
+            //$('#btnCouponShopExport').attr('disabled', 'disabled');
+            //$('#btnCouponAreaExport').attr('disabled', 'disabled');
+            $.each(formJson, function (i, v) {
+                rqData += i + "=" + v + "&";
+            });
+            rqData += Math.random();
+
+            //location.href = "/report/taikooliareareportexport?" + rqData;
+            //ajax
+            $.ajax("/report/taikooliareareportexport?" + rqData, {
+                method: "get",
+                success: function (res) {
+                    if (res.code == "success") {
+                        createDownload(res);
+                    } else {
+                        App.showTips(res.message);
+                    }
+                },
+                error: function (res) {
+                    console.log(res);
+                    App.showTips("查询出错");
+                },
+                complete: function () {
+                    btnReset('btnAreaExport');
+                    //$('#btnAreaExport').button('reset');
+                    //$('#btnShopExport').removeAttr('disabled');
+                    //$('#btnCouponShopExport').removeAttr('disabled');
+                    //$('#btnCouponAreaExport').removeAttr('disabled');
+                }
+            })
+        }
+
+        function exportCouponAreaList() {
+            var rqData = "";
+            var formJson = $('#formSearch').serializeObject();
+            if (!valid(formJson)) {
+                return false;
+            }
+            btnLoading('btnCouponAreaExport');
+            //$('#btnCouponAreaExport').button('loading');
+            //$('#btnShopExport').attr('disabled', 'disabled');
+            //$('#btnCouponShopExport').attr('disabled', 'disabled');
+            //$('#btnAreaExport').attr('disabled', 'disabled');
+            $.each(formJson, function (i, v) {
+                rqData += i + "=" + v + "&";
+            });
+            rqData += Math.random();
+
+            //location.href = "/report/taikooliareareportexport?" + rqData;
+            //ajax
+            $.ajax("/report/taikoolicouponareareportexport?" + rqData, {
+                method: "get",
+                success: function (res) {
+                    if (res.code == "success") {
+                        createDownload(res);
+                    } else {
+                        App.showTips(res.message);
+                    }
+                },
+                error: function (res) {
+                    console.log(res);
+                    App.showTips("查询出错");
+                },
+                complete: function () {
+                    btnReset('btnCouponAreaExport');
+                }
+            })
+        }
+
+        function exportCouponShopList() {
+            var rqData = "";
+            var formJson = $('#formSearch').serializeObject();
+            if (!valid(formJson)) {
+                return false;
+            }
+            btnLoading('btnCouponShopExport');
+            //$('#btnCouponAreaExport').button('loading');
+            //$('#btnShopExport').attr('disabled', 'disabled');
+            //$('#btnCouponShopExport').attr('disabled', 'disabled');
+            //$('#btnAreaExport').attr('disabled', 'disabled');
+            $.each(formJson, function (i, v) {
+                rqData += i + "=" + v + "&";
+            });
+            rqData += Math.random();
+
+            //location.href = "/report/taikooliareareportexport?" + rqData;
+            //ajax
+            $.ajax("/report/taikoolicouponshopreportexport?" + rqData, {
+                method: "get",
+                success: function (res) {
+                    if (res.code == "success") {
+                        createDownload(res);
+                    } else {
+                        App.showTips(res.message);
+                    }
+                },
+                error: function (res) {
+                    console.log(res);
+                    App.showTips("查询出错");
+                },
+                complete: function () {
+                    btnReset('btnCouponShopExport');
+                }
+            })
+        }
+
+        function exportBIShopList() {
+            var rqData = "";
+            var formJson = $('#formSearch2').serializeObject();
+            if (!valid2(formJson)) {
+                return false;
+            }
+            //$('#btnShopExport').button('loading');
+            //$('#btnAreaExport').attr('disabled', 'disabled');
+            //$('#btnCouponShopExport').attr('disabled', 'disabled');
+            //$('#btnCouponAreaExport').attr('disabled', 'disabled');
+            btnLoading('btnBIShopExport');
+            $.each(formJson, function (i, v) {
+                rqData += i + "=" + v + "&";
+            });
+            rqData += Math.random();
+
+            //ajax
+            $.ajax("/report/taikoolishopbireportexport?" + rqData, {
+                method: "get",
+                success: function (res) {
+                    if (res.code == "success") {
+                        createDownload(res);
+                    } else {
+                        App.showTips(res.message);
+                    }
+                },
+                error: function (res) {
+                    console.log(res);
+                    App.showTips("查询出错");
+                },
+                complete: function () {
+                    btnReset('btnBIShopExport');
+                    //$('#btnShopExport').button('reset');
+                    //$('#btnAreaExport').removeAttr('disabled');
+                    //$('#btnCouponShopExport').removeAttr('disabled');
+                    //$('#btnCouponAreaExport').removeAttr('disabled');
+                }
+            })
+            //location.href = "/report/taikoolishopreportexport?" + rqData;
+        }
+
+        function exportBIAreaList() {
+            var rqData = "";
+            var formJson = $('#formSearch2').serializeObject();
+            if (!valid2(formJson)) {
+                return false;
+            }
+            btnLoading('btnBIAreaExport');
+            //$('#btnAreaExport').button('loading');
+            //$('#btnShopExport').attr('disabled', 'disabled');
+            //$('#btnCouponShopExport').attr('disabled', 'disabled');
+            //$('#btnCouponAreaExport').attr('disabled', 'disabled');
+            $.each(formJson, function (i, v) {
+                rqData += i + "=" + v + "&";
+            });
+            rqData += Math.random();
+
+            //location.href = "/report/taikooliareareportexport?" + rqData;
+            //ajax
+            $.ajax("/report/taikooliareabireportexport?" + rqData, {
+                method: "get",
+                success: function (res) {
+                    if (res.code == "success") {
+                        createDownload(res);
+                    } else {
+                        App.showTips(res.message);
+                    }
+                },
+                error: function (res) {
+                    console.log(res);
+                    App.showTips("查询出错");
+                },
+                complete: function () {
+                    btnReset('btnBIAreaExport');
+                    //$('#btnAreaExport').button('reset');
+                    //$('#btnShopExport').removeAttr('disabled');
+                    //$('#btnCouponShopExport').removeAttr('disabled');
+                    //$('#btnCouponAreaExport').removeAttr('disabled');
+                }
+            })
+        }
+
+        function createFile(str) {
+            var bytes = window.atob(str),
+                n = bytes.length,
+                u8arr = new Uint8Array(n);
+            while (n--) {
+                u8arr[n] = bytes.charCodeAt(n);
+            }
+            return new Blob([u8arr], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        }
+
+        function createDownload(res) {
+            var a = document.createElement("a");
+            a.href = window.URL.createObjectURL(createFile(res.data)); //下载路径指向这个文件对象
+            a.download =res.name;
+            document.body.appendChild(a);
+            a.click();    //指定页面自动下载文件
+        }
+
+        function btnLoading(id) {
+            $('.btnDiv>button').attr('disabled', 'disabled');
+            $('#' + id).button('loading');
+        }
+        function btnReset(id) {
+            $('.btnDiv>button').removeAttr('disabled');
+            $('#' + id).button('reset');
+        }
+
+        Date.prototype.format = function (fmt) {
+            var week = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+            var o = {
+                "M+": this.getMonth() + 1,                 //月份
+                "d+": this.getDate(),                    //日
+                "h+": this.getHours(),                   //小时
+                "m+": this.getMinutes(),                 //分
+                "s+": this.getSeconds(),                 //秒
+                "q+": Math.floor((this.getMonth() + 3) / 3), //季度
+                "S": this.getMilliseconds(),             //毫秒
+                "Week": week[this.getDay()]
+            };
+            if (/(y+)/.test(fmt)) {
+                fmt = fmt.replace(RegExp.$1, (this.getFullYear() + "").substr(4 - RegExp.$1.length));
+            }
+            for (var k in o) {
+                if (new RegExp("(" + k + ")").test(fmt)) {
+                    fmt = fmt.replace(RegExp.$1, (RegExp.$1.length == 1) ? (o[k]) : (("00" + o[k]).substr(("" + o[k]).length)));
+                }
+            }
+            return fmt;
+
+        };
+    </script>
+}
+
+
+

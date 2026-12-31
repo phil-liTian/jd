@@ -1,0 +1,677 @@
+﻿using Mc.CacheEntity;
+using Mc.Mall.ClientApp.Service.ContractModel;
+using Mc.Mall.ClientApp.WebSite.Util;
+using Mc.Mall.Code;
+using Mc.Mall.Entity;
+using Mc.Mall.Enum;
+using Mc.Mall.Service.ContractModel;
+using Mc.Mobile.WebSite.Util;
+using Mc.Util;
+using Newtonsoft.Json;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Web;
+using System.Web.Mvc;
+
+namespace Mc.Mall.ClientApp.WebSite.Controllers
+{
+    public class HomeController : BaseController
+    {
+        public ActionResult Index()
+        {
+            HomeIndexAllResponse result = GetHomeIndexAll();
+            if (result.Data == null)
+            {
+                return RedirectToAction("index", "Error", new { msg = "数据不存在" });
+            }
+            if (result.Data.FocusPhotosList != null && result.Data.FocusPhotosList.Count == 1 && result.Data.MyList.Count==1)
+            {
+                ViewBag.IndexFullScreen = "0";
+                var FocusPhotoStyle = Convert.ToInt32(result.Data.FocusPhotosList[0].FocusPhotoStyle).ToString();
+                if (!string.IsNullOrWhiteSpace(FocusPhotoStyle))
+                {
+                    //如果是样式3，并且除了滚屏没有其他模块时，是全屏模式
+                    if (result.Data.MyList != null && result.Data.MyList.Count <= 1)
+                    {
+                        ViewBag.IndexFullScreen = FocusPhotoStyle == "3" ? "1" : "0";
+                    }
+                }
+            }
+            var isThirdIndexUrl = false;
+            if(result.Data.IndexPage.PageTemplateStyle== PageTemplateStyle.ThirdIndex && !string.IsNullOrWhiteSpace(result.Data.IndexPage.ThirdIndexUrl))
+            {
+                isThirdIndexUrl = true;
+            }
+            ViewBag.IsThirdIndexUrl = isThirdIndexUrl;
+            ViewBag.JsonData = JsonConvert.SerializeObject(result.Data);
+            return View();
+        }
+
+        private HomeIndexAllResponse GetHomeIndexAll()
+        {
+            HomeIndexAllResponse response = new HomeIndexAllResponse();
+            response.Data = new HomeModel();
+
+            //cache
+            var cache = Mc.Mall.Cache.IndexPageCache.Instance.Get(MallID);
+            if (cache != null)
+            {
+                var ipString = Newtonsoft.Json.JsonConvert.SerializeObject(cache);
+                response.Data = Newtonsoft.Json.JsonConvert.DeserializeObject<HomeModel>(ipString);
+            }
+            else//读取数据库内的数据
+            {
+                HomeIndexRequest request = new HomeIndexRequest();
+                request.MallID = MallID;
+                response = MallAPIClient.GetInstance.GetIndexAll_toKey(request);
+
+                if (response.Code == 1 && response.Data != null)
+                {
+                    var hiString = Newtonsoft.Json.JsonConvert.SerializeObject(response.Data);
+                    var homeCE = Newtonsoft.Json.JsonConvert.DeserializeObject<IndexPageTotal_CE>(hiString);
+
+                    Mc.Mall.Cache.IndexPageCache.Instance.Set(homeCE);//存cache
+                }
+            }
+
+            if (response == null || response.Code != 1 || response.Data == null)
+            {
+                return response;
+            }
+
+            GetMallRequest reqMall = new GetMallRequest()
+            {
+                ID = MallID
+            };
+            var resMall = new MallAPIClient().GetMallNameByMid(reqMall);
+            if (resMall != null && resMall.Code == 1 && resMall.Data != null)
+            {
+                response.Data.IndexPage.MallName = resMall.Data.MallName;
+            }
+
+            //处理展示及URL
+            response.Data.MyList = new List<object>();
+            var myList = response.Data.MyList;
+            //滚图
+            var photoList = response.Data.FocusPhotosList;
+            //菜单
+            List<IndexMenu> imListx = response.Data.IndexMenuList;
+            //图文模板
+            List<RowIndexModel> taListx = response.Data.RowList;
+            //response.Data.TempleteActivityList = GetTempActivityList(taListx);
+
+            List<long> urlIDList = new List<long>();
+            #region 取功能按钮 NaviRightSysfunctionResID
+            //侧边栏、header
+            if (response.Data.IndexNavigator != null)
+            {
+                //当IsVertical为null时，IsVertical为true
+                if (response.Data.IndexNavigator.IsVertical==null)
+                {
+                    response.Data.IndexNavigator.IsVertical = true;
+                }
+                if (response.Data.IndexNavigator.NaviRightSysfunctionResID != 0)
+                {
+                    urlIDList.Add(response.Data.IndexNavigator.NaviRightSysfunctionResID);
+                }
+
+                //左侧功能菜单
+                List<long> sbResIDList = new List<long>();
+                var sbbList = response.Data.IndexNavigator.SideBarButtonList;
+                if (sbbList != null && sbbList.Count > 0)
+                {
+                    foreach (var sbb in sbbList)
+                    {
+                        urlIDList.Add(sbb.SysfunctionResID);
+                    }
+                }
+            }
+            foreach (var item in response.Data.IndexPage.PageItemList)
+            {
+                switch (item.PageAsse)
+                {
+                    case PageAsse.FocusPhotos:
+                        #region 滚屏
+                        var focusPhoto = photoList.FirstOrDefault(x => x.ID == item.PageAsseID);
+
+                        if (focusPhoto != null)
+                        {
+                            var fpList = focusPhoto.PhotoInfoList;
+                            if (fpList != null && fpList.Count > 0)
+                            {
+                                foreach (var fp in fpList)
+                                {
+                                    urlIDList.Add(fp.SysfunctionResID);
+                                }
+                            }
+                        }
+                        else
+                        {
+                            focusPhoto = photoList.FirstOrDefault(x => x.PageAsse == PageAsse.FocusPhotos);
+                            if (focusPhoto != null)
+                            {
+                                var fpList = focusPhoto.PhotoInfoList;
+                                if (fpList != null && fpList.Count > 0)
+                                {
+                                    foreach (var fp in fpList)
+                                    {
+                                        urlIDList.Add(fp.SysfunctionResID);
+                                    }
+                                }
+                            }
+                        }
+                        break;
+                    #endregion
+                    case PageAsse.Menu:
+                        #region 菜单
+                        var menuModel = imListx.FirstOrDefault(x => x.ID == item.PageAsseID);
+
+                        if (menuModel != null)
+                        {
+                            var fpList = menuModel.MenuItemList;
+                            if (fpList != null && fpList.Count > 0)
+                            {
+                                foreach (var fp in fpList)
+                                {
+                                    urlIDList.Add(fp.SysfunctionResID);
+                                }
+                            }
+                        }
+                        break;
+                        #endregion
+                }
+            }
+            #endregion
+
+            #region 获取所有功能按钮URL
+            GetSysfunctionUrlListResponse resUrl = new GetSysfunctionUrlListResponse();
+            if (urlIDList != null && urlIDList.Count > 0)
+            {
+                var reqSideBar = new Mc.Mall.Service.ContractModel.GetSysfunctionUrlListRequest()
+                {
+                    MallID = MallID,
+                    SysfunctionResIDList = urlIDList
+                };
+                resUrl = Mc.Mall.Client.APIClient.GetInstance.GetSysfunctionUrlList(reqSideBar);
+                if (resUrl.Code != CodeEnum.Success.GetValue())
+                {
+                    response.Code = resUrl.Code;
+                    response.Message = resUrl.Message;
+                    return response;
+                }
+            }
+            #endregion
+
+            #region 功能按钮Url
+            //侧边栏、header
+            if (response.Data.IndexNavigator != null)
+            {
+                var navModel = response.Data.IndexNavigator;
+                if (navModel.NaviRightSysfunctionResID != 0)
+                {
+                    var res = resUrl.Data.FirstOrDefault(x => x.SysfunctionResID == response.Data.IndexNavigator.NaviRightSysfunctionResID);
+                    urlIDList.Add(response.Data.IndexNavigator.NaviRightSysfunctionResID);
+
+                    response.Data.IndexNavigator.NaviRightSysfunctionUrl = !string.IsNullOrWhiteSpace(res.Url) ? res.Url : "";
+                }
+
+                //左侧功能菜单
+                var leftList = navModel.SideBarButtonList;
+                if (leftList != null && leftList.Count > 0)
+                {
+                    for (int i = 0; i < leftList.Count; i++)
+                    {
+                        var res = resUrl.Data.FirstOrDefault(x => x.SysfunctionResID == leftList[i].SysfunctionResID);
+                        if (res != null)
+                        {
+                            response.Data.IndexNavigator.SideBarButtonList[i].SysfunctionResUrl = !string.IsNullOrWhiteSpace(res.Url) ? res.Url : "";
+                        }
+                    }
+                }
+
+                //var indexNav = GetNavigator(response.Data.IndexNavigator);
+                //response.Data.IndexNavigator = indexNav;
+            }
+
+            foreach (var item in response.Data.IndexPage.PageItemList)
+            {
+                switch (item.PageAsse)
+                {
+                    case PageAsse.FocusPhotos:
+                        #region 滚屏
+                        var focusPhoto = photoList.FirstOrDefault(x => x.ID == item.PageAsseID);
+
+                        if (focusPhoto != null)
+                        {
+                            var smallPhotoList = focusPhoto.PhotoInfoList;
+                            if (smallPhotoList != null && smallPhotoList.Count > 0)
+                            {
+                                for (int i = 0; i < smallPhotoList.Count; i++)
+                                {
+                                    var res = resUrl.Data.FirstOrDefault(x => x.SysfunctionResID == smallPhotoList[i].SysfunctionResID);
+                                    focusPhoto.PhotoInfoList[i].Url = !string.IsNullOrWhiteSpace(res.Url) ? res.Url : "";
+                                }
+                            }
+                        }
+                        else
+                        {
+                            focusPhoto = photoList.FirstOrDefault(x => x.PageAsse == PageAsse.FocusPhotos);
+                            if (focusPhoto != null)
+                            {
+                                var smallPhotoList = focusPhoto.PhotoInfoList;
+                                if (smallPhotoList != null && smallPhotoList.Count > 0)
+                                {
+                                    for (int i = 0; i < smallPhotoList.Count; i++)
+                                    {
+                                        var res = resUrl.Data.FirstOrDefault(x => x.SysfunctionResID == smallPhotoList[i].SysfunctionResID);
+                                        focusPhoto.PhotoInfoList[i].Url = !string.IsNullOrWhiteSpace(res.Url) ? res.Url : "";
+                                    }
+                                }
+                                //var fpList = focusPhoto.PhotoInfoList;
+                                //if (fpList != null && fpList.Count > 0)
+                                //{
+                                //    foreach (var fp in fpList)
+                                //    {
+                                //        urlIDList.Add(fp.SysfunctionResID);
+                                //    }
+                                //}
+                                //focusPhoto = GetFocus(focusPhoto);
+                            }
+                        }
+
+                        myList.Add(focusPhoto);
+                        break;
+                    #endregion
+                    case PageAsse.Menu:
+                        #region 菜单
+                        var menuModel = imListx.FirstOrDefault(x => x.ID == item.PageAsseID);
+
+                        if (menuModel != null)
+                        {
+                            var fpList = menuModel.MenuItemList;
+                            if (fpList != null && fpList.Count > 0)
+                            {
+                                for (int i = 0; i < fpList.Count; i++)
+                                {
+                                    var res = resUrl.Data.FirstOrDefault(x => x.SysfunctionResID == fpList[i].SysfunctionResID);
+                                    menuModel.MenuItemList[i].Url = !string.IsNullOrWhiteSpace(res.Url) ? res.Url : "";
+                                }
+                            }
+                            //menuModel = GetMenu(menuModel);
+                        }
+
+                        myList.Add(menuModel);
+                        break;
+                    #endregion
+                    case PageAsse.TempleteActivity:
+                        #region 图文模板
+                        var tempActivity = taListx;//taListx.FirstOrDefault(x => x.ID == item.PageAsseID);
+                        if (tempActivity != null)
+                        {
+                            //tempActivity = GetTempActivity(tempActivity);
+                        }
+                        myList.Add(tempActivity);
+                        break;
+                        #endregion
+                }
+            }
+            #endregion
+
+            return response;
+        }
+
+        #region 获取URL
+        /// <summary>
+        /// 获取 导航条右上角的功能链接--左侧功能菜单
+        /// </summary>
+        /// <param name="model"></param>
+        /// <returns></returns>
+        private IndexNavigatorModel GetNavigator(IndexNavigatorModel model)
+        {
+            var navModel = model;
+            //导航条右上角的功能链接
+            if (navModel.NaviRightSysfunctionResID != 0)
+            {
+                var reqNavi = new Mc.Mall.Service.ContractModel.GetSysfunctionUrlRequest()
+                {
+                    MallID = MallID,
+                    SysfunctionResID = navModel.NaviRightSysfunctionResID
+                };
+                var resNavi = Mc.Mall.Client.APIClient.GetInstance.GetSysfunctionUrl(reqNavi);
+                if (resNavi.Code == Convert.ToInt32(Code.CodeEnum.Success))
+                {
+                    navModel.NaviRightSysfunctionUrl = !string.IsNullOrWhiteSpace(resNavi.Data.Url) ? resNavi.Data.Url : "";
+                }
+            }
+
+            //左侧功能菜单
+            List<long> sbResIDList = new List<long>();
+            var sbbList = navModel.SideBarButtonList;
+            if (sbbList != null && sbbList.Count > 0)
+            {
+                foreach (var sbb in sbbList)
+                {
+                    sbResIDList.Add(sbb.SysfunctionResID);
+                }
+            }
+            if (sbResIDList != null && sbResIDList.Count > 0)
+            {
+                var reqSideBar = new Mc.Mall.Service.ContractModel.GetSysfunctionUrlListRequest()
+                {
+                    MallID = MallID,
+                    SysfunctionResIDList = sbResIDList
+                };
+                var resSideBarList = Mc.Mall.Client.APIClient.GetInstance.GetSysfunctionUrlList(reqSideBar);
+                if (resSideBarList.Code == Convert.ToInt32(Code.CodeEnum.Success))
+                {
+                    List<SysfunctionModel> list = resSideBarList.Data;
+                    if (list != null && list.Count > 0)
+                    {
+                        for (int i = 0; i < list.Count; i++)
+                        {
+                            navModel.SideBarButtonList[i].SysfunctionResUrl = !string.IsNullOrWhiteSpace(list[i].Url) ? list[i].Url : "";
+                        }
+                    }
+                }
+            }
+            return navModel;
+        }
+
+        /// <summary>
+        /// 获取滚屏URL
+        /// </summary>
+        /// <param name="model"></param>
+        /// <returns></returns>
+        private FocusPhotoModel GetFocus(FocusPhotoModel model)
+        {
+            var focusPhoto = model;
+            //滚屏
+            List<long> fcResIDList = new List<long>();
+            var fpList = focusPhoto.PhotoInfoList;
+            if (fpList != null && fpList.Count > 0)
+            {
+                foreach (var fp in fpList)
+                {
+                    fcResIDList.Add(fp.SysfunctionResID);
+                }
+            }
+            if (fcResIDList != null && fcResIDList.Count > 0)
+            {
+                var reqFP = new GetSysfunctionUrlListRequest()
+                {
+                    MallID = MallID,
+                    SysfunctionResIDList = fcResIDList
+                };
+                var resFPList = Client.APIClient.GetInstance.GetSysfunctionUrlList(reqFP);
+                if (resFPList.Code == Convert.ToInt32(Code.CodeEnum.Success))
+                {
+                    List<SysfunctionModel> list = resFPList.Data;
+                    if (list != null && list.Count > 0)
+                    {
+                        for (int i = 0; i < list.Count; i++)
+                        {
+                            focusPhoto.PhotoInfoList[i].Url = !string.IsNullOrWhiteSpace(list[i].Url) ? list[i].Url : "";
+                        }
+                    }
+                }
+            }
+            return focusPhoto;
+        }
+
+        /// <summary>
+        /// 获取首页菜单URL
+        /// </summary>
+        /// <param name="model"></param>
+        /// <returns></returns>
+        private IndexMenu GetMenu(IndexMenu model)
+        {
+            IndexMenu menuModel = model;
+            //菜单
+            List<long> fcResIDList = new List<long>();
+            var fpList = menuModel.MenuItemList;
+            if (fpList != null && fpList.Count > 0)
+            {
+                foreach (var fp in fpList)
+                {
+                    fcResIDList.Add(fp.SysfunctionResID);
+                }
+            }
+            if (fcResIDList != null && fcResIDList.Count > 0)
+            {
+                var reqFP = new GetSysfunctionUrlListRequest()
+                {
+                    MallID = MallID,
+                    SysfunctionResIDList = fcResIDList
+                };
+                var resFPList = Client.APIClient.GetInstance.GetSysfunctionUrlList(reqFP);
+                if (resFPList.Code == Convert.ToInt32(Code.CodeEnum.Success))
+                {
+                    List<SysfunctionModel> list = resFPList.Data;
+                    if (list != null && list.Count > 0)
+                    {
+                        for (int i = 0; i < list.Count; i++)
+                        {
+                            menuModel.MenuItemList[i].Url = !string.IsNullOrWhiteSpace(list[i].Url) ? list[i].Url : "";
+                        }
+                    }
+                }
+            }
+            return menuModel;
+        }
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <param name="modelList"></param>
+        /// <returns></returns>
+        public List<TempleteActivityModel> GetTempActivityList(List<TempleteActivityModel> modelList)
+        {
+            List<TempleteActivityModel> taList = new List<TempleteActivityModel>();
+            if (modelList != null)
+            {
+                foreach (var ta in modelList)
+                {
+                    TempleteActivityModel taModel = new TempleteActivityModel(ta);
+                    if (ta.TargetPageType == TargetPageType.WebView)
+                    {
+                        taModel.Url = ta.Url;
+                    }
+                    else
+                    {
+                        taModel.Url = GetUrlByType_toKey(MallID, 0, ta.Type, ta.TargetPageType, ta.CategoryID, ta.SubCategoryID, "");
+                    }
+                    taList.Add(taModel);
+                    for (int i = 0; i < taModel.ActivityInfoList.Count; i++)
+                    {
+                        var tai = taModel.ActivityInfoList[i];
+                        tai.Url = GetUrlByType_toKey(MallID, tai.ActivityID, tai.Type, tai.TargetPageType, tai.CategoryID, tai.SubCategoryID, tai.Url);
+
+                        string dicKey = string.Format("{0}_{1}", taModel.TempleteID, i + 1);
+                        if (dicKey != null)
+                        {
+                            if (Util.DataDict.TempleteSizeDic.Keys.Contains(dicKey))
+                            {
+                                Util.TempleteSizeEntity tseModel = Util.DataDict.TempleteSizeDic[dicKey];
+                                if (tseModel != null)
+                                {
+                                    tai.Width = tseModel.Width;
+                                    tai.Height = tseModel.Height;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            //model.TempleteActivityList = taList;
+            return taList;
+        }
+
+        public TempleteActivityModel GetTempActivity(TempleteActivityModel model)
+        {
+            TempleteActivityModel taModel = model;
+            if (model.TargetPageType == TargetPageType.WebView)
+            {
+                taModel.Url = model.Url;
+            }
+            else
+            {
+                taModel.Url = GetUrlByType_toKey(MallID, 0, model.Type, model.TargetPageType, model.CategoryID, model.SubCategoryID, "");
+            }
+            //taList.Add(taModel);
+            for (int i = 0; i < taModel.ActivityInfoList.Count; i++)
+            {
+                var tai = taModel.ActivityInfoList[i];
+                tai.Url = GetUrlByType_toKey(MallID, tai.ActivityID, tai.Type, tai.TargetPageType, tai.CategoryID, tai.SubCategoryID, tai.Url);
+
+                string dicKey = string.Format("{0}_{1}", taModel.TempleteID, i + 1);
+                if (Util.DataDict.TempleteSizeDic.Keys.Contains(dicKey))
+                {
+                    if (Util.DataDict.TempleteSizeDic.Keys.Contains(dicKey))
+                    {
+                        Util.TempleteSizeEntity tseModel = Util.DataDict.TempleteSizeDic[dicKey];
+                        if (tseModel != null)
+                        {
+                            tai.Width = tseModel.Width;
+                            tai.Height = tseModel.Height;
+                        }
+                    }
+                }
+            }
+
+            return taModel;
+        }
+        #endregion
+
+        #region 根据不同类别拼接不同的跳转地址（首页）
+        /// <summary>
+        /// 根据不同类别拼接不同的跳转地址（首页），域名和mallID用占位符表示
+        /// </summary>
+        /// <param name="mallID"></param>
+        /// <param name="activityID"></param>
+        /// <param name="activityType"></param>
+        /// <param name="targetPageType"></param>
+        /// <param name="categoryID"></param>
+        /// <param name="subCategoryID"></param>
+        /// <param name="menuUrl"></param>
+        /// <returns></returns>
+        public string GetUrlByType_toKey(long mallID, long activityID, ActivityType activityType, TargetPageType targetPageType, long categoryID, long subCategoryID, string menuUrl)
+        {
+            string url = string.Empty;
+            if (targetPageType == TargetPageType.List)
+            {
+                switch (activityType)
+                {
+                    case ActivityType.Activity:
+                        if (categoryID > 0 || categoryID == -2)
+                        {
+                            url = BasicWebConfig.SiteDomain_Home + MallID + "/promotion/List?t=" + (int)activityType + "&cateID=" + categoryID + "&isNew=true";
+                        }
+                        else
+                        {
+                            url = BasicWebConfig.SiteDomain_Home + MallID + "/promotion/index?t=" + (int)activityType + "&isNew=true";
+                        }
+                        //如果活动/优惠有一级和二级分类，则跳转到二级分类的列表
+                        if (subCategoryID > 0)
+                        {
+                            url = BasicWebConfig.SiteDomain_Home + MallID + "/promotion/List?t=" + (int)activityType + "&cateID=" + categoryID + "&subCateID=" + subCategoryID + "&isNew=true";
+                        }
+                        break;
+                    case ActivityType.Promotion:
+                        //如果活动/优惠没有一级分类，则跳到首页,有则跳转到一级分类的列表
+                        if (categoryID > 0 || categoryID == -2)
+                        {
+                            url = BasicWebConfig.SiteDomain_Home + MallID + "/promotion/List?t=" + (int)activityType + "&cateID=" + categoryID + "&isNew=true";
+                        }
+                        else
+                        {
+                            url = BasicWebConfig.SiteDomain_Home + MallID + "/promotion/index?t=" + (int)activityType + "&isNew=true";
+                        }
+                        //如果活动/优惠有一级和二级分类，则跳转到二级分类的列表
+                        if (subCategoryID > 0)
+                        {
+                            url = BasicWebConfig.SiteDomain_Home + MallID + "/promotion/List?t=" + (int)activityType + "&cateID=" + categoryID + "&subCateID=" + subCategoryID + "&isNew=true";
+                        }
+                        break;
+                    case ActivityType.Shop:
+                        url = BasicWebConfig.SiteDomain_Home + MallID + "/shop/list";
+                        break;
+                    case ActivityType.ResShop:
+                        url = BasicWebConfig.SiteDomain_Home + MallID + "/food/list";
+                        break;
+                    case ActivityType.Movie:
+                        url = BasicWebConfig.SiteDomain_Movie + MallID;
+                        break;
+                    case ActivityType.MallGroupon:
+                        url = BasicWebConfig.SiteDomain_Tuan + MallID + "/tuan/index?cid=" + categoryID;
+                        break;
+                }
+            }
+            else if (targetPageType == TargetPageType.Detail)
+            {
+                switch (activityType)
+                {
+                    case ActivityType.Activity:
+                        url = BasicWebConfig.SiteDomain_Home + MallID + "/activity/Detail?id=" + activityID + "&isNew=true";
+                        break;
+                    case ActivityType.Promotion:
+                        url = BasicWebConfig.SiteDomain_Home + MallID + "/Promotion/Detail?id=" + activityID + "&isNew=true";
+                        break;
+                    case ActivityType.Shop:
+                        url = BasicWebConfig.SiteDomain_Home + MallID + "/shop/detail?id=" + activityID;
+                        break;
+                    case ActivityType.Food:
+                        url = BasicWebConfig.SiteDomain_Home + MallID + "/shop/detail?id=" + activityID;
+                        break;
+                    case ActivityType.Movie:
+                        url = BasicWebConfig.SiteDomain_Movie + MallID + "/shop/detail?id=" + activityID;
+                        break;
+                    case ActivityType.MallGroupon:
+                        url = BasicWebConfig.SiteDomain_Tuan + MallID + "/tuan/detail?tid=" + activityID;
+                        break;
+                }
+            }
+            else if (targetPageType == TargetPageType.WebView)
+            {
+                url = HttpUtility.UrlEncode(menuUrl);
+            }
+            else if (targetPageType == TargetPageType.Link)
+            {
+                switch (activityType)
+                {
+                    case ActivityType.Mine:
+                        url = BasicWebConfig.SiteDomain_UserCenter + MallID + "/center";
+                        break;
+                    case ActivityType.Map:
+                        //url = Util.Common.Site_MP_Home + "shop/map_p0?" + parasStandard + "&_activityName=" + Uri.EscapeDataString(ActivityType.Park.GetDesc() + "" + TargetPageType.Detail.GetDesc());
+                        break;
+                    case ActivityType.BonusSearch:
+                        url = BasicWebConfig.SiteDomain_UserCenter + MallID + "/Point/List";
+                        break;
+                    case ActivityType.MemberBenefits:
+                        url = BasicWebConfig.SiteDomain_UserCenter + MallID + "/Right/Privilege";
+                        break;
+                    case ActivityType.CheckIn:
+                        url = BasicWebConfig.SiteDomain_UserCenter + MallID + "/Checkin/Detail";
+                        break;
+                    case ActivityType.Notice:
+                        url = BasicWebConfig.SiteDomain_UserCenter + MallID + "/Notice/List";
+                        break;
+                    case ActivityType.Park:
+                        url = BasicWebConfig.SiteDomain_Park + MallID + "/park/list";
+                        break;
+                    case ActivityType.Wait:
+                        url = BasicWebConfig.SiteDomain_Home + MallID + "/other/ComingSoon";
+                        break;
+                    case ActivityType.SelfIntegral:
+                        url = BasicWebConfig.SiteDomain_UserCenter + MallID + "/SelfIntegral";
+                        break;
+                }
+            }
+            return url;
+        }
+
+        #endregion
+    }
+}

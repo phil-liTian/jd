@@ -1,0 +1,177 @@
+<wxs src="/extra/extraUtils/money.wxs" module="moneyUi" />
+<import src="/template/global/global.wxml" />
+<template is="globalTpl" data="{{globalTplData: globalTplData}}" />
+<import src="/template/layout/layout.wxml" />
+<template is="globalLayout" data="{{layoutData:layoutData}}" />
+<mc-head backdelta="1" homeurl="123123" title="我的兑换"></mc-head>
+<view class="gift-record-page" style="{{wrapStyle}}">
+  <view class="gift-record-tabs" style="top:{{navigationBarHeight}}px;">
+    <view wx:for="{{items}}" wx:key="id" class="gift-record-tab {{currentTab == item.id ? 'is-active' : ''}}" bindtap="selectedtab" data-index="{{item.id}}">{{item.name}}</view>
+  </view>
+  <!-- Figma 4446:67625使用衬线文字标签；保留原筛选节点及绑定，原样式和参数不变。
+  <view class="prokind">
+    <view class="inner">
+      <view wx:for="{{items}}" wx:key="id" class="{{currentTab == item.id?'cur':''}}" bindtap="selectedtab" data-index="{{item.id}}">{{item.name}}</view>
+    </view>
+  </view>
+  -->
+  <scroll-view class="gift-record-scroll" scroll-y style="height:{{windowHeight}}px;" bindscrolltolower="loadMore" refresher-enabled refresher-triggered="{{giftListRefreshing}}" bindrefresherrefresh="onRefresh">
+    <view class="gift-record-list">
+      <view class="gift-record-card" wx:for="{{listdata}}" wx:key="index" bindtap="gotoPage" data-url="{{item.orderDetailUrl}}">
+        <view class="gift-record-picture">
+          <image class="gift-record-image" src="{{item.imgSrc}}" mode="aspectFill" />
+          <block wx:if="{{item.Status == 1}}">
+            <view class="gift-record-status is-success" wx:if="{{!item.IsHasRefund}}">兑换成功</view>
+            <block wx:else>
+              <view class="gift-record-status {{item.statusName == '已退款' ? 'is-refunded' : 'is-success'}}" wx:if="{{item.isPartRefund}}">{{item.statusName}}</view>
+              <block wx:else>
+                <view class="gift-record-status is-pending" wx:if="{{item.RefundStatus == 10}}">退款审核中</view>
+                <view class="gift-record-status is-success" wx:if="{{item.RefundStatus == 20}}">兑换成功</view>
+                <view class="gift-record-status is-failure" wx:if="{{item.RefundStatus == 30}}">退款审核驳回</view>
+                <view class="gift-record-status is-pending" wx:if="{{item.RefundStatus == 50 || item.RefundStatus == 70}}">退款中</view>
+                <view class="gift-record-status is-refunded" wx:if="{{item.RefundStatus == 60}}">已退款</view>
+              </block>
+            </block>
+          </block>
+          <view class="gift-record-status is-pending" wx:elif="{{item.Status == 2}}">待支付</view>
+          <view class="gift-record-status is-failure" wx:else>兑换失败</view>
+        </view>
+        <view class="gift-record-copy">
+          <view class="gift-record-name">{{item.GiftName}}</view>
+          <view class="gift-record-price">
+            <block wx:if="{{item.GiftPayType==0 || item.RealFeeOrg>0}}"><text class="gift-record-price-number">{{item.RealFee}}</text><text class="gift-record-price-unit">{{jifen}}</text></block>
+            <block wx:if="{{item.GiftPayType==1}}">
+              <text class="gift-record-price-plus" wx:if="{{item.RealFeeOrg>0 && item.PayMoney>0}}">+</text>
+              <block wx:if="{{item.PayMoney>0}}"><text class="gift-record-price-number">{{item.PayMoney}}</text><text class="gift-record-price-unit">元</text></block>
+              <block wx:if="{{item.RealFeeOrg==0 && item.PayMoney==0}}"><text class="gift-record-price-number">0.00</text><text class="gift-record-price-unit">元</text></block>
+            </block>
+          </view>
+          <view class="gift-record-date">下单于：{{item.recordOrderDate}}</view>
+        </view>
+      </view>
+      <view class="gift-record-empty" wx:if="{{dataNone != 'none' && !loading && listdata.length==0}}">
+        <image class="gift-record-empty-image" src="https://i1.mallcoo.cn/sp_mall/82eek168-1612-4ab7-8f82-f4a143f58cd7.png" mode="aspectFit" />
+        <view class="gift-record-empty-title">暂无数据</view>
+      </view>
+    </view>
+    <!-- UI未展示：Figma 4446:67625将状态放到图片上，没有原底部状态栏、退款详情文字入口、逐秒支付提醒及VIP展示；原节点、条件、事件、价格、时间和样式完整保留。
+    <view class="grouponlist grouporder">
+      <block wx:if="{{listdata.length>0}}">
+        <view class="group-sitem" wx:for="{{listdata}}" wx:key="index" bindtap='gotoPage' data-url='{{ item.orderDetailUrl}}'>
+          <view class="inner dis_flex">
+            <view class="pic">
+              <image src="{{item.imgSrc}}" mode="aspectFill"></image>
+            </view>
+            <view class="con box_flex">
+              <view class="tit">{{item.GiftName}}</view>
+              <view class="prices f_color999">
+                <text class="cost fc_default font18" wx:if="{{ item.GiftPayType==0 || item.RealFeeOrg >0}}">{{item.RealFee}}</text><text wx:if="{{ item.GiftPayType==0 || item.RealFeeOrg >0}}">{{jifen}}</text>
+                <block wx:if="{{item.GiftPayType==1}}">
+                  <text wx:if="{{item.RealFeeOrg >0 && item.PayMoney > 0}}">+</text>
+                  <text class="cost fc_default font18" wx:if="{{item.PayMoney > 0}}">{{item.PayMoney}}</text><text wx:if="{{item.PayMoney > 0}}">元</text>
+                  <block wx:if="{{item.RealFeeOrg==0&&item.PayMoney==0}}">
+                    <text class="cost fc_default font18">0.00</text><text>元</text>
+                  </block>
+                </block>
+                <view wx:if="{{item.Discount.IsVipCard}}" class="vipicon"></view>
+                <view class="fc_default font12" wx:if="{{!item.Discount.IsVipCard && item.Discount.Name != null}}">{{item.Discount.Name}}</view>
+              </view>
+            </view>
+          </view>
+          <view class="state" wx:if="{{item.Status == 1}}">
+            <block wx:if="{{!item.IsHasRefund}}">
+              <text class="font14">兑换成功</text>
+              <text class="fr f_color999">{{item.CreateTime}}</text>
+            </block>
+            <block wx:else>
+              <block wx:if="{{item.isPartRefund}}">
+                <text class="font14 cor-blue">{{item.statusName}}</text>
+                <text class="bt" catchtap="refundDetail" data-index="{{index}}">退款详情</text>
+                <text class="fr f_color999">{{item.CreateTime}}</text>
+              </block>
+              <block wx:else>
+                <block wx:if="{{item.RefundStatus == 10}}">
+                  <text class="font14 cor-blue">退款审核中</text>
+                  <text class="bt" catchtap="refundDetail" data-index="{{index}}">退款详情</text>
+                  <text class="fr f_color999">{{item.CreateTime}}</text>
+                </block>
+                <block wx:if="{{item.RefundStatus == 20}}">
+                  <text class="font14">兑换成功</text>
+                  <text class="fr f_color999">{{item.CreateTime}}</text>
+                </block>
+                <block wx:if="{{item.RefundStatus == 30}}">
+                  <text class="font14 cor-red">退款审核驳回</text>
+                  <text class="bt" catchtap="refundDetail" data-index="{{index}}">退款详情</text>
+                  <text class="fr f_color999">{{item.CreateTime}}</text>
+                </block>
+                <block wx:if="{{item.RefundStatus == 50 || item.RefundStatus == 70}}">
+                  <text class="font14 cor-blue">退款中</text>
+                  <text class="bt" catchtap="refundDetail" data-index="{{index}}">退款详情</text>
+                  <text class="fr f_color999">{{item.CreateTime}}</text>
+                </block>
+                <block wx:if="{{item.RefundStatus == 60}}">
+                  <text class="font14">已退款</text>
+                  <text class="bt" catchtap="refundDetail" data-index="{{index}}">退款详情</text>
+                  <text class="fr f_color999">{{item.CreateTime}}</text>
+                </block>
+              </block>
+            </block>
+          </view>
+          <view class="state" wx:elif="{{item.Status == 2}}">
+            <text class="cor-blue font14">待支付</text>
+            <text class="fr f_color999">剩余支付时间 {{item.time.minute}}分{{item.time.second}}秒</text>
+          </view>
+          <view class="state" wx:else>
+            <text class="cor-red font14">兑换失败</text>
+            <text class="fr f_color999">{{item.CreateTime}}</text>
+          </view>
+        </view>
+      </block>
+    </view>
+    -->
+    <!-- 空态按用户要求复用礼品单列表样式；保留原节点、dataNone绑定及旧样式。
+    <view class="datanone" style="display:{{dataNone}};">
+      <view class="inner">
+        <image src="https://i1.mallcoo.cn/sp_mall/7cwa15ef-bed1-400e-aef5-6ce8f7fce7a9.png"></image>
+        <view class="state font16">暂无数据</view>
+      </view>
+    </view>
+    -->
+    <view class="gift-record-end" id="loadmsg" wx:if="{{loadText}}">{{loadText}}</view>
+  </scroll-view>
+  <view class="mask {{isFadeIn?'dis_block':'dis_none'}}" catchtap="refundDetailClose"></view>
+  <view class="fade-in-section {{isFadeIn?'fade-in-section.is-visible':''}}">
+    <view class="exc">
+      <view class="exc-title">
+        <text class="title">退款售后</text>
+        <view class="right" catchtap="refundDetailClose">
+          <text class="close">×</text>
+        </view>
+      </view>
+      <scroll-view scroll-y style="height:78%;margin-top: 50rpx;">
+        <block wx:if="{{refundOrderInfo.length>0}}">
+          <view class="group-sitem s" wx:for="{{refundOrderInfo}}" wx:key="index">
+            <view class="inner dis_flex">
+              <view class="pic">
+                <image class="s" src="{{item.imgSrc}}" mode="aspectFill"></image>
+              </view>
+              <view class="con s box_flex">
+                <view class="tit">{{item.GiftName}}</view>
+                <view class="prices f_color999">
+                  <text class="cost fc_default font18">{{item.RefundBonus}}</text><text>{{jifen}}</text>
+                  <text wx:if="{{item.RefundAmount >0}}">+</text>
+                  <text class="cost fc_default font18">{{moneyUi.money(item.RefundAmount)}}</text> <text>元</text>
+                </view>
+              </view>
+            </view>
+            <view class="taglay">
+              <view class="tag {{item.RefundOrderType == 1 ? 'sec':''}}">{{item.RefundOrderType == 1 ? '随意退':'过期自动退'}}</view>
+              <text class="tagbt" catchtap="gotoRefundDetail" data-rid="{{item.ID}}">退款详情</text>
+            </view>
+          </view>
+        </block>
+      </scroll-view>
+    </view>
+  </view>
+</view>
+<mc-statistics curentpage="wsk_gift/record" class="mc-statistics" />

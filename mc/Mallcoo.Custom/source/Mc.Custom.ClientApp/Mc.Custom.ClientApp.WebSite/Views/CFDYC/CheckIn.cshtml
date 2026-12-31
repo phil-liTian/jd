@@ -1,0 +1,110 @@
+﻿
+@{
+    ViewBag.Title = "签到";
+    ViewBag.BodyClass = "bodyClass";
+    Layout = "~/Views/Shared/_LayoutCFDYC.cshtml";
+}
+
+@section styles{
+
+    <link rel="stylesheet" href="@StyleUrl("~/assets/cfdyc/css/cf-dz.min.css")">
+}
+
+<div class="outer-wrapper">
+    <div class="code-item bb-box br8 taC">
+        <p class="font16 f_color999">会员卡二维码</p>
+        <div class="lg-ercode">
+            <img src="" alt="ewm" width="100%" id="qrimg">
+        </div>
+    </div>
+    <div class="code-item bb-box br8 taC mart10" id="card_point">
+        <span class="sm-ercode">
+            <svg class="svg-icon">
+                <use xlink:href="#scan-it"></use>
+            </svg>
+        </span>
+        <p class="font16 mart10">微信扫一扫签到</p>
+    </div>
+
+    <div class="cf-banner bb-box br8 mart16" id="cardNoteHref" style="display:none">
+        <img id="cardNoteImage" alt="" width="100%">
+    </div>
+</div>
+
+@section scripts{
+
+    <script>
+        var $SiteDomain_User_API = '@BasicWebConfig.SiteDomain_User_API';
+        var $SiteDomain_Home_WebSite = '@BasicWebConfig.SiteDomain_Home';
+
+        var page = {
+            event:function(){
+                $(document).delegate("#card_point", "click", function () {
+                    if (!$IsFromMp) {
+                        lib.showError("请在微信中使用扫码!");
+                    }
+                    else {
+                        mp.scanQRCode(1, 1, '', function callBack(res) {
+                            ui_ctrl.scanQRCodeSuccess(res);
+                        });
+                    }
+                })
+            },
+            //获取用户信息及卡信息
+            getUserInfo: function () {
+                var _this = this;
+                var postData = {
+                    MallID: $mid
+                }
+
+                invokeAPI($SiteDomain_User_API + 'user/GetUserAndMallCard', postData, {
+                    successCallback: function (res) {
+                        if (res.d) {
+                            var qrurl = $SiteDomain_Home_WebSite + $mid + "/service/CreateQrCode?code=" + res.d.QrCode + "&w=320&h=320";
+                            $("#qrimg").attr("src", qrurl);
+                        }
+
+                    }, errorCallback: function (res) {
+
+                    }
+                });
+
+            },
+            getFocusPhotos: function () {
+                var postData = {
+                    MallID: $mid,
+                    Code: 'CFDYC_CheckIn'
+                }
+                invokeAPI($SiteDomain_API + "YDYun/GetFocusPhotos", postData, {
+                    successCallback: function (res) {
+
+                        if (res.d != null && res.d.length > 0) {
+                            $('#cardNoteHref').show();
+
+                            var imgurl = util.formatImgUrl(res.d[0].Photo, 345 * 2, 120 * 2, 1, 100);
+                            if (!util.isNullOrEmpty(res.d[0].Url)) {
+                                $('#cardNoteHref').attr('data-href', res.d[0].Url);
+                            }
+                            $('#cardNoteImage').attr('src', imgurl);
+                        }
+                    },
+                    errorCallback: function (err) {
+
+                    }
+                });
+            },
+
+        }
+
+        app.onAction(function () {
+            page.event();
+        })
+        app.onReady(function () {
+            page.getUserInfo();
+            page.getFocusPhotos();
+
+        })
+
+    </script>
+
+}

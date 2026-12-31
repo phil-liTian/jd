@@ -1,0 +1,388 @@
+﻿@using Mc.Mall.Code;
+@using Mc.Park.Entity;
+@using Mc.Park.Enum;
+@using Mc.Park.MP.Business;
+@using Mc.Park.MP.WebSite.Util;
+@using Mc.Park.MP.WebSite;
+@{
+    Layout = null;
+    var parkFeeOrderList = ViewBag.ParkFeeOrderList == null ? new List<ParkFeeOrder>() : ViewBag.ParkFeeOrderList as List<ParkFeeOrder>;
+
+    Dictionary<string, ParkDiscountSetting> dic = ViewBag.dic == null ? new Dictionary<string, ParkDiscountSetting>() : ViewBag.dic;
+}
+
+<style>
+    .tr-hover {
+        background-color: #f5f5f5;
+    }
+
+    .btnpad {
+        font-size: 13px !important;
+        padding: 0 !important;
+    }
+</style>
+<script>
+    $("tbody tr").click(function () {
+        $("tbody tr").removeClass("tr-hover");
+        $(this).addClass("tr-hover");
+    });
+</script>
+<div class="tableinner" style="overflow-x:scroll;">
+    <table class="table table-bordered fixed_table table-responsive">
+        <thead>
+            <tr>
+                <th style="text-align:center">车场名称</th>
+                <th style="text-align:center">车辆流水号</th>
+                <th style="text-align:center">线上车场订单号</th>
+                <th style="text-align:center">支付交易编号</th>
+                <th style="text-align:center">线下车场订单号</th>
+                <th style="text-align:center">车牌号</th>
+                <th style="text-align:center">磁卡/小票</th>
+                <th style="text-align:center">停车时长(分钟)</th>
+                <th style="text-align:center">会员卡号</th>
+                <th style="text-align:center">手机号</th>
+                @foreach (var item in dic)
+                {
+                    int or = 0;
+                    int.TryParse(item.Key, out or);
+                    if ((or <= 10 && item.Value.DiscountName.IndexOf("积分") > -1) || (or > 10 && (item.Value.DiscountType == DiscountType.Bonus || item.Value.DiscountName.IndexOf("积分") > -1)))
+                    {
+                        <th style="text-align:center">积分</th>
+                    }
+                    <th style="text-align:center">@(item.Value.DiscountName)扣时长（分钟）</th>
+                    <th style="text-align:center">@(item.Value.DiscountName)抵扣金额（元）</th>
+                }
+                <th style="text-align:center">应付金额（元）</th>
+                <th style="text-align:center">总优惠金额（元）</th>
+                <th style="text-align:center">实缴金额（元）</th>
+                <th style="text-align:center">缴费方式</th>
+                <th style="text-align:center">支付方式</th>
+                <th style="text-align:center">支付状态</th>
+                <th style="text-align:center">支付时间</th>
+                <th style="text-align:center">退权益状态</th>
+                <th style="text-align:center">退款状态</th>
+                <th style="text-align:center">订单状态</th>
+                <th style="text-align:center">创建时间</th>
+                <th style="text-align:center">开票状态</th>
+                <th style="text-align:center">发票中心订单号</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @if (parkFeeOrderList != null && parkFeeOrderList.Count() > 0)
+            {
+                foreach (var order in parkFeeOrderList)
+                {
+                    var color = "";
+                    //积分扣减异常(粉)
+                    if (order.VerifyStatus == VerifyStatus.BounsVerifyFail)
+                    {
+                        color = "background-color:#f2a0c3!important";
+                    }
+                    //停车券核销异常(蓝)
+                    if (order.VerifyStatus == VerifyStatus.CouponVerifyFail)
+                    {
+                        color = "background-color:#36d5d5!important";
+                    }
+                    //车场接口异常(黄)
+                    if (order.ExternCallStatus == ExternCallStatus.Fail)
+                    {
+                        color = "background-color:#ffb848!important";
+                    }
+                    //@Html.Raw(color)
+                    <tr style="@Html.Raw(color)">
+                        <td style="text-align: center">@order.ParkName</td>
+                        <td style="text-align: center">@order.SerialNumber</td>
+                        <td style="text-align: center"><span data-name="OrderTradeNo">@order.OrderTradeNo</span></td>
+                        @if (!string.IsNullOrWhiteSpace(order.PaymentPlatformTradeNo))
+                        {
+                            <td style="text-align: center">
+                                <a target="_blank" href="@(WebConfig.PayCenter_MP)/PaymentOrders/List/?mallID=@(order.MallID)&groupID=@(WebConfig.PayCenter_MP_GroupId)&transactionId=@(order.PaymentPlatformTradeNo)" class="btn btnpad purple"> @order.PaymentPlatformTradeNo</a>
+                            </td>
+                        }
+                        else
+                        {
+                            <td style="text-align: center">@order.PaymentPlatformTradeNo</td>
+                        }
+                        @*<td style="text-align: center">@order.PaymentPlatformTradeNo</td>*@
+                        <td style="text-align: center">@order.FeeID</td>
+                        <td style="text-align: center">@order.PlateNo</td>
+                        <td style="text-align: center">@order.Barcode</td>
+                        <td style="text-align: center">@order.ParkingMinutes</td>
+                        @{
+                            var CardNo = order.MemberInfo == null ? "无" : (string.IsNullOrEmpty(order.MemberInfo.CardNo) ? "无" : order.MemberInfo.CardNo);
+                            <td style="text-align: center">@(CardNo)</td>
+                        }
+                        @{
+                            var Mobile = order.MemberInfo == null ? "无" : (string.IsNullOrEmpty(order.MemberInfo.UserMobile) ? "无" : order.MemberInfo.UserMobile);
+                            if (Mobile == "无")
+                            {
+                                <td style="text-align: center">@(Mobile)</td>
+                            }
+                            else
+                            {
+                                <td style="text-align: center">
+                                    <a target="_blank" href="@(WebConfig.UserCenter_MP)/Member/UserList/?mallID=@(order.MallID)&groupID=@(WebConfig.UserCenter_MP_GroupId)&Mobile=@(Mobile)" class="btn btnpad purple"> @(Mobile)</a>
+                                </td>
+                            }
+                        }
+                      
+                        @foreach (var item in dic)
+                        {
+                            string prefix = "CustomFee";
+                            if (item.Value.IsStandard)
+                            {
+                                prefix = "StandardFee";
+                            }
+                            double AmountOffest = 0;
+                            double TimeOffset = 0;
+                            double.TryParse(CommonBLL.GetModelValue(prefix + "AmountOffest" + item.Key, order), out AmountOffest);
+                            double.TryParse(CommonBLL.GetModelValue(prefix + "TimeOffset" + item.Key, order), out TimeOffset);
+                            int or = 0;
+                            int.TryParse(item.Key, out or);
+                            if (or <= 10 && item.Value.DiscountName.IndexOf("积分") > -1)
+                            {
+                                double bousCount = 0;
+                                double.TryParse(CommonBLL.GetModelValue(prefix + "IDs" + item.Key, order), out bousCount);
+                                <td style="text-align: center;@(bousCount > 0 ? "background-color:#E6F2FB" : "")">@bousCount</td>
+                            }
+                            else if (item.Value.DiscountType == DiscountType.Bonus || item.Value.DiscountName.IndexOf("积分") > -1)
+                            {
+                                double bousCount = 0;
+                                double.TryParse(CommonBLL.GetModelValue(prefix + "IDs" + item.Key, order), out bousCount);
+                                <td style="text-align: center;@(bousCount>0?"background-color:#E6F2FB":"")">@bousCount</td>
+                            }
+                            <td style="text-align: center;@(TimeOffset > 0 ? "background-color:#E6F2FB" : "")">@(TimeOffset)</td>
+                            <td style="text-align: center;@(AmountOffest > 0 ? "background-color:#E6F2FB" : "")">@(AmountOffest / 100.0)</td>
+
+                        }
+                        <td style="text-align: center">@(order.ParkingFee / 100.0)</td>
+                        @*<td style="text-align: center">@(order.FreeAmount / 100.0)</td>*@
+                        <td style="text-align: center">@((order.ParkingFee - order.OrderPrice) / 100.0)</td>
+                        <td style="text-align: center">@(order.OrderPrice / 100.0)</td>
+                        @{
+                            string PayChannel = "";
+                            switch (order.PayChannel)
+                            {
+                                case 0:
+                                    PayChannel = "线上缴费";
+                                    break;
+                                case 1:
+                                    PayChannel = "线下缴费";
+                                    break;
+                                case 2:
+                                    PayChannel = "无感停车";
+                                    break;
+                                case 3:
+                                    PayChannel = "无";
+                                    break;
+                                case 4:
+                                    PayChannel = "免停车费";
+                                    break;
+                            }
+                        }
+                        <td style="text-align: center">@(PayChannel)</td>
+                        @{
+                            string PayType = "默认";
+                            switch (order.PayType)
+                            {
+                                case Mc.Park.Enum.PayType.AliPay:
+                                case Mc.Park.Enum.PayType.AliPayWap:
+                                case Mc.Park.Enum.PayType.AliAppPay:
+                                case Mc.Park.Enum.PayType.AliWapPay:
+                                case Mc.Park.Enum.PayType.AliJsPay:
+                                case Mc.Park.Enum.PayType.AliMinPay:
+                                case Mc.Park.Enum.PayType.YunGuAliMinPay:
+                                    PayType = "支付宝";
+                                    break;
+                                case Mc.Park.Enum.PayType.AliNoSec:
+                                    PayType = "支付宝免密";
+                                    break;
+                                case Mc.Park.Enum.PayType.MpPay:
+                                case Mc.Park.Enum.PayType.WeixinPay:
+                                case Mc.Park.Enum.PayType.WxMin:
+                                case Mc.Park.Enum.PayType.JsbWxPay:
+                                case Mc.Park.Enum.PayType.CCBWxMinPay:
+                                case Mc.Park.Enum.PayType.YunGuWxMinPay:
+                                    PayType = "微信";
+                                    break;
+                                case Mc.Park.Enum.PayType.WxNoSec:
+                                case Mc.Park.Enum.PayType.WxPointNoSec:
+                                    PayType = "微信免密";
+                                    break;
+                                case Mc.Park.Enum.PayType.EBank:
+                                case Mc.Park.Enum.PayType.UnionPay:
+                                case Mc.Park.Enum.PayType.UnionPayControl:
+                                case Mc.Park.Enum.PayType.UnionPayAllWay:
+                                    PayType = "银联全渠道";
+                                    break;
+                                case Mc.Park.Enum.PayType.Cash:
+                                    PayType = "现金";
+                                    break;
+                                case Mc.Park.Enum.PayType.PaPay:
+                                    PayType = "平安付";
+                                    break;
+                                case Mc.Park.Enum.PayType.WftWx:
+                                    PayType = "威富通";
+                                    break;
+                                case Mc.Park.Enum.PayType.UmsWxPay:
+                                case Mc.Park.Enum.PayType.UmsMinPay:
+                                case Mc.Park.Enum.PayType.QmfMinPay:
+                                    PayType = "银联商务";
+                                    break;
+                                case Mc.Park.Enum.PayType.TenPay:
+                                    PayType = "财付通";
+                                    break;
+                                case Mc.Park.Enum.PayType.BaiDuWapPay:
+                                    PayType = "百度Wap支付";
+                                    break;
+                                case Mc.Park.Enum.PayType.Mobile:
+                                case Mc.Park.Enum.PayType.CinemaCard:
+                                    PayType = "其他";
+                                    break;
+                                case Mc.Park.Enum.PayType.NoSelect:
+                                case Mc.Park.Enum.PayType.MemberPoint:
+                                    PayType = "无";
+                                    break;
+                                case Mc.Park.Enum.PayType.CmbPay:
+                                    PayType = "招行一网通";
+                                    break;
+                                case Mc.Park.Enum.PayType.CmbNoSecPay:
+                                    PayType = "招行免密";
+                                    break;
+                                case Mc.Park.Enum.PayType.CmbQRPay:
+                                    PayType = "招商二维码支付";
+                                    break;
+                                case Mc.Park.Enum.PayType.JdPay:
+                                    PayType = "京东白条";
+                                    break;
+                                case Mc.Park.Enum.PayType.JdNoSecPay:
+                                    PayType = "白条无感支付";
+                                    break;
+                                case Mc.Park.Enum.PayType.YunShanFuMinPay:
+                                    PayType = "云闪付";
+                                    break;
+                                case Mc.Park.Enum.PayType.ICBCWxMin:
+                                    PayType = "工行";
+                                    break;
+                                case Mc.Park.Enum.PayType.CustomerPayment:
+                                    PayType = "客服台缴费";
+                                    break;
+                            }
+                        }
+                        <td style="text-align: center">@(PayType)</td>
+                        @{
+                            string OrderStatus = "";
+                            switch (order.PayStatus)
+                            {
+                                case Mc.Park.Enum.PayOrderStatus.WaitPay:
+                                    OrderStatus = "未支付";
+                                    break;
+                                case Mc.Park.Enum.PayOrderStatus.Payed:
+                                    OrderStatus = "已支付";
+                                    break;
+                                default:
+                                    OrderStatus = "";
+                                    break;
+                            }
+                        }
+                        <td style="text-align: center">@OrderStatus</td>
+                        <td style="text-align: center">@(order.PayTime.HasValue ? order.PayTime.Value.ToString("yyyy-MM-dd HH:mm:ss") : "") </td>
+                        @{
+                            string ParkDiscountStatus = "";
+                            switch (order.ParkDiscountStatus)
+                            {
+                                case Mc.Park.Enum.ParkDiscountStatus.None:
+                                    ParkDiscountStatus = "无需退权益";
+                                    break;
+                                case Mc.Park.Enum.ParkDiscountStatus.MoneyRefunding:
+                                    ParkDiscountStatus = "待退权益";
+                                    break;
+                                case Mc.Park.Enum.ParkDiscountStatus.RefundSuccess:
+                                    ParkDiscountStatus = "已退权益";
+                                    break;
+                                case Mc.Park.Enum.ParkDiscountStatus.RefundFail:
+                                    ParkDiscountStatus = "退权益失败";
+                                    break;
+                            }
+                        }
+                        <td style="text-align: center">@ParkDiscountStatus</td>
+
+                        @{
+                            string ParkRefundStatus = order.ParkRefundStatus.GetDesc();
+                        }
+                        <td style="text-align: center">@ParkRefundStatus</td>
+
+                        @{
+                            string ParkOrderStatus = "";
+                            switch (order.ParkOrderStatus)
+                            {
+                                case Mc.Park.Enum.ParkOrderStatus.WaitPay:
+                                    ParkOrderStatus = "未支付";
+                                    break;
+                                case Mc.Park.Enum.ParkOrderStatus.Payed:
+                                    ParkOrderStatus = "已支付";
+                                    break;
+                                case Mc.Park.Enum.ParkOrderStatus.Success:
+                                    ParkOrderStatus = "交易成功";
+                                    break;
+                                case Mc.Park.Enum.ParkOrderStatus.Fail:
+                                    ParkOrderStatus = "交易失败";
+                                    break;
+                            }
+                        }
+                        <td style="text-align: center;font-weight:bold;">@ParkOrderStatus</td>
+                        <td style="text-align: center">@order.CreateTime.ToString("yyyy-MM-dd HH:mm:ss")</td>
+
+                        @if (!string.IsNullOrWhiteSpace(order.InvoiceOrderNo))
+                        {
+                            if (order.InvoiceStatus.HasValue)
+                            {
+                                <td style="text-align: center;">@(CommonBLL.GetInviceDesc(order.InvoiceStatus.Value))</td>
+                            }
+                            else
+                            {
+                                <td style="text-align: center;">未申请开票</td>
+                            }
+                            <td style="text-align: center">
+                                <a target="_blank" href="@(WebConfig.SiteDomain_InvoiceCenterMP)invoiceorder/invoiceorderlist/?mallID=@(order.MallID)&groupID=3&invOrderNo=@(order.InvoiceOrderNo)" class="btn btnpad purple"> @order.InvoiceOrderNo</a>
+                            </td>
+                        }
+                        else
+                        {
+                            <td style="text-align: center;">未申请开票</td>
+                            <td style="text-align: center;"></td>
+                        }
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="14" style="text-align: center;">暂无数据</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@Html.Raw(ViewBag.pager)
+@if (ViewBag.pager != "")
+{
+    @*<label class="control-label" style="width:64px;margin-top:18px;float:left;padding-left:0;">分页条数：</label>*@
+    <div style="width:112px;margin-top:10px;margin-left:15px;float:left;">
+        <select onchange="ParkFeeOrder.PageSelect()" id="pageSize_wrap" name="pageSize_wrap" class="form-control" data-placeholder="分页条数">
+            <option value="5" @(ViewBag.pageSize == 5 ? "selected" : "")>5条/每页</option>
+            <option value="10" @(ViewBag.pageSize == 10 ? "selected" : "")>10条/每页</option>
+            <option value="20" @(ViewBag.pageSize == 20 ? "selected" : "")>20条/每页</option>
+            <option value="30" @(ViewBag.pageSize == 30 ? "selected" : "")>30条/每页</option>
+            <option value="40" @(ViewBag.pageSize == 40 ? "selected" : "")>40条/每页</option>
+            <option value="50" @(ViewBag.pageSize == 50 ? "selected" : "")>50条/每页</option>
+        </select>
+    </div>
+}
+<div style="display:none;">@(ViewBag.ErrorMessage)</div>
+<div style="display:none;">@(ViewBag.connStringHistory)</div>
+<div style="display:none;">@(ViewBag.MessageTemp)</div>
+
+

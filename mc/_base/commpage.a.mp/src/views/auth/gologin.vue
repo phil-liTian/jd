@@ -1,0 +1,43 @@
+<template>
+  <div class="auth-container">
+    <div class="auth">
+      <img src="@/assets/go-login.png" alt width="400px" />
+      <p>为确保您的账户安全，您的账号已被登出。如需继续使用，请重新登录。</p>
+      <el-button type="primary" size="medium" plain @click="link">去登录</el-button>
+    </div>
+  </div>
+</template>
+
+<script>
+import config from "@/utils/config";
+export default {
+  data () {
+    return {};
+  },
+  created () { },
+  methods: {
+    link () {
+      location.href = `${config.login}/LoginOut?callbackUrl=${encodeURIComponent(config.local)}`
+    }
+  }
+};
+</script>
+
+<style lang="scss" scoped>
+.mg-box {
+  background-color: #fff;
+}
+
+.auth-container {
+  font-size: 16px;
+
+  .auth {
+    padding-top: 60px;
+    text-align: center;
+
+    p {
+      margin: 30px 0;
+    }
+  }
+}
+</style>

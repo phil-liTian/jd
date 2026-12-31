@@ -1,0 +1,198 @@
+<mc-head backdelta="1" homeurl="123123" title="{{reservationEnabled ? '预约申请' : '排队申请'}}" backgroundValue="unset" />
+<view class="page-container" style="{{wrapStyle}};">
+  <!-- Applicant Contact -->
+  <view class="form-section flex-v-center">
+    <view class="flex-v-center flex-1">
+      <view class="phone-icon" />
+      <view class="section-title">申请人联系方式</view>
+    </view>
+    <view class="phone-number">{{queueDetail.mobile}}</view>
+  </view>
+  <!-- Session Preview -->
+  <view class="form-section">
+    <view class="section-title">场次预览</view>
+    <view class="session-preview">
+      <view class="session-date">
+        今天
+        <text class="date-tips">{{today}}</text>
+      </view>
+      <scroll-view class="session-list" scroll-x enable-flex show-scrollbar scroll-left="{{scrollLeft}}rpx" bindscroll="onSessionScroll">
+        <view class="padding-block" />
+        <view class="session-card {{item.isActive? 'active' : ''}} {{item.remainingQuota <= 0 ? 'red-session' : ''}}" wx:for="{{queueDetail.sessionInfoDTOList}}" wx:key="index" data-index="{{index}}" bindtap="sessionSelectHandler">
+          <text class="date">{{item.sessionTime}}</text>
+          <view class="status">
+            <view class="status-dot {{item.isActive? 'active' : ''}}{{item.remainingQuota <= 0 ? 'red-dot' : ''}}" />
+            <text>{{item.remainingQuota <= 0 ? '已满' :item.statusText}}</text>
+          </view>
+          <image class="selected-icon" wx:if="{{item.remainingQuota > 0 && (!reservationEnabled || item.isActive)}}" src="https://i1.mallcoo.cn/sp_mall/8a3agf77-2ffd-486d-9aee-ed73dbd393a0.png" />
+        </view>
+        <view class="padding-block" />
+      </scroll-view>
+      <!-- 滚动指示器 -->
+      <view class="scroll-indicator">
+        <view class="indicator-track">
+          <view class="indicator-thumb" style="left:{{scrollIndicatorPosition}}%" />
+        </view>
+      </view>
+    </view>
+  </view>
+  <!-- Participants -->
+  <view class="form-section">
+    <view class="flex-v-center">
+      <view class="section-title flex-1">入场人数</view>
+      <view class="hint">*一经确认人数将无法修改</view>
+    </view>
+    <view class="button-group">
+      <view class="btn-primary {{selectedCount === item? 'active': ''}} {{countList.length > 4 || countList.length === 3 ? 'small-btn' : 'normal-btn'}}" wx:for="{{countList}}" wx:key="index" data-count="{{item}}" bindtap="countSelectHandler">
+        {{item}}人
+      </view>
+    </view>
+  </view>
+  <!-- Points Required -->
+  <view class="form-section points-info" wx:key="index">
+    <view class="section-title flex-v-center">
+      <view>所需积分</view>
+      <view class="points-tag">
+        {{queueDetail.dateType == 1 ? '工作日': queueDetail.dateType == 2 ? '节假日' : queueDetail.dateTypeName}}
+      </view>
+    </view>
+    <view class="free-tips" wx:if="{{currentLevel.cardLevel === 1 || (queueDetail.firstQueueFree && queueDetail.feeSetting.enablePayBonus)}}">
+      *联名会员每个自然月首次报名无需积分
+    </view>
+    <view class="level-list">
+      <block wx:if="{{queueDetail.feeSetting.enablePayBonus}}">
+        <view class="points-card {{queueDetail.cardLevel === item.cardLevel? 'active' : ''}}" wx:for="{{queueDetail.feeSetting.nowBonusConfig}}" wx:key="index" data-item="{{item}}" bindtap="upLevel">
+          <view class="points-date">{{item.title}}</view>
+          <view class="points-value" wx:if="{{item.cardLevel === 1}}">
+            所需积分: {{item.bonus}}{{jifen}}
+          </view>
+          <view class="points-value" wx:if="{{item.cardLevel !== 1}}">
+            专属优惠: {{queueDetail.firstQueueFree && item.cardLevel !== 1? '免费': item.bonus + jifen }}
+          </view>
+          <view class="uplevel-tag" wx:if="{{currentLevel.cardLevel === 1 && item.cardLevel !== 1 }}">
+            立即升级
+          </view>
+          <image class="selected-icon" src="https://i1.mallcoo.cn/sp_mall/8a3agf77-2ffd-486d-9aee-ed73dbd393a0.png" />
+        </view>
+      </block>
+      <block wx:else>
+        <image class="points-card free-image" src="https://i1.mallcoo.cn/sp_mall/8030g2e1-59a7-403b-af8d-94f2e8e6db10.png" />
+      </block>
+    </view>
+  </view>
+  <!-- Selected Session -->
+  <view class="form-section">
+    <view class="selected-session">
+      <view>场次与人数</view>
+      <view class="flex-v-center mt-10">
+        <view class="session-count flex-1">
+          今天 {{currentSession.sessionTime}} / {{selectedCount}}人
+        </view>
+        <view class="total-points flex-v-center">
+          总计：
+          <text class="total-value">{{queueDetail.firstQueueFree && currentLevel.cardLevel !== 1 ? 0 : selectedCount * currentLevel.bonus || 0}}</text>
+          {{jifen}}
+        </view>
+      </view>
+    </view>
+  </view>
+  <image class="rule-image" bindtap="gotoPage" data-url="{{ruleUrl}}" src="https://i1.mallcoo.cn/sp_mall/873ag357-aebc-43a4-8633-a42552b2ef51.png" />
+  <!-- Submit Button -->
+  <view class="footer">
+    <block wx:if="{{reservationEnabled}}">
+      <view class="queue-info">{{todayEnd ? '今日没有可报名场次' : !hasStarted ? '当前非营业时间' : !hasQueue ? '报名暂未开放' : '场次名额剩余' + (currentSession.remainingQuota || 0) + '人'}}</view>
+      <button bindtap="submitHandler" disabled="{{!reservationCanSubmit}}" class="submit-btn {{!reservationCanSubmit ? 'disabled' : ''}}">{{reservationButtonText}}</button>
+    </block>
+    <block wx:elif="{{todayEnd }}">
+      <view class="queue-info">今日没有可报名场次</view>
+      <button bindtap="submitHandler" class="submit-btn disabled">排队</button>
+    </block>
+    <block wx:elif="{{!hasStarted }}">
+      <view class="queue-info">当前非营业时间</view>
+      <button bindtap="submitHandler" class="submit-btn disabled">排队</button>
+    </block>
+    <block wx:elif="{{countdownText}}">
+      <view class="queue-info">当前没有可报名场次</view>
+      <button bindtap="submitHandler" class="submit-btn disabled">{{countdownText}}</button>
+    </block>
+    <block wx:elif="{{currentSession === -1 }}">
+      <view class="queue-info">当前没有可报名场次</view>
+      <button bindtap="submitHandler" class="submit-btn disabled">{{countdownText || '排队'}}</button>
+    </block>
+    <block wx:elif="{{currentSession !== -1 && currentSession.remainingQuota <=0 }}">
+      <view class="queue-info">
+        {{currentSessionIndex === (queueDetail.sessionInfoDTOList.length - 1) ? '已满员，今日没有可报名场次': '已满员，请等待下一场次'}}
+      </view>
+      <button bindtap="submitHandler" class="submit-btn disabled">当前排队已满</button>
+    </block>
+    <block wx:elif="{{queueDetail.firstQueueFree && currentLevel.cardLevel !== 1 || !(selectedCount *  currentLevel.bonus) }}">
+      <view class="queue-info">
+        排队名额剩余{{currentSession.remainingQuota  || queueDetail.remainCount}}人
+      </view>
+      <button bindtap="submitHandler" class="submit-btn">免费参与并排队</button>
+    </block>
+    <block wx:else>
+      <view class="queue-info">
+        排队名额剩余{{currentSession.remainingQuota  || queueDetail.remainCount}}人
+      </view>
+      <button bindtap="submitHandler" class="submit-btn">
+        支付{{selectedCount * currentLevel.bonus}}积分并排队
+      </button>
+    </block>
+  </view>
+</view>
+<mc-pop showPopup="{{ showConfirm}}" style="border-radius: 48rpx;">
+  <view class="pop-container">
+    <view class="close-btn" catchtap="cancelHandler">
+      <view class="close-icon" />
+    </view>
+    <!-- 弹窗标题 -->
+    <view class="popup-title">{{reservationEnabled ? '确认预约' : '确认参与排队'}}</view>
+    <view class="popup-subtitle">{{reservationEnabled ? '请确认场次与参与人数' : '请确认您的排队信息'}}</view>
+    <!-- 信息区域 -->
+    <view class="info-section">
+      <view class="info-row">
+        <view class="info-label">活动名称：</view>
+        <view class="info-value">{{detail.title}}</view>
+      </view>
+      <view class="info-row">
+        <view class="info-label">日期时间：</view>
+        <view class="info-value">
+          <view>{{todayWeek}}</view>
+          <view>{{currentSession.sessionTime}}</view>
+        </view>
+      </view>
+      <view class="info-row">
+        <view class="info-label">费用类型：</view>
+        <view class="info-value">
+          {{currentLevel.title}} {{queueDetail.dateType == 1 ? '工作日': queueDetail.dateType == 2 ? '节假日' : ''}}
+        </view>
+      </view>
+      <view class="info-row">
+        <view class="info-label">参与人数：</view>
+        <view class="info-value">{{selectedCount}}人</view>
+      </view>
+    </view>
+    <!-- 积分扣除区域 -->
+    <view class="points-section">
+      <view class="info-row points-row">
+        <view class="info-label points-label">总计扣除：</view>
+        <view class="info-value points-value">
+          {{queueDetail.firstQueueFree && currentLevel.cardLevel !== 1 ? 0 : selectedCount * currentLevel.bonus || 0}}积分
+        </view>
+      </view>
+    </view>
+    <!-- 按钮组 -->
+    <view class="button-group-pop">
+      <button class="btn-secondary" bindtap="cancelHandler">取消</button>
+      <button class="btn-primary" bindtap="submit">{{reservationEnabled ? '确认预约' : '确认排队'}}</button>
+    </view>
+  </view>
+</mc-pop>
+<view class='myOrder' data-url="{{orderUrl}}" bindtap='gotoPage'>
+  <image src='https://i1.mallcoo.cn/sp_mall/776c0016-dd0b-4d24-90b6-12dbbb48415f.png' class='orderImg' />
+  <view class='myOrderTit'>我的订单</view>
+  <view class="order-count" wx:if="{{orderCount}}">{{orderCount}}</view>
+</view>
+<!-- 黑名单弹窗 -->
+<blacklist-popup showBlacklistPopup="{{showBlacklistPopup}}" bind:close="onBlacklistPopupClose" />

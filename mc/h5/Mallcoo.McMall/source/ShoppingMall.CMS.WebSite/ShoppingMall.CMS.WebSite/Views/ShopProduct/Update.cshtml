@@ -1,0 +1,1702 @@
+﻿@using ShoppingMall.Enum
+@using ShoppingMall.CMS.BusinessModel.Label;
+@using ShoppingMall.CMS.BusinessModel;
+@using ShoppingMall.Entity;
+@using Newtonsoft.Json;
+@using ShoppingMall.CMS.WebSite.Core;
+@model ShoppingMall.CMS.WebSite.Models.ShopProducIndexModel
+@{
+    ViewBag.ParentMenuName = "商品管理";
+
+    ViewBag.Title = "商品编辑";
+
+    var defaultSrc = ShoppingMall.CMS.WebSite.Core.WebConfig.DynamicImagePath + "mc/0c4c2838-5fa8-49b0-aa47-9a3077789681_200x1_3_0_0.png";
+
+    bool IsEdit = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.ProductEdit);
+    bool IsVirtual = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.Virtual_AllinPay);
+
+    //是否为昂捷渠道
+    bool isRMIS = Model.ProductOneDomain.Product.ProductSource3TP == ProductSource3TP.RMIS;
+    bool authXiGuaCouon = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.XiGuaCoupon);
+    //昂捷商场支持编辑
+    var isThirdPartyProduct = Model.ProductOneDomain.Product.ProductSource3TP != ProductSource3TP.RMIS
+        && Model.ProductOneDomain.Product.ProductSource3TP != ProductSource3TP.MallCoo
+        && Model.ProductOneDomain.Product.ProductSource3TP != ProductSource3TP.None
+        && Model.ProductOneDomain.Product.ProductSource3TP != ProductSource3TP.JDInternational
+        && Model.ProductOneDomain.Product.ProductSource3TP != ProductSource3TP.AllinPay
+        ? true : false;
+    var isReadOnly = isThirdPartyProduct ? "readonly" : "";
+
+    List<ProductChannelModel> Channels = new List<ProductChannelModel>();
+
+    List<DeliverTemplate> deliverTemplates = new List<DeliverTemplate>();
+    if (!isThirdPartyProduct || Model.ProductOneDomain.Product.ProductSource3TP == ProductSource3TP.RMIS || Model.ProductOneDomain.Product.ProductSource3TP == ProductSource3TP.JDInternational)
+    {
+        Channels = Model.ProductChannels.Where(x => x.SourceType == ShoppingMall.Enum.ProductSource3TP.MallCoo || x.SourceType == ShoppingMall.Enum.ProductSource3TP.None || x.SourceType == ProductSource3TP.JDInternational).ToList();
+        deliverTemplates = Model.DeliverTemplates;
+    }
+    else
+    {
+        Channels = Model.ProductChannels.Where(x => x.SourceType == Model.ProductOneDomain.Product.ProductSource3TP).ToList();
+
+        //var channelIds = Channels.Select(x => x.DeliverTemplateID);
+
+        deliverTemplates = Model.DeliverTemplates.Where(x => x.TransportFormTypeList.Contains(TransportFormType.JDProduct)).ToList();
+    }
+    List<LabelModel> labels = Model.Labels;
+
+    string productH5Url = string.Format("{0}{1}/Product/Detail?id={2}", ShoppingMall.CMS.WebSite.Core.WebConfig.SiteDoamin_Shopping_M, ViewBag.mallID, Model.ProductOneDomain.Product.ID);
+
+    var pickUpList = ViewBag.PickUpList as List<StorePickUpConfigResponse>;
+    var isDouYin = Model.ProductOneDomain.ProductDeliveryChannels.ChannelType == ShoppingMall.Enum.DeliveryChannelType.TiktokApplet;
+}
+@if (ViewBag.IsViewMode == 1)
+{
+    ViewBag.Title = "商品查看";
+}
+else if (ViewBag.IsCopyMode == 1)
+{
+    ViewBag.Title = "商品复制";
+}
+
+@if (ViewBag.IsPCL == 1)
+{
+    @Html.Partial("BreadCrumb")
+}
+else
+{
+    @Html.Partial("ShopBreadCrumb")
+}
+
+@section metas{
+    <meta content="no-referrer" name="referrer">
+}
+
+<link href="~/assets/scripts/productv2/item-style.css?v=1.0" rel="stylesheet" />
+<link href="~/assets/plugins/goodvideo/goodvideo.css" rel="stylesheet" />
+<style>
+    .radio-list .form-group {
+        margin-right: 0px;
+    }
+</style>
+<form id="form1" action="" class="form-horizontal customizeStyle">
+    <input id="ID" name="ID" type="hidden" value="@Model.ProductOneDomain.Product.ID" />
+    <input id="UpdateTime" name="UpdateTime" type="hidden" value="@Model.ProductOneDomain.Product.UpdateTime.ToString("yyyy-MM-dd HH:mm:ss")">
+    <input id="MallID" name="MallID" type="hidden" value="@ViewBag.MallID" />
+    <input id="ShopID" name="ShopID" type="hidden" value="@ViewBag.ShopID" />
+    <input id="ShopCode" name="ShopCode" type="hidden" value="@Model.ShopCode" />
+    <input id="IsImport" name="IsImport" type="hidden" value="@Model.IsImport" />
+    <input id="Video" name="Video" type="hidden" value="@Model.ProductOneDomain.Video" />
+    <input id="SharePhoto" name="SharePhoto" type="hidden" value="@Model.ProductOneDomain.SharePhoto" />
+    <input id="IsPCL" name="IsPCL" type="hidden" value="@ViewBag.IsPCL" autocomplete="off">
+    <input id="ProductSource3TP" name="ProductSource3TP" type="hidden" value="@Model.ProductOneDomain.Product.ProductSource3TP" />
+    <input id="ProductPrepaidType" name="ProductPrepaidType" type="hidden" value="@((int)Model.ProductOneDomain.Product.ProductPrepaidType)" />
+    <input id="ProductPlatform" name="ProductPlatform" type="hidden" value="@((int)Model.ProductOneDomain.Product.ProductPlatform)" />
+    <input id="ProductSource3TP_JDInternational" type="hidden" value="@ProductSource3TP.JDInternational" />
+    <input id="DeliveryChannelType" name="DeliveryChannelType" type="hidden" value="@((int)Model.ProductOneDomain.ProductDeliveryChannels.ChannelType)" />
+    <div class="portlet green box">
+        <div class="portlet-title">
+            <div class="caption"><i class="icon-user"></i>商品编辑</div>
+        </div>
+        @if (ViewBag.IsPCL == 1)//公共商品库商品更新
+        {
+            <div class="portlet-body">
+                <div class="portlet">
+                    <div class="portlet-title">
+                        <div class="caption">所属渠道</div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">选择渠道：<span class="required">*</span></label>
+                            <div class="col-md-6">
+                                <select id="ChannelID" name="ChannelID" class="form-control select2me" autocomplete="off">
+                                    @if (!isThirdPartyProduct)
+                                    {
+                                        <option value="0" data-dtid="0">请选择渠道</option>
+                                    }
+                                    @foreach (var chan in Channels)
+                                    {
+                                        string selected = Model.ProductOneDomain.Product.ChannelID == chan.ID ? "selected=\"selected\"" : string.Empty;
+                                        <option value="@chan.ID" @selected>@chan.Name</option>
+
+                                    }
+
+
+
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+        else
+        {
+            <input name="ChannelID" hidden value="@Model.ProductOneDomain.Product.ChannelID" />
+        }
+        <div class="portlet-body">
+            <div class="portlet">
+                <div class="portlet-title">
+                    <div class="caption">商品类型</div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label class="col-md-2 control-label"></label>
+                        <div class="col-md-10">
+                            @{
+                                var changePType_0 = isDouYin ? "none" : "flex";
+                                var changePType_2 = "flex";
+                                var changePType_3 = isDouYin ? "none" : "flex";
+                                var changePType_4 = isDouYin ? "none" : "flex";
+
+                            }
+                            <div class="radio-list" style=" display: flex; ">
+                                <div class="form-group" style=" display: @changePType_0; ">
+                                    <label class="radio-inline">
+                                        <input type="radio" name="ProductPrepaidType" @(Model.ProductOneDomain.Product.ProductPrepaidType == ProductPrepaidType.Common || Model.ProductOneDomain.Product.ProductPrepaidType == 0 ? "checked" : "") disabled value="0">
+                                        实物商品
+                                    </label>
+                                </div>
+                                <div class="form-group" style=" display: @changePType_2;">
+                                    <label class="radio-inline">
+                                        <input type="radio" name="ProductPrepaidType" @(Model.ProductOneDomain.Product.ProductPrepaidType == ProductPrepaidType.Coupon ? "checked" : "") disabled value="2">
+                                        电子卡券
+                                    </label>
+                                    <select class="form-control" name="ProductPlatform_1" style="width: 100px;">
+                                        <option value="10" @(Model.ProductOneDomain.Product.ProductPlatform == ProductPlatformEnum.McCoupon ? "selected" : "")>猫酷券</option>
+                                        @if (authXiGuaCouon || Model.ProductOneDomain.Product.ProductPlatform == ProductPlatformEnum.XGCoupon)
+                                        {
+                                            <option value="11" @(Model.ProductOneDomain.Product.ProductPlatform == ProductPlatformEnum.XGCoupon ? "selected" : "")>西瓜券</option>
+                                        }
+                                    </select>
+                                </div>
+                                @if (Model.ProductOneDomain.Product.ProductPrepaidType == ProductPrepaidType.Virtual || IsVirtual)
+                                {
+                                    <div class="form-group" style=" display: @changePType_3;">
+                                        <label class="radio-inline">
+
+                                            <input type="radio" name="ProductPrepaidType" @(Model.ProductOneDomain.Product.ProductPrepaidType == ProductPrepaidType.Virtual ? "checked" : "") disabled value="3">
+                                            虚拟商品
+                                        </label>&nbsp;&nbsp;
+                                        <select class="form-control" name="ProductPlatform" style="width: 150px;" disabled>
+                                            <option value="1" @(Model.ProductOneDomain.Product.ProductPlatform == ProductPlatformEnum.AllinPay ? "selected" : "")>通联储值卡充值</option>
+                                            <option value="2" @(Model.ProductOneDomain.Product.ProductPlatform == ProductPlatformEnum.Fulu ? "selected" : "")>福禄权益</option>
+                                        </select>
+                                    </div>
+                                }
+                                @if (ViewBag.IsPCL != 1)
+                                {
+                                    <div class="form-group" style=" display: @changePType_4;">
+                                        <label class="radio-inline">
+                                            <input type="radio" name="ProductPrepaidType" @(Model.ProductOneDomain.Product.ProductPrepaidType == ProductPrepaidType.TakeOut ? "checked" : "") disabled value="4">
+                                            餐饮类商品
+                                        </label>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (Model.MallConfig != null && Model.MallConfig.AllowThirdProductType == ProductSource3TP.RMIS && !isDouYin)
+        {
+            <div class="portlet-body">
+                <div class="portlet">
+                    <div class="portlet-title">
+                        <div class="caption">商品来源</div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label class="col-md-2 control-label"></label>
+                            <div class="col-md-9">
+                                <div class="radio-list">
+                                    <label class="radio-inline">
+                                        <input type="radio" @((Model.ProductOneDomain.Product.ProductSource3TP == ProductSource3TP.None || Model.ProductOneDomain.Product.ProductSource3TP == ProductSource3TP.MallCoo) ? "checked" : "") name="ProductSource3TP" value="0" disabled>
+                                        商家自营
+                                    </label>
+                                    @if (Model.ProductOneDomain.Product.ProductSource3TP == ProductSource3TP.Fulu)
+                                    {
+                                        <label class="radio-inline">
+                                            <input type="radio" name="ProductSource3TP" @(Model.ProductOneDomain.Product.ProductSource3TP == ProductSource3TP.Fulu ? "checked" : "") value="10" disabled>
+                                            商场自营
+                                        </label>
+                                    }
+                                    else
+                                    {
+                                        <label class="radio-inline">
+                                            <input type="radio" name="ProductSource3TP" @(Model.ProductOneDomain.Product.ProductSource3TP == ProductSource3TP.RMIS ? "checked" : "") value="4" disabled>
+                                            商场自营
+                                        </label>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <div class="portlet-body">
+            <div class="portlet">
+                <div class="portlet-title">
+                    <div class="caption">商品分类</div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group" id="select-category">
+                        <label class="control-label col-md-3">选择一二级分类：<span class="required">*</span></label>
+                        <div class="col-md-9">
+                            <label id="seller_Choose" class="control-label seller_SelCss">已选择<span class="has-Business-Select-Num">0</span>个分类，点击修改</label>
+                        </div>
+                    </div>
+                    <div class="form-group" id="takeOutCategory-div" style="display:none;">
+                        <label class="control-label col-md-3">选择餐饮商品分类：<span class="required">*</span></label>
+                        <div class="col-md-9">
+                            <select name="" id="takeOutCategorySelect" multiple="multiple" class="select2me" placeholder="请选择">
+                            </select>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="portlet-body">
+            <div class="portlet">
+                <div class="portlet">
+                    <div class="portlet-title">
+                        <div class="caption">商品属性</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">商品链接：</label>
+                        <div style="float: left;margin-top: 8px;margin-left: 12px;">
+                            <label class="" style="text-align: left; padding-left: 0;">@productH5Url</label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">商品编码：<span class="required">*</span></label>
+                        <div class="col-md-5">
+                            <input type="text" id="Code" name="Code" placeholder="" class="form-control" value="@Model.ProductOneDomain.Product.Code" maxlength="20" @isReadOnly>
+                            @*@if (!string.IsNullOrWhiteSpace(Model.ShopCode))
+                                {
+                                    <input type="button" onclick="return GetOutData()" class="btn light green textBtn" value="获取" />
+                                }*@
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">名称：<span class="required">*</span></label>
+                        <div class="col-md-5">
+                            <input type="text" id="Name" name="Name" placeholder="" class="form-control" value="@Model.ProductOneDomain.Product.Name" maxlength="90">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @*<div class="row">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">市场价：<span class="required">*</span></label>
+                            <div class="col-md-5">
+                                <input type="number" step="0.01" min="0" max="9999999" id="MarketPrice" name="MarketPrice" placeholder="" class="form-control cRequired cNumber" value="@Model.ProductOneDomain.Product.MarketPrice">
+                            </div>
+                        </div>
+                    </div>
+                </div>*@
+
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">单位：<span class="required">*</span></label>
+                        <div class="col-md-5">
+                            <input type="text" id="Unit" name="Unit" placeholder="" class="form-control cRequired cNumber" value="@Model.ProductOneDomain.Product.Unit" maxlength="10">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">商品卖点：</label>
+                        <div class="col-md-5">
+                            <input type="text" id="SellingPoints" name="SellingPoints" placeholder="" class="form-control cRequired cNumber" value="@Model.ProductOneDomain.Product.SellingPoints" maxlength="30">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            @if (ViewBag.IsPCL != 1 && (labels.Count > 0 || Model.LabelForceOn || Model.ProductOneDomain.Expand.OpenServiceLabel))
+            {
+                bool labelShow = false;
+                string checkeStr = "";
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">商品服务标签：</label>
+                            <div class="col-md-5">
+                                @if (Model.LabelForceOn || Model.ProductOneDomain.Expand.OpenServiceLabel)
+                                {
+                                    labelShow = true;
+                                    checkeStr = " checked ";
+                                    if (Model.LabelForceOn)
+                                    {
+                                        checkeStr += " disabled ";
+                                    }
+                                }
+                                <input type="checkbox" id="ckbServiceTag" name="serviceTag" @checkeStr class="make-switch" data-on="success" data-off="warning">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row" id="ckbServiceTag_div" style="display:@(labelShow?"block":"none");">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label class="control-label col-md-3"></label>
+                            <div class="col-md-9">
+                                <div class="checkbox-list">
+                                    @foreach (var label in labels)
+                                    {
+                                        //选中 或者 强制选中且不能变更
+                                        bool labelForceOnCheck = label.LabelScope == LabelScope.Universal || (label.LabelScope == LabelScope.MallSelfShopGeneral && Model.ShopShowConfig.IsMallShop);
+                                        bool labelCheck = Model.ProductOneDomain.Expand.ServiceLabelIdList.Contains(label.ID);
+                                        string labelCheckedStr = labelForceOnCheck ? " checked disabled" : labelCheck ? " checked " : "";
+
+                                        <label class="checkbox-inline">
+                                            <input type="checkbox" name="ServiceLabelIds" value="@label.ID" @labelCheckedStr>
+                                            @label.Name
+                                            <span class="tooltips" data-placement="bottom" data-original-title="@label.Desc"><i class="fa fa-question-circle"></i></span>
+                                        </label>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+
+
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">是否限购：</label>
+                        <div class="col-md-5">
+                            @if (Model.ProductOneDomain.Product.HasQtyLimit)
+                            {
+                                <input id="HasQtyLimit" name="HasQtyLimit" value="true" type="hidden" />
+                                <input type="checkbox" id="ckbHasQtyLimit" name="ckbHasQtyLimit" checked="checked" class="make-switch" data-on="success" data-off="warning">
+                            }
+                            else
+                            {
+                                <input id="HasQtyLimit" name="HasQtyLimit" value="false" type="hidden" />
+                                <input type="checkbox" id="ckbHasQtyLimit" name="ckbHasQtyLimit" class="make-switch" data-on="success" data-off="warning">
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @{
+                string qtyLmitDisplay = Model.ProductOneDomain.Product.HasQtyLimit ? string.Empty : "style=display:none;";
+            }
+
+
+            <div class="row" id="DivQtyLimit" @qtyLmitDisplay>
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label class="control-label col-md-3"></label>
+                        <div class="radio-list col-md-5">
+                            <label class="radio-inline">
+                                <input type="radio" value="1" name="QtyLimitType" checked="@(Model.ProductOneDomain.Product.QtyLimitType==QtyLimitTypeEnum.TotalLimit)">
+                                <label class="kfSwitch">总限购数量</label>
+                            </label>
+                            @if (!isDouYin)
+                            {
+                                <label class="radio-inline">
+                                    <input type="radio" value="2" name="QtyLimitType" checked="@(Model.ProductOneDomain.Product.QtyLimitType==QtyLimitTypeEnum.PeriodLimit)">
+                                    <label class="kfSwitch">周期性限购</label>
+                                </label>
+                            }
+                        </div>
+                    </div>
+                    <div class="col-md-9 form-group totalLimit" style="display:@(Model.ProductOneDomain.Product.QtyLimitType==QtyLimitTypeEnum.TotalLimit?" ":" none")">
+                        <label class="control-label col-md-4"></label>
+                        <div class="col-md-5">
+                            <input type="number" step="1" min="1" max="99999" id="QtyLimit1" name="QtyLimit" placeholder="请输入件数" class="form-control cDigits" value="@Model.ProductOneDomain.Product.QtyLimit">
+                            <label><span style="color:red;">如果限购数量为0则按20计算</span></label>
+                        </div>
+                    </div>
+                    <div class="col-md-9 form-group periodLimit" style="display:@(Model.ProductOneDomain.Product.QtyLimitType==QtyLimitTypeEnum.PeriodLimit?" ":" none")">
+                        <label class="control-label col-md-4"></label>
+                        <div class="col-md-3">
+                            <select class="form-control" name="PeriodLimitType">
+                                <option value="1" selected="@(Model.ProductOneDomain.Product.PeriodLimitType==PeriodLimitTypeEnum.Day)">每天</option>
+                                <option value="2" selected="@(Model.ProductOneDomain.Product.PeriodLimitType==PeriodLimitTypeEnum.Week)">每周</option>
+                                <option value="3" selected="@(Model.ProductOneDomain.Product.PeriodLimitType==PeriodLimitTypeEnum.Mouth)">每月</option>
+                            </select>
+
+                        </div>
+                        <div class="col-md-4">
+                            <input type="number" step="1" min="1" max="99999" id="QtyLimit2" name="QtyLimit" placeholder="请输入件数" class="form-control cDigits" value="@Model.ProductOneDomain.Product.QtyLimit">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">起售：</label>
+
+                        <div class="col-md-4 ">
+                            <div class="input-group">
+                                <input id="StartNum" type="number" value="@Model.ProductOneDomain.Expand.StartNum" onkeyup=" this.value < 0||this.value > 1000 ? this.value=0 :this.value= this.value.replace(/\D/g, '')" min="0" max="1000" onafterpaste="this.value=this.value.replace(/\D/g,'')" name="StartNum" class="form-control  input-large" placeholder="请输入起售数量" />
+                                <span class="input-group-addon" id="basic-addon2"> 件起售</span>
+                            </div>
+                        </div>
+
+                        <div class="col-md-9 col-md-offset-3" style="margin-top:8px;">
+                            起售数量超出商品库存时，买家无法购买该商品
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="row" id="PreStock">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">预设商品销量：</label>
+                        <div class="col-md-2">
+
+                            <input type="checkbox" id="ckbIsPreSaleCount" name="OpenedPreSaleCount" class="make-switch" @(Model.ProductOneDomain.Expand.OpenedPreSaleCount ? "checked" : "" ) data-on="success" data-off="warning">
+                        </div>
+                        <div class="col-md-4" id="divPreStock" style="display:@(Model.ProductOneDomain.Expand.OpenedPreSaleCount?" ":" none");">
+                            <input id="PreSaleCount" type="number" onkeyup="this.value=this.value==0?'':this.value.replace(/\D/g,'')" onafterpaste="this.value=this.value.replace(/\D/g,'')" min="1" name="PreSaleCount" value="@Model.ProductOneDomain.Expand.PreSaleCount" class="form-control  input-large" placeholder="请输入需要预设的销量" />
+                        </div>
+                        <div class="col-md-9 col-md-offset-3" style="margin-top:8px;">
+                            可以预先设定展示在C端商品的详情页的销量，不影响实际库存
+                        </div>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="row" id="HasCustomClearRow">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">清关信息填写：</label>
+                        <div class="col-md-5">
+                            @if (Model.ProductOneDomain.Product.HasCustomClear)
+                            {
+                                <input id="HasCustomClear" name="HasCustomClear" value="true" type="hidden" />
+                                <input type="checkbox" id="ckbHasCustomClear" name="ckbHasCustomClear" checked="checked" class="make-switch" data-on="success" data-off="warning">
+                            }
+                            else
+                            {
+                                <input id="HasCustomClear" name="HasCustomClear" value="false" type="hidden" />
+                                <input type="checkbox" id="ckbHasCustomClear" name="ckbHasCustomClear" class="make-switch" data-on="success" data-off="warning">
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            @if (ViewBag.IsPCL != 1)
+            {
+                <div class="row" style="display:none">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">享受会员折扣：</label>
+                            <div class="col-md-5">
+                                @if (Model.ProductOneDomain.Product.IsOpenCLDiscount)
+                                {
+                                    <input id="IsOpenCLDiscount" name="IsOpenCLDiscount" value="true" type="hidden" />
+                                    <input type="checkbox" id="ckbIsOpenCLDiscount" name="ckbIsOpenCLDiscount" checked="checked" class="make-switch" data-on="success" data-off="warning">
+                                }
+                                else
+                                {
+                                    <input id="IsOpenCLDiscount" name="IsOpenCLDiscount" value="false" type="hidden" />
+                                    <input type="checkbox" id="ckbIsOpenCLDiscount" name="ckbIsOpenCLDiscount" class="make-switch" data-on="success" data-off="warning">
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            @if (Model.ProductOneDomain.Product.ProductSource3TP == ShoppingMall.Enum.ProductSource3TP.JDInternational)
+            {
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">商品仓库编码：</label>
+                            <div class="col-md-5">
+                                <input type="text" id="WarehouseCode" name="WarehouseCode" placeholder="" class="form-control cRequired cNumber" value="@Model.ProductOneDomain.Product.WarehouseCode" maxlength="30">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            }
+
+            <div class="row" id="div_Packing_fee" style="display:none;">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">包装费：</label>
+                        <div class="col-md-8">
+                            <input type="number" style="width: 150px; float: left;" id="Packing_fee" name="ParkingFee" onblur="checkDecimal(this)" placeholder="" class="form-control cRequired cNumber" value="@Model.ProductOneDomain.Product.ParkingFee" min="0" step="1"><span style=" line-height: 35px;">&nbsp;&nbsp; 元/件  </span>
+                            <div style="color: #b4b4b4; font-size: 14px;clear:both;">
+                                如果用户购买多件，则按件累计包装费，为空或输入0元则不计包装费
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row" id="div_Platform_Limit" style="display:none;">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">充值手机号限制：</label>
+                        <div class="col-md-8">
+                            <div class="radio-list">
+                                <label class="radio-inline">
+                                    <input type="radio" value="1" name="PlatformLimitType" @((Model.ProductOneDomain.Product.ProductPlatform == ProductPlatformEnum.AllinPay && Model.ProductOneDomain.Product.PlatformLimitType == PlatformLimitTypeEnum.OrderUser) ? "checked" : "" )>
+                                    <label class="kfSwitch">限制下单用户手机号</label>
+
+                                </label>
+                                <label class="radio-inline">
+                                    <input type="radio" value="2" name="PlatformLimitType" @((Model.ProductOneDomain.Product.ProductPlatform == ProductPlatformEnum.AllinPay && Model.ProductOneDomain.Product.PlatformLimitType == PlatformLimitTypeEnum.AnyBody) ? "checked" : "" )>
+                                    <label class="kfSwitch">不限制</label>
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="portlet-body">
+            <div class="portlet">
+                <div class="portlet-title">
+                    <div class="caption">规格/库存</div>
+                </div>
+            </div>
+            <div class="row form-group">
+                <div class="col-md-3 control-label">商品规格：<span class="required">*</span></div>
+                <div class="col-md-10">
+                    <div class="item-container">
+                        <div class="item-eachWrapper"></div>
+                        <div class="item-tools" style="display:none;">
+                            <button type="button" class="link btn-addGuige">+添加商品规格项目</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row form-group item-tableWrapper" style="display:none;">
+                <div class="col-md-3 control-label">库存：</div>
+                <div class="col-md-10">
+
+                    <div class="item-table">
+
+                    </div>
+                    <div class="item-tools">
+                        批量设置：
+                        <div class="tools-btnArea">
+                            @if (Model.ProductOneDomain.Product.ProductSource3TP != ProductSource3TP.RMIS)
+                            {
+                                <button type="button" class="link pl_tools" pltype="1">价格</button>
+                            }
+                            <button type="button" class="link pl_tools" pltype="2">库存</button>
+                        </div>
+                        <div class="tools-input" style="display:none;">
+                            @*批量设置库存*@
+                            <input type="number" step="1" min="1" max="9999999" style="display:none;" class="form-control input-large pl_input">
+                            @*批量设置价格*@
+                            <span class="pl_batchPrice" style="display:none;">
+                                划线价：<input type="number" name="marketPrice" step="0.01" min="0.01" max="9999999" class="form-control pl_marketPrice"><lable style="color: red;">元</lable>
+                                成本价：<input type="number" name="costPrice" step="0.01" min="0.01" max="9999999" class="form-control pl_costPrice"><lable style="color: red;">元</lable>
+                                销售价：<input type="number" name="sumPrice" step="0.01" min="0.01" max="9999999" class="form-control pl_sumPrice"><lable style="color: red;">元</lable>
+                                需支付：<input type="number" name="price" step="0.01" min="0" max="9999999" class="form-control pl_price"><lable style="color: red;">
+                                    元
+                                </lable> + <input type="number" name="point" step="1" min="0" max="9999999" disabled="disabled" class="form-control pl_point"><lable style="color: red;">积分</lable>
+                            </span>
+                            <button type="button" class="btn bg-blue-steel pl_btn">确定</button>
+                            <button type="button" class="btn pl_cancel">取消</button>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+            <div class="row form-group">
+                <div class="col-md-3 control-label">总库存：</div>
+                <div class="col-md-9">
+                    @if (Model.ProductOneDomain.ProductPropertys.Count == 0)
+                    {
+                        <input type="number" id="StoreCount" name="StoreCount" class="form-control input-large allStock" value="@Model.ProductOneDomain.Product.StoreCount" />
+                    }
+                    else
+                    {
+                        <input type="number" id="StoreCount" name="StoreCount" class="form-control input-large allStock" />
+                    }
+
+                </div>
+            </div>
+            @if (Model.MallConfig != null && Model.ProductOneDomain.Product.ProductSource3TP == ProductSource3TP.RMIS)
+            {
+                int count = Model.ProductOneDomain.Expand == null ? 0 : Model.ProductOneDomain.Expand.ThirdSkuList.Count;
+                <div class="row form-group">
+                    <div class="col-md-3 control-label">关联第三方SKU：</div>
+                    <div class="col-md-9">
+                        <label id="select_sku_modal" class="control-label seller_SelCss">
+                            <span style="color:#c5c5c5">
+                                已关联<span class="thirdSkuNum">
+                                    @(count)
+                                </span>个SKU
+                            </span>
+                            &nbsp; &nbsp;
+                            @if (count > 0)
+                            {
+                                <span onclick="showSkuModal()">点此配置</span>
+                            }
+                        </label>
+                    </div>
+                </div>
+            }
+        </div>
+
+        <!-- 选择卡券 START -->
+        <div class="portlet-body" id="CouponSelectPortletBody" style="display:none">
+            <div class="portlet">
+                <div class="portlet-title">
+                    <div class="caption">选择卡券</div>
+                </div>
+            </div>
+            <div id="selectCouponDiv">
+
+            </div>
+        </div>
+        <!-- 选择卡券 End -->
+
+        <div class="portlet-body">
+            <div class="portlet">
+                <div class="portlet-title">
+                    <div class="caption">图片与介绍</div>
+                </div>
+            </div>
+
+
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="form-group">
+                        <label class="control-label col-md-2">
+                            商品图片：<span class="required">*</span>
+                        </label>
+
+                        <div class="col-md-10 editgoods">
+                            @for (int i = 1; i <= 5; i++)
+                            {
+                                var imgPhoto1 = "imgPhoto" + i;
+                                var photoUploadify = "Photo" + i + "Uploadify";
+                                var photoid = "Photo" + i;
+                                var divQueueForUploadify = "divQueueForUploadify" + i;
+                                var pic = "pic" + i;
+                                var src = defaultSrc;
+                                var url = "";
+                                if (Model.ProductOneDomain.Photos.Count >= i)
+                                {
+                                    var photo = Model.ProductOneDomain.Photos[i - 1];
+                                    url = photo.Url;
+                                    src = ShoppingMall.Web.Util.ImageUtility.GetPhotoByUrl(photo.Url, 200, 1, ShoppingMall.Web.Util.PhotoResizeTypeEnum.WidthBase); ;
+                                }
+                                if (string.IsNullOrWhiteSpace(url))
+                                {
+                                    <div class="col-md-1">
+                                        <div id="@pic" class="fileupload fileupload-new" data-provides="fileupload" style="float:left;display:none;">
+                                            <div class="fileupload-new thumbnail" style="width: 100px; height:100px; ">
+                                                <img id="@imgPhoto1" style="height: 100px;width:100px;" alt="" defaultsrc="@defaultSrc" src="@src" />
+                                                <div class="operate">
+                                                    <i class="m-icon-swapleft m-icon-white" onclick="GoBack(@i)"></i>
+                                                    <i class="m-icon-swapright m-icon-white" onclick="GoNext(@i)"></i>
+                                                    <i class="icon-trash" name="btnRemovePhoto" data-index="@i"></i>
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <input id="@photoUploadify" type="file" accept="image/*" key="@photoUploadify" style="width: 160px; display: none;" />
+                                                @*<input type="file" accept="image/*" class="LogoUploadifyRef" key="LogoUploadifyRef" />*@<input type="file" accept="image/*" class="LogoUploadifyRef" key="LogoUploadifyRef" />
+                                                <input id="@photoid" name="Photo1" type="hidden" class=" m-wrap" value="@url" picid="0" pwidth="0" pheight="0">
+                                            </div>
+                                            <div id="@divQueueForUploadify" style="margin-top:5px;"></div>
+                                        </div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="col-md-1">
+                                        <div id="@pic" class="fileupload fileupload-new" data-provides="fileupload" style="float:left">
+                                            <div class="fileupload-new thumbnail" style="width: 100px; height:100px; ">
+                                                <img id="@imgPhoto1" style="height: 100px;width:100px;" alt="" defaultsrc="@defaultSrc" src="@src" />
+                                                <div class="operate">
+                                                    @if (i != 1)
+                                                    {
+                                                        <i class="m-icon-swapleft m-icon-white" onclick="GoBack(@i)"></i>
+                                                    }
+                                                    <i class="m-icon-swapright m-icon-white" onclick="GoNext(@i)"></i>
+                                                    <i class="icon-trash" name="btnRemovePhoto" data-index="@i"></i>
+                                                </div>
+                                            </div>
+                                            <div>
+                                                <input id="@photoUploadify" accept="image/*" type="file" key="@photoUploadify" style="width: 160px; display: none;" />
+                                                @*<input type="file" accept="image/*" class="LogoUploadifyRef" key="LogoUploadifyRef" />*@<input type="file" accept="image/*" class="LogoUploadifyRef" key="LogoUploadifyRef" />
+                                                <input id="@photoid" name="Photo1" type="hidden" class=" m-wrap" value="@url" picid="0" pwidth="0" pheight="0">
+                                            </div>
+                                            <div id="@divQueueForUploadify" style="margin-top:5px;"></div>
+                                        </div>
+                                    </div>
+                                }
+                            }
+                        </div>
+                        <label class="control-label col-md-2">
+                        </label>
+                        <div class="col-md-10">
+                            <button type="button" class="btn btn-default" onclick="return AddPicture()">新增图片</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="form-group">
+                        <label class="control-label col-md-2"></label>
+                        <div class="col-md-9">
+                            <span style="margin:10px auto;color:red;">最多可上传5张图片，图片尺寸限制：640*640；图片格式支持：PNG、JPG、GIF、JPEG；最大支持4M</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="form-group">
+                        <label class="control-label col-md-2">主图视频：</label>
+                        <div class="col-md-6">
+                            <div id="img_video">
+
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="form-group">
+                        <label class="control-label col-md-2">商品简介：<span class="required">*</span></label>
+                        <div class="col-md-6">
+                            <div style="margin-bottom: 20px;">
+                                <input type="checkbox" id="ckbIsFullScreen" name="OpenedIsFullScreen" class="make-switch" @(Model.ProductOneDomain.Expand.IsFullScreen ? "checked" : "" ) data-on="success" data-off="warning">
+                                全屏模式（左右无边距）
+                            </div>
+                            <textarea id="Content" name="Content" class="form-control" rows="20">
+                                @if (Model.ProductOneDomain.ProductDesc != null)
+                                {
+                                    @Model.ProductOneDomain.ProductDesc.Desc
+                                }
+                            </textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+
+        @if (Model.ProductOneDomain.Product.ProductPrepaidType != ProductPrepaidType.Virtual)
+        {
+            <div class="portlet-body" id="CommonDeliveryPortletBody">
+                <div class="portlet">
+                    <div class="portlet-title">
+                        <div class="caption">物流服务</div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-9">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">运送方式：<span class="required">*</span></label>
+                            <div class="col-md-6">
+                                <div class="checkbox-list">
+                                    @{
+                                        string DeliverTypeCheck = "checked=\"checked\"";
+                                        string storePickupCheck = (Model.ProductOneDomain.Product.DeliverType & ShoppingMall.Enum.DeliverType.StorePickup) == ShoppingMall.Enum.DeliverType.StorePickup ? DeliverTypeCheck : string.Empty;
+                                        string logisticsCheck = (Model.ProductOneDomain.Product.DeliverType & ShoppingMall.Enum.DeliverType.Logistics) == ShoppingMall.Enum.DeliverType.Logistics ? DeliverTypeCheck : string.Empty;
+                                    }
+                                    @if (ViewBag.IsPCL != 1)
+                                    {
+                                        <label class="checkbox-inline">
+                                            <input type="checkbox" name="DeliverType" id="DeliverType1" @storePickupCheck onclick="ShowPickUpTemplate(this)" value="1">
+                                            自提
+                                        </label>
+                                    }
+                                    <label class="checkbox-inline">
+                                        <input type="checkbox" name="DeliverType" id="DeliverType2" onclick="ShowDeliverTemplate(this)" @logisticsCheck value="2">
+                                        物流
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                @{
+                    string deliverTemplatedisplayDesc = "style=display:none;";
+                    if ((Model.ProductOneDomain.Product.DeliverType & ShoppingMall.Enum.DeliverType.Logistics) == ShoppingMall.Enum.DeliverType.Logistics)
+                    {
+                        deliverTemplatedisplayDesc = string.Empty;
+                    }
+                }
+
+                @{
+                    string pickUpConfigdisplayDesc = "style=display:none;";
+                    if ((Model.ProductOneDomain.Product.DeliverType & ShoppingMall.Enum.DeliverType.StorePickup) == ShoppingMall.Enum.DeliverType.StorePickup)
+                    {
+                        pickUpConfigdisplayDesc = string.Empty;
+                    }
+                }
+
+                <div class="row" @pickUpConfigdisplayDesc id="PickUpConfigDiv">
+                    <div class="col-md-9">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">自提有效期：</label>
+                            <div class="col-md-9">
+                                <div class="radio-list">
+                                    <label class="radio-inline">
+                                        <input type="radio" name="PickUpType" value="1" @(Model.ProductOneDomain.PickUpConfig.TimeType != PickUpTimeType.FixedInterval ? "checked" : "" )>
+                                        下单后有效期内
+                                    </label>
+                                    <label class="radio-inline">
+                                        <input type="radio" name="PickUpType" value="2" @(Model.ProductOneDomain.PickUpConfig.TimeType == PickUpTimeType.FixedInterval ? "checked" : "" )>
+                                        按固定时段
+                                        <span id="tips-span" style="color: red; font-size: 12px; font-weight: 600; margin-left: 16px;">
+                                            友情提醒：提货有效期一旦结束，该商品无法售卖
+                                        </span>
+                                    </label>
+                                    <label class="radio-inline">
+                                        <input type="radio" name="PickUpType" value="3" @((Model.ProductOneDomain.PickUpConfig.TimeType == PickUpTimeType.PreBookDay || Model.ProductOneDomain.PickUpConfig.TimeType == PickUpTimeType.PreBookHour) ? "checked" : "" )>
+                                        用户预约提货
+                                        <span id="btn-span" style="color: red; font-size: 12px; font-weight: 600; margin-left: 16px;">
+                                            <a href="/DeliverTemplate/Index?shopID=@ViewBag.ShopID" target="_blank">提货时段配置</a>
+                                        </span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-9" id="pickUpType-1" style="display:@(Model.ProductOneDomain.PickUpConfig==null||Model.ProductOneDomain.PickUpConfig.TimeType==PickUpTimeType.Hour||Model.ProductOneDomain.PickUpConfig.TimeType==PickUpTimeType.Day?" block":"none")">
+                        <div class="form-group">
+                            <label class="control-label col-md-3"></label>
+                            <div class="col-md-9">
+                                <span id="pickUpType-3" class="col-md-1" style="text-align: right; line-height: 2.5; width: 110px; ">超过预约时段</span>
+                                <input type="number" onkeyup="this.value=this.value==0?'':this.value.replace(/\D/g,'')" onafterpaste="this.value=this.value.replace(/\D/g,'')" min="1" id="time" name="time" class="form-control col-md-3" style="margin-right:10px;" value="@(Model.ProductOneDomain.PickUpConfig==null?0:Model.ProductOneDomain.PickUpConfig.Time)" />
+                                <select class="form-control col-md-3" style="width:100px;" id="timeType" name="TimeType" value="@(Model.ProductOneDomain.PickUpConfig==null?null:(int)Model.ProductOneDomain.PickUpConfig.TimeType+" ")">
+                                    <option value="1" selected="@(Model.ProductOneDomain.PickUpConfig==null?true:(Model.ProductOneDomain.PickUpConfig.TimeType==PickUpTimeType.Hour || Model.ProductOneDomain.PickUpConfig.TimeType==PickUpTimeType.PreBookHour))">小时</option>
+                                    <option value="2" selected="@(Model.ProductOneDomain.PickUpConfig==null?false:(Model.ProductOneDomain.PickUpConfig.TimeType==PickUpTimeType.Day||Model.ProductOneDomain.PickUpConfig.TimeType==PickUpTimeType.PreBookDay))"> 天</option>
+                                </select>
+                                <span class="col-md-3" style="line-height: 2.5; text-align: center;">
+                                    以内提货，逾期将
+                                </span>
+                                <select class="form-control col-md-3" id="overDueType" name="overDueType" style="width:150px;" value="@(Model.ProductOneDomain.PickUpConfig==null?null:(int)Model.ProductOneDomain.PickUpConfig.OverDueType+" ")">
+                                    <option value="1" selected="@(Model.ProductOneDomain.PickUpConfig==null?true:Model.ProductOneDomain.PickUpConfig.OverDueType==PickUpOverDueType.Refund)">自动退款</option>
+                                    <option value="2" selected="@(Model.ProductOneDomain.PickUpConfig==null?false:Model.ProductOneDomain.PickUpConfig.OverDueType==PickUpOverDueType.Complete)">完成交易</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-11" id="pickUpType-2" style="display:@(Model.ProductOneDomain.PickUpConfig!=null&&Model.ProductOneDomain.PickUpConfig.TimeType==PickUpTimeType.FixedInterval?" block":"none")">
+                        <div class="form-group">
+                            <label class="control-label col-md-2"></label>
+                            <div class="col-md-9">
+                                <div class="col-md-4 form_datetime" style="max-width: 260px;">
+                                    <div class="input-group date form_datetime">
+                                        <input id="BeginTime" name="BeginTime" type="text" value="@(Model.ProductOneDomain.PickUpConfig!=null&&Model.ProductOneDomain.PickUpConfig.TimeType==PickUpTimeType.FixedInterval&&Model.ProductOneDomain.PickUpConfig.BeginTime.HasValue?Model.ProductOneDomain.PickUpConfig.BeginTime.Value.ToString(" yyyy-MM-dd HH:mm:ss"):"")" size="16" readonly="" class="form-control" placeholder="开始时间" autocomplete="off">
+                                        <span class="input-group-btn">
+                                            <button type="button" class="btn default date-reset" onclick="clearTime($('#BeginTime'))"><i class="fa fa-times"></i></button>
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="col-md-4 form_datetime" style="max-width:260px;">
+                                    <div class="input-group date form_datetime">
+                                        <input id="EndTime" name="EndTime" type="text" value="@(Model.ProductOneDomain.PickUpConfig!=null&&Model.ProductOneDomain.PickUpConfig.TimeType==PickUpTimeType.FixedInterval&&Model.ProductOneDomain.PickUpConfig.EndTime.HasValue?Model.ProductOneDomain.PickUpConfig.EndTime.Value.ToString(" yyyy-MM-dd HH:mm:ss"):"")" size="16" readonly="" class="form-control" placeholder="结束时间" autocomplete="off">
+                                        <span class="input-group-btn">
+                                            <button type="button" class="btn default date-reset" onclick="clearTime($('#EndTime'))"><i class="fa fa-times"></i></button>
+                                        </span>
+                                    </div>
+                                </div>
+                                <span class="col-md-2" style="line-height: 2.5; text-align: center;max-width:140px;">
+                                    以内提货，逾期将
+                                </span>
+                                <select class="form-control col-md-3" id="overDueType" name="overDueType" style="max-width: 150px;">
+                                    <option value="1" selected="@(Model.ProductOneDomain.PickUpConfig==null?true:Model.ProductOneDomain.PickUpConfig.OverDueType==PickUpOverDueType.Refund)">自动退款</option>
+                                    <option value="2" selected="@(Model.ProductOneDomain.PickUpConfig==null?false:Model.ProductOneDomain.PickUpConfig.OverDueType==PickUpOverDueType.Complete)">完成交易</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="col-md-9">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">选择自提点：</label>
+                            <div class="col-md-6">
+                                <div id="select_pickup" style="margin-bottom: 10px;">
+                                    <a href="javascript:;" onclick="pickUp_modal()">点此选择自提点</a>
+                                </div>
+                                <input id="hid_storePickUpConfigID" hidden value="@(Model.ProductOneDomain.PickUpConfig==null?null:Model.ProductOneDomain.PickUpConfig.StorePickUpConfigID+" ")" />
+                                <select class="form-control" style="display: inline-block;width:400px;" id="storePickUpConfigID" name="storePickUpConfigID" value="@(Model.ProductOneDomain.PickUpConfig==null?null:Model.ProductOneDomain.PickUpConfig.StorePickUpConfigID+" ")">
+                                    @if (pickUpList != null && pickUpList.Count > 0)
+                                    {
+                                        <option>请选择</option>
+                                        foreach (var item in pickUpList)
+                                        {
+                                            <option value="@item.ID" selected="@(Model.ProductOneDomain.PickUpConfig==null?false:Model.ProductOneDomain.PickUpConfig.StorePickUpConfigID==item.ID)">@(item.PText + item.CText + item.AText + item.Address)</option>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <option>暂无可用</option>
+                                    }
+                                </select>
+                                <a href="javascript:void(0);" onclick="refreshPickUp('storePickUpConfigID')">刷新</a>
+                                <a href="/DeliverTemplate/Index?shopID=@ViewBag.ShopID" target="_blank" style="display: inline-block;">去配置</a>
+                                <div id="select_pickup_tips" style="color: #888; font-size: 14px; margin-top: 10px;">支持配置多个自提点，用户下单时可主动选择自提点提货</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row" @deliverTemplatedisplayDesc id="DeliverTemplateDiv">
+                    <div class="col-md-9">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">运费模板：<span class="required">*</span></label>
+                            <div class="col-md-6">
+                                <div class="checkbox-list">
+                                    <select class="form-control cRequired" name="DeliverTemplateID">
+                                        @{
+                                            //当前是否选中了京东的物流模板
+                                            bool choseJDSend = false;
+                                            foreach (var item in deliverTemplates)
+                                            {
+                                                bool jdSend = false;
+                                                if (item.TransportFormTypeList != null && item.TransportFormTypeList.Contains(ShoppingMall.Enum.TransportFormType.JDSend))
+                                                {
+                                                    jdSend = true;
+                                                }
+                                                if (item.ID == Model.ProductOneDomain.Product.DeliverTemplateID)
+                                                {
+                                                    choseJDSend = jdSend;
+                                                    <option value="@item.ID" data-jdsend="@jdSend.ToString().ToLower()" selected="selected">@item.Name</option>
+                                                }
+                                                else
+                                                {
+                                                    <option value="@item.ID" data-jdsend="@jdSend.ToString().ToLower()">@item.Name</option>
+                                                }
+                                            }
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- 支持预约配送时间 -->
+                @{
+                    string isSBDTimedisplayDesc = (Model.ProductOneDomain.Product.IsSBDTime || choseJDSend) ? "" : "style=display:none;";
+                }
+                <div class="row" id="div_IsSBDTime" @isSBDTimedisplayDesc>
+                    <div class="col-md-9">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">支持用户预约配送时间：</label>
+                            <div class="col-md-5">
+                                @if (Model.ProductOneDomain.Product.IsSBDTime)
+                                {
+                                    <input id="IsSBDTime" name="IsSBDTime" value="true" type="hidden" />
+                                    <input type="checkbox" id="ckbIsSBDTime" name="ckbIsSBDTime" checked="checked" class="make-switch" data-on="success" data-off="warning">
+                                }
+                                else
+                                {
+                                    <input id="IsSBDTime" name="IsSBDTime" value="false" type="hidden" />
+                                    <input type="checkbox" id="ckbIsSBDTime" name="ckbIsSBDTime" class="make-switch" data-on="success" data-off="warning">
+                                }
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+        }
+        <!-- 券兑换地点选择 START -->
+        <div class="portlet-body" id="CouponDeliveryPortletBody" style="display:none">
+            <div class="portlet">
+                <div class="portlet-title">
+                    <div class="caption">券兑换地点选择</div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-9">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">选择自提点：<span class="required">*</span></label>
+                        <div class="col-md-6">
+                            <select class="form-control" style="display: inline-block;width:400px;" id="storePickUpConfigIDforCoupon" name="storePickUpConfigID" value="@(Model.ProductOneDomain.PickUpConfig==null?null:Model.ProductOneDomain.PickUpConfig.StorePickUpConfigID+" ")">
+                                @if (pickUpList != null && pickUpList.Count > 0)
+                                {
+                                    <option>请选择</option>
+                                    foreach (var item in pickUpList)
+                                    {
+                                        <option value="@item.ID" selected="@(Model.ProductOneDomain.PickUpConfig==null?false:Model.ProductOneDomain.PickUpConfig.StorePickUpConfigID==item.ID)">@(item.PText + item.CText + item.AText + item.Address)</option>
+                                    }
+                                }
+                                else
+                                {
+                                    <option>暂无可用</option>
+                                }
+                            </select>
+                            <a href="javascript:void(0);" onclick="refreshPickUp('storePickUpConfigIDforCoupon')">刷新</a>
+                            <a href="/DeliverTemplate/Index?shopID=@ViewBag.ShopID" target="_blank" style="display: inline-block;">去配置</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+        <!-- 券兑换地点选择 END -->
+
+        @if (ViewBag.IsPCL != 1)
+        {
+            <div class="portlet-body">
+                <div class="portlet">
+                    <div class="portlet-title">
+                        <div class="caption">排序</div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">排序</label>
+                            <div class="col-md-6">
+                                <input type="text" id="Rank" name="Rank" placeholder="" class="form-control" value="@Model.ProductOneDomain.Product.Rank">
+                                <span style="color:red;">数值越大商品显示越靠前</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <div class="portlet-body">
+            <div class="portlet-title">
+                <div class="caption">备用字段</div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">备用字段1：</label>
+                        <div class="col-md-6">
+                            <input type="text" id="Remark1" name="Remark1" placeholder="" class="form-control" value="@Model.ProductOneDomain.Product.Remark1">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">备用字段2：</label>
+                        <div class="col-md-6">
+                            <input type="text" id="Remark2" name="Remark2" placeholder="" class="form-control" value="@Model.ProductOneDomain.Product.Remark2">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="portlet-body">
+            <div class="portlet">
+                <div class="portlet-title">
+                    <div class="caption">自动开售时间设置</div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">自动开售时间设置：</label>
+                        <div class="col-md-8 form_datetime">
+                            <div style="display: inline-flex;">
+                                <input id="PutawayStartTime" name="PutawayStartTime" type="text" size="16" value="@Model.ProductOneDomain.Product.PutawayStartTime.ToString(" yyyy-MM-dd HH:mm:ss")" class="form-control col-md-5" placeholder="自动开售时间" autocomplete="off">
+                                <span class="input-group-btn">
+                                    <button type="button" class="btn default date-reset" onclick="ClearStartTime()"><i class="fa fa-times"></i></button>
+                                </span>
+                            </div>
+                            <div style="display:inline-block;margin-left:50px;">
+                                <label class="checkbox-inline">
+                                    <input type="checkbox" name="BeforeStartTimeHide" id="beforeStartTimeHide" value="true" @(Model.ProductOneDomain.Product.BeforeStartTimeHide ? "checked" : "" )>
+                                    开售前隐藏C端展示
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">销售结束时间设置：</label>
+                        <div class="col-md-8">
+                            <div style="display: inline-flex;">
+                                <input id="PutawayEndTime" name="PutawayEndTime" type="text" size="16" value="@Model.ProductOneDomain.Product.PutawayEndTime.ToString(" yyyy-MM-dd HH:mm:ss")" class="form-control" placeholder="销售结束时间" autocomplete="off">
+                                <span class="input-group-btn">
+                                    <button type="button" class="btn default date-reset" onclick="ClearEndTime()"><i class="fa fa-times"></i></button>
+                                </span>
+                            </div>
+                            <div style="display:inline-block;margin-left:50px;">
+                                <label class="checkbox-inline">
+                                    <input type="checkbox" name="OverEndTimeHide" id="overEndTimeHide" value="true" @(Model.ProductOneDomain.Product.OverEndTimeHide ? "checked" : "" )>
+                                    结束后隐藏C端展示
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="portlet-body">
+            <div class="portlet">
+                <div class="portlet-title">
+                    <div class="caption">分享图设置<span style="font-size:14px;">(仅支持小程序)</span></div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">分享标题：</label>
+                        <div class="col-md-6 ">
+                            <input id="shareTitle" name="ShareTitle" type="text" value="@(Model.ProductOneDomain.ProductDesc==null?" ":Model.ProductOneDomain.ProductDesc.ShareTitle)" class="form-control col-md-5" placeholder="限制30字以内" autocomplete="off">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">分享图：</label>
+                        <div class="col-md-6 ">
+                            <div id="img_SharePhoto">
+
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        @if (ViewBag.IsViewMode != 1)//View模式
+        {
+            <div style="background-color: #f5f5f5; border-top: 1px solid #e5e5e5; padding: 20px 10px;">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="col-md-6">
+                            <div class="col-md-offset-3 col-md-9">
+                                <input type="button" onclick="return Update()" class="btn light green" value="提 交" />
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+</form>
+
+<!-- 商品分类弹窗 -->
+<div id="seller_Modal" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialogShop">
+        <div class="modal-content" id="seller_Content" style="z-index:2000;">
+        </div>
+    </div>
+</div>
+
+<!-- 优惠券选择弹窗 -->
+<div id="CouponModal" class="modal fade bs-modal-lg" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog" style="width:99%; height:100%;left:0.5%;position: absolute;margin: 0px !important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">优惠券选择</h4>
+            </div>
+            <div class="modal-body">
+                <iframe id="divCouponIframe" scrolling="auto" height="100" width="100%" frameborder="0"></iframe>
+            </div>
+            <div class="modal-footer">
+                <a class="btn blue" onclick="selectConfirm();">确定</a>
+                <button type="button" class="btn default" data-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<input type="hidden" value="@Model.MallConfig.ProductMoney" id="productMoney" />
+<input type="hidden" value="@Model.MallConfig.ProductBonus" id="productBonus" />
+<input type="hidden" value="@ViewBag.IsViewMode" id="IsViewMode" />
+<input type="hidden" value="@ViewBag.IsCopyMode" id="IsCopyMode" />
+
+<input type="hidden" value="@(Model.ShopShowConfig!=null && Model.ShopShowConfig.IsMallShop?1:0)" id="isMallShop" />
+<input type="hidden" value="@(JsonConvert.SerializeObject(pickUpList))" id="pickUpListHide" />
+<input type="hidden" value="@(@JsonConvert.SerializeObject(Model.ProductOneDomain.CategoryIdList))" id="categoryIdListHide" />
+<input type="hidden" value="@(JsonConvert.SerializeObject(Model.ProductOneDomain.Expand.ThirdSkuList))" id="thirdSkuHide" />
+@{
+    if (Model.ProductOneDomain.PickUpConfig != null && Model.ProductOneDomain.PickUpConfig.PickUpConfigIDList != null)
+    {
+        <input type="hidden" value="@(JsonConvert.SerializeObject(Model.ProductOneDomain.PickUpConfig.PickUpConfigIDList))" id="pickUpConfigList" />
+    }
+    else
+    {
+        <input type="hidden" value="" id="pickUpConfigList" />
+    }
+}
+
+
+<!-- 自提点选择弹框 -->
+<div id="select_pickup_modal" class="modal fade bs-modal-lg" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog" style="width:40%; height:100%;margin: 0px !important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title">选择自提点（支持多选）</h4>
+            </div>
+            <div class="modal-body">
+                <form action="#" class="horizontal-form">
+                    <div class="form-body" data-always-visible="1" data-rail-visible1="1" style="margin-top: 20px; margin-bottom: 40px;" id="pickUp_address_list">
+                        @if (pickUpList != null && pickUpList.Count > 0)
+                        {
+                            var index = 1;
+                            foreach (var item in pickUpList)
+                            {
+                                <div class="row mb15">
+                                    <div class="col-md-12" style="display:flex">
+                                        <div style="float: left; line-height: 30px;">
+                                            <input type="checkbox" name="pickupId" class="form-control" value="@item.ID" />
+                                        </div>
+                                        &nbsp;&nbsp;
+                                        <div style="background-color: #c5c5c5; padding: 5px 10px; margin-bottom: 10px; width: 100%; ">
+                                            地址 @index：@(item.PText + item.CText + item.AText + item.Address)
+                                        </div>
+                                    </div>
+                                </div>
+                                index++;
+                            }
+                        }
+                        else
+                        {
+                            @:暂无可用
+                        }
+
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <a class="btn blue" onclick="selectConfirmPickUp();">确定</a>
+                <button type="button" class="btn default" data-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+@Html.Partial("Product_Template")
+
+@section scripts{
+    <script type="text/template" id="template_selectCoupon">
+        <div data-index="0" option1="" option2="" option3="" class="couponSpecNode">
+            <div class="row">
+                <div class="col-md-3 control-label" style="padding-top: 0px !important;"></div>
+                <input type="hidden" id="specPVNames" value="" />
+                <div class="col-md-10 couponSpecName">
+                    商品规格：  <label id="specPVNamesLable">just a test</label>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-3 control-label">券列表：<span class="required">*</span></div>
+                <div class="col-md-10">
+                    <table id="tbCoupon" class="table table-striped table-bordered2 table-hover">
+                        <thead>
+                            <tr>
+                                <th>类型</th>
+                                <th>券编号</th>
+                                <th width="150px">券名称</th>
+                                <th>库存</th>
+                                <th>发放方</th>
+                                <th>支持口令验证</th>
+                                <th>是否第三方券</th>
+                                <th>有效期</th>
+                                <th><a class="btn btn-xs green addCouponBtn" onclick="addCoupon(this,@ViewBag.MallID)"><i class="icon-plus icon-white"></i>添加</a></th>
+                            </tr>
+                        </thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="row form-group">
+                <div class="col-md-3 control-label" style="padding-top: 0px !important;">退款方式：</div>
+                <div class="col-md-9">
+                    <label><input type="checkbox" value="" id="isExpireAutoRefund" name="isAnyRefund" onclick="chkExpireAutoRefund(this)" autocomplete="off" checked @(isDouYin ? "disabled" : "" )>过期自动退</label>
+                    <label><input type="checkbox" value="" id="isAnyRefund" name="isAnyRefund" onclick="chkAnyRefund(this)" autocomplete="off" checked @(isDouYin ? "disabled" : "" )>随意退</label>
+                </div>
+            </div>
+        </div>
+    </script>
+
+    <script type="text/template" id="template_couponTR">
+        <tr>
+            <td style="display:none;">
+                <input data-name="CVRID" type="hidden" value="">
+                <input data-name="Type" type="hidden" value="">
+            </td>
+            <td data-name="TypeName"></td>
+            <td data-name="RuleNo"></td>
+            <td data-name="Name"></td>
+            <td data-name="StoreOverCount"></td>
+            <td data-name="Provide"></td>
+            <td data-name="IsSupportPassword"></td>
+            <td data-name="IsThirdVCode"></td>
+            <td data-name="YXQ"></td>
+            <td><a class="btn btn-xs default black delCouponBtn" onclick="delContent(this)"><i class="icon-trash"></i>删除</a></td>
+        </tr>
+    </script>
+
+    <script type="text/template" id="template_selectPickUp">
+        <div class="row mb15">
+            <div class="col-md-12" style="display:flex">
+                <div style="float: left; line-height: 30px;">
+                    <input type="checkbox" name="pickupId" class="form-control" value="" />
+                </div>
+                &nbsp;&nbsp;
+                <div style="background-color: #c5c5c5; padding: 5px 10px; margin-bottom: 10px; width: 100%;" class="addressDiv">
+                    地址 {index}：{address}
+                </div>
+            </div>
+        </div>
+    </script>
+
+
+
+    <link href="~/assets/plugins/select2[4.0.3]/select2.min.css" rel="stylesheet" />
+    <script type="text/javascript" src="~/assets/plugins/select2[4.0.3]/select2.min.js"></script>
+    <link href="~/assets/css/select2/select2.css" rel="stylesheet" />
+    <script type="text/javascript" src="~/assets/plugins/laydate/laydate.js"></script>
+    <script type="text/javascript" src="https://res.mallcoo.net/libs/xheditor/1.1.14/xheditor-1.1.14-zh-cn.min.js"></script>
+    <script type="text/javascript" src="~/assets/scripts/productv2/priceUtil.js?v=202002281504"></script>
+    <script src="~/assets/plugins/goodvideo/goodvideo.js?v=1.1"></script>
+    <script src="~/assets/plugins/goodphoto/goodphoto.js?v=1.0"></script>
+    <script src="@(WebConfig.Mp_Res_Site)/mp/js/cropper.js"></script>
+    <script src="~/assets/plugins/util/imageModule.js"></script>
+    <script type="text/javascript" src="~/assets/scripts/productv2/item-script.js?v=2020022815241"></script>
+    <script type="text/javascript" src="~/assets/scripts/productv2/product.js?v=202403201"></script>
+    <script type="text/javascript" src="@(ShoppingMall.CMS.WebSite.Core.WebConfig.Res_Service)mp/libs/xss/0.3.3/xss.min.js"></script>
+    <script type="text/javascript">
+        var isMallShop = $("#isMallShop").val();
+        var counponMPUrl = '@ViewBag.couponControlUrl';
+        var productMoney = parseFloat($("#productMoney").val());
+        var productBonus = parseFloat($("#productBonus").val());
+        var isCopyMode = $("#IsCopyMode").val();
+        var productPType = '@Html.Raw((int)Model.ProductOneDomain.Product.ProductPrepaidType)';
+        var isThirdPartyProduct = '@Html.Raw(isThirdPartyProduct)'; //是否为第三方商品
+        var isRMIS = '@Html.Raw(isRMIS)'; //是否为昂捷商品
+
+        $(document).ready(function() {
+            initVideo();
+            var pickUpConfigList = $("#pickUpConfigList").val();
+            if (!pickUpConfigList) {
+                selectPickUpIDList = [];
+            } else {
+                selectPickUpIDList = JSON.parse(pickUpConfigList) ;
+            }
+            initPickUpSelecData();
+            GoodVideo.setVideoValue($("#img_video"), "@Model.ProductOneDomain.Video");
+            GoodPhoto.setPhotoValue($("#img_SharePhoto"), { Photo:"@Model.ProductOneDomain.SharePhoto", PhotoWidth: 500, PhotoHeight:400});
+            guige = '@Html.Raw(Model.ProductOneDomain.ToJsonGuiGe())';
+            guigeData = '@Html.Raw(Model.ProductOneDomain.ToJsonGuiGeData())';
+
+            guige = jQuery.parseJSON(guige);
+            guigeData = jQuery.parseJSON(guigeData);
+
+            //商品分类
+            seller_CategoryIdList = "@Newtonsoft.Json.JsonConvert.SerializeObject(Model.ProductOneDomain.CustomerCategoryIDList)";
+            seller_CategoryIdList = jQuery.parseJSON(seller_CategoryIdList);
+            $(".has-Business-Select-Num").html(seller_CategoryIdList.length);
+
+
+            IsPcl = $("#IsPCL").val();
+
+
+            if (guige.length > 0) {
+                pushGuigeData();
+                $itemTools.hide();
+            } else {
+                $itemTools.show();
+                pageType = 0;
+                guigeData = [];
+            }
+
+            //电子卡券商品
+
+            if (productPType==2) {
+                showCouponProduct();
+            }
+
+            //View模式
+            var isViewMode = $("#IsViewMode").val();
+            if (isViewMode == 1) {
+                $('input').attr("disabled", true);
+                $itemTools.remove();
+                $(".couponSpecNode .addCouponBtn").hide();//View模式，隐藏添加券、删除券按钮
+                $(".couponSpecNode .delCouponBtn").hide();
+            }
+
+            //复制模式
+            if (isCopyMode == 1) {
+                //$itemTools.show();
+                isToolsArea();
+                pageType = 0;
+            }
+
+            handleUploadify();
+
+            //设置上下限时间区间
+            laydate.render({
+                elem: '#PutawayStartTime',
+                type: 'datetime',
+                min: getDateFormat(new Date())
+            });
+
+            laydate.render({
+                elem: '#PutawayEndTime',
+                type: 'datetime',
+                min: getDateFormat(new Date())
+            });
+            laydate.render({
+                elem: '#BeginTime'
+                , type: 'datetime'
+
+            });
+            laydate.render({
+                elem: '#EndTime'
+                , type: 'datetime'
+
+            });
+            var Startdate =
+                new Date('@Html.Raw(Model.ProductOneDomain.Product.PutawayStartTime.ToString(" yyyy-MM-dd HH:mm:ss"))');
+            var Enddate =
+                new Date('@Html.Raw(Model.ProductOneDomain.Product.PutawayEndTime.ToString(" yyyy-MM-dd HH:mm:ss"))');
+
+            if (Startdate != 'Invalid Date')
+                laydate.render({
+                    elem: '#PutawayStartTime',
+                    value: getDateFormat(Startdate)
+                });
+
+            if (Enddate != 'Invalid Date')
+                laydate.render({
+                    elem: '#PutawayEndTime',
+                    value: getDateFormat(Enddate)
+                });
+
+            //绑定规格值相关的值变更事件
+            bindChangeEvent();
+
+            //选择 商品分类
+            bindOpenCategory();
+
+            //隐藏添加规格值按钮
+            if (isThirdPartyProduct=='True') {
+                hideAddGuigeWraper();
+            }
+            if (isThirdPartyProduct == 'True') {
+                hideBatchSetPriceAndStoreCount();
+            }
+            //昂捷放开商品规格值新增
+            if (isThirdPartyProduct == 'True' && isRMIS != 'True') {
+                setAttrToReadOnly();
+            }
+
+            @*var desc = '@Html.Raw(Json.Encode(Model.ProductOneDomain.ProductDesc.Desc.ToString()))';
+
+            //获取desc中引用的样式文件
+            loadStyles(desc);*@
+
+
+            //绑定运费模板值变更事件
+            deliverTemplateChange();
+
+            $("#PickUpConfigDiv #timeType").change(function () {
+                $("#PickUpConfigDiv #time").val("");
+            })
+
+            $("input[type=radio][name=QtyLimitType]").change(function () {
+                if (this.value == 1) {
+                    $(".totalLimit").show();
+                    $(".periodLimit").hide();
+                } else {
+                    $(".totalLimit").hide();
+                    $(".periodLimit").show();
+                }
+            })
+            changePType($("input[type='radio'][name='ProductPrepaidType']:checked").val());
+        });
+        var flag = true;
+        var newShow = false;
+
+        function Update() {
+            if (pageType == 0 && guige.length > 0 && isCopyMode != 1) {
+                if (confirm("是否将无规格的商品转换为有规格的商品,转换后不可反向操作!") == false) {
+                    return false;
+                }
+            }
+            var data = $("#form1").ToMVCData();
+            data.CustomerCategoryID = seller_CategoryIdList;
+            data.QtyLimit = $("#QtyLimit" + data.QtyLimitType).val();
+            data.OpenedPreSaleCount = $("#ckbIsPreSaleCount").is(':checked');
+            data.IsFullScreen = $("#ckbIsFullScreen").is(':checked');
+            var val = parseInt($("input[type='radio'][name='PickUpType']:checked").val());
+            if (val == 2) {
+                data.TimeType = 3;
+            } else if (val == 3) {
+                if (data.TimeType == 1) {
+                    data.TimeType = 4;
+                } else {
+                    data.TimeType = 5;
+                }
+            }
+            var isPCL = $("#IsPCL").val();
+
+            data.Code = $("#Code").val();
+
+            if (isPCL != 1) {
+                data.ProductSource = 1; //商场自建
+            } else if (isPCL == 1) {
+                data.ProductSource = 4; //表示新增产品
+            }
+            if (data.TimeType == 3) {
+                data.overDueType = $("#pickUpType-2 #overDueType").val()
+            } else {
+                data.overDueType = $("#pickUpType-1 #overDueType").val()
+            }
+            if (!$('.isUpImg input').prop('checked') && $('.isUpImg input').length > 0 && guige.length > 0) {
+                for (var key in guige[0].option) {
+                    if (guige[0].option[key].img) {
+                        guige[0].option[key].img = '';
+                    }
+                }
+            }
+
+            //规格值检查
+            if (!guigeSaveCheck()) { return false; }
+
+            data.GuiGes = JSON.stringify(guige);
+            data.GuiGeDatas = JSON.stringify(guigeData);
+
+            //自提点
+            if (productPType == 2) {
+                data.ProductPlatform = $("select[name='ProductPlatform_1']").val()
+                data.storePickUpConfigID = $("#CouponDeliveryPortletBody #storePickUpConfigIDforCoupon").val();
+            }
+            else {
+                data.storePickUpConfigID = $("#CommonDeliveryPortletBody #storePickUpConfigID").val()
+            }
+            data.Content = window.filterXSSVal(data.Content);
+            data.PickUpConfigIDList = selectPickUpIDList;
+            data.CategoryIdList = $("#takeOutCategorySelect").val();
+            data.ThirdSkuList = thirdSku;
+            if (isPCL == 1) {
+                data.OpenServiceLabel = false;
+            } else if ($('#ckbServiceTag').length > 0) {
+                data.OpenServiceLabel = $('#ckbServiceTag').bootstrapSwitch("state");
+                if (data.OpenServiceLabel) {
+                    data.ServiceLabelIds = $('input[name="ServiceLabelIds"]:checked').map(function () { return this.value; }).get();
+                }
+            }
+            var pageContent = $('#form1');
+            App.blockUI(pageContent, false);
+            if (flag) {
+                flag = false;
+                $.ajax({
+                    type: "post",
+                    url: urlChange("/ShopProduct/AddUpdate"),
+                    data: data,
+                    traditional: false,
+                    success: function (result) {
+                        App.unblockUI(pageContent);
+                        if (typeof result == "object") {
+                            if (result.AlertMessage) {
+                                App.showTips(result.AlertMessage, 2500);
+                            } else {
+                                App.showTips(isCopyMode==1 ? "复制成功":"编辑成功",
+                                    2500,
+                                    function() {
+                                        location.reload();
+                                    });
+                            }
+                            flag = true;
+                        }
+                    },
+                    error: function () {
+                        App.unblockUI(pageContent);
+                        flag = true;
+                    }
+                });
+            }
+            return false;
+        }
+
+
+        //function loadStyles(descHtml) {
+        //    var reg = /cssurl="(.*?)">/g;
+        //    var res;
+        //    while (res = reg.exec(descHtml)) {
+        //        var link = document.createElement("link");
+        //        link.rel = "stylesheet";
+        //        link.type = "text/css";
+        //        link.href = url;
+        //        var head = document.getElementsByTagName("head")[0];
+        //        head.appendChild(res[1]);
+        //    }
+        //}
+
+    </script>
+}

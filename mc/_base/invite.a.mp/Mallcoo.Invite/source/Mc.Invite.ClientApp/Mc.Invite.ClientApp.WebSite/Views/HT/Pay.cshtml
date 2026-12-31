@@ -1,0 +1,158 @@
+﻿@{
+    if (ViewBag.Type == 1)
+    {
+        ViewBag.Title = "储值支付";
+    }
+    else if (ViewBag.Type == 2)
+    {
+        ViewBag.Title = "积分支付";
+    }
+    else if (ViewBag.Type == 3)
+    {
+        ViewBag.Title = "立即支付";
+    }
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+@section styles{
+    <link href="@StyleUrl("~/assets/ht/css/index.css")" rel="stylesheet" type="text/css" />
+}
+
+<div class="wrap">
+    <header class="hd_nav">
+        <a data-back class="icon-back_previous"></a>
+        <h3 class="tit font18">@ViewBag.Title</h3>
+    </header>
+
+    <div class="pointpay">
+        <div class="hd"><img id="avator" style="display:none;" src="https://iph.href.lu/64x64" /><span id="name">--</span></div>
+        <div class="pinner">
+            @{
+                string tit = "";
+                if (ViewBag.Type == 1)
+                {
+                    tit = "";
+                    <div class="pointhd">
+                        <label>储值卡余额</label>
+                        <div><em class="num" id="pamount">-</em>元</div>
+                    </div>
+                }
+                else if (ViewBag.Type == 2)
+                {
+                    tit = "积分";
+                    <div class="pointhd">
+                        <label>可用积分</label>
+                        <div><em class="num" id="bamount">-</em>积分</div>
+                    </div>
+                }
+                else if (ViewBag.Type == 3)
+                {
+                    tit = "微钱包";
+                    <div class="pointhd">
+                        <label>微钱包余额</label>
+                        <div><em class="num" id="wxamount">-</em>元</div>
+                    </div>
+                }
+            }
+            <div class="paycode">
+                <div>@(tit)支付二维码</div>
+                <img id="qrCode" width="180" height="180" />
+                <div class=""><span id="sec"></span>s后 二维码自动<a href="javascript:;" onclick="page.SvcAccountQC()" class="refresh">刷新</a></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts{
+    <script>
+        var interval;
+        var expireSecs = 60;
+        var page = {
+            t: util.getQueryString("t") || 1,// 1储值  2积分
+            qrcode: "",
+            seconds: expireSecs,
+            isload: true,
+            init: function () {
+                if (!$IsLogin) {
+                    app.gotoPage($login_url);
+                    return
+                }
+                $("#sec").text(expireSecs)
+                this.SvcAccountQC()
+            },
+            SvcAccountQC: function () {
+                invokeAPI($SiteDomain_API + 'HT/SvcAccountQC', { MallID: $mid, Type: page.t }, {
+                    successCallback: function (res) {
+                        if (res.d != null) {
+                            var img = "";
+                            if (util.isNullOrEmpty(res.d.Avatar)) {
+                                img = util.formatImgUrl("mc/56/46/5f/b0-7d5f-4940-bb9e-a09cb3002f0b.png", 128, 128);
+                            } else {
+                                if (res.d.Avatar.indexOf("http") == 0)
+                                    img = res.d.Avatar;
+                                else
+                                    img = util.formatImgUrl(res.d.Avatar, 128, 128);
+                            }
+                            $("#avator").attr('src', img).show();
+                            $("#name").text(res.d.UserName);
+                            if (page.t == 1) {
+                                $("#pamount").text(util.milliFormat(res.d.Amount))
+                            }
+                            else if (page.t == 2) {
+                                $("#bamount").text(util.milliFormat(res.d.Amount))
+                            }
+                            else if (page.t == 3) {
+                                $("#wxamount").text(util.milliFormat(res.d.Amount))
+                            }
+                            if (!res.d.QrCode) {
+                                lib.showError("获取二维码失败，请刷新重新");
+                                return;
+                            }
+                            page.qrcode = res.d.QrCode
+                            page.geExCode()
+                        }
+                    }, errorCallback: function (res) {
+                        lib.showError(res._e || "获取二维码失败");
+                    }
+                });
+            },
+            geExCode: function () {
+                $('#qrCode').attr('src', $SiteDomain + "Common/QrCode?qr=" + page.qrcode + "&w=180&h=180");
+                if (interval) {
+                    clearInterval(interval)
+                    page.seconds = expireSecs;
+                }
+                interval = setInterval(() => {
+                    page.seconds = page.seconds - 1;
+                    if (page.isload)
+                        $("#sec").text(page.seconds)
+                    if (page.seconds <= 0 && page.isload) {
+                        page.qrCode();
+                    }
+                }, 1000);
+            },
+            qrCode: function () {
+                page.isload = false;
+                invokeAPI($SiteDomain_API + 'HT/SvcQrCode', { MallID: $mid, Type: page.t }, {
+                    successCallback: function (res) {
+                        if (res.d != null) {
+                            page.qrcode = res.d.QrCode
+                            $('#qrCode').attr('src', $SiteDomain + "Common/QrCode?qr=" + page.qrcode + "&w=180&h=180&t=" + (Math.random() * 100 + 1));
+                            page.seconds = expireSecs;
+                            page.isload = true;
+                        }
+                    }, errorCallback: function (res) {
+                        lib.showError(res._e || "获取二维码失败，请刷新重新");
+                    }
+                });
+            },
+        }
+
+        app.onAction(function () {
+
+        })
+
+        app.onReady(function () {
+            page.init();
+        })
+    </script>
+}

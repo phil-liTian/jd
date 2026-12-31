@@ -1,0 +1,154 @@
+﻿@{
+    ViewBag.Title = "我的储值卡";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+@section styles{
+    <link href="@StyleUrl("~/assets/ht/css/index.css")" rel="stylesheet" type="text/css" />
+}
+
+<div class="wrap">
+    <header class="hd_nav">
+        <a data-back class="icon-back_previous"></a>
+        <h3 class="tit font18">@ViewBag.Title</h3>
+    </header>
+
+    <div class="storedindex">
+        <!--账户信息-->
+        <div class="infor">
+            <div class="hd"><img id="avator" style="display:none;" src="" /><span id="name">--</span></div>
+            @*<div class="accountPer">
+                    <div>账户余额</div>
+                    <div><strong id="Amount">--</strong>元</div>
+                </div>*@
+            <div class="accountPer">
+                <div>账户余额</div>
+                <div><strong id="Amount">--</strong>元</div>
+                <div class="paybtns">
+                    <button class="btn1" data-url="/ht/Recharge">充值</button>
+                    <button class="btn2" data-url="/ht/pay?t=3"><i class="Sicon-code"></i>立即支付</button>
+                </div>
+                @*<div class="balancetext">余额说明dis_abled</div>*@
+            </div>
+        </div>
+        <!--列表-->
+        <div class="sinner">
+            <div class="aclist">
+
+            </div>
+        </div>
+        <!--固底-->
+        <div class="fixed_b_items">
+            <div class="item" onclick="page.scanSvcCard()">
+                <img src="https://i1.mallcoo.cn/sp_mall//60g1p815-e183-4bf5-ad86-0a36a22b4e54.png" />
+                <span>储值绑定</span>
+            </div>
+            <div class="item durl" data-url="/ht/pay?t=1">
+                <img src="https://i1.mallcoo.cn/sp_mall//69g7pcfa-f752-41fe-9d1d-32fabb422c70.png" />
+                <span>储值支付</span>
+            </div>
+            <div class="item durl" data-url="/ht/pay?t=2">
+                <img src="https://i1.mallcoo.cn/sp_mall//6bg1p0f0-609b-480b-bfa7-fabac43863f9.png" />
+                <span>积分支付</span>
+            </div>
+            <div class="item durl" data-url="/ht/FlowList">
+                <img src="https://i1.mallcoo.cn/sp_mall//68gdp158-6cfa-4839-bfbf-075a236b609c.png" />
+                <span>流水明细</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<script type="text/x-dot-template" id="svc_list">
+    {{?it!=null&&it.length>0}}
+    {{~ it:item:index}}
+    <div class="item">
+        <div class="tit">
+            <img src="https://i1.mallcoo.cn/sp_mall//60g7p0be-5766-4ab4-941a-4bf5a2dd771e.png" />{{=item.Name}}
+        </div>
+        <div class="con dis_flex">
+            <div>
+                <label>卡号</label>
+                <div class="num">{{=noFormat(item.SvcNo)}}</div>
+            </div>
+            <div>
+                <label>余额</label>
+                <div class="price">{{=util.milliFormat(item.Amount)}}元</div>
+            </div>
+        </div>
+    </div>
+    {{~}}
+    {{?}}
+</script>
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script>
+        var interval;
+        var page = {
+            init: function () {
+                $(document).delegate(".durl", 'click', function () {
+                    app.gotoPage($SiteDomain + $mid + $(this).data("url"))
+                });
+                $(document).delegate(".btn2", 'click', function () {
+                    app.gotoPage($SiteDomain + $mid + $(this).data("url"))
+                });
+                this.getBaseInfo();
+                this.toRecharge();
+            },
+            getBaseInfo: function () {
+                invokeAPI($SiteDomain_API + 'HT/GetSvcAccount', { MallID: $mid }, {
+                    successCallback: function (res) {
+                        if (res.d != null) {
+                            var img = "";
+                            if (util.isNullOrEmpty(res.d.Avatar)) {
+                                img = util.formatImgUrl("mc/56/46/5f/b0-7d5f-4940-bb9e-a09cb3002f0b.png", 128, 128);
+                            } else {
+                                if (res.d.Avatar.indexOf("http") == 0)
+                                    img = res.d.Avatar;
+                                else
+                                    img = util.formatImgUrl(res.d.Avatar, 128, 128);
+                            }
+                            $("#Amount").text(util.milliFormat(res.d.WxAmount))
+                            $("#avator").attr('src', img).show();
+                            $("#name").text(res.d.UserName);
+                            var dot = doT.template($('#svc_list').html());
+                            $('.aclist').html(dot(res.d.Svcs));
+                        }
+                    }, errorCallback: function (res) {
+
+                    }
+                });
+            },
+            scanSvcCard: function () {
+                if (!$IsFromMp) {
+                    lib.showError("请在微信中使用扫码!");
+                }
+                else {
+                    mp.scanQRCode(1, 2, '', function (res) {
+                        if (res.indexOf('|') == -1)
+                            res = ""
+                        app.gotoPage($SiteDomain + $mid + "/ht/bind?d=" + res)
+                    });
+                }
+            },
+            toRecharge: function () {
+                $(".btn1").click(function () {
+                    app.gotoPage($SiteDomain + $mid + $(this).data("url"))
+                });
+            }
+        }
+
+        app.onAction(function () {
+
+        })
+
+        app.onReady(function () {
+            page.init();
+        })
+
+        function noFormat(no) {
+            return no.replace(/\s/g, '').replace(/(.{4})/g, "$1 ")
+        }
+    </script>
+}

@@ -1,0 +1,276 @@
+{#
+  消费积分审计页面
+  转换自: Views/ConsumeAudit/ConsumeBonusAudit.cshtml
+  包含: 审计任务信息头、小票图片预览（含缩放/旋转）、审计表单（商户/消费时间/金额/流水号/错误类型）、
+        其他信息（会员卡号/手机号/POS机号/支付方式/支付明细/优惠明细）、提交确认弹窗
+
+  API数据说明:
+  - MpService.ConsumeAudit.getAuditPage: 获取审计页面数据
+  - MpService.ConsumeAudit.doAudit: 执行审计操作
+
+  初始化数据 (由API返回):
+  - ConsumeBonusAuditTask: 审计任务对象
+  - ConsumeBonusAuditRecord: 审计记录对象
+  - ConsBonusAuditErrorTypeList: 错误类型列表
+  - AuditCount: 今日审核数量
+  - CurrentUser: 当前操作人
+#}
+
+{% extends "base/layout.njk" %}
+
+{% block css %}
+<style>
+    .navbar-collapse.navbar-collapse.navbar-collapse {
+        display: none !important;
+    }
+    body {
+        background: #fff !important;
+    }
+    .page-content {
+        border:none !important;
+    }
+    .help-block {
+        color: #b94a48;
+    }
+    body {
+        min-width: 1650px;
+        overflow-x: auto;
+        overflow-y: hidden;
+    }
+    .footer, .topbar {
+        display: none;
+    }
+    .page-container {
+        overflow: hidden;
+    }
+    .page-content {
+        height: 100%;
+        min-height: auto;
+        overflow: hidden;
+    }
+    .check_posticket {
+        position: relative;
+        height: 100%;
+    }
+    .fileupload {
+        position: relative;
+        float: left;
+        width: 700px;
+        background: #eee;
+    }
+    .svg_frame img {
+        vertical-align: middle;
+    }
+    .svg_box {
+        height: 100%;
+        overflow: hidden;
+    }
+    .svg_box img {
+        -webkit-transform-origin: 0px 0px;
+    }
+    .active-btn {
+        position: absolute;
+        bottom: 0;
+        left: 0;
+        width: 100%;
+        height: 46px;
+        background: rgba(0, 0, 0, .2);
+        text-align: center;
+        user-select: none;
+    }
+    .active-btn span {
+        padding: 10px;
+        margin-right: 10px;
+        color: #fff;
+    }
+    .active-btn span i {
+        margin-right: 10px;
+    }
+    .active-btn .fa {
+        font-size: 26px;
+        cursor: pointer;
+    }
+    .active-btn .fa.disabled {
+        color: #a5a5a5;
+    }
+    .form-typein {
+        float: left;
+        width: 686px;
+        margin-left: 20px;
+        overflow-y: auto;
+        overflow-x: hidden;
+    }
+    .hint {
+        color: #808080;
+        line-height: 1.8;
+        margin-top: 20px;
+    }
+    #formInfo .col-md-3 {
+        width: 19%;
+    }
+    #formInfo .col-md-9 {
+        width: 81%;
+    }
+    .noEqual {
+        color: red;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+{# 审计任务头部信息 - 由JS动态填充 #}
+<div class="filecontent taC" style="width:1350px;text-align:center;">
+    <div class="row" style="display:inline-block;width:589px;margin-left:5px;">
+        <div class="col-md-12">
+            <div style="padding:5px 10px;border:solid 1px #e5e5e5;border-radius:6px !important;margin-bottom:10px;">
+                <div>
+                    <div><img src="http://i1.mallcoo.cn/sp_mall//69ech24f-c463-4ea1-a167-614f30498af7.png" /><span id="spTaskInfo">审计任务：</span></div>
+                    <div style="height:60px;padding:10px 30px;">
+                        <div style="float:left;padding-top:10px;">
+                            今日已审核：<span class="f-blue" id="spAuditCount">0</span>单
+                        </div>
+                        <div style="float:right;">
+                            <img src="http://i1.mallcoo.cn/sp_mall//64efh32e-0958-4234-864c-cf0a532d625f.png" /><span id="spCurrentUser"></span><button type="button" id="btnReturnAudit" class="btn green">退出审计</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# 审计主体 - 图片预览 + 表单 #}
+<div class="portlet-body form check_posticket">
+    {# 图片预览区域 #}
+    <div class="fileupload" data-provides="fileupload">
+        <div id="temp_imgs" style="display:none"></div>
+        <div class="svg_frame" id="svgFrame">
+            <div id="svgBox" class="svg_box">
+                <img src="" alt="" ondragstart="return false;">
+            </div>
+        </div>
+        <div class="active-btn">
+            <span class="fa fa-minus"></span>
+            <span class="fa fa-plus"></span>
+            <span class="fa fa-repeat"></span>
+            <span class="fa fa-rotate-left"></span>
+            <span class="fa fa-chevron-left"></span>
+            <span class="fa fa-chevron-right"></span>
+        </div>
+    </div>
+
+    {# 审计表单 #}
+    <form id="formInfo" class="form-horizontal form-typein" action="#">
+        <input id="ID" name="ID" type="hidden" value="" />
+        <input id="TID" name="TID" type="hidden" value="" />
+        <input id="MallID" name="MallID" type="hidden" value="" />
+        <input id="ShopID" name="ShopID" type="hidden" value="" />
+        <input id="TradeTime" name="TradeTime" type="hidden" value="" />
+        <input id="Amount" name="Amount" type="hidden" value="" />
+        <input id="TradeSerialNo" name="TradeSerialNo" type="hidden" value="" />
+        <input id="OrderTotalAmount" name="OrderTotalAmount" type="hidden" value="" />
+        <input id="PromotionTotalAmount" name="PromotionTotalAmount" type="hidden" value="" />
+        <div id="divBodyContent" style="overflow-y: auto; overflow-x: hidden;">
+            <div class="form-body">
+                <div class="row"><div class="col-md-12"><div class="form-group"><label class="control-label col-md-3">积分创建时间：</label><div class="col-md-9"><label class="control-label" id="lbBonusTime"></label></div></div></div></div>
+                <div class="row"><div class="col-md-12"><div class="form-group"><label class="control-label col-md-3">积分渠道：</label><div class="col-md-9"><label class="control-label" id="lbConsBonusOrigin"></label></div></div></div></div>
+                <div class="row"><div class="col-md-12"><div class="form-group"><label class="control-label col-md-3">获得积分：</label><div class="col-md-9"><label class="control-label" id="lbBonus"></label></div></div></div></div>
+
+                <div class="row" style="border-bottom:solid 1px;margin-bottom:10px;">
+                    <div class="col-md-12"><div class="form-group"><label class="control-label col-md-3">基础信息审计&nbsp;&nbsp;</label><div class="col-md-9"><label class="control-label col-md-8">审计值</label></div></div></div>
+                </div>
+                <div>
+                    <div class="row" style="margin-top:10px;"><div class="col-md-12"><div class="form-group"><label class="control-label col-md-3">商户：</label><div class="col-md-4" style="width:30%;"><label class="control-label" id="lbShopID"></label></div><div class="col-md-5"><input type="hidden" id="AuditShopID" name="AuditShopID" class="form-control select2" /><input id="AuditShopName" name="AuditShopName" class="form-control" type="hidden" /></div></div></div></div>
+                    <div class="row"><div class="col-md-12"><div class="form-group"><label class="control-label col-md-3">消费时间：</label><div class="col-md-4" style="width:30%;"><label class="control-label" id="lbTradeTime"></label></div><div class="col-md-5"><input id="AuditTradeTime" name="AuditTradeTime" type="text" class="form-control" data-inputmask="'alias': 'y-m-d h:s:s'" /></div></div></div></div>
+                    <div class="row"><div class="col-md-12"><div class="form-group"><label class="control-label col-md-3">金额：</label><div class="col-md-4" style="width:30%;"><label class="control-label" id="lbAmount"></label></div><div class="col-md-5"><input id="AuditAmount" name="AuditAmount" type="text" class="form-control" data-inputmask="'rightAlign':false" maxlength="9" /></div></div></div></div>
+                    <div class="row"><div class="col-md-12"><div class="form-group"><label class="control-label col-md-3">流水号：</label><div class="col-md-4" style="width:30%;"><label class="control-label" id="lbTradeSerialNo"></label></div><div class="col-md-5"><input id="AuditTradeSerialNo" name="AuditTradeSerialNo" type="text" class="form-control" /></div></div></div></div>
+                    <div class="row"><div class="col-md-12"><div class="form-group"><label class="control-label col-md-3">补充错误：</label><div class="col-md-8" style="width:71.7%;"><select id="AuditErrorTypeNameList" class="form-control select2me" multiple name="AuditErrorTypeNameList"></select></div></div></div></div>
+                </div>
+
+                <div class="row" style="border-bottom:solid 1px;margin-bottom:10px;margin-top:10px;">
+                    <div class="col-md-12"><div class="form-group"><label class="control-label col-md-3">其他信息&nbsp;&nbsp;</label><div class="col-md-9"></div></div></div>
+                </div>
+                <div class="row"><div class="col-md-12"><div class="form-group"><label class="control-label col-md-3">会员卡号：</label><div class="col-md-9"><label class="control-label" id="lbCardNo"></label></div></div></div></div>
+                <div class="row"><div class="col-md-12"><div class="form-group"><label class="control-label col-md-3">手机号：</label><div class="col-md-9"><label class="control-label" id="lbMobile"></label></div></div></div></div>
+                <div class="row"><div class="col-md-12"><div class="form-group"><label class="control-label col-md-3">POS机号：</label><div class="col-md-9"><label class="control-label" id="lbDeviceID"></label></div></div></div></div>
+                <div class="row"><div class="col-md-12"><div class="form-group"><label class="control-label col-md-3">支付方式：</label><div class="col-md-9"><label class="control-label" id="lbPayType"></label></div></div></div></div>
+                <div class="row"><div class="col-md-12"><div class="form-group"><label class="control-label col-md-3">订单总金额：</label><div class="col-md-9"><label class="control-label" id="lbOrderTotalAmount"></label></div></div></div></div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">支付明细：</label>
+                            <div class="col-md-9">
+                                <div class="tableinner table-responsive" id="divConsumePayDetail">
+                                    <table class="table table-striped table-bordered table-hover fixed_table">
+                                        <thead><tr><th style="width:100px">支付方式</th><th style="width:150px">支付单号</th><th style="width:80px">支付金额</th></tr></thead>
+                                        <tbody></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row"><div class="col-md-12"><div class="form-group"><label class="control-label col-md-3">优惠总金额：</label><div class="col-md-9"><label class="control-label" id="lbPromotionTotalAmount"></label></div></div></div></div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">优惠明细：</label>
+                            <div class="col-md-9">
+                                <div class="tableinner table-responsive" id="divConsumePromotionDetail">
+                                    <table class="table table-striped table-bordered table-hover fixed_table">
+                                        <thead><tr><th style="width:100px">优惠类型</th><th style="width:150px">优惠说明</th><th style="width:80px">优惠金额</th></tr></thead>
+                                        <tbody></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row"><div class="col-md-12"><div class="form-group"><label class="control-label col-md-3">备注：</label><div class="col-md-9"><label class="control-label" id="lbDesc"></label></div></div></div></div>
+                <div class="row"><div class="col-md-12"><div class="form-group" style="margin-bottom:0px;"><label class="control-label col-md-3">操作人帐号：</label><div class="col-md-9"><label class="control-label" id="lbCurrentUser"></label></div></div></div></div>
+            </div>
+            <div class="form-actions fluid">
+                <div class="row"><div class="col-md-12"><div class="col-md-offset-3 col-md-9" style="margin-left: 19%;"><button id="btnSave" class="btn green" type="button">提交审计</button></div></div></div>
+            </div>
+        </div>
+    </form>
+</div>
+
+{# 提交确认弹窗 #}
+<div id="divConfirmSave" aria-hidden="true" tabindex="-1" class="modal fade" style="display: none;">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div class="modal-body">
+                <p>确认进行审计操作？</p>
+            </div>
+            <div class="modal-footer">
+                <input type="hidden" id="EndAuditTaskID" />
+                <button id="btnConfirmSave" class="btn blue" type="button">确认提交</button>
+                <button data-dismiss="modal" class="btn default" type="button">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    var consumePhotoList = [];
+</script>
+<script src="{{ SiteDomain_MPRes }}libs/hammer/1.0.3/hammer.min.js"></script>
+<script src="{{ SiteDomain_MPStatic }}public/cms/mp/plugins/jquery-mousewheel/3.1.13/jquery.mousewheel.min.js"></script>
+<script type="text/javascript">
+    window.appInit = function () {
+        // 设置 mallID
+        $('#MallID').val(Menu.mallID);
+
+        Tools.CreateJs('/assets/scripts/consumeaudit/consumebonusaudit.js', function () {
+            Edit.init();
+        });
+    }
+</script>
+{% endblock %}

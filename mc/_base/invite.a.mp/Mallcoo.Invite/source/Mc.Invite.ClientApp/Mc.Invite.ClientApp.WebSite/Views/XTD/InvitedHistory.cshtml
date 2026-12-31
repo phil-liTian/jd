@@ -1,0 +1,197 @@
+﻿
+@{
+    ViewBag.Title = "邀请记录";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+
+}
+
+@section styles{
+    <link href="../../assets/XTD/css/new_world.min.css" rel="stylesheet" />
+    <style type="text/css">
+        .ir-actions p.taR:nth-child(2) { margin-bottom: 0; }
+    </style>
+}
+
+<div class="wrap">
+    <div class="invite-record-main">
+        <ul class="invite-record-list" id="list">
+            @*<li class="dis_flex">
+                    <div class="box_flex">
+                        <h3>猫小酷</h3>
+                        <p>137****7915</p>
+                        <p>2018.02.18 09:00:00</p>
+                    </div>
+                    <button>查看礼包</button>
+                </li>
+                <li class="dis_flex">
+                    <div class="box_flex">
+                        <h3>猫小酷猫小酷猫小酷猫小酷猫小酷猫小酷猫小酷猫小酷</h3>
+                        <p>137****7915</p>
+                        <p>2018.02.18 09:00:00</p>
+                    </div>
+                    <button>查看礼包</button>
+                </li>*@
+        </ul>
+        <div class="loadnew" id="loadmsg" style="display: none">以上为全部</div>
+    </div>
+</div>
+
+<script type="text/x-dot-template" id="list_temp">
+    {{?it.List!=null}}
+    {{for(var i = 0;i<it.List.length;i++){}}
+    {{var item =it.List[i];}}
+    {{var nowIndex = (i+1)%it.InviteCount;}}
+    {{var clearCount = 0;}}
+    <li class="dis_flex">
+        <div class="box_flex">
+            <h3>{{=item.Name}}</h3>
+            <p>{{=item.Mobile}}</p>
+            <p>{{=item.DateTime}}</p>
+        </div>
+        {{?item.InviteIndex >0}}
+        {{?item.RewardStatus>1}}
+        <div class="ir-actions">
+            <p class="taR">已邀请{{=item.InviteIndex}}/{{=it.InviteCount}}</p>
+            <button data-href="{{=$SiteDomain+$mid+'/xtd/inviterewardlist?inviteno='+item.InviteNo}}">查看礼包</button>
+        </div>
+        {{??item.RewardStatus==1}}
+        <p class="taR">已邀请{{=item.InviteIndex}}/{{=it.InviteCount}}</p>
+        {{??}}
+        <div class="ir-actions">
+            <p class="taR">已邀请{{=item.InviteIndex}}/{{=it.InviteCount}}</p>
+            <p class="taR">礼包发放中</p>
+        </div>
+        {{?}}
+        {{??item.RewardStatus==1}}
+        <p class="taR">已达奖励上限</p>
+        {{??item.RewardStatus<1}}
+        <p class="taR">礼包发放中</p>
+        {{?}}
+        @*<span>{{=it.InviteCount}}/{{=it.LimitCount}}</span>*@
+
+    </li>
+    {{} }}
+    {{?}}
+</script>
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script type="text/javascript">
+        var pageIndex = 1, pageSize = 24;
+        var over = false; //所有数据
+        var loading = false; //加载状态
+        app.onAction(function () {
+            loadData();
+        })
+        app.onReady(function () {
+            // 继续加载
+            window.addEventListener('scroll', loadNewList, false);
+        })
+        function loadData(isAppend) {
+            var requestData = {
+                MallID: $mid,
+                UID:@ViewBag.UID,
+                pageIndex: pageIndex,
+                pageSize: pageSize
+            };
+            invokeAPI($SiteDomain_API + "XTD/GetInvitedHistory", requestData, {
+                successCallback: function (res) {
+                    var data = res.d;
+                    var str = '';
+                    // 最后一页
+                    if (data.List != null) {
+                        //$.each(data.List, function () {
+                        //    if (this.RewardStatus > 1) {
+
+                        //    }
+                        //})
+                        var _count = data.InviteCount;
+                        var _normalIndex = 0;
+                        var _rewardCount = 0;
+                        
+                        //是否有奖励
+                        if (data.List.length > data.InviteCount) {
+                            //处理头部数据
+                            for (var _i = 0; _i < data.List.length; _i++) {
+                                if (data.List[_i].RewardStatus != 1) {
+                                    _normalIndex = _i;
+                                    var isfull = false;
+                                    //if (_normalIndex > (data.InviteCount - 1)) {
+                                    //    isfull = true;
+                                    //}
+                                    if (data.RewardCount >= data.LimitCount) {
+                                        isfull = true;
+                                    }
+                                    for (var _j = _i; _j >= 0; _j--) {
+                                        if (isfull) {
+                                            data.List[_j].InviteIndex = 0;
+                                        } else {
+                                            data.List[_j].InviteIndex = data.InviteCount - 1 - _j;
+                                        }
+                                    }
+                                    break;
+                                }
+                            }
+                            for (var _i = _normalIndex; _i < data.List.length; _i++) {
+                                data.List[_i].InviteIndex = _count;
+                                _count--;
+                                if (_count === 0) {
+                                    _count = data.InviteCount;
+                                }
+                            }
+                        } else {
+                            for (var _i = 0; _i < data.List.length; _i++) {
+                                data.List[_i].InviteIndex = data.List.length - _i;
+                            }
+                        }
+                        str = doT.template($('#list_temp').html())(data);
+                        if (data.List.length < pageSize) {
+                            over = true;
+                            if (pageIndex == 1 && data.List.length == 0) {
+                                str = "<div class=\"nodata\">暂无数据</div>";
+                            }
+                        }
+                    }
+                    else {
+                        str = "<div class=\"nodata\">暂无数据</div>";
+                        over = true;
+                        return;
+                    }
+                    pageIndex += 1;
+                    if (isAppend) {
+                        $('#list').append(str);
+                    } else {
+                        $('#list').html(str);
+                    }
+                    // 加载结束
+                    loading = false;
+                    if (over && $(".nodata").length == 0) {
+                        $("#loadmsg").show();
+                    }
+
+                },
+                errorCallback: function () {
+                    loading = false;
+                    var str = "<div class=\"nodata\">暂无数据</div>";
+                    $('.jf-list').html(str);
+                },
+                showLoadingFun: function () {
+                    lib.showLoading();
+                },
+                hideLoadingFun: function () {
+                    lib.hideLoading();
+                }
+            });
+        }
+
+        var loadNewList = function () {
+            var h = document.documentElement.clientHeight;
+            var h1 = document.documentElement.scrollHeight;
+            var h2 = document.body.scrollTop || document.documentElement.scrollTop;
+            // 离底部100px && 非加载中状态
+            if (h2 >= h1 - h - 400 && !loading && !over) {
+                page.getList(true);
+            }
+        }
+    </script>
+}

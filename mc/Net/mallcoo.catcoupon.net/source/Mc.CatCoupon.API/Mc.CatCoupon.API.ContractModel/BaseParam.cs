@@ -1,0 +1,15 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace Mc.CatCoupon.API.ContractModel.DTO
+{
+    /// <summary>
+    /// 基础参数
+    /// </summary>
+    public class BaseParam : Raven.Rpc.IContractModel.RequestModel
+    {
+    }
+}

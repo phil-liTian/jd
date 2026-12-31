@@ -1,0 +1,343 @@
+﻿
+@{
+    ViewBag.Title = "确认订单";
+    ViewBag.BodyClass = "bodyClass";
+}
+@section styles{
+    <link href="@StyleUrl("~/areas/gift/assets/css/smc_IntegralV2.css")" rel="stylesheet">
+}
+
+<div class="wrap">
+    <header class="hd_nav">
+        <a href="javascript:void(0);" class="icon-back_previous" data-back></a>
+        <h3 class="tit font18">确认订单</h3>
+    </header>
+    <div class="grp">
+        <div id="detail">
+
+        </div>
+        <p class="font14 f_color666 fnote">您的当前积分为<span id="bonusTxt">--</span>，若兑换失败，系统将自动退还支付金额和积分。</p>
+        <button class="btn_send font16" onclick="page.click()" style="display:none;">确认兑换</button>
+    </div>
+</div>
+
+<script type="text/template" id="giftDetail">
+    <%if(giftInfo){%>
+    <div class="grp-item">
+        <div class="flm-inner dis_box">
+            <div class="pic">
+                <%if(giftInfo.iht){%>
+                <img src="<%=util.formatImgUrl(giftInfo.tn, 160, 160,2)%>" alt="" width="100%">
+                <%}else{%>
+                <img src="<%=util.formatImgUrl(giftInfo.p, 160, 160,2)%>" alt="" width="100%">
+                <%}%>
+            </div>
+            <div class="flm-box box_flex">
+                <p class="tit font16"><%=giftInfo.n%></p>
+                <p class="num">
+                    <%var ishowbonus=(giftInfo.PayType==1&&giftInfo.b==0); %>
+                    <%if(!ishowbonus){%>
+                    <span class="f_color666 font16 price1" data-value="<%=giftInfo.b%>"><%=util.milliFormat(giftInfo.b)%></span> 积分
+                    <%}%>
+                    <%if(giftInfo.PayType==1){%>
+                    <%if(!ishowbonus){%>
+                    +
+                    <%}%>
+                    <span class="f_color666 font16 price2" data-value="<%=giftInfo.PayMoney%>"><%=util.milliFormat(giftInfo.PayMoney)%></span> 元
+                    <%}%>
+                </p>
+            </div>
+        </div>
+    </div>
+    <div class="flm-con mart10">
+        <div class="flm-list flm-pay-type">
+            <ul>
+                <li class="dis_flex">
+                    <label>数量<span>限购<%=giftInfo.mcc%>件</span></label>
+                    <div class="box_flex taR">
+                        <div class="mc_count clearfixed">
+                            <span class="minus"></span>
+                            <input id="s-inpu" class="num" value="1" data-maxcount="<%=giftInfo.mcc%>" data-mincount="1">
+                            <span class="plus"></span>
+                        </div>
+                    </div>
+                </li>
+                <%if(giftInfo.istp){%>
+                <li class="dis_flex flextop">
+                    <label>兑换地址</label>
+                    <span class="box_flex font14 taR"><%=giftInfo.tp%></span>
+                </li>
+                <%}%>
+            </ul>
+        </div>
+    </div>
+    <%if(giftInfo.ExpressType==1){%>
+    <div class="dis_flex goodstop" id="noDefaultAddr" onclick="page.shippingAddressSelect()" style="display:none;">
+        <i class="Sicon-Address"></i>
+        <div class="box_flex"><span class="fc_default word">请填写收货地址</span></div>
+        <i class="arrow-r"></i>
+    </div>
+    <div class="dis_flex goodstop" id="hasDefaultAddr" onclick="page.shippingAddressSelect()" style="display:none;">
+        <i class="Sicon-Address"></i>
+        <div class="box_flex">
+            <div class="name font14">收货人：<span id="rName">--</span><span class="f_color999 fr" id="rMobile">--</span></div>
+            <p class="f_color666" id="rPa">--</p>
+            <p class="f_color666 ellipsis" id="rAddress">--</p>
+        </div>
+        <i class="arrow-r"></i>
+    </div>
+    <%}%>
+    <div class="flm-con mart10">
+        <div class="flm-list flm-pay-type">
+            <ul>
+                <li class="dis_flex">
+                    <label>总价</label>
+                    <span class="box_flex font14 taR">
+                        <%var ishowbonus=(giftInfo.PayType==1&&giftInfo.b==0); %>
+                        <%if(!ishowbonus){%>
+                        <em class="font16 fc_default" id="all-price1">--</em> 积分
+                        <%}%>
+                        <%if(giftInfo.PayType==1){%>
+                        <%if(!ishowbonus){%>
+                        +
+                        <%}%>
+                        <em class="font16 fc_default" id="all-price2">--</em> 元
+                    </span>
+                    <%}%>
+                </li>
+            </ul>
+        </div>
+    </div>
+    <%}%>
+</script>
+
+
+@section scripts{
+    <script src="@(WebConfig.SiteDomain_Res)libs/mc-count/mc-count.js"></script>
+    <script>
+        $st_rid = util.getQueryString('gid');
+        $login_url = $login_url + "&_ops_id=2&_ops_data=" + $st_rid;
+        var page = {
+            gift: {},
+            coinName: "积分",
+            address: null,
+            scc:1,
+            bonus: util.getQueryString("b"),
+            calculate: function (v) {
+                var price1 = $('.price1').data('value');  //积分
+                var price2 = $('.price2').data('value');  //单价
+                var pbonus = (v * price1).toFixed(2).replace(/\.?0+$/, "");
+                $('#all-price1').html(util.milliFormat(pbonus));
+                $('#all-price2').html(util.milliFormat((v * price2).toFixed(2).replace(/\.?0+$/, "")));
+                if (parseInt(this.bonus) < parseInt(pbonus)) {
+                    $(".btn_send").addClass("disabled");
+                    $(".btn_send").text("积分不足，无法兑换");
+                    $(".btn_send").show();
+                }
+                else {
+                    if($(".btn_send").hasClass("disabled"))
+                    {
+                        $(".btn_send").removeClass("disabled");
+                    }
+                    $(".btn_send").text("确认兑换");
+                    $(".btn_send").show();
+                }
+            },
+            shippingAddressSelect: function () {
+                app.gotoPage($SiteDomain_UserCenter_WebSite + $mid + "/ShippingAddressSelect");
+            },
+            ini: function () {
+                $("#bonusTxt").text(this.bonus);
+                var postData = { mid: $mid, gid: util.getQueryString("gid"), m: util.getCookie("_uid") };
+                var _this = this;
+                invokeAPI($SiteDomain_API + "giftmanager/GetGiftInfoDetail", postData, {
+                    successCallback: function (res) {
+                        _this.gift = res.d;
+                        _this.coinName = res.d.cn;
+                        _this.scc = res.d.SingleCouponCount;
+                        //单次可以购买的数量
+                        var max = _this.gift.sec;
+                        if (_this.gift.mcc > 0) {
+                            max = Math.min(_this.gift.mcc, max);
+                        }
+                        res.d.mcc = _this.gift.sec > 1 || _this.gift.mcc > 0 ? max : 1;
+                        if (res.d.mcc > _this.scc) {
+                            res.d.mcc = _this.scc;
+                        }
+                        var detail = new EJS({ text: $('#giftDetail').html() }).render({ giftInfo: _this.gift, mid: $mid });
+                        $("#detail").html(detail);
+
+                        $('.mc_count').mcCount({
+                            max: _this.gift.sec > 1 || _this.gift.mcc > 0 ? max : 1,
+                            callback: function (v) {
+                                _this.calculate(v);
+                            }, min: 1
+                        });
+                        _this.calculate($("#s-inpu").val());
+                        // 地址管理
+                        if (_this.gift.ExpressType == 1) {
+                            var cookie_address = util.getCookie("_SelShippingAddress");
+                            if (cookie_address != null) {
+                                var addObj = JSON.parse(cookie_address);
+                                _this.address = addObj;
+                                _this.setAddress();
+                                $("#hasDefaultAddr").show();
+                                return;
+                            }
+                            _this.getDefaultShippingAddress();
+                        }
+                    },
+                    errorCallback: function (res) {
+                        if (res.m == 320) { app.gotoPage($login_url); return false; }
+                        lib.showError(typeof (res.e) == 'undefined' ? "服务器异常,请重试" : res.e);
+                    },
+                    showLoadingFun: function () {
+                        lib.showLoading();
+                    },
+                    hideLoadingFun: function () {
+                        lib.hideLoading();
+                    }
+                }, 1);
+
+
+            },
+            click: function () {
+                var _this = this;
+                if (!$IsLogin) {
+                    app.gotoPage($login_url);
+                    return;
+                }
+                if ($(".btn_send").hasClass("disabled")) {
+                    return;
+                }
+                if (_this.gift.istp &&_this.gift.IsNeedConfirmTakePlace) {
+                    ui_ctrl.mcConfirm(_this.gift.tp, "请确认礼品兑换地址", function () {
+                        _this.DoExchange();
+                    }, "确定", function () {
+                       
+                    }, "取消")
+                } else
+                {
+                    _this.DoExchange()
+                }
+               
+            },
+            DoExchange: function () {
+                var _this = this;
+                if (!$IsLogin) {
+                    app.gotoPage($login_url);
+                    return;
+                }
+                if ($(".btn_send").hasClass("disabled")) {
+                    return;
+                }
+                var num = $("#s-inpu").val() || 1;
+                var goodsBonus = num * parseFloat(this.gift.b);
+                var cardPwd = $("#pwd").val() || "";
+
+                if (goodsBonus > _this.bonus) {
+                    ui_ctrl.mcAlert("本次兑换礼品数量为" + num + "，您的当前" + _this.coinName + "为" + _this.bonus + "，将冻结" + goodsBonus + _this.coinName + "，" + _this.coinName + "不足！");
+                    return;
+                }
+                if (_this.gift.ExpressType == 1 && _this.address == null) {
+                    ui_ctrl.showTip("请先选择收货地址!");
+                    return;
+                }
+                $(".btn_send").addClass("disabled");
+
+                var postData = { mid: $mid, gid: util.getQueryString("gid"), c: num, s: _type, pwd: $("#pwd").val(), cbu: $SiteDomain + $mid + "/result?oid=", exp: _this.address };
+                invokeAPI($SiteDomain_API + "giftmanager/DoExchange", postData, {
+                    successCallback: function (res) {
+                        // 清掉cookie
+                        util.delCookie("_SelShippingAddress", "", $CookieCommonDomain);
+                        if (res.pid != "" && res.pid != null) {
+                            app.gotoPage($SiteDomain_PayCenter + $mid + "/pay/payorder?id=" + res.pid);
+                        }
+                        else {
+                            $(".btn_send").removeClass("disabled");
+                            ui_ctrl.mcConfirm("礼品兑换成功!", "提示", function () {
+                                //app.gotoPage($SiteDomain + $mid + '/detail?gid=' + util.getQueryString("gid"));
+                                app.gotoPage($SiteDomain + $mid);
+                            }, "确定", function () {
+                                app.gotoPage($SiteDomain + $mid + '/recorddetail?rid=' + res.oid);
+                            }, "查看详情")
+                        }
+
+                    },
+                    errorCallback: function (res) {
+                        $(".btn_send").removeClass("disabled");
+                        if (res.m == 320) { app.gotoPage($login_url); return false; }
+                        else if (res.m == -909) {
+                            ui_ctrl.mcConfirm("积分兑换服务繁忙（CRM），请稍后重试", "系统服务繁忙", function () {
+                                _this.click();
+                            }, "点击重试", function () { }, "取消");
+                        }
+                        else {
+                            ui_ctrl.mcAlert((typeof (res.e) == 'undefined' ? "网络异常,请重试" : res.e), "礼品兑换失败");
+                        }
+                    },
+                    showLoadingFun: function () {
+                        lib.showLoading();
+                    },
+                    hideLoadingFun: function () {
+                        lib.hideLoading();
+                    }
+                }, 1);
+            },
+            getDefaultShippingAddress: function () {
+                var _this = this;
+                invokeAPI($SiteDomain_API + "giftmanager/GetDefaultShippingAddress", {}, {
+                    successCallback: function (res) {
+                        if (res.d.ID > 0)// 有默认地址
+                        {
+                            _this.address = res.d;
+                            _this.setAddress();
+                            $("#hasDefaultAddr").show();
+                            $("#noDefaultAddr").hide();
+                        }
+                        else {
+                            _this.address = null;
+                            $("#noDefaultAddr").show();
+                            $("#hasDefaultAddr").hide();
+                        }
+                    },
+                    errorCallback: function (res) {
+                        if (res.m == 320) { app.gotoPage($login_url); return false; }
+                        else {
+                            ui_ctrl.showTip((typeof (res.e) == 'undefined' ? "网络异常,请重试" : res.e));
+                        }
+                    }
+                }, 1);
+            },
+            setAddress: function () {
+                var address = this.address;
+                $("#rName").text(address.ShippingName);
+                $("#rMobile").text(address.Mobile);
+                $("#rPa").text(address.ProvincialAreas);
+                $("#rAddress").text(address.Address);
+            }
+        }
+
+        var isLoad = false;
+        if ($IsFromApp)
+        {
+            app.onAction(function () {
+                page.ini();
+            })
+        }
+        else {
+            $(document).ready(function () {
+                isLoad = true;
+                page.ini();
+            })
+
+            window.onpageshow = function () {
+                if (!isLoad) {
+                    page.ini();
+                }
+                isLoad = false;
+            }
+        }
+    </script>
+}
+

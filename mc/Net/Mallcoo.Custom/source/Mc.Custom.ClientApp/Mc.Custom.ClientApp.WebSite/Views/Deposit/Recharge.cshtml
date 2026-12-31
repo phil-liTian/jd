@@ -1,0 +1,258 @@
+﻿
+@{
+    ViewBag.Title = "充值储蓄卡";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+
+@section styles{
+    <link rel="stylesheet" href="@StyleUrl("~/assets/Deposit/css/index.css?v=1")" />
+    <style>
+        .Referrer {
+            top: 15px;
+            position: absolute;
+            width: 100%;
+        }
+
+            .Referrer h3, .Referrer .Referrerinfo {
+                padding-left: 20px;
+                padding-top: 15px;
+            }
+
+        .main {
+            position: fixed !important;
+            top: 128px;
+            background: #02181d !important;
+            padding: 2px 20px 10px 20px
+        }
+
+        #goPay {
+            width: 90%;
+            left: 5%;
+            float: left;
+            position: absolute;
+            bottom: 25px;
+            text-align: center;
+        }
+
+        .checked {
+            position: relative;
+            border: solid 4px #52D7B7
+        }
+
+            .checked .divcheck {
+                width: 31px;
+                height: 0px;
+                border-bottom: 25px solid #52D7B7;
+                border-left: 25px solid transparent;
+                float: right;
+                position: absolute;
+                bottom: 0px;
+                right: -4px;
+                border-radius: 0px 0px 5px 0px;
+            }
+
+        .cashpopup {
+            background: #041F22 !important;
+        }
+
+            .cashpopup h3 {
+                color: #999999 !important;
+                font-size: 14px;
+            }
+
+            .cashpopup li {
+                background: #092B2C !important;
+                color: #4cd5b4;
+            }
+
+
+
+        .Referrerinfo {
+            background: #272929;
+            height: 60px;
+            margin-top: 20px;
+            padding-top: 10px;
+            width: 100%;
+        }
+
+        .ReferrerName {
+            font-family: PingFangSC-Regular;
+            font-size: 18px;
+            color: #FFFFFF;
+            letter-spacing: 1.42px;
+            line-height: 32px;
+        }
+
+        .mobile {
+            font-family: PingFangSC-Regular;
+            font-size: 18px;
+            color: #999999;
+            letter-spacing: 1.42px;
+            text-align: right;
+            line-height: 32px;
+            left: 10px;
+            float: right;
+            right: 8px;
+            position: absolute;
+        }
+    </style>
+}
+<!-- 现金充值弹框 -->
+<div class="cashpopup">
+    <div class="Referrer">
+        <h3>推荐人信息</h3>
+        <div class="Referrerinfo">
+            <label class="ReferrerName">推荐人</label>
+            <label class="mobile">@ViewBag.SharePhone</label>
+        </div>
+    </div>
+
+    <div class="main">
+        <h3>请选择您需要充值的金额</h3>
+        <div class="list">
+            <ul id="cash">
+                @*<li data-val="0.01">¥0.01<div class="divcheck"></div></li>*@
+                <li data-val="500">¥500.00<div class="divcheck"></div></li>
+                <li data-val="800">¥800.00<div class="divcheck"></div></li>
+                <li data-val="1200">¥1200.00<div class="divcheck"></div></li>
+                <li data-val="2000">¥2000.00<div class="divcheck"></div></li>
+                <li data-val="3500">¥3500.00<div class="divcheck"></div></li>
+                <li data-val="5000">¥5000.00<div class="divcheck"></div></li>
+            </ul>
+        </div>
+        <div class="btn disabled" id="goPay">去充值</div>
+    </div>
+</div>
+
+
+<script type="text/x-dot-template" id="domTem">
+    {{if(it!=null && it.length>0){}}
+    {{for(var i=0; i<it.length; i++){}}
+
+        {{ var item = it[i]; }}
+                    <li data-id={{=item.RKEY}} data-val="{{=item.RVALUE}}">{{=item.RDES}}<div class="divcheck"></div></li>
+
+    {{ } }}
+    {{ } }}
+</script>
+
+@section scripts{
+    <script src="https://res.mallcoo.net/libs/jquery/2.2.4/jquery.min.js"></script>
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script type="text/javascript" src="@ScriptUrl("~/assets/js/md5.min.js")"></script>
+    <script>
+         app.onAction(function () {
+
+        })
+        app.onReady(function () {
+            var ShareUID =@(ViewBag.ShareUID==null?0: ViewBag.ShareUID);
+
+            var userid = util.getCookie("_uid");
+            if (util.isNullOrEmpty(userid)) { //判断是否登录，增加开卡来源
+                var regparam = "_ops_id=20003&_ops_data=" + encodeURIComponent("定制储值卡") + "&";
+                let loginUrl = $SiteDomain_UserCenter_WebSite + $mid + '/login/?' + regparam + 'redirectUrl=' + encodeURIComponent(window.location.href);
+                app.gotoPage(loginUrl);
+
+                return;
+            }
+
+            let Linkurl = $SiteDomain + $mid + "/Deposit/MyDeposit";
+            if (Linkurl.indexOf("//") == 0) {
+                Linkurl = window.location.protocol + Linkurl;
+            }
+            $mcShare.Title = "我的储值卡";
+            //$mcShare.Image = ImageUrl
+            $mcShare.URL = Linkurl;
+            $mcShare.Content = "";
+            if ($IsFromMp) {
+                wx.miniProgram.postMessage({
+                    data: {
+                        title: "我的储值卡",
+                        path: Linkurl,
+                        //imageUrl: ImageUrl,
+                    }
+                })
+            }
+
+            var postData = {
+                MallID: $mid
+            }
+            invokeAPI($SiteDomain_Custom_API + 'Deposit/GetDepositConfig', postData, {
+                successCallback: function (res) {
+                    if (res) {
+                        if (res.d.RechargeList != null && res.d.RechargeList.length > 0) {
+                            var dot = doT.template($('#domTem').html());
+                            var strHtml = dot(res.d.RechargeList);
+                            $("#cash").html(strHtml);
+                        }
+                    }
+                }, errorCallback: function () {
+                }
+            });
+
+
+            var postData = {
+                MallID: $mid,
+                UID: util.getCookie("_uid")
+            }
+            invokeAPI($SiteDomain_Custom_API + 'Deposit/GetDepositInfo', postData, {
+                successCallback: function (res) {
+                    debugger
+                    if (ShareUID && util.getCookie("_uid") != ShareUID) {
+                        let goPay = function (amountid, amount) {
+                            var timestamp = new Date().getTime();
+                            var postData = {
+                                MallID: $mid,
+                                Amount: amount,
+                                AmountID: amountid,
+                                Timestamp: timestamp,
+                                Signature: md5("amountId=" + amountid + "&amount=" + amount + "&timestamp=" + timestamp),
+                                PayType: 2,
+                                ShareUID: ShareUID,
+                                CallbackUrl: $SiteDomain + $mid + "/Deposit/PayResult?orderNo=",
+                            }
+                            invokeAPI($SiteDomain_Custom_API + 'Deposit/DepositRechargeV2', postData, {
+                                successCallback: function (res) {
+                                    if (res.d) {
+                                        var resultData = res.d;
+                                        if (!util.isNullOrEmpty(resultData.PayOrderID)) {
+                                            app.gotoPage($SiteDomain_PayCenter + $mid + "/pay/payorder?id=" + resultData.PayOrderID);//支付中心，支付页面；
+                                        }
+                                    }
+                                }, errorCallback: function (err) {
+                                    lib.showError(err.e);
+                                }
+                            });
+                        }
+                        $("ul#cash").on("click", "li", function () {
+                            var cash = $(this).data('val');
+                            console.log('金额' + cash);
+                            $(this).addClass("checked").siblings().removeClass("checked");
+                            $('#goPay').removeClass('disabled');
+
+                        });
+
+                        $('#goPay').on('click', function () {
+                            console.log("去支付");
+                            $('#cash li').each(function () {
+                                if ($(this).hasClass('checked')) {
+                                    goPay($(this).data('id'), $(this).data('val'));
+                                }
+                            })
+                        });
+                    } else {
+                        //app.gotoPage(Linkurl + "?ShareUID=" + ShareUID);
+                        app.gotoPage(Linkurl);
+
+                    }
+                }, errorCallback: function (err) {
+                    if (err.m == 320) {
+                        app.gotoPage($login_url); return false;
+                    }
+                    //app.gotoPage(Linkurl + "?ShareUID=" + ShareUID);
+                    app.gotoPage(Linkurl);
+                }
+            });
+        })
+    </script>
+}

@@ -1,0 +1,247 @@
+{
+  "info": {
+    "name": "Tool接口-跨域来源限制测试",
+    "_postman_id": "b3f2a1c0-0001-4abc-9f1d-2e5b8c9d0e1a",
+    "description": "用于测试 ToolController 的 PostSignature / PostAsync 接口及 AllowMallcooOrigin 跨域来源限制。\n\n校验规则：取请求 Origin（缺失时回退 Referer）的 Host，仅当为 mallcoo.cn 或以 .mallcoo.cn 结尾时放行，否则返回 403 {\"success\":false,\"mess\":\"非法来源调用\"}。\n\n测试方法：\n1. 放行用例：不发送 Origin/Referer（默认），或手动加 Origin: https://mp.mallcoo.cn，期望 200。\n2. 拒绝用例：加 Origin: https://evil.example.com，期望 403。",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "PostSignature (mp.mallcoo.cn) - 放行(无Origin)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().success).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "PublicKey", "value": "your_public_key", "type": "text" },
+            { "key": "PrivateKey", "value": "your_private_key", "type": "text" },
+            { "key": "TimeStamp", "value": "20260630120000", "type": "text" },
+            { "key": "JsonData", "value": "{}", "type": "text" }
+          ]
+        },
+        "url": {
+          "raw": "https://mp.mallcoo.cn/Tool/PostSignature",
+          "protocol": "https",
+          "host": ["mp", "mallcoo", "cn"],
+          "path": ["Tool", "PostSignature"]
+        },
+        "description": "生成签名字符串（MD5 16位）。该用例不携带 Origin/Referer，属非浏览器直调，期望放行 200。"
+      }
+    },
+    {
+      "name": "PostSignature (mp.mallcoo.cn) - 拒绝(非法Origin)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403 非法来源\", function () {",
+              "    pm.response.to.have.status(403);",
+              "    pm.expect(pm.response.json().success).to.eql(false);",
+              "    pm.expect(pm.response.json().mess).to.eql(\"非法来源调用\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "https://evil.example.com",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "PublicKey", "value": "your_public_key", "type": "text" },
+            { "key": "PrivateKey", "value": "your_private_key", "type": "text" },
+            { "key": "TimeStamp", "value": "20260630120000", "type": "text" },
+            { "key": "JsonData", "value": "{}", "type": "text" }
+          ]
+        },
+        "url": {
+          "raw": "https://mp.mallcoo.cn/Tool/PostSignature",
+          "protocol": "https",
+          "host": ["mp", "mallcoo", "cn"],
+          "path": ["Tool", "PostSignature"]
+        },
+        "description": "携带非法 Origin（evil.example.com），期望被 AllowMallcooOrigin 拦截返回 403。"
+      }
+    },
+    {
+      "name": "PostSignature (mp.mallcoo.cn) - 放行(mallcoo.cn Origin)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.response.to.have.header(\"Access-Control-Allow-Origin\");",
+              "    pm.expect(pm.response.json().success).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "https://opensdx.mp.mallcoo.cn",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "PublicKey", "value": "your_public_key", "type": "text" },
+            { "key": "PrivateKey", "value": "your_private_key", "type": "text" },
+            { "key": "TimeStamp", "value": "20260630120000", "type": "text" },
+            { "key": "JsonData", "value": "{}", "type": "text" }
+          ]
+        },
+        "url": {
+          "raw": "https://mp.mallcoo.cn/Tool/PostSignature",
+          "protocol": "https",
+          "host": ["mp", "mallcoo", "cn"],
+          "path": ["Tool", "PostSignature"]
+        },
+        "description": "携带 *.mallcoo.cn 的 Origin，期望放行 200，且回写 Access-Control-Allow-Origin 头。"
+      }
+    },
+    {
+      "name": "PostAsync (opensdx.mp.mallcoo.cn) - 放行(无Origin)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", function () {",
+              "    pm.response.to.have.status(200);",
+              "    pm.expect(pm.response.json().success).to.eql(true);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "PostUrl", "value": "https://service.example.com/your/api", "type": "text" },
+            { "key": "AppID", "value": "your_app_id", "type": "text" },
+            { "key": "PublicKey", "value": "your_public_key", "type": "text" },
+            { "key": "PrivateKey", "value": "your_private_key", "type": "text" },
+            { "key": "TimeStamp", "value": "20260630120000", "type": "text" },
+            { "key": "JsonData", "value": "{}", "type": "text" }
+          ]
+        },
+        "url": {
+          "raw": "https://opensdx.mp.mallcoo.cn/Tool/PostAsync",
+          "protocol": "https",
+          "host": ["opensdx", "mp", "mallcoo", "cn"],
+          "path": ["Tool", "PostAsync"]
+        },
+        "description": "服务端代理发起一次带签名的 POST 请求并返回结果。该用例不携带 Origin/Referer，期望放行 200。注意 PostUrl 需替换为真实被调接口。"
+      }
+    },
+    {
+      "name": "PostAsync (opensdx.mp.mallcoo.cn) - 拒绝(非法Origin)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403 非法来源\", function () {",
+              "    pm.response.to.have.status(403);",
+              "    pm.expect(pm.response.json().success).to.eql(false);",
+              "    pm.expect(pm.response.json().mess).to.eql(\"非法来源调用\");",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Origin",
+            "value": "https://evil.example.com",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/x-www-form-urlencoded",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "urlencoded",
+          "urlencoded": [
+            { "key": "PostUrl", "value": "https://service.example.com/your/api", "type": "text" },
+            { "key": "AppID", "value": "your_app_id", "type": "text" },
+            { "key": "PublicKey", "value": "your_public_key", "type": "text" },
+            { "key": "PrivateKey", "value": "your_private_key", "type": "text" },
+            { "key": "TimeStamp", "value": "20260630120000", "type": "text" },
+            { "key": "JsonData", "value": "{}", "type": "text" }
+          ]
+        },
+        "url": {
+          "raw": "https://opensdx.mp.mallcoo.cn/Tool/PostAsync",
+          "protocol": "https",
+          "host": ["opensdx", "mp", "mallcoo", "cn"],
+          "path": ["Tool", "PostAsync"]
+        },
+        "description": "携带非法 Origin（evil.example.com），期望被 AllowMallcooOrigin 拦截返回 403，且不会真正发起对 PostUrl 的请求。"
+      }
+    }
+  ]
+}

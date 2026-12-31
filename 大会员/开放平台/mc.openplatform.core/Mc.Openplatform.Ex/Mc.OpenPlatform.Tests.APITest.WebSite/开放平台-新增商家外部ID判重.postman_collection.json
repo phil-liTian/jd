@@ -1,0 +1,284 @@
+{
+  "info": {
+    "name": "开放平台-新增商家(外部ID判重)测试",
+    "_postman_id": "c4a1b2d0-0002-4def-a2b3-1c4d5e6f7a8b",
+    "description": "用于测试开放平台接口 POST /Shop/v2/Add（新增商家）的【三方ID+外部ID】判重逻辑。\n\n背景：Shop/v2/Add 在 AddShopField 服务层入口按 [MallID+DevID+DevShopID(外部ID)] 查重，命中已存在的 ThirdPartyShopCode 时直接返回 ParamsError「开发者商家ID(外部ID)已存在」，不再创建商户、不再写入关系数据。本测试覆盖该判重与基础参数校验。\n\n鉴权：开放平台 OpenAuthCheck 过滤器，需在 Headers 携带 AppID / PublicKey / TimeStamp / Sign / MallID。\n签名算法（与服务端 MD5EncryptTo16V2 一致）：\n  encryptString = \"{publicKey:\" + PublicKey + \",timeStamp:\" + TimeStamp + \",data:\" + 请求体原文 + \",privateKey:\" + PrivateKey + \"}\"\n  sign = md5(encryptString) 的小写 32 位 hex 取中间 16 位（substring(8,24)）\nTimeStamp 格式：yyyyMMddHHmmss（服务端本地时间，鉴权通常有时差容忍窗口）\n\n使用方法：\n1. 在 Collection Variables 填入真实环境的 BaseUrl / AppID / PublicKey / PrivateKey / MallID。\n2. 依次运行「1. 新增商家-首次」生成一个唯一 DevShopID 并写入变量 DevShopID_Exists，期望成功。\n3. 再运行「2. 重复外部ID-判重报错」，使用同一 DevShopID_Exists，期望返回 ParamsError 与「开发者商家ID(外部ID)已存在」。\n4. 其余用例为参数校验，独立可跑。\n\n注意：用例 1 会真实创建一条商户与外部ID关系数据，请在测试环境执行；用例 2 验证判重不会产生重复。",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "BaseUrl", "value": "https://openapi.mallcoo.cn", "type": "string", "description": "开放平台接口基址（按环境替换）" },
+    { "key": "AppID", "value": "your_app_id", "type": "string" },
+    { "key": "PublicKey", "value": "your_public_key", "type": "string" },
+    { "key": "PrivateKey", "value": "your_private_key", "type": "string", "description": "仅用于本地计算签名，不要在真实请求中发送" },
+    { "key": "MallID", "value": "0", "type": "string", "description": "商场ID（Header 传字符串）" },
+    { "key": "DevShopID_Exists", "value": "", "type": "string", "description": "用例1成功后写入，供用例2复用做判重" }
+  ],
+  "item": [
+    {
+      "name": "1. 新增商家-首次(期望成功)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// 生成唯一 DevShopID 并写入集合变量，供判重用例复用",
+              "var uid = 'TEST' + Math.floor(Math.random() * 1e10).toString();",
+              "pm.collectionVariables.set('DevShopID_Exists', uid);",
+              "",
+              "// 用本条用例的 body 原文计算签名",
+              "var publicKey = pm.variables.replaceIn('{{PublicKey}}');",
+              "var privateKey = pm.variables.replaceIn('{{PrivateKey}}');",
+              "var timeStamp = computeTimeStamp();",
+              "var jsonData = pm.request.body && pm.request.body.raw ? pm.request.body.raw : '';",
+              "var sign = computeSign(publicKey, timeStamp, jsonData, privateKey);",
+              "pm.request.headers.upsert({ key: 'AppID', value: pm.variables.replaceIn('{{AppID}}') });",
+              "pm.request.headers.upsert({ key: 'PublicKey', value: publicKey });",
+              "pm.request.headers.upsert({ key: 'TimeStamp', value: timeStamp });",
+              "pm.request.headers.upsert({ key: 'Sign', value: sign });",
+              "pm.request.headers.upsert({ key: 'MallID', value: pm.variables.replaceIn('{{MallID}}') });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('首次新增成功(Code=1)', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.Code).to.eql(1);",
+              "    pm.expect(json.Data).to.not.be.null;",
+              "    pm.expect(json.Data.McShopID).to.be.above(0);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"DevShopID\": \"{{DevShopID_Exists}}\",\n    \"CrmShopID\": \"CRM_TEST_001\",\n    \"Name\": \"自动化测试商户-判重首条\",\n    \"ShopType\": 1,\n    \"ShopMode\": 1,\n    \"Status\": 1\n}"
+        },
+        "url": {
+          "raw": "{{BaseUrl}}/Shop/v2/Add",
+          "host": ["{{BaseUrl}}"],
+          "path": ["Shop", "v2", "Add"]
+        },
+        "description": "首次新增，使用随机生成的唯一 DevShopID，期望创建成功。成功后 DevShopID 被写入集合变量 DevShopID_Exists，供用例2判重复用。"
+      }
+    },
+    {
+      "name": "2. 重复外部ID-判重报错(期望 已存在)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "var publicKey = pm.variables.replaceIn('{{PublicKey}}');",
+              "var privateKey = pm.variables.replaceIn('{{PrivateKey}}');",
+              "var timeStamp = computeTimeStamp();",
+              "var jsonData = pm.request.body && pm.request.body.raw ? pm.request.body.raw : '';",
+              "var sign = computeSign(publicKey, timeStamp, jsonData, privateKey);",
+              "pm.request.headers.upsert({ key: 'AppID', value: pm.variables.replaceIn('{{AppID}}') });",
+              "pm.request.headers.upsert({ key: 'PublicKey', value: publicKey });",
+              "pm.request.headers.upsert({ key: 'TimeStamp', value: timeStamp });",
+              "pm.request.headers.upsert({ key: 'Sign', value: sign });",
+              "pm.request.headers.upsert({ key: 'MallID', value: pm.variables.replaceIn('{{MallID}}') });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('重复外部ID被拦截(ParamsError)', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.Code).to.eql(1001);",
+              "    pm.expect(json.Message).to.include('开发者商家ID(外部ID)已存在');",
+              "    pm.expect(json.Data).to.be.null;",
+              "});",
+              "pm.test('未重复写入关系数据(Data为空)', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.Data == null || json.Data === undefined).to.be.true;",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"DevShopID\": \"{{DevShopID_Exists}}\",\n    \"CrmShopID\": \"CRM_TEST_002\",\n    \"Name\": \"自动化测试商户-判重第二条\",\n    \"ShopType\": 1,\n    \"ShopMode\": 1,\n    \"Status\": 1\n}"
+        },
+        "url": {
+          "raw": "{{BaseUrl}}/Shop/v2/Add",
+          "host": ["{{BaseUrl}}"],
+          "path": ["Shop", "v2", "Add"]
+        },
+        "description": "复用用例1的 DevShopID_Exists（同一开发者同一外部ID）再次新增，核心判重用例。期望返回 ParamsError 且 Message 含「开发者商家ID(外部ID)已存在」，Data 为空，不创建商户、不写入重复关系。"
+      }
+    },
+    {
+      "name": "3. 缺DevShopID(期望 参数错误)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "var publicKey = pm.variables.replaceIn('{{PublicKey}}');",
+              "var privateKey = pm.variables.replaceIn('{{PrivateKey}}');",
+              "var timeStamp = computeTimeStamp();",
+              "var jsonData = pm.request.body && pm.request.body.raw ? pm.request.body.raw : '';",
+              "var sign = computeSign(publicKey, timeStamp, jsonData, privateKey);",
+              "pm.request.headers.upsert({ key: 'AppID', value: pm.variables.replaceIn('{{AppID}}') });",
+              "pm.request.headers.upsert({ key: 'PublicKey', value: publicKey });",
+              "pm.request.headers.upsert({ key: 'TimeStamp', value: timeStamp });",
+              "pm.request.headers.upsert({ key: 'Sign', value: sign });",
+              "pm.request.headers.upsert({ key: 'MallID', value: pm.variables.replaceIn('{{MallID}}') });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('缺DevShopID返回参数错误', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.Code).to.eql(1001);",
+              "    pm.expect(json.Message).to.include('请传入开发者商家ID');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"Name\": \"自动化测试商户-缺DevShopID\",\n    \"ShopType\": 1,\n    \"ShopMode\": 1,\n    \"Status\": 1\n}"
+        },
+        "url": {
+          "raw": "{{BaseUrl}}/Shop/v2/Add",
+          "host": ["{{BaseUrl}}"],
+          "path": ["Shop", "v2", "Add"]
+        },
+        "description": "请求体不含 DevShopID，期望控制器层返回 ParamsError「请传入开发者商家ID」。"
+      }
+    },
+    {
+      "name": "4. 缺商家名称(期望 参数错误)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "var publicKey = pm.variables.replaceIn('{{PublicKey}}');",
+              "var privateKey = pm.variables.replaceIn('{{PrivateKey}}');",
+              "var timeStamp = computeTimeStamp();",
+              "var jsonData = pm.request.body && pm.request.body.raw ? pm.request.body.raw : '';",
+              "var sign = computeSign(publicKey, timeStamp, jsonData, privateKey);",
+              "pm.request.headers.upsert({ key: 'AppID', value: pm.variables.replaceIn('{{AppID}}') });",
+              "pm.request.headers.upsert({ key: 'PublicKey', value: publicKey });",
+              "pm.request.headers.upsert({ key: 'TimeStamp', value: timeStamp });",
+              "pm.request.headers.upsert({ key: 'Sign', value: sign });",
+              "pm.request.headers.upsert({ key: 'MallID', value: pm.variables.replaceIn('{{MallID}}') });"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "pm.test('缺商家名称返回参数错误', function () {",
+              "    var json = pm.response.json();",
+              "    pm.expect(json.Code).to.eql(1001);",
+              "    pm.expect(json.Message).to.include('请传入商家名称');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json", "type": "text" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n    \"DevShopID\": \"TEST_PARAM_NAME_{{DevShopID_Exists}}\",\n    \"ShopType\": 1,\n    \"ShopMode\": 1,\n    \"Status\": 1\n}"
+        },
+        "url": {
+          "raw": "{{BaseUrl}}/Shop/v2/Add",
+          "host": ["{{BaseUrl}}"],
+          "path": ["Shop", "v2", "Add"]
+        },
+        "description": "请求体含 DevShopID 但不含 Name，期望控制器层返回 ParamsError「请传入商家名称」。"
+      }
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// ===== 集合级公共函数：时间戳与签名 =====",
+          "function computeTimeStamp() {",
+          "    // 服务端使用 DateTime.Now.ToString(\"yyyyMMddHHmmss\")，此处用本地时间拼装",
+          "    var d = new Date();",
+          "    function pad(n) { return n < 10 ? '0' + n : '' + n; }",
+          "    return d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate())",
+          "        + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());",
+          "}",
+          "function computeSign(publicKey, timeStamp, jsonData, privateKey) {",
+          "    var encryptString = '{publicKey:' + publicKey + ',timeStamp:' + timeStamp + ',data:' + jsonData + ',privateKey:' + privateKey + '}';",
+          "    var md532 = CryptoJS.MD5(encryptString).toString(); // 32 位小写 hex",
+          "    return md532.substring(8, 24); // 中间 16 位，与服务端 MD5EncryptTo16V2 一致",
+          "}",
+          "// 挂到全局以便单条用例脚本调用",
+          "globalThis.computeTimeStamp = computeTimeStamp;",
+          "globalThis.computeSign = computeSign;"
+        ]
+      }
+    },
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          ""
+        ]
+      }
+    }
+  ]
+}

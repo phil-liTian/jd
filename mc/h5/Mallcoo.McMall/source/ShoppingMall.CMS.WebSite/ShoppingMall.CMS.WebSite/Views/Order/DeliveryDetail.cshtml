@@ -1,0 +1,221 @@
+﻿@model ShoppingMall.CMS.BusinessModel.DeliveryDetail
+@{
+    Layout = null;
+    bool IsDeliveryCouponVerify = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.DeliveryCouponVerify);
+}
+<div class="modal-dialog modal-wide" tabindex="-1" aria-hidden="true" data-backdrop="static" data-keyboard="false">
+    <div class="modal-content">
+        <div class="modal-header">
+            <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+            <h4 class="modal-title">提货券信息详情</h4>
+        </div>
+        <div id="divOrderDetails" class="modal-body">
+            <div class="row">
+                <div class="col-md-12">
+                    订单编号：<span id="OrderInfo" class="control-label">@Model.OrderRoot.Order.OrderNo</span>
+                </div>
+            </div>
+            <br />
+            <div class="row">
+                <div class="form-group col-md-12">
+                    <table id="tblOrderDetail" class="table table-striped table-bordered table-hover ">
+                        <thead>
+                            <tr style="border: 1px solid gray; background-color:lightgray;">
+                                <th style="text-align:center"><input type="checkbox" onclick="checkboxAll(this)" id="chk_allCheck" /></th>
+                                <th style="text-align:center;">商品名称(规格)</th>
+                                <th style="text-align:center;">单价（元）</th>
+                                <th style="text-align:center;">待验证数量</th>
+                                <th style="text-align:center;">已验证数量</th>
+                                <th style="text-align:center;">总价</th>
+                                <th style="text-align:center;">验证状态</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+
+                            @foreach (var ordetDetail in Model.OrderRoot.OrderDetails)
+                            {
+                                if (ordetDetail.OrderMode == ShoppingMall.Enum.OrderMode.Order)
+                                {
+                                    var orderDetailPickUp = Model.OrderRoot.orderDetailPickUps.FirstOrDefault(o => o.OrderDetailID == ordetDetail.ID);
+                                    var pickUpStatus = "";
+                                    ShoppingMall.Enum.DeliveryCouponUseStatus pickupStatus = 0;
+                                    if (orderDetailPickUp != null)
+                                    {
+                                        switch (orderDetailPickUp.PickUpStatus)
+                                        {
+                                            case ShoppingMall.Enum.PickUpStatusEnum.UnUse:
+                                                pickUpStatus = "未验证";
+                                                pickupStatus = ShoppingMall.Enum.DeliveryCouponUseStatus.UnUse;
+                                                break;
+                                            case ShoppingMall.Enum.PickUpStatusEnum.ExpireComplete:
+                                            case ShoppingMall.Enum.PickUpStatusEnum.ExpireCompleting:
+                                                pickUpStatus = "已超时";
+                                                pickupStatus = ShoppingMall.Enum.DeliveryCouponUseStatus.Out;
+                                                break;
+                                            case ShoppingMall.Enum.PickUpStatusEnum.ExpireRefound:
+                                            case ShoppingMall.Enum.PickUpStatusEnum.ExpireRefounding:
+                                                pickUpStatus = "已超时";
+                                                pickupStatus = ShoppingMall.Enum.DeliveryCouponUseStatus.Out;
+                                                break;
+                                            case ShoppingMall.Enum.PickUpStatusEnum.Used:
+                                                pickUpStatus = "已验证";
+                                                pickupStatus = ShoppingMall.Enum.DeliveryCouponUseStatus.Used;
+                                                break;
+                                            case ShoppingMall.Enum.PickUpStatusEnum.ExpirePartComplete:
+                                                pickUpStatus = "部分验证(部分已过期)";
+                                                pickupStatus = ShoppingMall.Enum.DeliveryCouponUseStatus.UnUse;
+                                                break;
+                                            case ShoppingMall.Enum.PickUpStatusEnum.ExpirePartRefound:
+                                                pickUpStatus = "部分验证(部分自动退款)";
+                                                pickupStatus = ShoppingMall.Enum.DeliveryCouponUseStatus.Used;
+                                                break;
+                                            case ShoppingMall.Enum.PickUpStatusEnum.PartUsed:
+                                                pickUpStatus = "部分验证";
+                                                pickupStatus = ShoppingMall.Enum.DeliveryCouponUseStatus.UnUse;
+                                                break;
+                                            default:
+                                                break;
+                                        }
+                                    }
+                                    else
+                                    {
+                                        switch (Model.DeliveryCoupon.UseStatus)
+                                        {
+                                            case ShoppingMall.Enum.DeliveryCouponUseStatus.NotUse:
+                                                pickUpStatus = "不可用";
+                                                break;
+                                            case ShoppingMall.Enum.DeliveryCouponUseStatus.Out:
+                                                pickUpStatus = "已超时";
+                                                break;
+                                            case ShoppingMall.Enum.DeliveryCouponUseStatus.UnUse:
+                                                pickUpStatus = "待验证";
+                                                break;
+                                            case ShoppingMall.Enum.DeliveryCouponUseStatus.Used:
+                                                pickUpStatus = "已验证";
+                                                break;
+                                            default:
+                                                break;
+                                        }
+                                        pickupStatus = Model.DeliveryCoupon.UseStatus;
+                                    }
+                                    var exprieTime = orderDetailPickUp!=null?orderDetailPickUp.PickUpExpire:null;
+                                    bool canSelect = pickupStatus != ShoppingMall.Enum.DeliveryCouponUseStatus.NotUse && pickupStatus != ShoppingMall.Enum.DeliveryCouponUseStatus.Used;
+                                    if (orderDetailPickUp != null && orderDetailPickUp.TimeType==ShoppingMall.Enum.PickUpTimeType.FixedInterval&&DateTime.Now<orderDetailPickUp.PickUpStartDate) {
+                                        canSelect = false;
+                                        pickUpStatus = "提货时间未到";
+                                    }
+                                    <tr>
+                                        <td style="vertical-align: middle; text-align: center;">
+                                            @if (canSelect)
+                                            {
+                                                <input type="checkbox" name="chk_OrderDetail" data-id="@ordetDetail.ID" data-expireTime="@exprieTime" />
+                                            }
+                                            else
+                                            {
+                                                <input type="checkbox" name="chk_OrderDetail" checked disabled />
+                                            }
+                                        </td>
+                                        <td class="form-group" style="text-align:center;">@(ordetDetail.ProductName+"("+ ordetDetail.PropertyValueNames+ ")")</td>
+                                        <td class="form-group" style="text-align:center;">@ProductHelper.GetPriceDesc(ordetDetail.SubTotalPrice / ordetDetail.Quantity, ordetDetail.Points, ordetDetail.ExpensesType)</td>
+                                        <td class="form-group inputQuantity" style="text-align:center;">
+                                            @if (canSelect)
+                                            {
+                                                <input class="form-control" type="number" min="1" name="PickUpQuantity" max="@(orderDetailPickUp.Quantity - orderDetailPickUp.PickUpQuantity)" value=" @(orderDetailPickUp.Quantity - orderDetailPickUp.PickUpQuantity)" onkeyup="if (this.value >@ordetDetail.Quantity) this.value=@(orderDetailPickUp.Quantity - orderDetailPickUp.PickUpQuantity);" />
+                                            }
+                                            else
+                                            {
+                                                @(orderDetailPickUp.Quantity - orderDetailPickUp.PickUpQuantity)
+                                            }
+                                        </td>
+                                        <td class="form-group" style="text-align:center;">
+                                            @orderDetailPickUp.PickUpQuantity
+                                        </td>
+                                        <td class="form-group" style="text-align:center;">@ProductHelper.GetPriceDesc(Convert.ToDecimal(ordetDetail.SubTotalPrice2), Convert.ToDecimal(ordetDetail.SubTotalPoints2), ordetDetail.ExpensesType)</td>
+
+
+
+                                        <td class="form-group" style="text-align:center;">
+                                            @pickUpStatus
+                                        </td>
+                                    </tr>
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        <div class="modal-footer">
+            @if (IsDeliveryCouponVerify)
+            {
+                <a data-toggle="modal" href="#verify" class="btn green" onclick="Verify()">验证</a>
+            }
+            <button type="button" data-dismiss="modal" class="btn red" id="btnOK">关闭</button>
+        </div>
+    </div>
+</div>
+
+
+<script>
+    function Verify() {
+        var data = $("#formCouponVerify").ToMVCData();
+        data.VerifyProducts = [];
+        var all = $("input[name='chk_OrderDetail']:checkbox").not(":disabled");
+        var needConfirm = false;
+        var isBreak = false;
+        all.each(function () {
+            if (this.checked) {
+                var orderDetailId = $(this).attr("data-id");
+                var expireTime = $(this).attr("data-expireTime");
+                if (!!orderDetailId) {
+                    var quantity = $(this).parent().siblings("td.inputQuantity").children("input[name='PickUpQuantity']").val();
+                    if (quantity != 0) {
+                        if (new Date(expireTime) < new Date()) needConfirm = true;
+                        data.VerifyProducts.push({
+                            orderDetailId,
+                            quantity
+                        })
+                    } else {
+                        isBreak = true;
+                        return;
+                    }
+                }
+               
+            }
+        })
+        if (isBreak) {
+            App.showTips("请填写需要核销的数量", 1500);
+            return;
+        }
+        if (data.VerifyProducts.length == 0) {
+            App.showTips("请选择需要核销的商品", 1500);
+            return;
+        }
+        var tips = "提货券" +@Model.DeliveryCoupon.VCode +"验证吗？";
+        if (needConfirm) {
+            tips = "存在提货有效期已过的商品，是否需继续验证？";
+        }
+        if (confirm(tips)) {
+            $.ajax({
+                type: "POST",
+                data: data,
+                url: "/Order/Verify",
+                success: function (res) {
+                    if (res.AlertMessage) {
+                        App.showTips(res.AlertMessage);
+                    }
+                    else {
+                        $('#divOrderDetail').modal('hide');
+                        App.showTips("验证成功", 2500);
+                    }
+                },
+                error: function (res) {
+
+                }
+            });
+        }
+    }
+    function checkboxAll(obj) {
+        $("#tblOrderDetail input[name='chk_OrderDetail'] ").not(":disabled").attr("checked", $(obj).is(":checked"));
+    }
+</script>

@@ -1,0 +1,250 @@
+﻿@{
+    ViewBag.Title = "流水明细";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+@section styles{
+    <link href="@StyleUrl("~/assets/ht/css/index.css")" rel="stylesheet" type="text/css" />
+}
+
+<div class="wrap">
+    <header class="hd_nav">
+        <a data-back class="icon-back_previous"></a>
+        <h3 class="tit font18">@ViewBag.Title</h3>
+    </header>
+
+    <div class="pointlist">
+        <!--tab-->
+        <div class="pointtab">
+            <span class="cur" id="BonusTitle">积分记录</span>
+            <span id="RechargeTitle">充值记录</span>
+        </div>
+        <!--list-->
+        <div class="plist" id="Bonus">
+            <div class="plist_con">
+
+            </div>
+            <div class="havenone" style="display:none;"><span>没有了</span></div>
+        </div>
+        <div class="plist" id="Recharge">
+            <div class="plist_con">
+
+            </div>
+            <div class="havenone" style="display:none;"><span>没有了</span></div>
+        </div>
+    </div>
+</div>
+
+<script type="text/x-dot-template" id="bonus_list">
+    {{?it!=null&&it.length>0}}
+    {{~ it:item:index}}
+    <div class="item">
+        <div class="box_flex">
+            <div class="name">{{=item.BonusType}}</div>
+            <div class="time">{{=item.BonusTime}}</div>
+        </div>
+        {{?item.Amount>=0}}
+        <span class="price f-green">+{{=util.milliFormat(item.Amount.toFixed(2))}}积分</span>
+        {{??item.Amount<0}}
+        <span class="price f-red">{{=util.milliFormat(item.Amount.toFixed(2))}}积分</span>
+        {{?}}
+    </div>
+    {{~}}
+    {{?}}
+</script>
+
+<script type="text/x-dot-template" id="Recharge_list">
+    {{?it!=null&&it.length>0}}
+    {{~ it:item:index}}
+    <div class="item {{=item.Status=="1"?"":"f-red"}}">
+        <div class="box_flex">
+            <div class="name">{{=item.Status=="1"?"充值":"充值失败，请去客服台"}}</div>
+            <div class="time">{{=item.RechargeTime}}</div>
+        </div>
+        {{?item.Status==1}}
+        <span class="price f-green">+{{=util.milliFormat(item.Amount.toFixed(2))}}元</span>
+        {{??item.Status==12}}
+        <span class="price f-red">{{=util.milliFormat(item.Amount.toFixed(2))}}元</span>
+        {{?}}
+    </div>
+    {{~}}
+    {{?}}
+</script>
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script>
+        var page = {
+            pageIndex: 1, pageSize: 10, pageIndexrec: 1, pageSizerec: 10,
+            over: false, loading: false, overrec: false, loadingrec: false,
+            getList: function (isAppend) {
+                var _this = this;
+                if (_this.over) {
+                    return false;
+                }
+                _this.loading = true;
+                if (!isAppend) {
+                    _this.pageIndex = 1;
+                    _this.over = false;
+                    $('#Bonus .plist_con').html("");
+                }
+                var postData = { MallID: $mid, PageIndex: _this.pageIndex, PageSize: _this.pageSize };
+                invokeAPI($SiteDomain_API + "HT/BonusList", postData, {
+                    successCallback: function (res) {
+                        var Data = res.d;
+                        // 最后一页
+                        if (Data != null) {
+                            if (Data.length < _this.pageSize) {
+                                _this.over = true;
+                                if (_this.pageIndex != 1 && Data.length == 0) {
+                                    $("#Bonus .havenone").show();
+                                    return;
+                                }
+                            }
+                        }
+                        else {
+                            _this.over = true;
+                            $("#Bonus .havenone").show();
+                            return;
+                        }
+
+                        _this.pageIndex += 1;
+                        var str = '';
+
+                        if (Data != null && Data.length > 0) {
+                            $("#Bonus .havenone").hide();
+                            var list = doT.template($('#bonus_list').html());
+                            str = list(Data);
+                        }
+                        else {
+                            $("#Bonus .havenone").show();
+                        }
+                        $('#Bonus .plist_con').append(str);
+                        // 加载结束
+                        _this.loading = false;
+                        if (_this.over && $("#Bonus .havenone").css("display") == "none") {
+                            $("#Bonus .havenone").show();
+                        }
+                    },
+                    errorCallback: function (err) {
+                        if (err.m == 320) { app.gotoPage($login_url); return false; }
+                        // 加载结束
+                        _this.loading = false;
+                        $("#Bonus .havenone").show();
+                        $('#Bonus .plist_con').html("");
+                    }
+                });
+            },
+            getRecList: function (isAppend) {
+                var _that = this;
+                if (_that.overrec) {
+                    return false;
+                }
+                _that.loadingrec = true;
+                if (!isAppend) {
+                    _that.pageIndexrec = 1;
+                    _that.overrec = false;
+                    $('#Recharge .plist_con').html("");
+                }
+                var postData = { MallId: $mid, PageIndex: _that.pageIndexrec, PageSize: _that.pageSizerec };
+                invokeAPI($SiteDomain_API + "HT/GetRechargeList", postData, {
+                    successCallback: function (res) {
+                        var Data = res.d;
+                        // 最后一页
+                        if (Data != null) {
+                            if (Data.length < _that.pageSizerec) {
+                                _that.overrec = true;
+                                if (_that.pageIndexrec != 1 && Data.length == 0) {
+                                    $("#Recharge .havenone").show();
+                                    return;
+                                }
+                            }
+                        }
+                        else {
+                            _that.overrec = true;
+                            $("#Recharge .havenone").show();
+                            return;
+                        }
+
+                        _that.pageIndexrec += 1;
+                        var str = '';
+
+                        if (Data != null && Data.length > 0) {
+                            $("#Recharge .havenone").hide();
+                            var list = doT.template($('#Recharge_list').html());
+                            str = list(Data);
+                        }
+                        else {
+                            $("#Recharge .havenone").show();
+                        }
+                        $('#Recharge .plist_con').append(str);
+                        // 加载结束
+                        _that.loadingrec = false;
+                        if (_that.overrec && $("#Recharge .havenone").css("display") == "none") {
+                            $("#Recharge .havenone").show();
+                        }
+                    },
+                    errorCallback: function (err) {
+                        if (err.m == 320) { app.gotoPage($login_url); return false; }
+                        // 加载结束
+                        _that.loadingrec = false;
+                        $("#Recharge .havenone").show();
+                        $('#Recharge .plist_con').html("");
+                    }
+                });
+            },
+            init: function () {
+                $("#Recharge").hide();
+                $(".pointtab span").click(function () {
+                    var hascls = $(this).hasClass("cur")
+                    if (!hascls) {
+                        $(this).addClass("cur");
+                        $(this).siblings("span").removeClass("cur");
+                    }
+                    var id = $(this).attr("id");
+                    if (id == "BonusTitle") {
+                        $("#Recharge").hide();
+                        $("#Bonus").show();
+                    }
+                    if (id == "RechargeTitle") {
+                        $("#Bonus").hide();
+                        $("#Recharge").show();
+                    }
+
+                });
+            }
+        }
+        var loadNewList = function () {
+            var h = document.documentElement.clientHeight;
+            var h1 = document.documentElement.scrollHeight;
+            var h2 = document.body.scrollTop || document.documentElement.scrollTop;
+            var hasbonus = $("#BonusTitle").hasClass("cur");
+            var hasrec = $("#RechargeTitle").hasClass("cur");
+            // 离底部100px && 非加载中状态
+            if (h2 >= h1 - h - 400) {
+                if (hasbonus) {
+                    if (!page.loading && !page.over) {
+                        page.getList(true);
+                    }
+                }
+                if (hasrec) {
+                    if (!page.loadingrec && !page.overrec) {
+                        page.getRecList(true);
+                    }
+                }
+            }
+        }
+        app.onAction(function () {
+            page.getList(false);
+            page.init();
+            page.getRecList(false);
+        })
+
+        app.onReady(function () {
+            if (!$IsLogin) {
+                app.gotoPage($login_url);
+                return
+            }
+            window.addEventListener('scroll', loadNewList, true);
+        })
+    </script>
+}

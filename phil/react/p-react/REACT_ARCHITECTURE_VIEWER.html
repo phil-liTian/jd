@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>React 运行时架构图阅读器</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: #f5f7fb;
+        --panel: rgba(255, 255, 255, 0.92);
+        --panel-solid: #ffffff;
+        --text: #172033;
+        --muted: #667085;
+        --line: #dce2ec;
+        --brand: #6557e8;
+        --brand-soft: #eeeaff;
+        --shadow: 0 18px 50px rgba(31, 42, 68, 0.12);
+      }
+
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0c111b;
+          --panel: rgba(21, 28, 43, 0.94);
+          --panel-solid: #151c2b;
+          --text: #eef2ff;
+          --muted: #a4aec2;
+          --line: #303a50;
+          --brand: #9b8cff;
+          --brand-soft: #29234d;
+          --shadow: 0 22px 60px rgba(0, 0, 0, 0.35);
+        }
+      }
+
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        background:
+          radial-gradient(circle at 10% 0%, color-mix(in srgb, var(--brand) 13%, transparent), transparent 34rem),
+          var(--bg);
+        color: var(--text);
+        font: 14px/1.6 Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      }
+
+      button, input { font: inherit; }
+      button { color: inherit; }
+
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 20;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 20px;
+        padding: 16px clamp(18px, 4vw, 52px);
+        border-bottom: 1px solid color-mix(in srgb, var(--line) 75%, transparent);
+        background: color-mix(in srgb, var(--bg) 78%, transparent);
+        backdrop-filter: blur(18px);
+      }
+
+      .title-wrap h1 { margin: 0; font-size: clamp(18px, 2vw, 26px); }
+      .title-wrap p { margin: 2px 0 0; color: var(--muted); }
+      .toolbar { display: flex; align-items: center; gap: 10px; }
+
+      .search {
+        width: min(340px, 35vw);
+        padding: 9px 13px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--panel-solid);
+        color: var(--text);
+        outline: none;
+      }
+      .search:focus { border-color: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 20%, transparent); }
+
+      main { width: min(1500px, calc(100% - 32px)); margin: 28px auto 80px; }
+      .summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        margin-bottom: 20px;
+        color: var(--muted);
+      }
+      .summary strong { color: var(--text); }
+
+      .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+        gap: 22px;
+      }
+
+      .card {
+        min-width: 0;
+        overflow: hidden;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--panel);
+        box-shadow: var(--shadow);
+      }
+      .card[hidden] { display: none; }
+      .card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+      .card-title { min-width: 0; }
+      .card-title h2 { margin: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .card-title p { margin: 1px 0 0; color: var(--muted); font-size: 12px; }
+
+      .icon-button, .action-button {
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        background: var(--panel-solid);
+        cursor: pointer;
+        transition: 160ms ease;
+      }
+      .icon-button { width: 36px; height: 34px; display: grid; place-items: center; }
+      .action-button { padding: 8px 12px; }
+      .icon-button:hover, .action-button:hover { border-color: var(--brand); background: var(--brand-soft); }
+
+      .diagram-preview {
+        position: relative;
+        height: 430px;
+        overflow: auto;
+        padding: 18px;
+        background:
+          linear-gradient(90deg, color-mix(in srgb, var(--line) 35%, transparent) 1px, transparent 1px),
+          linear-gradient(color-mix(in srgb, var(--line) 35%, transparent) 1px, transparent 1px);
+        background-size: 24px 24px;
+        cursor: zoom-in;
+      }
+      .diagram-preview svg { display: block; width: 100%; min-width: 700px; height: auto; margin: auto; }
+      .diagram-preview::after {
+        content: "点击全屏查看";
+        position: sticky;
+        left: 50%;
+        bottom: 8px;
+        display: block;
+        width: max-content;
+        margin: 0 auto;
+        padding: 5px 10px;
+        border-radius: 999px;
+        color: #fff;
+        background: rgba(24, 28, 40, 0.72);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 160ms ease;
+      }
+      .diagram-preview:hover::after { opacity: 1; }
+
+      .empty, .fatal {
+        padding: 50px 22px;
+        border: 1px dashed var(--line);
+        border-radius: 14px;
+        text-align: center;
+        color: var(--muted);
+      }
+      .fatal { color: #d92d20; }
+
+      .viewer {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        display: none;
+        flex-direction: column;
+        background: color-mix(in srgb, var(--bg) 96%, transparent);
+        backdrop-filter: blur(14px);
+      }
+      .viewer.open { display: flex; }
+      .viewer:fullscreen { background: var(--bg); }
+      .viewer-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+        padding: 12px 16px;
+        border-bottom: 1px solid var(--line);
+        background: var(--panel);
+      }
+      .viewer-title { min-width: 0; font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .viewer-actions { display: flex; align-items: center; gap: 8px; }
+      .zoom-label { min-width: 52px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+      .viewer-stage {
+        position: relative;
+        flex: 1;
+        overflow: hidden;
+        touch-action: none;
+        background:
+          radial-gradient(circle at center, color-mix(in srgb, var(--brand) 8%, transparent), transparent 60%),
+          var(--bg);
+        cursor: grab;
+      }
+      .viewer-stage.dragging { cursor: grabbing; }
+      .viewer-canvas {
+        position: absolute;
+        top: 0;
+        left: 0;
+        transform-origin: 0 0;
+        will-change: transform;
+        padding: 50px;
+      }
+      .viewer-canvas svg { display: block; max-width: none !important; height: auto; }
+      .viewer-tip {
+        position: absolute;
+        left: 50%;
+        bottom: 18px;
+        transform: translateX(-50%);
+        padding: 7px 12px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--panel);
+        color: var(--muted);
+        pointer-events: none;
+      }
+
+      @media (max-width: 760px) {
+        .topbar { align-items: flex-start; flex-direction: column; }
+        .toolbar, .search { width: 100%; }
+        .diagram-preview { height: 360px; }
+        .viewer-head { align-items: flex-start; flex-direction: column; }
+        .viewer-actions { width: 100%; overflow-x: auto; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="title-wrap">
+        <h1>React 运行时架构图阅读器</h1>
+        <p>点击任意图进入全屏阅读，支持缩放与拖拽</p>
+      </div>
+      <div class="toolbar">
+        <input id="search" class="search" type="search" placeholder="搜索模块或流程，例如 Hooks、Commit、Hydration" />
+      </div>
+    </header>
+
+    <main>
+      <div class="summary">
+        <span>来源：<strong>wiki/REACT_ARCHITECTURE.md</strong></span>
+        <span id="count">正在加载图表…</span>
+      </div>
+      <section id="grid" class="grid"></section>
+    </main>
+
+    <section id="viewer" class="viewer" aria-hidden="true">
+      <div class="viewer-head">
+        <div id="viewerTitle" class="viewer-title"></div>
+        <div class="viewer-actions">
+          <button id="zoomOut" class="icon-button" title="缩小">−</button>
+          <span id="zoomLabel" class="zoom-label">100%</span>
+          <button id="zoomIn" class="icon-button" title="放大">＋</button>
+          <button id="fit" class="action-button">适配窗口</button>
+          <button id="nativeFullscreen" class="action-button">浏览器全屏</button>
+          <button id="close" class="action-button">关闭 Esc</button>
+        </div>
+      </div>
+      <div id="stage" class="viewer-stage">
+        <div id="canvas" class="viewer-canvas"></div>
+        <div class="viewer-tip">滚轮缩放 · 按住拖拽 · 双击适配窗口</div>
+      </div>
+    </section>
+
+    <script type="module">
+      const grid = document.querySelector('#grid');
+      const count = document.querySelector('#count');
+      const search = document.querySelector('#search');
+      const viewer = document.querySelector('#viewer');
+      const viewerTitle = document.querySelector('#viewerTitle');
+      const stage = document.querySelector('#stage');
+      const canvas = document.querySelector('#canvas');
+      const zoomLabel = document.querySelector('#zoomLabel');
+
+      let mermaid;
+      let diagrams = [];
+      let scale = 1;
+      let offsetX = 0;
+      let offsetY = 0;
+      let dragging = false;
+      let dragStartX = 0;
+      let dragStartY = 0;
+      let startOffsetX = 0;
+      let startOffsetY = 0;
+
+      function escapeHtml(value) {
+        return value.replace(/[&<>"']/g, char => ({
+          '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
+        })[char]);
+      }
+
+      function parseDiagrams(markdown) {
+        const lines = markdown.split(/\r?\n/);
+        const result = [];
+        let section = 'React 运行时架构';
+        let subsection = '';
+
+        for (let i = 0; i < lines.length; i += 1) {
+          if (/^##\s+/.test(lines[i])) section = lines[i].replace(/^##\s+/, '').trim();
+          if (/^###\s+/.test(lines[i])) subsection = lines[i].replace(/^###\s+/, '').trim();
+          if (lines[i].trim() !== '```mermaid') continue;
+
+          const code = [];
+          i += 1;
+          while (i < lines.length && lines[i].trim() !== '```') {
+            code.push(lines[i]);
+            i += 1;
+          }
+          result.push({
+            id: `diagram-${result.length + 1}`,
+            title: subsection || section,
+            section,
+            code: code.join('\n'),
+          });
+          subsection = '';
+        }
+        return result;
+      }
+
+      function applyTransform() {
+        canvas.style.transform = `translate(${offsetX}px, ${offsetY}px) scale(${scale})`;
+        zoomLabel.textContent = `${Math.round(scale * 100)}%`;
+      }
+
+      function fitDiagram() {
+        const svg = canvas.querySelector('svg');
+        if (!svg) return;
+        const box = svg.getBBox();
+        const availableWidth = stage.clientWidth - 100;
+        const availableHeight = stage.clientHeight - 100;
+        scale = Math.min(2, Math.max(0.15, Math.min(availableWidth / box.width, availableHeight / box.height)));
+        offsetX = (stage.clientWidth - box.width * scale) / 2 - 50 * scale;
+        offsetY = (stage.clientHeight - box.height * scale) / 2 - 50 * scale;
+        applyTransform();
+      }
+
+      function setScale(nextScale, clientX = stage.clientWidth / 2, clientY = stage.clientHeight / 2) {
+        const bounded = Math.min(4, Math.max(0.15, nextScale));
+        const rect = stage.getBoundingClientRect();
+        const pointX = clientX - rect.left;
+        const pointY = clientY - rect.top;
+        const worldX = (pointX - offsetX) / scale;
+        const worldY = (pointY - offsetY) / scale;
+        scale = bounded;
+        offsetX = pointX - worldX * scale;
+        offsetY = pointY - worldY * scale;
+        applyTransform();
+      }
+
+      function openViewer(diagram) {
+        viewerTitle.textContent = diagram.title;
+        canvas.innerHTML = diagram.svg;
+        viewer.classList.add('open');
+        viewer.setAttribute('aria-hidden', 'false');
+        document.body.style.overflow = 'hidden';
+        requestAnimationFrame(fitDiagram);
+      }
+
+      async function closeViewer() {
+        if (document.fullscreenElement) await document.exitFullscreen().catch(() => {});
+        viewer.classList.remove('open');
+        viewer.setAttribute('aria-hidden', 'true');
+        document.body.style.overflow = '';
+        canvas.innerHTML = '';
+      }
+
+      async function renderCards() {
+        for (const diagram of diagrams) {
+          const card = document.createElement('article');
+          card.className = 'card';
+          card.dataset.search = `${diagram.section} ${diagram.title}`.toLowerCase();
+          card.innerHTML = `
+            <div class="card-head">
+              <div class="card-title">
+                <h2 title="${escapeHtml(diagram.title)}">${escapeHtml(diagram.title)}</h2>
+                <p>${escapeHtml(diagram.section)}</p>
+              </div>
+              <button class="icon-button expand" title="全屏查看" aria-label="全屏查看">⛶</button>
+            </div>
+            <div class="diagram-preview"><div class="mermaid-host">正在渲染…</div></div>
+          `;
+          grid.append(card);
+
+          try {
+            const {svg, bindFunctions} = await mermaid.render(`${diagram.id}-svg`, diagram.code);
+            diagram.svg = svg;
+            const host = card.querySelector('.mermaid-host');
+            host.innerHTML = svg;
+            bindFunctions?.(host);
+            card.querySelector('.diagram-preview').addEventListener('click', () => openViewer(diagram));
+            card.querySelector('.expand').addEventListener('click', event => {
+              event.stopPropagation();
+              openViewer(diagram);
+            });
+          } catch (error) {
+            card.querySelector('.mermaid-host').innerHTML = `<div class="fatal">图表渲染失败：${escapeHtml(error.message || String(error))}</div>`;
+          }
+        }
+        count.textContent = `共 ${diagrams.length} 张图`;
+      }
+
+      async function boot() {
+        try {
+          const [markdownResponse, mermaidModule] = await Promise.all([
+            fetch('./wiki/REACT_ARCHITECTURE.md'),
+            import('https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs'),
+          ]);
+          if (!markdownResponse.ok) throw new Error(`读取 Markdown 失败：HTTP ${markdownResponse.status}`);
+          mermaid = mermaidModule.default;
+          mermaid.initialize({
+            startOnLoad: false,
+            securityLevel: 'loose',
+            theme: matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'default',
+            flowchart: {htmlLabels: true, useMaxWidth: false, curve: 'basis'},
+            sequence: {useMaxWidth: false, wrap: true, diagramMarginX: 28, diagramMarginY: 20},
+          });
+          diagrams = parseDiagrams(await markdownResponse.text());
+          await renderCards();
+        } catch (error) {
+          count.textContent = '加载失败';
+          grid.innerHTML = `<div class="fatal">${escapeHtml(error.message || String(error))}<br /><br />请先运行 <code>npm run architecture</code>，再访问 <code>http://127.0.0.1:4173/REACT_ARCHITECTURE_VIEWER.html</code>；首次打开还需要网络加载 Mermaid 渲染器。</div>`;
+        }
+      }
+
+      search.addEventListener('input', () => {
+        const keyword = search.value.trim().toLowerCase();
+        let visible = 0;
+        grid.querySelectorAll('.card').forEach(card => {
+          card.hidden = keyword && !card.dataset.search.includes(keyword);
+          if (!card.hidden) visible += 1;
+        });
+        count.textContent = keyword ? `显示 ${visible} / ${diagrams.length} 张图` : `共 ${diagrams.length} 张图`;
+      });
+
+      document.querySelector('#close').addEventListener('click', closeViewer);
+      document.querySelector('#fit').addEventListener('click', fitDiagram);
+      document.querySelector('#zoomIn').addEventListener('click', () => setScale(scale * 1.2));
+      document.querySelector('#zoomOut').addEventListener('click', () => setScale(scale / 1.2));
+      document.querySelector('#nativeFullscreen').addEventListener('click', async () => {
+        if (!document.fullscreenElement) await viewer.requestFullscreen().catch(() => {});
+        else await document.exitFullscreen().catch(() => {});
+        requestAnimationFrame(fitDiagram);
+      });
+
+      stage.addEventListener('wheel', event => {
+        event.preventDefault();
+        setScale(scale * (event.deltaY < 0 ? 1.1 : 0.9), event.clientX, event.clientY);
+      }, {passive: false});
+      stage.addEventListener('dblclick', fitDiagram);
+      stage.addEventListener('pointerdown', event => {
+        dragging = true;
+        dragStartX = event.clientX;
+        dragStartY = event.clientY;
+        startOffsetX = offsetX;
+        startOffsetY = offsetY;
+        stage.classList.add('dragging');
+        stage.setPointerCapture(event.pointerId);
+      });
+      stage.addEventListener('pointermove', event => {
+        if (!dragging) return;
+        offsetX = startOffsetX + event.clientX - dragStartX;
+        offsetY = startOffsetY + event.clientY - dragStartY;
+        applyTransform();
+      });
+      stage.addEventListener('pointerup', event => {
+        dragging = false;
+        stage.classList.remove('dragging');
+        stage.releasePointerCapture(event.pointerId);
+      });
+      window.addEventListener('keydown', event => {
+        if (event.key === 'Escape' && viewer.classList.contains('open') && !document.fullscreenElement) closeViewer();
+        if ((event.key === '+' || event.key === '=') && viewer.classList.contains('open')) setScale(scale * 1.2);
+        if (event.key === '-' && viewer.classList.contains('open')) setScale(scale / 1.2);
+        if (event.key === '0' && viewer.classList.contains('open')) fitDiagram();
+      });
+      window.addEventListener('resize', () => {
+        if (viewer.classList.contains('open')) fitDiagram();
+      });
+
+      boot();
+    </script>
+  </body>
+</html>

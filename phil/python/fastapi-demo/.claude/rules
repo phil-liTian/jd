@@ -1,0 +1,84 @@
+# Claude 协作规则 — FastAPI Demo
+
+## Python 代码风格
+
+- 所有函数、方法参数和返回值**必须有类型注解**；`Any` 只在无法避免时使用
+- 异步优先：凡是涉及 I/O（数据库、HTTP、文件）的函数**必须是 `async def`**
+- 使用 `from __future__ import annotations` 支持前向引用类型注解
+- 字符串格式化统一用 f-string，不用 `.format()` 或 `%`
+- 不写多余注释；只在行为非显而易见时（隐藏约束、绕过特定 bug）加注释
+- 不写 docstring，函数名和类型注解已足够表达意图
+
+## FastAPI 路由层规则
+
+- Router 只做三件事：参数校验、调用 Service、返回响应——不写业务逻辑
+- 路由函数签名只能依赖 `Depends`、Pydantic schema、路径/查询参数
+- 不在 router 里 `import` SQLAlchemy model 或直接执行 ORM 查询
+- 所有响应包装进统一结构 `{"code": 0, "message": "success", "data": ...}`
+- HTTP 状态码遵循语义：201 创建成功、404 资源不存在、422 参数验证失败、500 内部错误
+
+## Service 层规则
+
+- Service 函数不得 `import` 任何 `fastapi` 模块（包括 `Request`、`HTTPException`）
+- 错误通过自定义异常类向上抛，由 router 层或全局异常处理器转为 HTTP 响应
+- 一个 Service 可调用其他 Service，但不得形成循环依赖
+- 数据库操作通过函数参数传入 `AsyncSession`，不在 Service 内部创建 session
+
+## Pydantic Schema 规则
+
+- Request schema 和 Response schema **分开定义**，不复用同一个类
+- 字段名用 `snake_case`；返回给前端时通过 `model_config = ConfigDict(alias_generator=...)` 转 camelCase（如需要）
+- 敏感字段（密码、token）不出现在 Response schema 中
+- 使用 `model_validator` 和 `field_validator` 做跨字段校验，不在 router 里手动判断
+
+## SQLAlchemy 模型规则
+
+- 使用 SQLAlchemy 2.x `mapped_column` 风格，不用旧的 `Column`
+- 所有表必须有 `id`（UUID 或自增整数）、`created_at`、`updated_at` 字段
+- 不在 Model 里写业务方法；Model 只做数据结构定义
+- 软删除字段命名为 `deleted_at`（nullable datetime），不物理删除重要数据
+
+## 数据库迁移规则
+
+- 每次修改 Model 后必须生成 alembic 迁移脚本，不手动改数据库结构
+- 迁移脚本描述用中文，清晰说明变更内容，如 `"添加用户表 deleted_at 字段"`
+- 不在迁移脚本里写数据迁移逻辑；数据迁移单独写脚本
+
+## 安全规则
+
+- **绝对禁止**在代码里硬编码密钥、密码、API Key——统一从 `settings` 对象读取
+- 密码存储必须用 `passlib` bcrypt 哈希，不存明文
+- JWT payload 不放敏感信息（密码、完整手机号等）
+- 所有外部输入（用户提交、爬取内容）视为不可信，入库前做长度/格式校验
+- SQL 查询通过 ORM 或参数化查询，不拼接 SQL 字符串
+
+## 爬虫规则
+
+- 爬虫任务**必须**经 Celery 异步调度，不在 HTTP 请求内同步执行
+- 遵守目标网站 `robots.txt`；rate limit 默认 1 req/s
+- 使用 `httpx.AsyncClient` 并设置超时：`timeout=httpx.Timeout(connect=5.0, read=30.0)`
+- 爬取原始内容先落库，再由独立任务处理/入 RAG，两步解耦
+- User-Agent 使用真实浏览器 UA，不用 Python 默认标识
+
+## RAG 规则
+
+- Embedding 模型名称和版本写入文档元数据（`embedding_model` 字段），便于索引重建
+- Chunk 默认 512 token / overlap 64 token；若调整需在 `rag_service.py` 注释说明原因
+- 检索结果**必须**附带 `source`（文档来源）和 `score`（相关性分数）后再组装 prompt
+- LLM 调用统一通过 `services/llm_client.py` 封装，不在业务 service 里直接实例化 client
+- 不在同步函数里调用 LLM 接口；LLM 调用全部 `await`
+
+## 测试规则
+
+- 优先写集成测试（通过 `httpx.AsyncClient` 打完整请求），不优先写 mock 单元测试
+- 测试数据库使用独立的测试 DB，每个测试用例后回滚，不污染数据
+- 测试文件命名 `test_<模块名>.py`，测试函数命名 `test_<行为描述>`
+- 新接口上线前必须有对应的 happy path 测试和至少一个错误路径测试
+
+## 禁止事项
+
+- 不在 `examples/` 目录外混入学习示例代码
+- 不用 `print()` 调试——用 `logging` 模块
+- 不在生产代码里留 `TODO` / `FIXME` 注释——要么立刻处理，要么开 issue
+- 不提交 `.env` 文件；只提交 `.env.example`（值替换为占位符）
+- 不用 `threading` 处理并发——用 `asyncio` 或 Celery

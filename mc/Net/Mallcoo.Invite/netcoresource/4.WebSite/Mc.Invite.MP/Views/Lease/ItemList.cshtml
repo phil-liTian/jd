@@ -1,0 +1,746 @@
+﻿@using Mc.Invite.MP.Util;
+@using Mc.Mall.GeneralEntity;
+@using Mc.Invite.MP.WebSite.Util;
+@using Mc.Custom.Entity.Lease;
+@{
+    ViewBag.Title = "租借物品查询";
+    var HasPMS_ConfigEdit = CheckLoginUtil.IsHasPermission(Mc.Invite.MP.WebSite.Util.PermissionList.LeaseItemEdit);
+    var addressList = ViewBag.Stocks as List<StockAddress>;
+
+    //var HasPMS_ConfigDelete = CheckLoginUtil.IsHasPermission(Mc.Custom.MP.WebSite.Util.PermissionList.LeaseItemDelete);
+}
+
+@section css{
+    <style type="text/css">
+        .table thead > tr > th.text-right, .table tbody > tr > td.text-right {
+            text-align: right;
+        }
+
+        .table thead > tr > th.text-center, .table tbody > tr > td.text-center {
+            text-align: center;
+        }
+
+        .table tbody > tr > td > span {
+            padding: 0 10px;
+        }
+
+        .form-horizontal .control-label.text-left {
+            text-align: left;
+        }
+    </style>
+}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>@ViewBag.Title
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formList" class="form-horizontal">
+                    <div class="form-body">
+                        <input id="mallID" name="mallID" type="hidden" value="@ViewBag.MallID" />
+                        <div class="form-group">
+                            <label class="control-label col-md-2">物品名称：</label>
+                            <div class="col-md-4">
+                                <input id="Name" name="Name" type="text" placeholder="名称" class="form-control">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="control-label col-md-2">物品编号：</label>
+                            <div class="col-md-4">
+                                <input id="ID" name="ID" type="text" placeholder="请输入租借物品编号" class="form-control">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">物品待归还期限：</label>
+                            <div class="col-md-4">
+                                <select id="LeaseDateLimit" class="form-control select2me" name="isUse">
+                                    <option value="" selected="selected">全部</option>
+                                    <option value="0">当天</option>
+                                    <option value="1">次日</option>
+                                    <option value="2">第3天</option>
+                                    <option value="6">第7天</option>
+                                    <option value="14">第15天</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">上架状态：</label>
+                            <div class="col-md-4">
+                                <select id="Status" class="form-control select2me" name="Status">
+                                    <option value="" selected="selected">全部</option>
+                                    <option value="1">已上架</option>
+                                    <option value="2">已下架</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-2 col-md-9">
+                            <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>租借物品列表</div>
+                <div class="actions">
+                    @if (HasPMS_ConfigEdit)
+                    {
+                        <a data-href="@Url.Action("ItemEdit", "Lease",new { mallId = ViewBag.MallID })" href="javascript:void(0);" class="btn green btn-sm"><i class="icon-plus"></i>新增</a>
+                        @*<a data-href="@Url.Action("Import", "QROpenMallCard",new { mallid=ViewBag.MallID })" href="javascript:void(0);" class="btn green btn-sm"><i class="icon-plus"></i>导入</a>*@
+                        @*<a href="javascript:List.showSysFuncModal();" class="btn green btn-sm"><i class="icon-plus"></i>导入</a>*@
+                    }
+                    <a href="javascript:void(0);" class="btn green btn-sm" onclick="List.getList();"><i class="icon-refresh"></i>刷新</a>
+                    @*<a href="javascript:List.exportZip();" class="btn green btn-sm" data-target="modal"><i class="icon-plus"></i>导出二维码文件</a>*@
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList" style="overflow: hidden !important">
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 下架Modal -->
+<div class="modal fade" id="outShelvesModal" tabindex="-1" role="dialog" aria-labelledby="OutShelvesModalTitle">
+    <div class="modal-dialog" role="document" style="width:300px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true"></span></button>
+                <h4 class="modal-title" id="OutShelvesModalTitle">提示</h4>
+            </div>
+            <div class="modal-body form-horizontal">
+                <h4>确认下架此物品？</h4>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
+                <button type="button" class="btn btn-primary" onclick="List.outShelves();">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 删除Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1" role="dialog" aria-labelledby="deleteModalTitle">
+    <div class="modal-dialog" role="document" style="width:300px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true"></span></button>
+                <h4 class="modal-title" id="deleteModalTitle">提示</h4>
+            </div>
+            <div class="modal-body form-horizontal">
+                <h4>确认删除此物品？</h4>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
+                <button type="button" class="btn btn-primary" onclick="List.deleteFunc();">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 权重Modal -->
+<div class="modal fade" id="rankModal" tabindex="-1" role="dialog" aria-labelledby="rankModalName">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true"></span></button>
+                <h4 class="modal-title">修改权重</h4>
+            </div>
+            <div class="modal-body form-horizontal">
+                <div class="form-group">
+                    <label class="col-md-4 control-label">租借物品名称：</label>
+                    <label class="col-md-6 control-label text-left" id="rankModalName"></label>
+                </div>
+                <div class="form-group">
+                    <label class="col-md-4 control-label">调整权重：</label>
+                    <div class="col-md-4">
+                        <input class="form-control" id="rankModalValue" type="number" />
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <input type="hidden" id="rankModalID" />
+                <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
+                <button type="button" class="btn btn-primary" onclick="List.changeRankFunc();">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 库存Modal -->
+<div class="modal fade" id="inventoryModal" tabindex="-1" role="dialog" aria-labelledby="inventoryModalName">
+    <div class="modal-dialog" role="document" style="width:650px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true"></span></button>
+                <h4 class="modal-title">修改库存</h4>
+            </div>
+            <div class="modal-body form-horizontal">
+                <div class="form-group">
+                    <label class="col-md-4 control-label">租借物品名称：</label>
+                    <label class="col-md-6 control-label text-left" id="inventoryModalName"></label>
+                </div>
+                @*<div class="form-group">
+                    <label class="col-md-4 control-label">调整库存：</label>
+                    <div class="col-md-4">
+                        <input class="form-control" id="inventoryModalValue" placeholder="正数为增加数量，负数为减少数量" type="number" />
+                    </div>
+                </div>*@
+                <div class="form-group">
+                    <label class="col-md-4 control-label">库存分配：</label>
+                    <div class="col-md-6">
+                        <select id="AddressId" name="AddressId" class="form-control">
+                            @{
+                                var stocks = ViewBag.Stocks as List<StockAddress>;
+                                <option value="">请选择</option>
+                                if (stocks != null)
+                                {
+                                    foreach (var item in stocks)
+                                    {
+                                        <option value="@item.AddressId">@item.Address</option>
+                                    }
+                                }
+                            }
+
+                        </select>
+                        <div class="help-block text-muted"></div>
+                    </div>
+                </div>
+                <div id="stockdistribution">
+                    @{
+                        @*if (Model.StockAddressList != null && Model.StockAddressList.Count > 0)
+                            {
+                                foreach (var item in Model.StockAddressList)
+                                {
+                                    <div class="form-group">
+                                        <label class="col-md-2 control-label"></label>
+                                        <div class="col-md-1"><label class="control-label stockname">@item.Address</label></div>
+                                        <div class="col-md-1"><input name="cout" data-stockname="@item.Address" data-addr="@item.AddressId" class="form-control" value="@item.Count"></div>
+                                        <div class="col-md-1">
+                                            <div class='help-block' text-muted'=""></div>
+                                        </div>
+                                    </div>
+                                }
+                            }*@
+                    }
+                </div>
+            </div>
+            <div class="modal-footer">
+                <input type="hidden" id="inventoryModalID" />
+                <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
+                <button type="button" class="btn btn-primary" onclick="List.changeInventoryFunc();">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts
+{
+    <script type="text/javascript" src="@(WebConfig.SiteDomain_Res)/libs/dot/1.0.3/doT.min.js"></script>
+    <script type="text/javascript">
+        var mallID = '@ViewBag.MallID';
+        //var uploadFileInit = ;
+        var List = function () {
+            var pageContent = $('#divList');
+            var _pageIndex = 1;
+            var _sortType;
+            var _id = 0;
+            var getList = function (pageIndex) {
+                if (typeof pageIndex !== "undefined") {
+                    _pageIndex = pageIndex;
+                }
+                var postData = {
+                    pageIndex: _pageIndex || 1,
+                    pageSize: 10,
+                    jsFunc: "List.getList",
+                    name: $("#Name").val(),
+                    id: $("#ID").val(),
+                    leaseDateLimit: $("#LeaseDateLimit").val(),
+                    status: $('#Status').val(),
+                    mallID: @ViewBag.MallID,
+                    sortType: _sortType
+                };
+
+                App.blockUI(pageContent, false);
+
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    async: false,
+                    url: Menu.siteUrl+ "lease/itemlistview",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+
+                        if (res != null && res != "") {
+                            $("#divList").html(res);
+                        }
+                        fixedTableColumn();
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            };
+
+            var sort = function (type) {
+                //偶数倒序，奇数正序
+                _sortType = type % 2 == 1 ? type - 1 : type + 1;
+                getList();
+            }
+
+            var outShelvesModal = function (id) {
+                _id = id;
+                $('#outShelvesModal').modal('show');
+            }
+            var outShelves = function () {
+                App.blockUI(pageContent, false);
+
+                $.ajax({
+                    type: "POST",
+                    data: {
+                        MallID: mallID,
+                        ID: _id,
+                    },
+                    async: false,
+                    url: Menu.siteUrl + "lease/itemoutshelves",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res.success) {
+                            getList(_pageIndex);
+                        } else {
+                            App.showTips('操作失败，'+res.msg);
+                        }
+                        $('#outShelvesModal').modal('hide');
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        $('#outShelvesModal').modal('hide');
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            }
+            var onShelves = function (id) {
+                App.blockUI(pageContent, false);
+
+                $.ajax({
+                    type: "POST",
+                    data: {
+                        MallID: mallID,
+                        ID: id,
+                    },
+                    async: false,
+                    url: Menu.siteUrl + "lease/itemonshelves",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res.success) {
+                            getList(_pageIndex);
+                        } else {
+                            App.showTips('操作失败，' + res.msg);
+                        }
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            }
+
+            var deleteModal = function (id) {
+                _id = id;
+                $('#deleteModal').modal('show');
+            }
+
+            var deleteFunc = function () {
+                App.blockUI(pageContent, false);
+
+                $.ajax({
+                    type: "POST",
+                    data: {
+                        MallID: mallID,
+                        ID: _id,
+                    },
+                    async: false,
+                    url: Menu.siteUrl + "lease/itemdelete",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res.success) {
+                            getList(_pageIndex);
+                        } else {
+                            App.showTips('操作失败，' + res.msg);
+                        }
+                        $('#deleteModal').modal('hide');
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        $('#deleteModal').modal('hide');
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            }
+
+            var edit = function (id) {
+
+            }
+
+            var changeRankModal = function (id, rank, obj) {
+                var name = $(obj).parent().prev().html();
+                $('#rankModalID').val(id);
+                $('#rankModalName').html(name);
+                $('#rankModalValue').val(rank);
+                $('#rankModal').modal('show');
+            }
+
+            var changeRankFunc = function () {
+                var _rank = Number($('#rankModalValue').val());
+                var _id = $('#rankModalID').val();
+                if (isNaN(_rank) || _rank !== parseInt(_rank)) {
+                    App.showTips('权重应为整数');
+                    return false;
+                }
+                App.blockUI(pageContent, false);
+                $.ajax({
+                    type: "POST",
+                    data: {
+                        mallId: mallID,
+                        id: _id,
+                        rank: _rank
+                    },
+                    async: false,
+                    url: Menu.siteUrl + "lease/itemchangerank",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res.success) {
+                            getList(_pageIndex);
+                        } else {
+                            App.showTips('操作失败，' + res.msg);
+                        }
+                        $('#rankModal').modal('hide');
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                        $('#rankModal').modal('hide');
+                    }
+                });
+            }
+
+            var StockAddressTemplate = "{{ if(it!=null && it.length > 0){ }}"
+                + " {{ for (var i in it) { }}"
+                + " {{ var item = it[i]; }}"
+                + "        <div class='form-group address-group'>"
+                + "                <label class='col-md-4 control-label'></label>"
+                + "                <div class='col-md-6'><label class='control-label stockname'>{{=item.Address}} ：当前库存[ {{=item.Count}} ]</label></div>"
+                + "                <label class='col-md-4 control-label'>调整库存：</label>"
+                + "                <div class='col-md-6'><input class='form-control' name='cout' data-inventory='{{=item.Count}}' data-stockname='{{=item.Address}}' data-addr='{{=item.AddressId}}' placeholder='正数为增加数量，负数为减少数量' type='number'></div> "
+                + "                <button class='col-md-1 btn delAddress' data-addr='{{=item.AddressId}}' type='button' onclick='List.delAddress(this); '>删除</button>"
+                //+ "                <div class='col-md-6'><input name='cout' data-stockname='{{=item.Address}}' data-addr='{{=item.AddressId}}' class='form-control' value='{{=item.Count}}'></div>"
+                //+ "                <div class='col-md-6'>"
+                //+ "                    <div class='help-block' text-muted=''></div>"
+                //+ "                </div>"
+                + "        </div>"
+                + " {{ } }}"
+                + "{{ } }}";
+
+            var changeInventoryModal = function (itemID, name) {
+
+                $('#inventoryModalID').val(itemID);
+                $('#inventoryModalName').html(name);
+                //$('#inventoryModalValue').val(inventory);
+                //$('#inventoryModalInventory').val(inventory);
+                //$('#inventoryModal').modal('show');
+
+                App.blockUI(pageContent, false);
+                $.ajax({
+                    type: "POST",
+                    data: "lid=" + itemID,
+                    async: false,
+                    url: Menu.siteUrl + "lease/GetLeaseItemStockAddress",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+
+                        if (res.d != null && res.d.length > 0) {
+                            $('#inventoryModal').modal('show');
+                            var list = doT.template(StockAddressTemplate);
+                            $("#stockdistribution").html(list(res.d));
+                        }
+                    },
+                    error: function () {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                })
+            }
+            var isChangeInventoryNow = false;
+            var changeInventoryFunc = function () {
+                if (isChangeInventoryNow) {
+                    return;
+                } else {
+                    isChangeInventoryNow = true;
+                }
+
+                var updateStockAddressList = []
+                $("#stockdistribution").find("input[name='cout']").each(function () {
+                    var _num = Number($(this).val());
+                    var _inventory = Number($(this).data('inventory'));
+
+                    if (isNaN(_num) || _num !== _num / 1) {
+                        App.showTips('库存调整的值应为整数');
+                        isChangeInventoryNow = false;
+                        return false;
+                    }
+                    if (_num + _inventory < 0) {
+                        App.showTips('更新库存数不能小于0');
+                        isChangeInventoryNow = false;
+                        return false;
+                    }
+                    updateStockAddressList.push({ AddressId: $(this).data('addr'), Address: $(this).data('stockname'), Count: _num + _inventory })
+                })
+
+                if (updateStockAddressList.length <= 0) {
+                    App.showTips('物品领取点不能为空');
+                    isChangeInventoryNow = false;
+                }
+
+                if (!isChangeInventoryNow) {
+                    return false;
+                }
+
+
+                //var _inventory = Number($('#inventoryModalInventory').val());
+                //var _num = Number($('#inventoryModalValue').val());
+                var _id = $('#inventoryModalID').val();
+                //if (isNaN(_num) || _num !== _num / 1) {
+                //    App.showTips('库存调整的值应为整数');
+                //    isChangeInventoryNow = false;
+                //    return false;
+                //}
+                //if ((_num + _inventory) < 0) {
+                //    App.showTips('减少的库存数不能大于现有库存');
+                //    isChangeInventoryNow = false;
+                //    return false;
+                //}
+                App.blockUI(pageContent, false);
+                $.ajax({
+                    type: "POST",
+                    data: {
+                        mallId: mallID,
+                        id: _id,
+                        StockAddressList: updateStockAddressList
+                    },
+                    async: false,
+                    url: Menu.siteUrl + "lease/ItemChangeStockAddressInventory",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res.success) {
+                            getList(_pageIndex);
+                        } else {
+                            App.showTips('操作失败，' + res.msg);
+                        }
+                        $('#inventoryModal').modal('hide');
+                        isChangeInventoryNow = false;
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                        $('#inventoryModal').modal('hide');
+                        isChangeInventoryNow = false;
+                    }
+                });
+            }
+
+            var form = $("#formList");
+            var handleForm = function () {
+                var error = $('.alert-danger', form);
+                var success = $('.alert-success', form);
+                
+                $('#Keyword').keypress(function (e) {
+                    if (e.which == 13) {
+                        getList();
+                    }
+                });
+
+                $("#btnSearch").click(function () {
+                    getList();
+                });
+            }
+            function importMallCard() {
+
+            }
+
+            function hideSysFuncModal() {
+                //$('#modal_custom_name').val('');
+                //$('#sysfunc_Modal').emptyCommonSysfunction();
+                $('#sysfuncModal').modal('hide');
+            }
+            function showSysFuncModal() {
+                $('#sysfuncModal').modal('show');
+                //$('#sysfunc_Modal').data('obj', obj);
+            }
+
+            var delAddress = function (e) {
+                App.blockUI(pageContent, false);
+                var _id = $('#inventoryModalID').val();
+                var address = $(e).data("addr");
+                console.log("delAddress = " + address);
+
+                $.ajax({
+                    type: "POST",
+                    data: {
+                        mallID: mallID,
+                        lid: _id,
+                        addressID: address
+                    },
+                    async: false,
+                    url: Menu.siteUrl + "lease/CheckItemAddress",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res.success) {
+                            App.showTips(isNullOrEmpty(res.msg) ? '当前服务点有未完成订单，不可删除' : res.msg);
+                        } else {
+                            $(e).parents(".address-group").remove();
+                            $("#AddressId").val('');
+                        }
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+
+            };
+
+            return {
+                init: function () {
+                    handleForm();
+                    getList();
+                },
+                pageIndex: _pageIndex,
+                getList: getList,
+                sort: sort,
+                hideSysFuncModal: hideSysFuncModal,
+                showSysFuncModal: showSysFuncModal,
+                outShelvesModal: outShelvesModal,
+                outShelves: outShelves,
+                onShelves: onShelves,
+                deleteModal: deleteModal,
+                deleteFunc: deleteFunc,
+                changeRankModal: changeRankModal,
+                changeRankFunc: changeRankFunc,
+                changeInventoryModal: changeInventoryModal,
+                changeInventoryFunc: changeInventoryFunc,
+                delAddress: delAddress,
+            };
+        }();
+
+        Window.appInit = function () {
+
+            //库存分配
+            $("select[name='AddressId']").change(function () {
+                let selectedStock = []
+                $("input[name=cout]").each(function () {
+                    selectedStock.push($(this).data('addr'))
+                })
+                var selectValue = $(this).children('option:selected').val(); //这就是selected的值
+                if (!selectValue || selectedStock.find(ele => ele == selectValue)) {
+                    return;
+                } else {
+                    selectedStock.push(selectValue)
+                }
+                var text = $(this).children('option:selected').text();
+                var html = "<div class='form-group address-group'>"
+                    + "<label class='col-md-4 control-label'></label>"
+                    + "<div class='col-md-6'><label class='control-label stockname'>" + text + "：当前库存[ 0 ]" + "</label></div>"
+                    + "                <label class='col-md-4 control-label'>调整库存：</label>"
+                    + "                <div class='col-md-6'><input class='form-control' name='cout' data-inventory='0' data-stockname=" + text + " data-addr=" + selectValue + " placeholder='正数为增加数量，负数为减少数量' type='number'></div> "
+                    + "                <button class='col-md-1 btn delAddress' data-addr=" + selectValue + " type='button' onclick='List.delAddress(this); '>删除</button>"
+                    //+ "<div class='col-md-1'></div>"
+                    //+ " <div class'col-md-1'>"
+                    //+ "  <div class'help-block text-muted'></div>"
+                    //+ "  </div>"
+                    + " </div >"
+                $("#stockdistribution").append(html);
+            });
+
+            List.getList();
+            $('#btnSearch').click(function () {
+                List.getList(1);
+            });
+            $('#modal_mallcardType').change(function () {
+                $('#modal_file').uploadifive('destroy');
+                uploadifive({ cardType: $('#modal_mallcardType').val() });
+            })
+            uploadifive({ cardType: $('#modal_mallcardType').val() });
+        };
+
+        function uploadifive(formData) {
+            $('#modal_file').uploadifive({
+                'auto': true,
+                'multi': false,
+                'buttonText': "选择Excel文件并导入",
+                'buttonClass': 'button-size',//自定义样式
+                'width': 135,
+                'height': 38,
+                //'queueID': ,
+                //'fileType':'*.xls',
+                'removeCompleted': true,
+                'formData': formData,
+                'uploadScript': '@Url.Action("Import", "QROpenMallCard",new { ViewBag.MallID })',
+                'onSelect': function () {
+                },
+                'onError': function () {
+                    if (arguments[3] != null) {
+                        window.alert('上传错误请重试，代码：' + arguments[3].info);
+                    }
+                },
+                'onUploadComplete': function (file, data) {
+                    if (data != null) {
+                        data = JSON.parse(data);
+                        if (data.IsSuccess) {
+                            if (data.err) {
+                                App.showTips("导入失败-" + data.err, 5000);
+                                var html = "";
+                                $(data.data).each(function () {
+                                    html += this + "<br />";
+                                })
+                                $('#modal_err').html(html);
+                            }
+                            else {
+
+                                App.showTips("导入成功", 3000, List.hideSysFuncModal());
+
+                            }
+                            List.getList();
+                        }
+                        else {
+                            App.showTips("导入失败-" + data.err, 5000);
+                        }
+                    }
+                }
+            });
+        }
+        function isNullOrEmpty(value) {
+
+            if (value == null || String.prototype.trim.call(value) === "") {
+                return true;
+            }
+            else {
+                return false;
+            }
+        }
+    </script>
+}

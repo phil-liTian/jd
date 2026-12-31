@@ -1,0 +1,106 @@
+﻿@using Mc.MemberPro.Code
+@using Mc.MemberPro.Entity;
+@using Mc.MemberPro.Enum;
+@using Mc.MemberPro.MP.WebSite.Core;
+@using Mc.MemberPro.MP.WebSite.Util;
+@using Mc.MPUserIdentity.Code
+@{
+    Layout = null;
+    var list = ViewBag.list as List<RedeemCode>;
+    var priceSpecList = ViewBag.priceSpecList as List<PriceSpec>;
+    var cardLevels = ViewBag.cardLevels as List<CardLevel>;
+    bool hasEdit = CheckLoginUtil.IsHasPermission(PermissionList.MemberPlusRedeemCodeEdit);
+}
+<div class="tableinner fixed_table">
+    <table class="table table-bordered table-hover">
+        @if (list != null && list.Count() > 0)
+        {
+            <thead>
+                <tr>
+                    <th>投放编号</th>
+                    <th>标题</th>
+                    <th>发放人</th>
+                    <th>卡级名称</th>
+                    <th>规格id</th>
+                    <th>规格名称</th>
+                    <th>时长</th>
+                    <th>数量</th>
+                    <th>过期时间</th>
+                    <th>生成时间</th>
+                    <th>生成状态</th>
+                    <th>操作人</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var item in list)
+                {
+                    var timePer = "--";
+                    var priceSpecName = "--";
+                    var cardLevelName = "--";
+                    var aPriceSpec = priceSpecList.Where(A => A.ID == item.SkuID).FirstOrDefault();
+
+                    if (aPriceSpec != null)
+                    {
+                        priceSpecName = aPriceSpec.PriceSpecName;
+                        timePer = aPriceSpec.ValidDate.Year > 0 ? aPriceSpec.ValidDate.Year + "年" : "";
+                        timePer += aPriceSpec.ValidDate.Quarter > 0 ? aPriceSpec.ValidDate.Quarter + "季度" : "";
+                        timePer += aPriceSpec.ValidDate.Month > 0 ? aPriceSpec.ValidDate.Month + "月" : "";
+
+                        //卡级名称
+                        var cardLevel = cardLevels.Where(A => A.ID == aPriceSpec.CardLevelID).FirstOrDefault();
+                        cardLevelName = cardLevel != null ? cardLevel.CardLevelName : "—";
+                    }
+                    var Relearser = item.Releaser != null ? item.Releaser : "—";
+
+                    <tr>
+                        <td>@(item.ID)</td>
+                        <td>@(item.Title)</td>
+                        <td>@(Relearser)</td>
+                        <td>@(cardLevelName)</td>
+                        <td>@(item.SkuID)</td>
+                        <td>@(priceSpecName)</td>
+                        <td>@(timePer)</td>
+                        <td>@item.Count</td>
+                        <td>@item.ExpireTime.Value.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        <td>@item.EnableTime.Value.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        <td>@item.CreateDetailStatus.GetDescription()</td>
+                        <td>@item.Updator</td>
+                        <td>
+                            <a href="@Url.Action("Info", new { ID=item.ID,mallID = ViewBag.mallID,groupID = ViewBag.groupID } )" class="btn default btn-xs black"><i class="icon-info"></i>查看 </a>
+                            @if (hasEdit)
+                            {
+                                if (item.CreateDetailStatus == CreateDetailStatus.NotStart)
+                                {
+                                    if (!Mc.MemberPro.MP.WebSite.Utils.isExpired(item.ExpireTime))
+                                    {
+                                        <a href="javascript:void(0);" class="btn default btn-xs black" onclick="List.GenerateRedeemCode(@item.ID);"><i class="icon-lock"></i>生成兑换码 </a>
+                                    }
+                                }
+                                else if (item.CreateDetailStatus == CreateDetailStatus.OnProgress)
+                                {
+                                    <a href="javascript:void(0);" class="btn default btn-xs black">兑换码生成中 </a>
+                                }
+                                else if (item.CreateDetailStatus == CreateDetailStatus.Completed)
+                                {
+                                    <a href="@Url.Action("List", "MemberPlusRedeemCodeDetail", new {redeemCodeID=item.ID,mallID = ViewBag.mallID,groupID = ViewBag.groupID})" target="_blank" class="btn default btn-xs black"><i class="icon-reorder"></i>兑换码明细</a>
+                                    <a href="javascript:void(0);" class="btn default btn-xs black" onclick="List.Export(@item.ID,@item.MallID);"><i class="icon-arrow-down"></i>导出兑换码 </a>
+
+                                }
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        }
+        else
+        {
+            <tbody>
+                <tr>
+                    <td style="text-align: center">暂无数据....</td>
+                </tr>
+            </tbody>
+        }
+    </table>
+</div>
+@Html.Raw(ViewBag.pager)

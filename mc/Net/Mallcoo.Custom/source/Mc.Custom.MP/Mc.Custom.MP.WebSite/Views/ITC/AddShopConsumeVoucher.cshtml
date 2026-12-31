@@ -1,0 +1,142 @@
+﻿
+@{
+    ViewBag.Title = "添加商户消费凭证";
+}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>@ViewBag.Title
+                </div>
+            </div>
+            <div class="portlet-body form">
+
+                <form role="form" id="formSave" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">
+                                        <span class="required">*</span>商户选择：
+                                    </label>
+                                    <div class="col-md-6" style="margin-top:8px;">
+                                        <a id="shops" data-sobjs="" data-sids="" onclick="Page.ShowSelectShop(this)">已选择<span class="has-Business-Select-Num">0</span>家商场，请选择</a>
+                                        <input name="NoticeMalls" id="NoticeMalls" type="hidden" value="" class="form-control" autocomplete="off">
+                                        <span class="approvalShopName" style="white-space:pre-wrap;width:600px;"></span>
+                                        <br />
+                                        <span class="approvalShopNumber" style="white-space:pre-wrap;width:600px;color:cornflowerblue"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group" style="margin: 20px 0;">
+                            <div class="col-md-offset-2 col-md-9">
+                                <input type="hidden" name="MallID" id="MallID" value="@ViewBag.MallID" />
+                                <button id="btnSave" class="btn green" type="button" onclick="Page.addShopConsumeVoucher()">保存</button>
+                                <button type="button" class="btn" id="btnCancel" onclick="Page.gotoShopConsumeVoucherListL()">取消</button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="sellect_shop_Modal" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialogShop">
+        <div class="modal-content" id="seller_shop_Content">
+        </div>
+    </div>
+</div>
+
+@section scripts{
+
+    <script type="text/javascript">
+        var mallId = '@ViewBag.MallID';
+        var Page = function () {
+            var form = $('#formSave');
+            var opShop;
+
+            var selectShop = function (target) {
+                opShop = $(target);
+
+                seller_shopIdList = opShop.data("sids") || [];//.find(".has-Business-Select-Num")
+                unselected_shopIdList = [];
+                unselected_shopIdList = $.unique(unselected_shopIdList);
+
+                App.blockUI(form, false);
+                $.ajax({
+                    type: "Get",
+                    xhrFields: { withCredentials: true },
+                    url: Menu.siteUrl + "/Coupons/SelectShopView?mallID=" + Tools.GetParam("mallid"),
+                    success: function (res) {
+                        $("#seller_shop_Content").html(res);
+                        App.unblockUI(form);
+                        $('#sellect_shop_Modal').modal('show');
+                    },
+                    error: function (res) {
+                        App.showTips('加载数据失败!');
+                        App.unblockUI(form);
+                    }
+                });
+                return false;
+            };
+
+            var addShop = function (shops, sids) {
+                opShop.data("sobjs", shops).data("sids", sids);
+                $(".has-Business-Select-Num").html(shops.length);
+            };
+
+            var addShopConsumeVoucher = function () {
+                var shops = $("#shops").data("sobjs");
+                console.info(shops);
+                if (shops==""||shops==null||shops.length==0) {
+                    App.showTips('请选择商户！');
+                    return;
+                }
+                var postData = {
+                    Shops: shops,
+                    MallID : mallId
+                };
+                console.info(postData);
+                $.ajax({
+                    url: "/ITC/AddShopConsumeVoucher",
+                    type: "POST",
+                    data: postData,
+                    success: function (res) {
+                        if (res.m == 1) {
+                            App.showTips('操作成功！');
+                            setTimeout(function () {
+                                window.location.href = "/ITC/ShopConsumeVoucherList?mallID=" + Tools.GetParam("mallid");
+                            }, 2000);
+                        }
+                        else {
+                            App.showTips(res.message || '操作失败');
+                        }
+                    },
+                    error: function () {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            };
+
+            var gotoShopConsumeVoucherList = function () {
+                window.location.href = "/ITC/ShopConsumeVoucherList?mallID=" + Tools.GetParam("mallid");
+            };
+
+            return {
+                init: function () {
+
+                },
+                ShowSelectShop: selectShop,
+                addShop: addShop,
+                addShopConsumeVoucher: addShopConsumeVoucher,
+                gotoShopConsumeVoucherListL: gotoShopConsumeVoucherList
+            };
+        }();
+    </script>
+}

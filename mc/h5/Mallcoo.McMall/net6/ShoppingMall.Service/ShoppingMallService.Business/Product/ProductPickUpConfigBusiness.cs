@@ -1,0 +1,39 @@
+﻿using ShoppingMall.Entity;
+using ShoppingMall.Repository;
+using ShoppingMall.Service.Repository.Mongo;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace ShoppingMallService.Business
+{
+    public class ProductPickUpConfigBusiness
+    {
+        #region GetInstance
+
+        private static Lazy<ProductPickUpConfigBusiness> _instance = new Lazy<ProductPickUpConfigBusiness>(() => new ProductPickUpConfigBusiness());
+        public static ProductPickUpConfigBusiness GetInstance
+        {
+            get
+            {
+                return _instance.Value;
+            }
+        }
+
+        #endregion
+
+        ProductPickUpConfigRepository productPickUpConfigRep => RepositoryContainer.Resolve<ProductPickUpConfigRepository>();
+
+        /// <summary>
+        /// 根据商品ID集合获取商品的自提配置
+        /// </summary>
+        /// <param name="productIds"></param>
+        /// <returns></returns>
+        public List<ProductPickUpConfig> GetList(IEnumerable<long> productIds)
+        {
+            return productPickUpConfigRep.GetList(o => productIds.Contains(o.ProductID) && o.Status == Mc.Mall.Enum.Status.Normal);
+        }
+    }
+}

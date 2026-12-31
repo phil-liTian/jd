@@ -1,0 +1,163 @@
+﻿@using ShoppingMall.CMS.WebSite.Core.Util;
+@using ShoppingMall.ThirdParty.Service.Model.JD.JDProduct;
+@{
+    
+    var JDGroups = ViewBag.JDGroups == null ? new List<FindWareGroupsResponse>() : ViewBag.JDGroups as List<FindWareGroupsResponse>; //JD商品组
+
+    ViewBag.Title = "京东商品导入任务";
+    ViewBag.ParentMenuName = "京东商品导入任务";
+}
+
+@Html.Partial("BreadCrumb")
+<div class="row">
+    <div class="col-md-12">
+        <!-- BEGIN Portlet PORTLET-->
+        <div class="portlet box red-sunglo">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="fa fa-gift"></i>查询
+                </div>
+                <div class="tools">
+                    <a href="javascript:;" class="collapse" data-original-title="" title="">
+                    </a>
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="form1" class="form-horizontal">
+                    <input id="PageNo" name="PageNo" type="hidden" value="1" />
+                    <div class="form-body">
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">商品组名称：</label>
+                            <div class="col-md-6">
+                                <select id="GroupCode" name="GroupCode" class="form-control" data-placeholder="全部">
+                                    <option value="-1">全部</option>
+                                    @{
+                                        foreach (var group in JDGroups)
+                                        {
+                                            <option value="@(group.skuGroupCode)">@group.name</option>
+                                        }
+                                    }
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">导入状态：</label>
+                            <div class="col-md-6">
+                                <select id="ImportJDProductStatus" name="ImportJDProductStatus" class="form-control" data-placeholder="全部">
+                                    <option value="-1">全部</option>
+                                    @{
+                                        var statusDict = ShoppingMall_DataDict.ImportJDProductStatusDict;
+                                        if (statusDict != null)
+                                        {
+                                            foreach (var dict in statusDict)
+                                            {
+                                                <option value="@((int)dict.Key)">@dict.Value</option>
+                                            }
+                                        }
+                                    }
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">导入时间：</label>
+                            <div class="col-md-3">
+                                <div class="input-group date form_datetime">
+                                    <input id="StartTime" name="StartTime" type="text" size="16" readonly="" class="form-control" placeholder="开始时间" autocomplete="off" data-date-format="yyyy-mm-dd">
+                                    <span class="input-group-btn">
+                                        <button type="button" class="btn default date-reset" onclick="ClearStartTime()"><i class="fa fa-times"></i></button>
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="input-group date form_datetime">
+                                    <input id="EndTime" name="EndTime" type="text" size="16" readonly="" class="form-control" placeholder="结束时间" autocomplete="off" data-date-format="yyyy-mm-dd">
+                                    <span class="input-group-btn">
+                                        <button type="button" class="btn default date-reset" onclick="ClearEndTime()"><i class="fa fa-times"></i></button>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <!--/row-->
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-3 col-md-9">
+                            <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <!-- END Portlet PORTLET-->
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>商品导入列表</div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="importFailListView" class="modal fade" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-wide" style="width:35% !important;height: 100%;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <input type="hidden" name="JDImportTaskId" id="JDImportTaskId" />
+                <h4 class="modal-title"><span style="color:red;">查看导入异常</span></h4>
+            </div>
+            <div class="modal-body">
+                <div class="portlet-body">
+                    <div class="table-responsive" id="importFailListDiv">
+                        <table class="table table-striped table-bordered table-hover">
+                            <thead>
+                                <tr>
+                                    <th style="text-align: center;width:128px;">sku编码</th>
+                                    <th>失败原因</th>
+                                </tr>
+                            </thead>
+                        </table>
+                    </div>
+                    <div style="margin-top: -20px;width:100%;max-height:550px;overflow:auto; border-bottom:1px solid #dddddd">
+                        <table id="table_jdProucts" class="table table-striped table-bordered table-hover">
+                            <tbody id="JDImportTaskList"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">关闭</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts{
+    <link href="~/assets/css/select2/select2.css" rel="stylesheet" />
+    <script src="~/assets/scripts/select2/select2.min.js"></script>
+    <script src="~/assets/scripts/pcl/jdimportproducttask.js?v=@ShoppingMall.CMS.WebSite.Core.WebConfig.JS_VERSION"></script>
+    <script type="text/javascript">
+
+        jQuery(document).ready(function () {
+            JDImportProductTask.init();
+        });
+
+        function ClearStartTime() {
+            $("#StartTime").val("");
+        }
+
+        function ClearEndTime() {
+            $("#EndTime").val("");
+        }
+    </script>
+}
+

@@ -1,0 +1,194 @@
+{% extends "base/layout.njk" %}
+
+{% block title %}会员积分清零{% endblock %}
+
+{% block content %}
+<!-- 模板内容（隐藏） -->
+<script type="text/template" id="bonusClearRuleTemplate">
+{% raw %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>积分清零规则</div>
+                <div class="actions">
+                    <a id="AddBonusClearRule" class="btn green btn-sm" onclick="AddBonusClearRule(bonusClearYearDictJson)"><i class="icon-plus"></i>新增</a>
+                </div>
+            </div>
+            <div class="portlet-body">
+                <form id="bonusClearRuleform" class="form-horizontal" action="#">
+                    <div class="form-body">
+                        <div class="row" name="nodata" style="margin-bottom: 10px;">
+                            <div class="col-md-12">
+                                <div class="form-group" style="padding-left: 150px;">
+                                    <label class="control-label col-md-6" style="text-align: left; color: red;">
+                                        设置的清零时间间隔请尽量大于31天，如果小于会导致以下问题：<br />
+                                        1、用户31天内获得的消费积分被清零后发生退货退积分，可能导致积分被重复扣减的情况；<br />
+                                        2、用户刚获得的积分就被清零，没有时间去使用，导致用户客诉。
+                                    </label>
+                                    <label class="control-label col-md-6">
+
+                                    </label>
+                                    <label class="control-label col-md-6">
+
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-body" id="divBCRuleList">
+
+                        {% if bonusClearRuleList and bonusClearRuleList.length > 0 %}
+                            {% for i in range(0, bonusClearRuleList.length) %}
+                            {% set item = bonusClearRuleList[i] %}
+                                <div name="yesdata" class="row">
+                                    <div class="col-md-12">
+                                        <input type="hidden" data-name="ID" value="{{ item.Id }}">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2">规则<span name="spIndex">{{ i + 1 }}</span>：每年的</label>
+                                            <div class="form-group col-md-1">
+                                                <input type="text" disabled="disabled" data-name="ClearTime" name="ClearTime_{{ i }}" class="form-control" style="min-width: 65px; text-align: center;" value="{% if item.Id > 0 %}{{ item.ClearTimeStr }}{% endif %}">
+
+                                            </div>
+                                            <div class="col-md-1" style="padding: 0px; width: 100px;">
+                                                <input type="text" disabled="disabled" value="00:00:00" class="form-control" style="width: 85px;">
+
+                                            </div>
+                                            <label style="text-align: left; padding-left: 0px; width: 50px;" class="control-label col-md-1">清除</label>
+                                            <div class="form-group col-md-1" style="min-width: 125px;">
+                                                <select disabled="disabled" data-name="ClearYear" name="ClearYear_{{ i }}" class="form-control" style="width: 100px;">
+                                                    <option value="">请选择</option>
+                                                    {% for key, label in bonusClearYearDict %}
+                                                    <option value="{{ key }}" {% if item.ClearYearStr == key %}selected{% endif %}>{{ label }}</option>
+                                                    {% endfor %}
+                                                </select>
+                                            </div>
+                                            <div class="form-group col-md-1">
+                                                <input type="text" disabled="disabled" data-name="ClearEndTime" name="ClearEndTime_{{ i }}" class="form-control" style="min-width: 65px; text-align: center;" value="{% if item.Id > 0 %}{{ item.ClearEndTimeStr }}{% endif %}">
+
+                                            </div>
+                                            <div class="col-md-1" style="padding: 0px; width: 100px;">
+                                                <input type="text" disabled="disabled" value="00:00:00" class="form-control" style="width: 85px;">
+
+                                            </div>
+                                            <label style="text-align: left; padding-left: 0px; width: 100px;" class="control-label col-md-1">之前的积分</label>
+                                            <div class="col-md-2">
+                                                <a id="editBtn_{{ i }}" href="javascript:void(0);" onclick="upItem(this)" class="btn green btn-sm">编辑</a>
+                                                <a id="delBtn_{{ i }}" href="javascript:void(0);" onclick="delItem({{ item.Id }}, this)" class="btn green btn-sm">删除</a>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+                        {% else %}
+                            <div class="row" name="nodata">
+                                <div class="col-md-12">
+                                    <div class="form-group"><label class="control-label col-md-6">暂无数据</label></div></div></div>
+                        {% endif %}
+
+                    </div>
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="form-group col-md-1 control-label" style="width: 12%;">
+                                <a id="btnSave" style="display: {% if bonusClearRuleList and bonusClearRuleList.length > 0 %}inline-block{% else %}none{% endif %};" class="btn green">保存</a>
+
+                                <input type="hidden" id="MallID" value="{{ mallID }}"/>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+    </div>
+
+</div>
+{% endraw %}
+</script>
+
+<!-- 渲染容器 -->
+<div id="bonusClearRuleContainer"></div>
+{% endblock %}
+
+{% block scripts %}
+<script type="text/javascript">
+    // 积分清零年份字典（写死，对应 DataDict.BonusClearYearDict）
+    var bonusClearYearDict = {"CurrentYear":"本年度","LastYear":"去年","BeforeYear":"前年"};
+    var bonusClearYearDictJson = JSON.stringify(bonusClearYearDict);
+
+    Window.appInit = function () {
+        var mallID = Menu.mallID;
+
+        // 加载页面数据
+        MpService.Bonus.getClearRuleData({ mallID: mallID })
+            .then(function(res) {
+                if (res.Code === 1 && res.Data) {
+                    var data = res.Data;
+
+                    // 准备模板数据
+                    var templateData = {
+                        mallID: mallID,
+                        bonusClearYearDict,
+                        bonusClearRuleList: data.BonusClearRuleList || []
+                    };
+
+                    // ClearYear 枚举值映射（数值转字符串）
+                    var clearYearMap = {
+                        0: 'CurrentYear',
+                        1: 'LastYear',
+                        2: 'BeforeYear'
+                    };
+
+                    // 处理规则列表的时间格式化
+                    if (templateData.bonusClearRuleList && templateData.bonusClearRuleList.length > 0) {
+                        for (var i = 0; i < templateData.bonusClearRuleList.length; i++) {
+                            var item = templateData.bonusClearRuleList[i];
+                            if (item.Id > 0) {
+                                // 转换 ClearYear 枚举值为字符串
+                                if (item.ClearYear !== undefined && item.ClearYear !== null) {
+                                    item.ClearYearStr = clearYearMap[item.ClearYear] || '';
+                                }
+                                if (item.ClearTime) {
+                                    var clearDate = new Date(item.ClearTime);
+                                    item.ClearTimeStr = ('0' + (clearDate.getMonth() + 1)).slice(-2) + '-' + ('0' + clearDate.getDate()).slice(-2);
+                                }
+                                if (item.ClearEndTime) {
+                                    var clearEndDate = new Date(item.ClearEndTime);
+                                    item.ClearEndTimeStr = ('0' + (clearEndDate.getMonth() + 1)).slice(-2) + '-' + ('0' + clearEndDate.getDate()).slice(-2);
+                                }
+                            }
+                        }
+                    }
+
+                    // 使用 Nunjucks 模板渲染页面内容
+                    var template = document.getElementById('bonusClearRuleTemplate').innerHTML;
+                    var result = nunjucks.renderString(template, templateData);
+                    document.getElementById('bonusClearRuleContainer').innerHTML = result;
+
+                    // 处理权限控制
+                    var hasPermission = checkPermission(['BonusClearRuleEdit']);
+                    if (!hasPermission) {
+                        $('#AddBonusClearRule').hide();
+                        $('#btnSave').hide();
+                        $('[id^="editBtn_"]').hide();
+                        $('[id^="delBtn_"]').hide();
+                    }
+
+                    // 加载 JS 脚本
+                    Tools.CreateJs(Menu.siteUrl + 'assets/scripts/bonus/bonusclearrule.js', function () {
+                        List.init();
+                    });
+                } else {
+                    App.showTips(res.Message || '加载失败');
+                }
+            })
+            .catch(function(err) {
+                App.showTips('加载页面数据失败');
+                // 即使失败也加载业务JS
+                Tools.CreateJs(Menu.siteUrl + 'assets/scripts/bonus/bonusclearrule.js', function () {
+                    List.init();
+                });
+            });
+    }
+</script>
+{% endblock %}

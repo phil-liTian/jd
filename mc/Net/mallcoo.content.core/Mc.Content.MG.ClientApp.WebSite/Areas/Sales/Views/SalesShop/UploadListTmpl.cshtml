@@ -1,0 +1,200 @@
+﻿@using Mc.Content.ClientApp.Service.ContractModel
+@model List<GetSalesDataModel>
+
+@{
+    Layout = null;
+}
+@{
+    var remark = "";
+    var businessStartTime = "";
+    var businessEndTime = "";
+    List<SalesCashTypeModel> salesCashTypeList = null;
+
+    if (ViewBag.SalesCashType != null)
+    {
+        salesCashTypeList = ViewBag.SalesCashType as List<SalesCashTypeModel>;
+    }
+
+    var isBusinessHours = ViewBag.IsBusinessHours ==null ?false: ViewBag.IsBusinessHours;
+    Func<long, GetSalesDataModel> GetType = tid =>
+    {
+        var ds = Model.Where(x => x.CashTypeID == tid);
+        return ds != null ? ds.FirstOrDefault() : null;
+    };
+    Func<int, string> getClass = x =>
+    {
+
+        switch (x)
+        {
+            case 0:
+                return "status-u2";
+            case 1:
+                return "status-u1";
+            case 2:
+                return "status-u3";
+            default:
+                return "";
+        }
+    };
+
+    int imgCoun = 1;
+}
+
+@if (Model != null && Model.Count > 0)
+{
+    var ds = Model.FirstOrDefault();
+    <div class="u-item font16 clearfixed">
+        <span>数据上报状态</span>
+        <span class="fr @(getClass(ds.ApproveStatus))">@ds.ApproveStatusStr</span>
+    </div>
+    if (ds.ApproveStatus == 2)
+    {
+        <p class="u-item-tips font14 f_color999">原因：@(string.IsNullOrEmpty(ds.Reason) ? "" : ds.Reason)</p>
+    }
+
+    <input type="hidden" value="@(ds.ApproveStatus)" id="isBtnSum" />
+
+}
+else
+{
+    <input type="hidden" value="-1" id="isBtnSum" />
+}
+
+
+<div class="upload-data_list">
+    <form action="#" method="post" id="uploadform">
+        <div class="u-tit">上传销售单据</div>
+        <!-- 销售单据（参考之前项目） -->
+        <div class="perphoto">
+            <div class="filebox padlr10">
+                @if (Model != null && Model.Count > 0)
+                {
+                    if (Model.FirstOrDefault().Photos != null && Model.FirstOrDefault().Photos.Count > 0)
+                    {
+                        var dataPhotos = Model.FirstOrDefault().Photos;
+                        imgCoun = dataPhotos.Count;
+                        foreach (var item in dataPhotos)
+                        {
+                            string url = (Mc.Web.Util.ImageUtility.GetPhotoByUrl(item, 750, 750, Mc.Web.Util.PhotoResizeTypeEnum.Scaling));
+                            <div class="filephoto marr10" data-url="@url">
+                                <div class="img"><img src="@url" alt="@item">@Html.Raw(Model.FirstOrDefault().ApproveStatus != 1 ? "<i class=\"result_del\"></i>" : "") </div>
+                            </div>
+                        }
+                    }
+
+
+                }
+
+
+                <div class="filephoto marr10" id="divUploadImg" style="display:@((Model == null || Model.Count==0
+                                    || (Model != null && Model.Count > 0 && Model.FirstOrDefault().Photos==null)
+                                    || (Model != null && Model.Count > 0 && Model.FirstOrDefault().Photos!=null && Model.FirstOrDefault().Photos.Count<5) && Model.FirstOrDefault().ApproveStatus!=1)?"block":"none")">
+                    <div class="photobox">
+                        <i class="Sicon-camera"></i>
+                        <span class="note font14 f_color666">
+                            <em class="num">@(imgCoun)</em> /
+                            <em class="max">5</em>
+                        </span>
+                        <input type="file" name="filePhotoBox" @( (Model != null && Model.Count > 0 && Model.FirstOrDefault().ApproveStatus == 1) ? " disabled=\"disabled\" " : "") accept="image/*">
+                    </div>
+                </div>
+
+
+            </div>
+        </div>
+
+        <div class="u-tit">上传销售数据</div>
+        <div id="UploadData">
+            @if (salesCashTypeList != null && salesCashTypeList.Count > 0)
+            {
+                bool IsDisabled = (Model != null && Model.Count > 0 && Model[0].ApproveStatus == 1);
+
+                foreach (var item in salesCashTypeList)
+                {
+                    var mod = GetType(item.ID);
+
+                    <div class="u-sales-item font16">
+                        <div class="u-cash-type clearfixed">
+                            <label>收银类别</label>
+                            <input type="text" name="salesCashName" value="@item.Name" class="fr font16" disabled>
+                            <input type="hidden" name="salesCashId" value="@item.ID" class="fr font16">
+                            <input type="hidden" name="IsRequire" value="@(item.IsRequire?"1":"0")" />
+                        </div>
+                        <ul>
+                            <li class="dis_flex">
+                                <label class="f_color999">销售金额</label>
+                                <input type="hidden" name="SalesID" value="@((Model != null && Model.Count > 0)?(mod==null?"-1":mod.ID.ToString()) :"-1")" />
+                                <input type="text" @(IsDisabled ? "disabled=\"disabled\" " : "") name="IncomeAmount" value="@((Model != null && Model.Count > 0)?(mod==null?"":  String.Format("{0:N2}", mod.IncomeAmount) ) :"")" onblur="sales.inputblur(this);" class="box_flex font16">元
+                            </li>
+                            <li class="dis_flex">
+                                <label class="f_color999">销售单数</label>
+                                <input type="text" name="IncomeCount" @(IsDisabled ? "disabled=\"disabled\" " : "") value="@((Model != null && Model.Count > 0)?(mod==null?"":mod.IncomeCount.ToString()) :"")" onblur="sales.inputblur(this);" class="box_flex font16">单
+                            </li>
+                        </ul>
+                    </div>
+                }
+
+            }
+
+        </div>
+        <div class="u-sales-item font16">
+        </div>
+        @if (isBusinessHours)
+        {
+            <div>
+                <div class="u-sales-item font16">
+                    <div class="u-cash-type clearfixed">
+                        <label>营业时间</label>
+                    </div>
+                    @if (Model != null && Model.Count > 0)
+                    {
+                        if (Model.FirstOrDefault().BusinessStartTime.HasValue)
+                        {
+                            var startTime = Model.FirstOrDefault().BusinessStartTime.Value;
+                            businessStartTime = startTime.ToString().Substring(0, startTime.ToString().Length - 3).Insert(3, " ").Insert(2, " ");
+                        }
+                        if (Model.FirstOrDefault().BusinessEndTime.HasValue)
+                        {
+                            var endTime = Model.FirstOrDefault().BusinessEndTime.Value;
+                            businessEndTime = endTime.ToString().Substring(0, endTime.ToString().Length - 3).Insert(3, " ").Insert(2, " ");
+                        }
+
+                    }
+                    <ul>
+                        <li class="dis_flex">
+                            <label class="f_color999">开始时间</label>
+                            <input type="text" id="BusinessStartTime" class="box_flex font16 pickertime" value="@businessStartTime" readonly>
+                        </li>
+                        <li class="dis_flex">
+                            <label class="f_color999">结束时间</label>
+                            <input type="text" id="BusinessEndTime" class="box_flex font16 pickertime" value="@businessEndTime" readonly>
+                        </li>
+                    </ul>
+                </div>
+            </div>
+        }
+
+        <div class="u-sales-item font16">
+        </div>
+        <div class="u-sales-item font16">
+            <li class="dis_flex">
+                <div class="u-cash-type clearfixed" style="margin-left:5px">
+                    <label>备注说明：</label>
+                </div>
+                @if (Model != null && Model.Count > 0)
+                {
+                    remark = Model.FirstOrDefault().Remark;
+                }
+                <input type="text" id="Remark" name="Remark" maxlength="50" value="@remark" placeholder="(选填，50字以内)" class="box_flex font16">
+            </li>
+        </div>
+    </form>
+</div>
+
+
+
+
+
+
+
+

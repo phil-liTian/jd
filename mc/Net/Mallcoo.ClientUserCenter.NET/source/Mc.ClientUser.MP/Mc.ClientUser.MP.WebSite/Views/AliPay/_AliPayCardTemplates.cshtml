@@ -1,0 +1,150 @@
+@using Mc.ClientUser.Entity
+@using Mc.ClientUser.Entity.AliPay
+@using Mc.ClientUser.Enum
+@{
+    var config = ViewBag.AliPayCRMConfig as AliPayCRMConfig;
+    var currentVersion = AliPayCardRules.ResolveCardVersion(config != null, config?.CardVersion ?? 0);
+    var isLegacyCurrent = currentVersion == (int)AliPayCardVersion.V3_0;
+    var isProjectCurrent = currentVersion == (int)AliPayCardVersion.V3_1;
+    var isNewUi = ViewBag.IsNewUi == true;
+    var cards = ViewBag.MemberCardConfigList as List<MemberCardConfig> ?? new List<MemberCardConfig>();
+    var templates = ViewBag.MemberCardConfigSNSList as List<MemberCardConfigSNS> ?? new List<MemberCardConfigSNS>();
+    var legacyTemplates = templates.Where(t => !t.IsDeleted && (t.CardVersion == 0 || t.CardVersion == 30)
+        && !string.IsNullOrWhiteSpace(t.RefID)).ToList();
+    var hasLegacyTemplate = cards.Any(c => legacyTemplates.Any(t => t.MemberCardConfigID == c.ID));
+    var projectId = ViewBag.ProjectTemplateId as string ?? "";
+    var projectTemplateRecordId = ViewBag.ProjectTemplateRecordId == null ? 0L : (long)ViewBag.ProjectTemplateRecordId;
+    var projectTemplateUpgradeTaskId = ViewBag.ProjectTemplateUpgradeTaskId == null ? 0L : (long)ViewBag.ProjectTemplateUpgradeTaskId;
+    var canEditProjectTemplate = ViewBag.CanEditProjectTemplate == true;
+    var hasProjectTemplateEditPermission = ViewBag.HasProjectTemplateEditPermission == true;
+    var projectTemplateEditError = ViewBag.ProjectTemplateEditError as string;
+    var hasProjectTemplate = !string.IsNullOrWhiteSpace(projectId);
+    var isPreparing = isLegacyCurrent && config != null && AliPayCardRules.ShowsUpgradeBanner(config.UpgradeStatus);
+    var isNewConfiguration = config == null && isNewUi && !hasLegacyTemplate;
+    var showLegacyTemplates = hasLegacyTemplate || (isLegacyCurrent && !isNewConfiguration);
+    var showProjectTemplate = hasProjectTemplate || isProjectCurrent || isNewConfiguration || canEditProjectTemplate;
+    var legacyStatus = !hasLegacyTemplate ? "未配置" : isLegacyCurrent ? "当前生效" : isProjectCurrent ? "已停用" : "未生效";
+    var projectStatus = !hasProjectTemplate ? "未创建" : isProjectCurrent ? "当前生效" : isPreparing ? "待生效" : "未生效";
+    var currentLabel = isNewConfiguration || isProjectCurrent ? "3.1 合并模板" : isLegacyCurrent ? "3.0 等级模板" : "版本未识别";
+}
+<section class="ali-card-templates" aria-labelledby="aliPayTemplateTitle">
+    <div class="ali-template-heading">
+        <h3 id="aliPayTemplateTitle">支付宝卡模板 ID 配置</h3>
+        <div class="ali-template-heading-extra">
+            <span class="ali-template-current">@(isNewConfiguration ? "默认配置：" : "当前使用：")@currentLabel</span>
+            @if (!isNewUi)
+            {
+                <button type="button" id="aEditAlipayTemplate" class="btn green btn-sm"><i class="icon-edit"></i>编辑</button>
+                <button type="button" id="aSaveAlipayTemplate" style="display:none;" class="btn green btn-sm"><i class="icon-edit"></i>保存</button>
+            }
+        </div>
+    </div>
+    <div class="ali-template-body">
+        @if (showLegacyTemplates)
+        {
+            <section id="aliPayLegacyTemplate" class="ali-template-section @(isLegacyCurrent && hasLegacyTemplate ? "is-current" : "")" aria-labelledby="aliPayLegacyTemplateTitle">
+                <h4 class="ali-template-section-heading">
+                    <button type="button" class="ali-template-toggle" aria-expanded="@(isLegacyCurrent ? "true" : "false")" aria-controls="aliPayLegacyTemplateBody">
+                        <span id="aliPayLegacyTemplateTitle">3.0 等级模板 <span class="ali-template-subtitle">原有模板</span></span>
+                        <span class="ali-template-section-actions">
+                            <span class="ali-template-status @(isLegacyCurrent && hasLegacyTemplate ? "is-active" : "is-inactive")">@legacyStatus</span>
+                            <span class="ali-template-toggle-action">
+                                <span class="ali-template-toggle-label">@(isLegacyCurrent ? "收起" : "展开")</span>
+                                <i class="fa @(isLegacyCurrent ? "fa-angle-up" : "fa-angle-down")" aria-hidden="true"></i>
+                            </span>
+                        </span>
+                    </button>
+                </h4>
+                <div class="ali-template-section-body" id="aliPayLegacyTemplateBody" style="@(isLegacyCurrent ? "" : "display: none;")">
+                    <table class="ali-template-table">
+                        <caption class="sr-only">原有会员等级模板 ID 及生效状态</caption>
+                        <thead>
+                            <tr><th scope="col">会员等级</th><th scope="col">模板 ID</th><th scope="col">状态</th></tr>
+                        </thead>
+                        <tbody>
+                            @if (cards.Count == 0)
+                            {
+                                <tr><td colspan="3" class="ali-template-empty">暂无旧版等级模板</td></tr>
+                            }
+                            @foreach (var card in cards)
+                            {
+                                var template = templates.FirstOrDefault(t => t.MemberCardConfigID == card.ID
+                                    && !t.IsDeleted && (t.CardVersion == 0 || t.CardVersion == 30));
+                                var hasId = !string.IsNullOrWhiteSpace(template?.RefID);
+                                var status = !hasId ? "未配置" : isLegacyCurrent ? "当前生效" : isProjectCurrent ? "已停用" : "未生效";
+                                <tr>
+                                    <td>@card.Title</td>
+                                    <td>
+                                        <div name="divAlipayCardTemplateID" data-MemberCardConfigSNSID="@(template?.ID ?? 0)" data-MemberCardConfigID="@card.ID" data-AlipayCardTemplateID="@(template?.RefID ?? "")">
+                                            @if (hasId)
+                                            {
+                                                <span class="ali-template-id">@template.RefID</span>
+                                            }
+                                            else
+                                            {
+                                                <span class="ali-template-empty">未配置模板 ID</span>
+                                            }
+                                        </div>
+                                    </td>
+                                    <td><span class="ali-template-status @(hasId && isLegacyCurrent ? "is-active" : "is-inactive")">@status</span></td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                    <p class="ali-template-note">@(isProjectCurrent ? "已切换至 3.1 合并模板，原有模板 ID 保留供核对，不再用于新用户开卡。" : isLegacyCurrent ? "新用户按会员等级使用已配置的 3.0 模板开卡。" : "当前版本无法识别，请联系研发核对生效模板。")</p>
+                </div>
+            </section>
+        }
+        @if (showProjectTemplate)
+        {
+            <section id="aliPayProjectTemplate" class="ali-template-section @(isProjectCurrent && hasProjectTemplate ? "is-current" : "")" aria-labelledby="aliPayProjectTemplateTitle">
+                <h4 class="ali-template-section-heading">
+                    <button type="button" class="ali-template-toggle" aria-expanded="@(isProjectCurrent || isNewConfiguration ? "true" : "false")" aria-controls="aliPayProjectTemplateBody">
+                        <span id="aliPayProjectTemplateTitle">3.1 合并模板 <span class="ali-template-subtitle">所有会员等级共用</span></span>
+                        <span class="ali-template-section-actions">
+                            <span class="ali-template-status @(hasProjectTemplate && isProjectCurrent ? "is-active" : hasProjectTemplate && isPreparing ? "is-pending" : "is-inactive")">@projectStatus</span>
+                            <span class="ali-template-toggle-action">
+                                <span class="ali-template-toggle-label">@(isProjectCurrent || isNewConfiguration ? "收起" : "展开")</span>
+                                <i class="fa @(isProjectCurrent || isNewConfiguration ? "fa-angle-up" : "fa-angle-down")" aria-hidden="true"></i>
+                            </span>
+                        </span>
+                    </button>
+                </h4>
+                <div class="ali-template-section-body" id="aliPayProjectTemplateBody" style="@(isProjectCurrent || isNewConfiguration ? "" : "display: none;")">
+                    <div id="aliPayProjectTemplateEditor" data-record-id="@projectTemplateRecordId" data-template-id="@projectId" data-upgrade-task-id="@projectTemplateUpgradeTaskId">
+                        <div id="aliPayProjectTemplateDisplay">
+                            @if (hasProjectTemplate)
+                            {
+                                <span class="ali-template-id">@projectId</span>
+                            }
+                            else
+                            {
+                                <span class="ali-template-empty">尚未创建合并模板</span>
+                            }
+                        </div>
+                        @if (canEditProjectTemplate && hasProjectTemplateEditPermission)
+                        {
+                            @Html.AntiForgeryToken()
+                            <label class="sr-only" for="AliPayProjectTemplateID">3.1 项目模板 ID</label>
+                            <input type="text" id="AliPayProjectTemplateID" class="form-control" value="@projectId" maxlength="256" style="display: none;" disabled="disabled" />
+                            <div class="margin-top-10">
+                                <button type="button" id="aEditAlipayProjectTemplate" class="btn green btn-sm"><i class="icon-edit"></i>编辑</button>
+                                <button type="button" id="aSaveAlipayProjectTemplate" class="btn green btn-sm" style="display: none;"><i class="icon-edit"></i>保存</button>
+                            </div>
+                        }
+                        <p id="aliPayProjectTemplateEditFeedback" class="help-block text-danger" role="alert" style="@(string.IsNullOrWhiteSpace(projectTemplateEditError) ? "display: none;" : "")">@projectTemplateEditError</p>
+                    </div>
+                    @if (hasProjectTemplate)
+                    {
+                        <p class="ali-template-note">@(isNewConfiguration ? "配置尚未保存，此模板未生效；请先保存 3.1 配置。" : isProjectCurrent ? "新用户使用此模板开卡，所有会员等级共用一个模板。" : isPreparing ? "3.1 模板已保存，升级并切换版本后生效；当前仍使用 3.0 等级模板开卡。" : isLegacyCurrent ? "此模板尚未生效，当前仍使用 3.0 等级模板开卡。" : "当前版本无法识别，请联系研发核对生效模板。")</p>
+                    }
+                    else
+                    {
+                        <p class="ali-template-note">@(config == null ? "请先保存开卡配置，再填写 3.1 模板 ID；也可前往“卡详情配置”保存以创建模板。" : "可填写集团共用的 3.1 模板 ID，或前往“卡详情配置”保存以创建模板，创建成功后自动回填模板 ID。")</p>
+                    }
+                    <p class="ali-template-note">集团共用卡请填写统一的 3.1 模板 ID。此操作只保存当前商场的模板关联；后续保存卡详情或开卡配置仍会更新共享模板或表单，请按集团统一配置维护。</p>
+                </div>
+            </section>
+        }
+    </div>
+</section>

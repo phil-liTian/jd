@@ -1,0 +1,66 @@
+@using Mc.ClientUser.MP.Business.AliPay
+@model AliPayCardTemplateListModel
+<p class="devcfg-muted devcfg-template-note">项目当前使用 @AliPayCardTemplateQuery.VersionName(Model.CurrentVersion)；此列表包含历史模板及已删除记录。</p>
+<div class="devcfg-table-scroll">
+    <table class="table devcfg-table devcfg-templates">
+        <colgroup>
+            <col class="devcfg-template-record" />
+            <col class="devcfg-template-version" />
+            <col class="devcfg-template-card" />
+            <col />
+            <col class="devcfg-template-state" />
+            <col class="devcfg-template-time" />
+        </colgroup>
+        <thead>
+            <tr>
+                <th>记录 ID</th>
+                <th>支付宝版本</th>
+                <th>适用卡样</th>
+                <th>支付宝模板 ID</th>
+                <th>记录状态</th>
+                <th>创建时间</th>
+            </tr>
+        </thead>
+        <tbody>
+        @if (Model.Templates.Count == 0)
+        {
+            <tr><td colspan="6" class="devcfg-empty">@(Model.Filtered ? "该版本没有保存的模板，可选择全部版本查看。" : "本项目尚无保存的支付宝卡模板。")</td></tr>
+        }
+        @foreach (var item in Model.Templates)
+        {
+            var currentVersion = (item.CardVersion == 0 ? 30 : item.CardVersion) == Model.CurrentVersion;
+            var projectTemplate = item.CardVersion == 31 && item.MemberCardConfigID == 0;
+            var targetTemplate = !string.IsNullOrEmpty(Model.TargetTemplateID) && item.RefID == Model.TargetTemplateID;
+            <tr class="devcfg-template-row @(targetTemplate ? "is-target" : "") @(item.IsDeleted ? "is-deleted" : "")">
+                <td class="devcfg-data devcfg-template-record-id">@item.ID</td>
+                <td>
+                    <span class="devcfg-template-version-tag @(item.CardVersion == 31 ? "is-new" : "")">@AliPayCardTemplateQuery.VersionName(item.CardVersion)</span>
+                    @if (currentVersion && !item.IsDeleted) { <span class="devcfg-muted">当前版本</span> }
+                </td>
+                <td>
+                    @if (projectTemplate)
+                    {
+                        <span class="devcfg-template-name">项目合并模板</span>
+                        <span class="devcfg-muted">覆盖项目会员卡等级</span>
+                    }
+                    else if (item.MemberCardConfigID > 0)
+                    {
+                        <span class="devcfg-template-name">@(Model.CardNames.TryGetValue(item.MemberCardConfigID, out var name) && !string.IsNullOrEmpty(name) ? name : "卡样已移除或未找到")</span>
+                        <span class="devcfg-muted devcfg-data">卡样 ID @item.MemberCardConfigID</span>
+                    }
+                    else
+                    {
+                        <span class="devcfg-muted">未关联卡样</span>
+                    }
+                </td>
+                <td>
+                    <span class="devcfg-template-id" title="@item.RefID">@(string.IsNullOrWhiteSpace(item.RefID) ? "未保存模板 ID" : item.RefID)</span>
+                    @if (targetTemplate) { <span class="devcfg-template-badge">本轮目标</span> }
+                </td>
+                <td><span class="devcfg-template-status @(item.IsDeleted ? "is-deleted" : "is-saved")">@(item.IsDeleted ? "已删除" : "已保存")</span></td>
+                <td class="devcfg-data">@(item.CreateTime == DateTime.MinValue ? "—" : item.CreateTime.ToString("yyyy-MM-dd HH:mm:ss"))</td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

@@ -1,0 +1,315 @@
+﻿@{
+    ViewBag.Title = "BI接口测试";
+}
+
+
+<div class="row">
+    <div class="col-md-12">
+        @*@Html.Partial("NoticeView")*@
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>BI接口测试
+                    <a class="btn btn-primary" href="/birequestconfig/edit?mallid=@ViewBag.MallID" target="_blank"><i class="icon-edit"></i>修改接口配置</a>
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formSearch" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="form-group">
+                            <label class="col-md-1 control-label">APIKey：</label>
+                            <div class="col-md-2">
+                                <select class="form-control" name="apikey" id="APIKey">
+                                    @foreach (var item in ViewBag.list)
+                                    {
+                                        <option value="@item.APIKey">@item.APIKey</option>
+                                    }
+                                </select>
+                            </div>
+                            <label class="col-md-1 control-label">时间分组：</label>
+                            <div class="col-md-1">
+                                <select class="form-control" name="dateType" id="DateType">
+                                    <option value="">无</option>
+                                    <option value="day">日</option>
+                                    <option value="month">月</option>
+                                    <option value="year">年</option>
+                                </select>
+                            </div>
+                            <label class="col-md-1 control-label">时间：</label>
+                            <div class="col-md-2">
+                                <input type="text" id="demo4" class="form-control daterangepicker-biglarge" readonly>
+                                <input id="StartTime" name="startDate" type="hidden" size="16" value="" readonly class="form-control" placeholder="开始时间">
+                                <input id="EndTime" name="endDate" type="hidden" size="16" readonly value="" class="form-control" placeholder="结束时间">
+                            </div>
+                            <label class="col-md-1 control-label">
+                                IsWebTable：<input type="checkbox" name="hasWebTable" id="HasWebTable" value="true" />
+                            </label>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-1 control-label">排序&分页：<input type="checkbox" id="isPaging" value="true" /></label>
+                            <div class="col-md-2">
+                                <select class="form-control" id="alias" name="alias">
+                                    <option value="">默认</option>
+                                    <option value="time_dim">time_dim</option>
+                                </select>
+                            </div>
+                            <div class="col-md-1">
+                                <select class="form-control" id="direction" name="direction">
+                                    <option value="asc">升序</option>
+                                    <option value="desc">降序</option>
+                                </select>
+                            </div>
+                            <label class="col-md-1 control-label">返回索引范围：</label>
+                            <div class="col-md-2">
+                                <input class="form-control col-md-5" type="number" min="1" value="1" id="topRangeStart" name="topRangeStart" />
+                                <span class="col-md-2">~</span>
+                                <input class="form-control col-md-5" type="number" min="1" value="10" id="topRangeEnd" name="topRangeEnd" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-2 col-md-9" id="btnDiv">
+                            <input type="hidden" name="mallId" id="mallId" value="@ViewBag.mallID" />
+                            <button id="btnRequest" class="btn green" type="button" data-loading-text="请求中..."><i class="icon-search"></i>提交</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>返回内容</div>
+            </div>
+            <div class="portlet-body">
+                <label class="control-label">字段名：</label>
+                <textarea id="txt_responseColumns" rows="15" class="form-control"></textarea>
+                <label class="control-label">数据：</label>
+                <textarea id="txt_responseData" rows="15" class="form-control"></textarea>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts
+{
+    <script type="text/javascript">
+        var a = null;
+        Window.appInit = function () {
+            List.init();
+
+
+            @*var msg = '@ViewBag.MSG';
+            if (msg !== null && msg !== '') {
+
+                var ibrid = '@ViewBag.IBRID';
+                var startTime = '@ViewBag.StartTime';
+                var endTime = '@ViewBag.EndTime';
+                $('#IBRID').val(ibrid);
+                $('#StartTime').val(new Date(startTime).format('yyyy-MM-dd hh:mm:ss'));
+                $('#EndTime').val(new Date(endTime).format('yyyy-MM-dd hh:mm:ss'));
+                $('#demo4').val(new Date(startTime).format('yyyy-MM-dd hh:mm:ss') + ' ~ ' + new Date(endTime).format('yyyy-MM-dd hh:mm:ss'));
+
+                App.showTips(msg);
+            }*@
+        }
+
+        var List = function () {
+
+            var pageContent = $('#divList');
+            var dateRangePicker = new Object();
+            var getList = function (pageIndex) {
+                App.blockUI(pageContent, false);
+
+            };
+            var form = $("#formList");
+            var handleForm = function () {
+                var error = $('.alert-danger', form);
+                var success = $('.alert-success', form);
+
+                //当前日期
+                var now = new Date(new Date().toLocaleDateString());
+                //var startTime = new Date(now.getTime() - (7 * 86400000));
+                var startTime = new Date(new Date().format('yyyy-MM-01'));
+                $('.daterangepicker-biglarge').daterangepicker({
+                    "startDate": startTime,
+                    "endDate": now,
+                    //"dateLimit": { month: 1 },
+                    "timePicker": true,
+                    "timePicker24Hour": true,
+                    "timePickerSeconds": true,
+                    "autoUpdateInput": false,
+                    "locale": {
+                        "separator": "~",
+                        "applyLabel": "确认",
+                        "cancelLabel": "删除",
+                        "format": "YYYY-MM-DD"
+                    },
+                }
+                    //, function(start, end, label) {
+                    //alert('开始时间: ' + start.format('YYYY-MM-DD HH:mm:ss') + ' 至 ' + end.format('YYYY-MM-DD HH:mm:ss'));
+                    //}
+                );
+
+                $('#demo4').on('apply.daterangepicker', function (ev, picker) {
+                    $('#StartTime').val(picker.startDate.format('YYYY-MM-DD'));
+                    $('#EndTime').val(picker.endDate.format('YYYY-MM-DD'));
+                    $(this).val(picker.startDate.format('YYYY-MM-DD') + ' ~ ' + picker.endDate.format('YYYY-MM-DD'));
+                });
+
+                $('#demo4').on('cancel.daterangepicker', function (ev, picker) {
+                    $(this).val('');
+                });
+
+                $('#StartTime').val(startTime.format('yyyy-MM-dd'));
+                $('#EndTime').val(now.format('yyyy-MM-dd'));
+                $('#demo4').val(startTime.format('yyyy-MM-dd') + ' ~ ' + now.format('yyyy-MM-dd'));
+
+
+                $("#btnRequest").click(function () {
+                    tryRequest();
+                });
+            }
+
+            return {
+                init: function () {
+                    handleForm();
+                    getList();
+                },
+                getList: getList
+                //deleteConfig: deleteConfig
+            };
+        }();
+        var valid = function (postData) {
+            if (postData.IBRID === undefined || postData.IBRID === '') {
+                App.showTips("请输入满赠活动ID");
+                return false;
+            } else if (postData.IBRID < 0) {
+                App.showTips("请输入正确的满赠活动ID");
+                return false;
+            }
+            if (postData.StartTime === undefined || postData.EndTime === undefined || postData.StartTime.length === 0 || postData.EndTime.length === 0) {
+                App.showTips("请选择活动时间");
+                return false;
+            }
+            return true;
+        }
+        var valid2 = function (postData) {
+            if (postData.startDate === undefined || postData.endDate === undefined || postData.startDate.length === 0 || postData.endDate.length === 0) {
+                App.showTips("请选择时间区间");
+                return false;
+            }
+            return true;
+        }
+        function tryRequest() {
+            $('#txt_responseColumns').val('');
+            $('#txt_responseData').val('');
+            var rqData = "";
+            var formJson = $('#formSearch').serializeObject();
+            if (!valid2(formJson)) {
+                return false;
+            }
+            if (!document.getElementById('isPaging').checked) {
+                delete formJson.topRangeStart;
+                delete formJson.topRangeEnd;
+            }
+            //$('#btnShopExport').button('loading');
+            //$('#btnAreaExport').attr('disabled', 'disabled');
+            //$('#btnCouponShopExport').attr('disabled', 'disabled');
+            //$('#btnCouponAreaExport').attr('disabled', 'disabled');
+            btnLoading('btnRequest');
+            //$.each(formJson, function (i, v) {
+            //    rqData += i + "=" + v + "&";
+            //});
+            //rqData += Math.random();
+
+            //ajax
+            $.ajax("/BIRequestConfig/BITest", {
+                method: "post",
+                data: formJson,
+                success: function (res) {
+                    if (res.code == 'success') {
+                        //createDownload(res);
+                        $('#txt_responseColumns').val(res.columns);
+                        $('#txt_responseData').val(res.data);
+                        //} else {
+                        //    App.showTips(res.message);
+                    } else {
+                        $('#txt_responseColumns').val(res.message);
+                        $('#txt_responseData').val("失败");
+                    }
+                },
+                error: function (res) {
+                    console.log(res);
+                    App.showTips("请求出错");
+                },
+                complete: function () {
+                    btnReset('btnRequest');
+                    //$('#btnShopExport').button('reset');
+                    //$('#btnAreaExport').removeAttr('disabled');
+                    //$('#btnCouponShopExport').removeAttr('disabled');
+                    //$('#btnCouponAreaExport').removeAttr('disabled');
+                }
+            })
+            //location.href = "/report/taikoolishopreportexport?" + rqData;
+        }
+
+
+
+        function createFile(str) {
+            var bytes = window.atob(str),
+                n = bytes.length,
+                u8arr = new Uint8Array(n);
+            while (n--) {
+                u8arr[n] = bytes.charCodeAt(n);
+            }
+            return new Blob([u8arr], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        }
+
+        function createDownload(res) {
+            var a = document.createElement("a");
+            a.href = window.URL.createObjectURL(createFile(res.data)); //下载路径指向这个文件对象
+            a.download =res.name;
+            document.body.appendChild(a);
+            a.click();    //指定页面自动下载文件
+        }
+
+        function btnLoading(id) {
+            $('.btnDiv>button').attr('disabled', 'disabled');
+            $('#' + id).button('loading');
+        }
+        function btnReset(id) {
+            $('.btnDiv>button').removeAttr('disabled');
+            $('#' + id).button('reset');
+        }
+
+        Date.prototype.format = function (fmt) {
+            var week = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+            var o = {
+                "M+": this.getMonth() + 1,                 //月份
+                "d+": this.getDate(),                    //日
+                "h+": this.getHours(),                   //小时
+                "m+": this.getMinutes(),                 //分
+                "s+": this.getSeconds(),                 //秒
+                "q+": Math.floor((this.getMonth() + 3) / 3), //季度
+                "S": this.getMilliseconds(),             //毫秒
+                "Week": week[this.getDay()]
+            };
+            if (/(y+)/.test(fmt)) {
+                fmt = fmt.replace(RegExp.$1, (this.getFullYear() + "").substr(4 - RegExp.$1.length));
+            }
+            for (var k in o) {
+                if (new RegExp("(" + k + ")").test(fmt)) {
+                    fmt = fmt.replace(RegExp.$1, (RegExp.$1.length == 1) ? (o[k]) : (("00" + o[k]).substr(("" + o[k]).length)));
+                }
+            }
+            return fmt;
+
+        };
+    </script>
+}

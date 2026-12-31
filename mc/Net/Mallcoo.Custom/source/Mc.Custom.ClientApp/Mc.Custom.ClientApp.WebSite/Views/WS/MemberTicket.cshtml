@@ -1,0 +1,139 @@
+﻿
+@{
+    ViewBag.Title = "";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+
+@section styles{
+    <style>
+        .getarchpg .pic {
+            width: 100%;
+        }
+
+        .getarchpg .xheditorReset {
+            padding: 16px;
+        }
+    </style>
+}
+
+<header class="hd_nav">
+    <a href="#" class="icon-back_previous"></a>
+    <h3 class="tit"></h3>
+</header>
+<div class="getarchpg">
+    <img src="" class="pic" />
+    <div class="xheditorReset">
+    </div>
+    <button class="btn_send font16">我要领券</button>
+</div>
+
+<script>
+
+    var page = {
+        init: function () {
+            var self = this;
+            var bind = util.getQueryString("bind");
+            if (!util.isNullOrEmpty(bind) && bind == 1) {
+
+                $('.btn_send').text("查看券包");
+                $('.btn_send').click(function () {
+                      var url = $SiteDomain_Coupon + $mid + "/?redirectUrl=" + encodeURIComponent(location.href);
+                      app.gotoPage(url);
+                });
+            } else {
+                $('.btn_send').click(function () {
+                    self.WSSelfServiceGetMemInfo();
+                });
+            }
+
+        },
+        GetMallExtentionConfig: function () {
+            var postData = {
+                MallID: $mid,
+                ConfigKey: "WS_NewMembetTicket"
+            }
+            invokeAPI($SiteDomain_API + "MallExtentionConfig/GetMallExtentionConfig", postData, {
+                successCallback: function (res) {
+                    var ConfigValue = res.d.ConfigValue;
+                    var postData = {
+                        MallID: $mid,
+                        ID: ConfigValue
+                    }
+                    invokeAPI($ContentServiceUrl + "Article/GetDetail", postData, {
+                        successCallback: function (res) {
+                            if (res.d) {
+                                var article = res.d;
+                                $('.xheditorReset').html(article.c);
+                                var imgurl = util.formatImgUrl(article.p, 375 * 2, 343, 1, 100);
+                                $('.pic').attr('src', imgurl);
+                                window.document.title = res.d.t;
+                                $('.tit').text(res.d.t);
+                            }
+                        },
+                        errorCallback: function (err) {
+                        }
+                    });
+                },
+                errorCallback: function (res) {
+                    if (res.d == null) {
+                        lib.showError("会员领取说明未配置")
+                        return false;
+                    }
+                }
+            });
+        },
+        WSSelfServiceGetMemInfo: function () {
+            var postData = {
+                MallID: $mid,
+            }
+            invokeAPI($SiteDomain_API + "WS/WSSelfServiceGetMemInfo", postData, {
+                successCallback: function (res) {
+
+                    if (res.d != null) {
+                        if (res.d.IsBind) {//已绑定
+
+                            ui_ctrl.mcDialog("很抱歉，仅限新注册会员领取！");
+                        } else {
+                            //未绑定
+                            ui_ctrl.mcConfirm("请绑定身份证号后领取！", "需完善身份证", function () {
+                                var loctionUrl = $SiteDomain + + $mid + "/WS/MemberTicket?bind=1";
+                                var url = $SiteDomain_UserCenter_WebSite + $mid + "/changecard?type=changecard&redirectUrl=" + encodeURIComponent(loctionUrl) + "#p=openorbindcard";
+                                app.gotoPage(url);
+                            }, "确定", function () { }, "再想想");
+                        }
+
+                    }
+                },
+                errorCallback: function (res) {
+                    if (res.m == 320) { app.gotoPage($login_url); return false; }
+                    if (res.m == 1001) {
+                        ui_ctrl.mcConfirm("请绑定身份证号后领取！", "需完善身份证", function () {
+                            var loctionUrl = $SiteDomain + + $mid + "/WS/MemberTicket?bind=1";
+                            var url = $SiteDomain_UserCenter_WebSite + $mid + "/changecard?type=changecard&redirectUrl=" + encodeURIComponent(loctionUrl) + "#p=openorbindcard";
+                            app.gotoPage(url);
+                        }, "确定", function () { }, "再想想");
+                        return;
+                    }
+                    lib.showError(res.e);
+                    //$(".btn_send").attr('disabled',false);
+                }
+            });
+        }
+    }
+    app.onReady(function () {
+        page.init();
+        page.GetMallExtentionConfig();
+
+        var userid = util.getCookie("_uid");
+        if (util.isNullOrEmpty(userid)) {
+            var regparam = "_ops_id=20000&_ops_data=" + encodeURIComponent("会员领取新人礼") + "&";
+            let loginUrl = $SiteDomain_UserCenter_WebSite + $mid + '/login/?' + regparam + 'redirectUrl=' + encodeURIComponent(window.location.href);
+            app.gotoPage(loginUrl);
+        } 
+    })
+    app.onAction(function () {
+        
+    })
+</script>
+
+

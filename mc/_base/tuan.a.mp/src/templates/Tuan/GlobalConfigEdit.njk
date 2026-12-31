@@ -1,0 +1,416 @@
+{% extends "layout.njk" %}
+
+{# {% block title %}团购配置{% endblock %} #}
+{%- set title = "团购配置" -%}
+
+{% block content %}
+<script>
+// 从URL获取参数
+function getUrlParam(name) {
+    var reg = new RegExp("(^|&)" + name + "=([^&]*)(&|$)");
+    var r = window.location.search.substr(1).match(reg);
+    if (r != null) return unescape(r[2]);
+    return null;
+}
+
+// 获取全局配置数据
+function loadGlobalConfig() {
+    // 从URL获取mallID和id参数
+    var mallID = getUrlParam('mallID');
+    var id = getUrlParam('id');
+    
+    fetch('/api/tuan/Tuan/GlobalConfigEdit?mallID=' + (mallID || '') + '&id=' + (id || ''))
+        .then(response => response.json())
+        .then(data => {
+            if (data.m === 1 && data.d) {
+                // 使用Nunjucks模板渲染页面内容
+                const globalConfig = data.d.globalConfig
+                globalConfig.MinDeductAmountDisplay = (globalConfig.MinDeductAmount * 0.01).toFixed(2);
+                var templateData = {
+                    title: '{{ title }}',
+                    mallID: mallID || '{{ mallID }}',
+                    globalConfig: globalConfig || {},
+                    sharingConfig: data.d.globalConfig?.SharingConfig || {},
+                    platformChannelPayAccounts: data.d.PlatformChannelPayAccounts || [],
+                    isOpenWxBusinessCircle: data.d.IsOpenWxBusinessCircle || false,
+                    couponVerificateConfigLinkUrl: data.d.CouponVerificateConfigLinkUrl || '',
+                    sharePictureSrc: globalConfig.SharePicture ? formatImgUrl(globalConfig.SharePicture) : '',
+                    defaultSrc: data.d.DefaultSrc || '//i1.mallcoo.cn/mc/35cab87c-dd16-4cca-8890-1d3f12ccd7f8_500x1_3_0_0.jpg'
+                };
+                
+                // 获取模板内容并渲染
+                var template = document.getElementById('globalConfigTemplate').innerHTML;
+                var renderedHtml = nunjucks.renderString(template, templateData);
+                
+                // 将渲染结果插入到页面容器
+                document.getElementById('globalConfigContainer').innerHTML = renderedHtml;
+                
+                // 动态引入 bootstrap-switch 插件（在模板渲染之后引入，因为模板中有 make-switch class）
+                Tools.CreateJs('https://i0.mallcoo.net/public/cms/mp/plugins/bootstrap-switch/static/js/bootstrap-switch.min.js', function() {
+                });
+            }
+        })
+        .catch(error => {
+            console.error('加载配置数据失败:', error);
+        });
+}
+
+// 更新图片显示
+function updateImageDisplay() {
+    const tuanListType = document.querySelector('input[name="TuanListType"]:checked').value;
+    const imageShowType = document.querySelector('input[name="ImageShowType"]:checked').value;
+    
+    // 列表模式图片
+    document.getElementById('imgSharePictureBig').style.display = tuanListType == '0' ? 'block' : 'none';
+    document.getElementById('imgSharePictureSmall').style.display = tuanListType == '1' ? 'block' : 'none';
+    
+    // 详情头图模式
+    document.getElementById('imgRectangle').style.display = imageShowType == '1' ? 'block' : 'none';
+    document.getElementById('imgSquare').style.display = imageShowType == '2' ? 'block' : 'none';
+}
+
+// 初始化权限系统
+document.addEventListener('DOMContentLoaded', function() {
+    // 加载配置数据
+    loadGlobalConfig();
+    // 检查分账权限
+    if (checkPermission(['EnableShareProfit']) && document.getElementById('shareProfitFieldset')) {
+        document.getElementById('shareProfitFieldset').style.display = 'block';
+    }
+    
+    // 绑定事件监听
+    document.querySelectorAll('input[name="TuanListType"]').forEach(radio => {
+        radio.addEventListener('change', updateImageDisplay);
+    });
+    
+    document.querySelectorAll('input[name="ImageShowType"]').forEach(radio => {
+        radio.addEventListener('change', updateImageDisplay);
+    });
+});
+</script>
+<script type="text/template" id="globalConfigTemplate">
+{% raw %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-user"></i>{{ title }}</div>
+            </div>
+            <div class="portlet-body form">
+                <!-- BEGIN FORM-->
+                <form id="formGlobalConfig" class="form-horizontal" action="#">
+                    <input id="mallID" name="MallID" type="hidden" value="{{ mallID }}" />
+                    <input id="id" name="ID" type="hidden" value="{{ globalConfig.ID or 0 }}" />
+                    <div class="form-body">
+                        <fieldset>
+                            <div class="row" id="divBaseInfo">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>列表浏览模式：</label>
+                                        <div class="col-md-6">
+                                            <div class="radio-list">
+                                                <label class="radio-inline">
+                                                    <input type="radio" {% if globalConfig and globalConfig.TuanListType == 0 %}checked{% endif %} name="TuanListType" value="0">
+                                                    精选模式
+                                                </label>
+                                                <label class="radio-inline">
+                                                    <input type="radio" {% if globalConfig and globalConfig.TuanListType != 0 %}checked{% endif %} name="TuanListType" value="1">
+                                                    小图模式
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"></label>
+                                        <div class="col-md-6">
+                                            <img id="imgSharePictureBig" style="{% if globalConfig and globalConfig.TuanListType == 0 %}{% else %}display:none{% endif %}" src="/a/tuan/assets/img/tuanPatternBigImg.png" alt="" />
+                                            <img id="imgSharePictureSmall" style="{% if globalConfig and globalConfig.TuanListType == 1 %}{% else %}display:none{% endif %}" src="/a/tuan/assets/img/tuanPatternSmallImg.png" alt="" />
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">开启防刷验证码：</label>
+                                        <div class="col-md-6">
+                                            <div class="checkbox-list">
+                                                <label class="checkbox-inline" style="margin-left: 20px;">
+                                                    <input type="checkbox" id="Captch" {% if globalConfig and globalConfig.Captch %}checked{% endif %} />团购
+                                                </label>
+                                                <label class="checkbox-inline" style="margin-left: 20px;">
+                                                    <input type="checkbox" id="CaptchForFlash" {% if globalConfig and globalConfig.CaptchForFlash %}checked{% endif %} />秒杀
+                                                </label>
+                                                <label class="checkbox-inline" style="margin-left: 20px;">
+                                                    <input type="checkbox" id="CaptchForGroup" {% if globalConfig and globalConfig.CaptchForGroup %}checked{% endif %} />拼团
+                                                </label>
+
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>退款说明：</label>
+                                        <div class="col-md-6">
+                                            <textarea id="refundReadme" name="RefundReadme" rows="15" cols="55">{{ globalConfig.RefundReadme or '' }}</textarea>
+                                        </div>
+                                    </div>
+
+
+
+                                    <div style="margin-right: -15px;margin-left: -15px;margin-bottom: 15px;">
+                                        <label class="control-label col-md-3" id="mixedPaytxt">混合支付：</label>
+                                        <div class="col-md-9" id="mixedPaySwitch">
+                                            <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                {% if globalConfig and globalConfig.CanMixedPay %}
+                                                <input name="CanMixedPay" id="CanMixedPay" type="checkbox" class="toggle" checked="checked" value="true"  />
+                                                {% else %}
+                                                <input name="CanMixedPay" id="CanMixedPay" type="checkbox" class="toggle" value="true" />
+                                                {% endif %}
+                                            </div>
+                                            <div class="help-block text-muted" style="color:red;display:inline-block;margin-left:5px;">该功能仅支持小程序</div>
+                                            <div class="help-block text-muted" id="deductRuleDiv" style="{% if globalConfig and globalConfig.CanMixedPay == true %}{% else %}display: none{% endif %}">
+
+                                                <div style="margin-top:15px;margin-bottom:15px;">
+                                                    <label>
+                                                        设置积分金额抵扣比率:
+                                                    </label>
+                                                </div>
+                                                <div style="display:flex;">
+                                                    <div style="display: inline-block;margin-right:5px;margin-left:0; width:112px;" class="form-group">
+                                                        <input type="text" id="MixDeductIntegral" name="MinDeductScore" value="{{ globalConfig.MinDeductScore or 0 }}" style="width:100px;height:30px;" />
+
+                                                    </div>
+                                                    <div style="display: inline-block;margin-left:5px;margin-right:15px;line-height:34px;">
+                                                        <label>
+                                                            积分可抵现
+                                                        </label>
+                                                    </div>
+                                                    <div style="display: inline-block;margin-left:5px;width:112px;" class="form-group">
+                                                        <input type="text" id="MinDeductAmount" name="MinDeductAmount" value="{{ globalConfig.MinDeductAmountDisplay or '0.00' }}" style="width:100px;height:30px;" />
+                                                    </div>
+                                                    <div style="display: inline-block;margin-left:5px;line-height:34px;margin-right:15px;">
+                                                        <label>
+                                                            元
+                                                        </label>
+                                                    </div>
+                                                </div>
+
+                                                <div id="ruleWarn" class="help-block text-muted">请输入最小抵现积分值和最小可抵扣的金额</div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>是否展示售罄：</label>
+                                        <div class="col-md-6">
+                                            <div class="radio-list">
+                                                <label class="radio-inline">
+                                                    <input type="radio" {% if globalConfig and globalConfig.ShowSoldout %}checked{% endif %} name="ShowSoldout" value="true" />是
+                                                </label>
+                                                <label class="radio-inline">
+                                                    <input type="radio" {% if globalConfig and not globalConfig.ShowSoldout %}checked{% endif %} name="ShowSoldout" value="false" />否
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+
+
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>团购详情头图展现方式：</label>
+                                        <div class="col-md-6">
+                                            <div style="display:flex;">
+                                                <div class="radio-list">
+                                                    <label class="radio-inline">
+                                                        <input type="radio" {% if globalConfig and globalConfig.ImageShowType == 1 %}checked{% endif %} name="ImageShowType" value="1">
+                                                        模式1
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input type="radio" {% if globalConfig and globalConfig.ImageShowType != 1 %}checked{% endif %} name="ImageShowType" value="2">
+                                                        模式2
+                                                    </label>
+                                                </div>
+                                                <div class="help-block text-muted" style="display:inline-block;margin-left:5px;">（友情提醒：变更模式后，需尽快适配团购详情头图，以免影响C端展示效果）</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"></label>
+                                        <div class="col-md-6">
+                                            <img id="imgRectangle" style="{% if globalConfig and globalConfig.ImageShowType == 1 %}{% else %}display:none{% endif %}" src="/a/tuan/assets/img/tuanRectangleShowImg.png" alt="" />
+                                            <img id="imgSquare" style="{% if globalConfig and globalConfig.ImageShowType == 2 %}{% else %}display:none{% endif %}" src="/a/tuan/assets/img/tuanSquareShowImg.png" alt="" />
+                                        </div>
+                                    </div>
+
+                                    <div class="form-group" id="divBuyerMsg">
+                                        <label class="control-label col-md-3">买家留言：</label>
+                                        <div class="col-md-9" id="dynamicBuyerMsgBtnSwitch">
+                                            <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                {% if globalConfig and globalConfig.IsOpenBuyerMsg == false %}
+                                                <input name="IsOpenBuyerMsg" id="isOpenBuyerMsg" type="checkbox" class="toggle" value="true" />
+                                                {% else %}
+                                                <input name="IsOpenBuyerMsg" id="isOpenBuyerMsg" type="checkbox" class="toggle" checked="checked" value="true" />
+                                                {% endif %}
+                                            </div>
+                                            <div class="help-block text-muted" style="margin-top:15px;margin-bottom:15px;">下单时允许用户填写买家留言，关闭则隐藏C端留言入口</div>
+                                        </div>
+                                    </div>
+
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">消息通知推送时间配置：</label>
+                                        <div class="col-md-6">
+                                            <div class="help-block text-muted">
+                                                <div style="margin-top:5px;margin-bottom:5px;">
+                                                    <label>
+                                                        团购开始提醒
+                                                    </label>
+                                                </div>
+                                                <div style="display:flex;">
+                                                    <div style="display: inline-block;margin-right:10px;line-height:34px;">
+                                                        <label>
+                                                            团购开始前
+                                                        </label>
+                                                    </div>
+                                                    <div style="display: inline-block;margin-right:2px;margin-left:0; width:112px;" class="form-group">
+                                                        <input type="text" id="pushMins" name="PushMins" value="{{ globalConfig.PushMins or 30 }}" style="width:100px;height:30px;" />
+                                                    </div>
+                                                    <div style="display: inline-block;line-height:34px;">
+                                                        <label>
+                                                            分钟开始推送
+                                                        </label>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </fieldset>
+                        <fieldset id="shareProfitFieldset" style="display: none;">
+                            <legend>分账配置</legend>
+                            <div class="form-group">
+                                <label class="control-label col-md-3">支持分账：</label>
+                                <div class="col-md-9" id="shareBtnSwitch">
+                                    <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                    {% if sharingConfig.EnableShareProfit %}
+                                        <input name="EnableShareProfit" id="enableShareProfit" type="checkbox" class="toggle" checked="checked" value="true" />
+                                    {% else %}
+                                        <input name="EnableShareProfit" id="enableShareProfit" type="checkbox" class="toggle" value="false" {% if not isOpenWxBusinessCircle %}disabled="disabled"{% endif %} />
+                                    {% endif %}
+                                    </div>
+
+                                {% if isOpenWxBusinessCircle %}
+                                    <div class="help-block text-muted" id="shareWarnTxt" style="margin-top:15px;margin-bottom:15px;">开启后团购订单金额可分账至对应核销商户收款账户</div>
+                                {% else %}
+                                    <div class="help-block text-muted" id="shareWarnTxt" style="margin-top:15px;margin-bottom:15px;color:red;">当前项目暂无支付分账能力，请联系平台服务商</div>
+                                {% endif %}
+                                </div>
+                            </div>
+                            <div class="form-group tuanShareDiv" style="{% if sharingConfig.enableShareProfit %} {% else %}display: none{% endif %}">
+                                <label class="control-label col-md-3"><span class="required">*</span>项目抽佣账号：</label>
+                                <div class="col-md-6">
+                                    <select id="mallCommissionMchId" name="MallCommissionMchId" style="width:260px;padding:6px 12px;height:34px;border: 1px solid #e5e5e5;" {% if not isOpenWxBusinessCircle %}disabled="disabled"{% endif %}>
+
+
+                                        <option value="0">请选择</option>
+                                {% for itemAccount in platformChannelPayAccounts %}
+                                        <option value="{{ itemAccount.mchId }}" {% if sharingConfig.mallCommissionMchId == itemAccount.mchId %}selected{% endif %}>[{{ itemAccount.mchId }}]{{ itemAccount.channelName }}</option>
+                                {% endfor %}
+                                    </select>
+
+                                    <div class="help-block text-muted" style="margin-top:15px;margin-bottom:15px;">如果项目配置了抽佣比例，则资金在分账时会将抽佣金额打款至项目抽佣账户</div>
+                                    <div class="" style="margin-top:-15px;color:red;">请认真核实抽佣账户是否准确，否则可能导致抽佣失败</div>
+                                </div>
+                            </div>
+
+                            <div class="form-group tuanShareDiv" style="{% if sharingConfig.enableShareProfit %} {% else %}display: none{% endif %}">
+                                <label class="control-label col-md-3"><span class="required">*</span>分账截至时间：</label>
+                                <div class="col-md-6">
+                                    <div style="display:flex;">
+                                        <div style="display: inline-block;margin-right:10px;line-height:34px;">
+                                            <label>
+                                                券核销
+                                            </label>
+                                        </div>
+                                        <div style="display: inline-block;margin-right:2px;margin-left:0; width:112px;" class="form-group">
+                                            <input type="text" id="autoShareHours" maxlength="4" name="AutoShareHours" {% if not isOpenWxBusinessCircle %}disabled="disabled"{% endif %} value="{{ sharingConfig.autoShareHours }}" style="width:100px;height:30px;" />
+                                        </div>
+                                        <div style="display: inline-block;line-height:34px;">
+                                            <label>
+                                                小时之后，即可自动分账
+                                            </label>
+                                        </div>
+                                    </div>
+                                    <div class="help-block text-muted" style="margin-top:15px;margin-bottom:15px;">
+                                        由于券支持被核销后撤销核销，分账截止时间需晚于券撤销核销截止时间。
+                                        {% if couponVerificateConfigLinkUrl %}
+                                        <a target="_blank" href="{{ couponVerificateConfigLinkUrl }}">配置券撤销核销时间</a>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </fieldset>
+
+                        <fieldset>
+                            <legend>分享信息（团购首页）</legend>
+                            <div class="form-group">
+                                <label class="control-label col-md-3">图片：</label>
+                                <div class="col-md-6">
+                                    <div class="fileupload fileupload-new" data-provides="fileupload">
+                                        <div class="fileupload-new thumbnail" style="width:369px;">
+                                            <img id="imgSharePicture" style="width:360px;height:200px" defaultsrc="{{ defaultSrc or '' }}" src="{{ sharePictureSrc or defaultSrc }}" alt="" />
+                                        </div>
+                                        <div>
+                                            <input type="file" accept="image/*" class="LogoUploadifyRefSharePicture" key="LogoUploadifyRefSharePicture" />
+                                            <button class="btn" id="btnRemoveSharePicture" style="width:56px;height:25px; margin:5px 0 0 2px;">删除</button>
+                                            <input id="sharePicture" name="SharePicture" type="hidden" class=" m-wrap" value="{{ globalConfig.sharePicture or '' }}" photowidth="" photoheight="">
+                                        </div>
+                                        <div style="margin-top:5px;"></div>
+                                    </div>
+                                    <span class="label label-danger">注意!</span>
+                                    <span style="margin:10px auto;">图片尺寸：<em class="redstar">500*400</em>；图片格式支持：PNG、JPG、JPEG；最大支持4M</span>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="control-label col-md-3">转发标题：</label>
+                                <div class="col-md-6">
+                                    <input id="shareTitle" name="Sharetitle" type="text" placeholder="" class="form-control" value="{{ globalConfig.ShareTitle or '' }}" maxlength="100">
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="control-label col-md-3">转发内容：</label>
+                                <div class="col-md-6">
+                                    <input id="shareContent" name="ShareContent" type="text" placeholder="" class="form-control" value="{{ globalConfig.ShareContent or '' }}" maxlength="100">
+                                </div>
+                            </div>
+                        </fieldset>
+                    </div>
+
+                    <div class="form-actions fluid">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="col-md-offset-3 col-md-9">
+                                    <button id="btnSave" class="btn green" type="button">保存</button>
+                                    <button id="btnClear" class="btn default" type="reset">重置</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+                <!-- END FORM-->
+            </div>
+        </div>
+    </div>
+</div>
+{% endraw %}
+</script>
+
+<!-- 渲染容器 -->
+<div id="globalConfigContainer"></div>
+{% endblock %}
+
+{% block scripts %}
+<script type="text/javascript">
+    window.appInit = function () {
+        // 加载业务JS
+        Tools.CreateJs('/a/tuan/assets/scripts/tuan/globalConfigEdit.js', function () {
+            Edit.init();
+        });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,227 @@
+<wxs src="/extra/extraUtils/money.wxs" module="moneyUi" />
+<!-- views/activity/record/detail.wxml
+ * 香港置地V2 · 报名详情 —— 1:1 还原 Figma「报名详情-审核通过-积分/现金」(3480:38538)
+ * 变体核对：已报名-免费 3455:33204 / 待审核 3480:37196 / 审核驳回 3480:37620
+ *           已取消 3480:37448 / 退款审核中 3480:39080 / 退款审核驳回 3480:39889
+ * 换算：设计稿宽 393pt ↔ 750rpx，1pt = 1.9084rpx
+ * 结构：内容区 3480:38567（353pt 宽 / 左右 20pt / 距导航 20pt / 块间 12pt、32pt）
+ *       底栏 3480:38597-38604（393×92pt，右侧黑色胶囊 140×48pt r=99）
+ * 说明：活动入场券复用 mc-quan 的真实券码交互，recordTicket 仅调整本页券卡展示。
+-->
+<import src="/template/global/global.wxml" />
+<template is="globalTpl" data="{{globalTplData: globalTplData}}" />
+<mc-head backdelta="1" homeurl="123123" title="报名详情"></mc-head>
+<view class="wrap" style='{{wrapStyle}}'>
+  <view class="recordDetail">
+    <view class="recordMain">
+      <!-- ① 活动头部（3480:38568：80pt 图 + 16pt 间距 + 标题/价格，下内边距 20pt） -->
+      <view class="rcd-head">
+        <image class="rcd-head-pic" src="{{detail.Photo}}" mode="aspectFill"></image>
+        <view class="rcd-head-r">
+          <!-- 3480:38571 PingFang SC 16pt/24 Medium -->
+          <view class="rcd-head-tit">{{detail.Name}}</view>
+          <view class="rcd-head-period" wx:if="{{detail.headPeriod}}">{{detail.headPeriod}}</view>
+          <!-- 3480:38572 价格行：数值 20pt/600 + 单位 12pt/400，间距 4pt，底对齐 -->
+          <view class="rcd-head-price">
+            <block wx:if="{{detail.PayType == 0 && !detail.IsHideFeeTip}}">
+              <!-- 3455:33204「免费」态：Noto Serif SC 16pt/400 -->
+              <text class="rcd-head-price-free">免费参与</text>
+            </block>
+            <block wx:elif="{{detail.PayType == 1}}">
+              <text class="rcd-head-price-num">{{detail.Bonus}}</text>
+              <text class="rcd-head-price-unit">{{jifen}}</text>
+            </block>
+            <block wx:elif="{{detail.PayType == 2}}">
+              <text class="rcd-head-price-num">{{moneyUi.money(detail.Amount)}}</text>
+              <text class="rcd-head-price-unit">元</text>
+            </block>
+            <block wx:elif="{{detail.PayType == 3}}">
+              <text class="rcd-head-price-num">{{detail.Bonus}}</text>
+              <text class="rcd-head-price-unit">{{jifen}}</text>
+              <text class="rcd-head-price-unit">+</text>
+              <text class="rcd-head-price-num">{{moneyUi.money(detail.Amount)}}</text>
+              <text class="rcd-head-price-unit">元</text>
+            </block>
+          </view>
+        </view>
+      </view>
+
+      <!-- ② 信息区（3480:38576：块间 32pt） -->
+      <view class="rcd-body">
+        <!-- 活动入场券（3480:38577） -->
+        <view class="rcd-sec" wx:if="{{detail.CodeUrl != ''}}">
+          <view class="rcd-sec-bd">
+          <mc-quan customQuanData="{{customQuanData}}"></mc-quan>
+          </view>
+        </view>
+
+        <!-- 活动明细（3480:38582：标题 24pt/36 + 12pt + 行 pad 12pt/上下） -->
+        <view class="rcd-sec">
+          <view class="rcd-sec-tit">活动明细</view>
+          <view class="rcd-sec-bd">
+            <view class="rcd-row">
+              <view class="rcd-row-label">报名时间</view>
+              <view class="rcd-row-value">{{detail.signUpTime}}</view>
+            </view>
+            <view class="rcd-row">
+              <view class="rcd-row-label">活动时间</view>
+              <view class="rcd-row-list"
+                wx:if="{{detail.SessionComfirmList&&detail.SessionComfirmList.length>0}}">
+                <view wx:for="{{activiTimeList}}" wx:key="index" wx:if="{{item.diaplay}}"
+                  class="item {{item.arrow}}" bindtap="activiTimeTap" data-index="{{index}}">
+                  <view>{{item.date}}</view>
+                  <view class="rcd-time-range">{{item.timeRange}}</view>
+                  <view wx:if="{{item.name}}">{{item.name}}</view>
+                </view>
+              </view>
+              <view class="rcd-row-value" wx:if="{{!detail.SessionComfirmList || detail.SessionComfirmList.length==0}}">
+                <text class="rcd-row-value-line">{{detail.activityDate}}</text>
+                <text wx:if="{{detail.SessionType!=3}}">{{detail.activityTime}} {{detail.SessionName}}</text>
+              </view>
+            </view>
+            <view class="rcd-row"
+              wx:if="{{detail.SessionType!=3}}">
+              <view class="rcd-row-label">入场时间</view>
+              <view class="rcd-row-list"
+                wx:if="{{detail.SessionComfirmList&&detail.SessionComfirmList.length>0}}">
+                <view wx:for="{{enterTimeList}}" wx:key="index" wx:if="{{item.diaplay}}"
+                  class="item {{item.arrow}}" bindtap="enterTimeTap" data-index="{{index}}">
+                  <view>{{item.date}}</view>
+                  <view class="rcd-time-range">{{item.timeRange}}</view>
+                </view>
+              </view>
+              <view class="rcd-row-value" wx:if="{{!detail.SessionComfirmList || detail.SessionComfirmList.length==0}}">
+                <text class="rcd-row-value-line">{{detail.enterDate}}</text>
+                <text>{{detail.enterTime}}</text>
+              </view>
+            </view>
+            <!-- 状态标签（3480:38588 → I…;3:17465：r=4pt、pad 1pt/8pt、12pt/18） -->
+            <view class="rcd-row" wx:if="{{detail.OrderStatus!=2&&detail.OrderStatus!=6}}">
+              <view class="rcd-row-label">状态</view>
+              <view class="rcd-row-value">
+                <block wx:if="{{detail.PayType == 0 && detail.OrderStatus == 8}}">
+                  <text class="rcd-tag rcd-tag-amber">处理中</text>
+                </block>
+                <block wx:elif="{{detail.SignStatus == 1}}">
+                  <text class="rcd-tag rcd-tag-green">已报名</text>
+                </block>
+                <block wx:elif="{{detail.SignStatus == 2}}">
+                  <text class="rcd-tag rcd-tag-grey">已取消</text>
+                </block>
+                <block wx:elif="{{detail.SignStatus == 3}}">
+                  <text class="rcd-tag rcd-tag-amber">待审核</text>
+                </block>
+                <block wx:elif="{{detail.SignStatus == 4}}">
+                  <text class="rcd-tag rcd-tag-red">报名失败</text>
+                </block>
+                <block wx:elif="{{detail.SignStatus == 5}}">
+                  <text class="rcd-tag rcd-tag-amber">取消报名审核</text>
+                </block>
+                <block wx:elif="{{detail.SignStatus == 6}}">
+                  <text class="rcd-tag rcd-tag-red">取消报名失败</text>
+                </block>
+              </view>
+            </view>
+            <view class="rcd-row" wx:if="{{detail.AuditRefundRemark}}">
+              <view class="rcd-row-label">审核驳回原因</view>
+              <view class="rcd-row-value">{{detail.AuditRefundRemark}}</view>
+            </view>
+          </view>
+        </view>
+
+        <!-- 订单详情（3480:38589） -->
+        <view class="rcd-sec" wx:if="{{detail.PayType!=0}}">
+          <view class="rcd-sec-tit">订单详情</view>
+          <view class="rcd-sec-bd">
+            <view class="rcd-row">
+              <view class="rcd-row-label">订单号</view>
+              <view class="rcd-row-value">{{detail.OrderNo}}</view>
+            </view>
+            <view class="rcd-row">
+              <view class="rcd-row-label">下单时间</view>
+              <view class="rcd-row-value">{{detail.orderTime}}</view>
+            </view>
+            <view class="rcd-row">
+              <view class="rcd-row-label">类型</view>
+              <view class="rcd-row-value">{{detail.OrderTypeName}}</view>
+            </view>
+            <view class="rcd-row" wx:if="{{detail.OrderStatus!=2&&detail.ChoiseSessionCount>0}}">
+              <view class="rcd-row-label">报名总人次数</view>
+              <view class="rcd-row-value">{{detail.ChoiseSessionCount}}</view>
+            </view>
+            <view class="rcd-row">
+              <view class="rcd-row-label">小计</view>
+              <view class="rcd-row-value">{{subtotal}}</view>
+            </view>
+            <view class="rcd-row" wx:if="{{detail.BenefitAmout>0}}">
+              <view class="rcd-row-label">优惠券优惠</view>
+              <view class="rcd-row-value">-￥{{moneyUi.money(detail.BenefitAmout)}}</view>
+            </view>
+            <view class="rcd-row" wx:if="{{detail.BenefitAmout>0}}">
+              <view class="rcd-row-label">合计</view>
+              <view class="rcd-row-value">{{total}}</view>
+            </view>
+            <view class="rcd-row">
+              <view class="rcd-row-label">状态</view>
+              <view class="rcd-row-value">
+                <text class="rcd-tag {{orderStateTag}}">{{orderState}}</text>
+              </view>
+            </view>
+            <view class="rcd-row" wx:if="{{detail.OrderStatus == 10}}">
+              <view class="rcd-row-label">退款驳回理由</view>
+              <view class="rcd-row-value">{{detail.RefundReason}}</view>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <view class="rcd-lookorder dis_none"
+        wx:if="{{detail.PayType!=0&&detail.PayType!=1&&detail.OrderStatus!=2&&!detail.IsNotPayToCancel&&detail.ActualPayAmount>0}}"
+        data-url="{{payDetail}}" bindtap='gotoPage'>
+        查看付款明细
+      </view>
+      <view class="rcd-refund-tips" wx:if="{{detail.IsShowRefundTips}}">
+        友情提示：场次结束前{{detail.CountDownHour}}小时内不再支持退款</view>
+    </view>
+
+    <!-- ③ 底栏（3480:38598：#FBF5EE + 顶部 1pt rgba(0,0,0,.1)，左右 20pt，高 92pt，按钮贴右） -->
+    <view class="flm-footer"
+      wx:if="{{(detail.PayType!=0&&detail.OrderStatus==2)||(isShowCancel&&detail.IsCanCancelOrder)||detail.IsShowRefundBtn}}">
+      <view class="flm-footer-tip" wx:if="{{detail.PayType!=0&&detail.OrderStatus==2}}">
+        <text class="flm-footer-tip-icon">ⓘ</text>
+        <text>温馨提示：请您{{showtimes || '尽快'}}内去支付，超时将取消订单</text>
+      </view>
+      <view class="flm-footer-bar">
+        <view class="flm-footer-cancel" wx:if="{{detail.PayType!=0&&detail.OrderStatus==2&&detail.IsCanCancelOrder}}" bindtap="cancel">
+          取消订单
+        </view>
+        <view class="flm-footer-btns">
+          <view class="acct-btn {{detail.OrderStatus==11?'acct-btn-withdraw':''}} {{refundBtnStyle}}" wx:if="{{detail.IsShowRefundBtn}}"
+            bindtap="refund">{{refundBtnStr}}</view>
+          <view class="acct-btn" wx:if="{{detail.PayType!=0&&detail.OrderStatus==2}}" bindtap='gotoPay'>去支付</view>
+          <view class="acct-btn" wx:elif="{{isShowCancel&&detail.IsCanCancelOrder}}" bindtap="cancel">取消报名</view>
+        </view>
+      </view>
+    </view>
+  </view>
+</view>
+<!-- 取消订单弹窗 -->
+<view class="cancel-order-modal" wx:if="{{cancelOrderShow}}" catchtouchmove="preventCancelModalMove">
+  <view class="cancel-order-dialog">
+    <image class="cancel-order-icon" src="/views/activity/record/assets/icon-cancel-order-figma.png" mode="aspectFit"></image>
+    <view class="cancel-order-title">提示</view>
+    <view class="cancel-order-desc">确定取消订单？</view>
+    <view class="cancel-order-actions">
+      <view class="cancel-order-btn cancel-order-btn-back" catchtap="cancelOrderCancel"><text class="cancel-order-btn-text">取消</text></view>
+      <view class="cancel-order-btn cancel-order-btn-confirm" catchtap="cancelOrder"><text class="cancel-order-btn-text">确定</text></view>
+    </view>
+  </view>
+</view>
+<!-- 退款弹窗 -->
+<mc-confirm bindcancelCallBack="refundCancel" bindconfirmCallBack="refundOrder"
+  isShow="{{refundOrderShow}}" title="提示" confirmText="确定" cancelText="{{detail.OrderStatus==11?'取消':'取消'}}"
+  content="{{refundDialogStr}}"></mc-confirm>
+<!-- mc-poppay组件 -->
+<mc-poppay isShow='{{isShow}}' bindcloseCB='closepal' id='popPay'></mc-poppay>
+<mc-statistics curentpage="wsk_home/activity/SignUpDetail" class="mc-statistics"
+  title="{{detail.Name}}" signid="{{promotionID}}" hasRef />

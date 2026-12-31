@@ -1,0 +1,240 @@
+@import "../../static/asset/variables";
+
+/* ------------------------------------------------------------------
+ * 地区选择器 · 底部弹层（AreaPicker）
+ *
+ * Figma 20015:87068「省市区（选填）」/ 20015:91052「Cascader 级联选择器」
+ * 设计稿 393px 宽 → 750rpx：rpx = round(px * 750 / 393)
+ *
+ * 数据契约（页面 areaPicker 对象展开进模板，字段名不可改）：
+ *   _bottom       面板位置：'0px' 展开 / '-100%' 收起
+ *   title         标题，缺省「请选择」
+ *   description   标题下辅助说明，可省略
+ *   selectorStep  当前所在层级 0 省 / 1 市 / 2 区
+ *   steps         面包屑 [{ level, label }]
+ *   value         已选索引 [省, 市, 区]
+ *   provinceData  省列 [{ code, name }]
+ *   cityData      市列 [{ code, name }]
+ *   districtData  区列 [{ code, name }]
+ *
+ * 事件走页面方法：areaPickerPick（选行）/ areaPickerStep（回退层级）
+ * / canceltap（关闭）。
+ *
+ * 换肤：页面级覆盖 CSS 变量即可，不改组件
+ *   .mc-area-picker { --mc-area-picker-bg: #fff; }
+ * ------------------------------------------------------------------ */
+
+// Figma 393px → 750rpx
+$design-scale: 750 / 393;
+
+@function rpx($value) {
+  @return round($value * $design-scale) * 1rpx;
+}
+// 设计稿的小数值不奏效时（如 8.57×17.14 箭头），按精确值保留两位
+@function rpx-exact($value) {
+  @return round($value * $design-scale * 100) / 100 * 1rpx;
+}
+
+.mc-area-picker {
+  /* Figma 变量 4107:53661 cream */
+  --mc-area-picker-bg: #fbf5ee;
+  --mc-area-picker-text: #000000;
+  --mc-area-picker-text-sub: rgba(0, 0, 0, 0.75);
+  --mc-area-picker-placeholder: #8c8d91;
+  --mc-area-picker-border: #d0d1d6;
+  --mc-area-picker-primary: #3768fa;
+  --mc-area-picker-mask-bg: rgba(0, 0, 0, 0.6);
+  --mc-area-picker-radius: #{rpx(12)};
+  --mc-area-picker-header-height: #{rpx(56)};
+  --mc-area-picker-list-height: #{rpx(423)};
+  --mc-area-picker-row-height: #{rpx(52)};
+
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 100;
+  pointer-events: none;
+}
+
+/* 蒙层：随面板开合淡入淡出，收起后不拦截点击 */
+.mc-area-picker__mask {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: var(--mc-area-picker-mask-bg);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.3s ease, visibility 0.3s ease;
+  pointer-events: auto;
+}
+
+.mc-area-picker--open .mc-area-picker__mask {
+  opacity: 1;
+  visibility: visible;
+}
+
+/* 面板：位置由 _bottom 内联驱动，transition 负责滑入滑出 */
+.mc-area-picker__panel {
+  position: absolute;
+  right: 0;
+  bottom: -100%;
+  left: 0;
+  padding-bottom: calc(max(0px, var(--safe-bottom, 0px)));
+  border-radius: var(--mc-area-picker-radius) var(--mc-area-picker-radius) 0 0;
+  background: var(--mc-area-picker-bg);
+  overflow: hidden;
+  pointer-events: auto;
+  transition: bottom 0.35s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* 标题栏：56px，上下 16px 内边距 */
+.mc-area-picker__header {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  box-sizing: border-box;
+  height: var(--mc-area-picker-header-height);
+  padding: rpx(16) rpx(44);
+}
+
+.mc-area-picker__heading {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  max-width: 100%;
+}
+
+.mc-area-picker__title {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--mc-area-picker-text);
+  font-family: 'Noto Serif SC', 'Songti SC', serif;
+  font-size: rpx(20);
+  font-weight: 500;
+  line-height: rpx(24);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mc-area-picker__desc {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--mc-area-picker-placeholder);
+  font-size: rpx(10);
+  line-height: rpx(14);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 关闭：图标 16px（距右边 14px、距顶 19px），外套 44px 热区 */
+.mc-area-picker__close {
+  position: absolute;
+  top: rpx(5);
+  right: 0;
+  width: rpx(44);
+  height: rpx(44);
+  background: center / rpx(16) rpx(16) no-repeat;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M3 3 13 13M13 3 3 13' stroke='%238c8d91' stroke-width='1.43' fill='none'/%3E%3C/svg%3E");
+}
+
+/* 面包屑：40px，左右 padding 14px，层间分隔线 1×16px */
+.mc-area-picker__steps {
+  position: relative;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: rpx(40);
+  padding: 0 rpx(9);
+}
+
+/* 省市区条底部横线：375×1px，左右各内缩 9px */
+.mc-area-picker__steps::after {
+  position: absolute;
+  right: rpx(9);
+  bottom: 0;
+  left: rpx(9);
+  height: rpx(1);
+  background: var(--mc-area-picker-border);
+  content: '';
+}
+
+.mc-area-picker__step {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 100%;
+  min-width: 0;
+  max-width: rpx(200);
+  padding: 0 rpx(14);
+}
+
+.mc-area-picker__step-text {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--mc-area-picker-text);
+  font-size: rpx(16);
+  font-weight: 400;
+  line-height: rpx(24);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* 层间分隔：1px 宽、16px 高，整条实线 */
+.mc-area-picker__step-sep {
+  flex: none;
+  width: rpx(2);
+  height: rpx(16);
+  background: var(--mc-area-picker-border);
+}
+
+.mc-area-picker__step-text--placeholder {
+  color: var(--mc-area-picker-placeholder);
+}
+
+/* 列表：423px 高，行 52px */
+.mc-area-picker__list {
+  box-sizing: border-box;
+  height: var(--mc-area-picker-list-height);
+}
+
+.mc-area-picker__row {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: var(--mc-area-picker-row-height);
+  padding: 0 rpx(12);
+}
+
+.mc-area-picker__row-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--mc-area-picker-text-sub);
+  font-size: rpx(16);
+  font-weight: 400;
+  line-height: rpx(22);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.mc-area-picker__row--active .mc-area-picker__row-label {
+  // color: var(--mc-area-picker-text);
+}
+
+/* 选中勾：20×20 图标框，勾形 14.17×10 位于框内 (3.33, 5) */
+.mc-area-picker__check {
+  flex: none;
+  width: rpx(20);
+  height: rpx(20);
+  margin-left: auto;
+  background: center / 100% 100% no-repeat;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M3.33 10.29 5.04 8.58l3.5 3.5L15.79 5l1.71 1.71L8.54 15 3.33 10.29Z' fill='%233768fa'/%3E%3C/svg%3E");
+}

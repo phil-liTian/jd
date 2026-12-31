@@ -1,0 +1,152 @@
+﻿@using Mc.Mall.Code;
+@using Mc.Mall.Entity;
+@using Mc.Mall.Enum;
+@using Mc.Promotion.MP.Business;
+@{
+    Layout = null;
+    bool hasPer = Mc.Promotion.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(Mc.Promotion.MP.WebSite.Util.PermissionList.ActivityRefundTaskRepeat);
+    var orderList = ViewBag.RefundOrderList == null ? new List<PromotionRefundOrder>() : ViewBag.RefundOrderList as List<PromotionRefundOrder>;
+    List<PromotionSession> refundSessionList = ViewBag.RefundSessionList ?? new List<PromotionSession>();
+
+    Mc.Promotion.MP.WebSite.Models.DesensitizationModel desensitizationModel = ViewBag.DesensitizationModelView ?? new Mc.Promotion.MP.WebSite.Models.DesensitizationModel();
+}
+
+<div class="tableinner" style="overflow-x:scroll;">
+    <table class="table table-bordered fixed_table table-responsive">
+        <thead>
+            <tr>
+                <th>订单号</th>
+                <th>退单号</th>
+                <th>活动ID</th>
+                <th>活动名称</th>
+                <th>活动主办方</th>
+                <th>主办方名称</th>
+                <th>用户名</th>
+                <th>手机号</th>
+                <th>场次时间</th>
+                <th>退款时间</th>
+                <th>退款审核通过时间</th>
+                <th>退款金额</th>
+                <th>退还积分</th>
+                <th>支付方式</th>
+                @*<th>支付渠道</th>*@
+                <th>退单状态</th>
+                <th>退单说明</th>
+                <th>退款原因</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @if (orderList != null && orderList.Count() > 0)
+            {
+                foreach (var order in orderList)
+                {
+                    var color = "";
+                    //积分扣减异常(粉)
+                    //if (order.VerifyStatus == VerifyStatus.BounsVerifyFail)
+                    //{
+                    //    color = "background-color:#f2a0c3!important";
+                    //}
+                    ////券核销异常(蓝)
+                    //if (order.VerifyStatus == VerifyStatus.CouponVerifyFail)
+                    //{
+                    //    color = "background-color:#36d5d5!important";
+                    //}
+
+                    <tr style="@Html.Raw(color)">
+                        <td>@order.OrderNo</td>
+                        <td>@order.RefundOrderNo</td>
+                        <td>@order.PromotionID</td>
+                        <td>@order.PromotionName</td>
+                        <td>@(order.IsMerchantCreation ? "商户" : "商场")</td>
+                        <td>@(order.IsMerchantCreation ? order.ShopName : (string.IsNullOrEmpty(order.MallName) ? "--" : order.MallName))</td>
+                        <td>@(Mc.Promotion.MP.WebSite.Util.CommonBLL.ReplaceWithSpecialChars(order.UserName, 1, 0, isReplace: desensitizationModel.IsSName))</td>
+                        <td>@(Mc.Promotion.MP.WebSite.Util.CommonBLL.ReplaceWithSpecialChars(order.Mobile, 3, 4, isReplace: desensitizationModel.IsSMobile))</td>
+                        <td>
+                            @{
+                                var orderSessionTime = "";
+                                if (refundSessionList != null && refundSessionList.Count > 0)
+                                {
+                                    var refundSessionEn = refundSessionList.Find(x => x.ID == order.SessionID);
+                                    if (refundSessionEn != null && refundSessionEn.ID > 0)
+                                    {
+                                        orderSessionTime = refundSessionEn.SessionStartTime.ToString("yyyy-MM-dd HH:mm") + "~" + refundSessionEn.SessionEndTime.ToString("HH:mm");
+                                    }
+                                }
+                            }
+                            @orderSessionTime
+                        </td>
+                        <td>@order.RefundTime.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        <td>@(order.RefundAuditPassTime.HasValue ? order.RefundAuditPassTime.Value.ToString("yyyy-MM-dd HH:mm:ss") : "")</td>
+                        <td>@order.Amount.ToString("F2")</td>
+                        <td>@order.Bonus</td>
+                        <td>@(DataDict.PromotionPayTypeDict.Keys.Contains(order.PayType) ? DataDict.PromotionPayTypeDict[order.PayType] : "")</td>
+                        @*<td>@(DataDict.PromotionPayChannelDict.Keys.Contains(order.PayChannel) ? DataDict.PromotionPayChannelDict[order.PayChannel] : "")</td>*@
+                        <td>@(DataDict.PromotionRefundOrderStatusDict.Keys.Contains(order.RefundOrderStatus) ? DataDict.PromotionRefundOrderStatusDict[order.RefundOrderStatus] : "")</td>
+                        <td>
+                            <!-- 退单原因  退还金额失败Or退还积分失败 -->
+                            @{
+                                var refundDesc = "--";
+                                if (order.BonusStatus == PromotionBonusStatus.ReturnFaile)
+                                {
+                                    refundDesc = "退还积分失败";
+                                }
+                                if (order.RefundStatus == PromotionPayState.RefundFaile)
+                                {
+                                    refundDesc = "退还金额失败";
+                                }
+                                if (order.RefundOrderStatus == PromotionRefundOrderStatus.RefundAuditReject || order.RefundOrderStatus == PromotionRefundOrderStatus.Refunding)
+                                {
+                                    if (!string.IsNullOrEmpty(order.Desc))
+                                    {
+                                        refundDesc = order.Desc;
+                                    }
+                                }
+                            }
+                            @refundDesc
+                        </td>
+                        <td>@order.Reason</td>
+
+                        <td>
+                            <a href="javascript:void(0);" class="btn default btn-xs purple" onclick="showRefundOrderLog('@order.RefundOrderNo');"><i class="icon-edit"></i>查看日志</a>
+
+                            <!-- 退钱退积分 -->
+                            @if (order.RefundOrderStatus == PromotionRefundOrderStatus.RefundFaile)
+                            {
+                                if (order.RefundStatus == PromotionPayState.RefundFaile)
+                                {
+                                    <a href="javascript:void(0);" class="btn default btn-xs purple" onclick="List.retreatMoney('@order.OrderID',@order.MallID)"><i class="icon-edit"></i>手动退款</a>
+                                }
+                                else if (order.BonusStatus == PromotionBonusStatus.ReturnFaile)
+                                {
+                                    <a href="javascript:void(0);" class="btn default btn-xs purple" onclick="List.retreatBonus('@order.OrderID',@order.MallID)"><i class="icon-edit"></i>手动退还积分</a>
+                                }
+                            }
+                            @if (order.RefundOrderStatus == PromotionRefundOrderStatus.RefundAudit)
+                            {
+                                <!-- 同意 -->
+                                <a href="javascript:void(0);" class="btn default btn-xs purple" onclick="List.agreeOrder('@order.ID',@order.OrderID,@order.PromotionID)"><i class="icon-edit"></i>同意</a>
+                                <!-- 驳回 -->
+                                <a href="javascript:void(0);" class="btn default btn-xs purple" onclick="List.rejectOrder('@order.ID',@order.OrderID,@order.PromotionID)"><i class="icon-edit"></i>驳回</a>
+                            }
+                            @if (order.RefundOrderStatus == PromotionRefundOrderStatus.RefundAuditing && order.IsRepeat && hasPer)
+                            {
+                                <!-- 手动重试 -->
+                                <a href="javascript:void(0);" class="btn default btn-xs purple" onclick="List.repeatOrder('@order.ID',@order.OrderID,@order.PromotionID)"><i class="icon-edit"></i>退还重试</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="14" style="text-align: center;">暂无数据</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@Html.Raw(ViewBag.pager)

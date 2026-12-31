@@ -1,0 +1,96 @@
+﻿using Mc.Mall.Entity;
+using ShoppingMall.ClientApp.Repository;
+using ShoppingMall.ClientApp.Repository.Mongo;
+using ShoppingMall.Entity;
+using ShoppingMall.Entity.Other;
+using ShoppingMall.Enum;
+using ShoppingMall.Repository;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace ShoppingMall.ClientApp.Business
+{
+    /// <summary>
+    /// 合单分账
+    /// </summary>
+    public class TradeRebateBusiness
+    {
+        #region GetInstance
+
+        private static Lazy<TradeRebateBusiness> _instance = new Lazy<TradeRebateBusiness>(() => new TradeRebateBusiness());
+        public static TradeRebateBusiness GetInstance
+        {
+            get
+            {
+                return _instance.Value;
+            }
+        }
+
+        #endregion
+
+        #region Init
+        private OrderDetailRebateRepository OrderDetailRebateRep => RepositoryContainer.Resolve<OrderDetailRebateRepository>();
+        
+        /// <summary>
+        /// 分账交易解冻任务表
+        /// </summary>
+        TradeRebateThawTaskRepository trThawTaskRepo => RepositoryContainer.Resolve<TradeRebateThawTaskRepository>();
+
+        #endregion
+        
+        private TradeRebateBusiness()
+        { }
+
+        /// <summary>
+        /// 获取交易分账明细
+        /// </summary>
+        /// <param name="tradeRebateNo"></param>
+        /// <returns></returns>
+        public List<OrderDetailRebate> GetODRebateList(string tradeRebateNo)
+        {
+
+            if(string.IsNullOrEmpty(tradeRebateNo))
+            {
+                return new List<OrderDetailRebate>();
+            }
+
+            return OrderDetailRebateRep.GetList(x => x.TradeRebateNo == tradeRebateNo && x.RebateRecordType == Enum.RebateRecordType.Rebate);
+        }
+
+        /// <summary>
+        /// 创建分账交易解冻任务
+        /// </summary>
+        /// <param name="order"></param>
+        public void CreateTradeRebateThawTask(Order order)
+        {
+            if (string.IsNullOrEmpty(order.TradeRebateNo) == false)
+            {
+                #region 分账交易单解冻
+
+                using (UnitOfWork work = new UnitOfWork())
+                {
+                    //找到该商户维度下 没有确认收货且没有全额退款的 订单
+                    var unDisposeOrders = work.OrderRep.Get(x => x.TradeRebateNo == order.TradeRebateNo
+                    && (x.ReceiptTime.HasValue == false && x.LogisticsStatus != LogisticsStatus.Received && x.IsAllRefund == false));
+
+                    //如果不存在未确认收货且没有全额退款的订单，则表示所有订单都已经处理，需要解冻
+                    if (unDisposeOrders == null)
+                    {
+                        #region 创建一条解冻任务
+                        TradeRebateThawTask thawTask = new TradeRebateThawTask()
+                        {
+                            TradeRebateNo = order.TradeRebateNo,
+                            OrderTradeID = order.OrderTradeID,
+                        };
+                        trThawTaskRepo.Insert(thawTask);
+                        #endregion
+                    }
+                }
+                #endregion
+            }
+        }
+    }
+}

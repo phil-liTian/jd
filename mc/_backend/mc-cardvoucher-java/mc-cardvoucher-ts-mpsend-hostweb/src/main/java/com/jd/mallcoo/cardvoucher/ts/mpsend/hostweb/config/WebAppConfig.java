@@ -1,0 +1,38 @@
+package com.jd.mallcoo.cardvoucher.ts.mpsend.hostweb.config;
+
+import com.jd.mallcoo.mp.user.auth.filters.LoginInterceptor;
+import com.jd.mallcoo.mp.user.auth.filters.UserPermissionInterceptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.util.AntPathMatcher;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
+import org.springframework.web.servlet.config.annotation.PathMatchConfigurer;
+import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
+
+/**
+ * Web 路由配置类
+ *
+ * @author mallcoo
+ */
+@Configuration
+public class WebAppConfig implements WebMvcConfigurer {
+//    @Autowired
+//    private LoginInterceptor loginInterceptor;
+//    @Autowired
+//    private UserPermissionInterceptor permissionInterceptor;
+
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+//        //swagger相关路径不做登录验证和权限验证
+//        String[] excludes = new String[]{"/doc.html", "/swagger-ui.html", "/swagger-resources/**", "/webjars/**", "/favicon.ico", "/actuator/prometheus", "/test/**", "/v2/api-docs"};
+//        registry.addInterceptor(loginInterceptor).addPathPatterns("/**").excludePathPatterns(excludes);
+//        registry.addInterceptor(permissionInterceptor).addPathPatterns("/**").excludePathPatterns(excludes);
+    }
+
+    @Override
+    public void configurePathMatch(PathMatchConfigurer configurer) {
+        AntPathMatcher matcher = new AntPathMatcher();
+        matcher.setCaseSensitive(false);
+        configurer.setPathMatcher(matcher);
+    }
+}

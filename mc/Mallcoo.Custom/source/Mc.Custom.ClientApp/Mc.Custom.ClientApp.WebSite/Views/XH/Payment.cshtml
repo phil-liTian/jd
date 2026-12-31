@@ -1,0 +1,376 @@
+﻿@{
+    ViewBag.Title = "支付页";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+@section styles
+{
+    <link href="@StyleUrl("~/assets/xh/payment_css.css?v=1.7")" rel="stylesheet" type="text/css" />
+}
+
+<div class="wrap">
+    <header class="hd_nav">
+        <a href="javascript:void(0);" class="icon-back_previous"></a>
+        <h3 class="tit font18">支付</h3>
+    </header>
+
+    <div class="paypg" id="payInfo">
+
+    </div>
+
+    <!--支付失败-->
+    <div class="backbox" style="display:none;">
+        <div class="failico"></div>
+        <div class="stit">支付失败</div>
+        <div class="sectit">未开通购物卡</div>
+        <div class="surebtn" id="goGiftCard">前往开通</div>
+        <div class="backorder">返回</div>
+    </div>
+
+    <!--支付密码弹框-->
+    <div class="mask dis_none"></div>
+    <div class="poppay_panel">
+        <!--标题-->
+        <div class="tit font16">请输入支付密码<span class="closebtn">×</span></div>
+        <div class="pasbox haspassword" style="display: none;">
+            <view class="pinner">
+                <div class="password-input">
+                    <div class="cursor1 cursor"></div>
+                </div>
+                <div class="password-input">
+                    <div class="cursor2"></div>
+                </div>
+                <div class="password-input">
+                    <div class="cursor3"></div>
+                </div>
+                <div class="password-input">
+                    <div class="cursor4"></div>
+                </div>
+                <div class="password-input">
+                    <div class="cursor5"></div>
+                </div>
+                <div class="password-input">
+                    <div class="cursor6"></div>
+                </div>
+            </view>
+            <!-- 输入框（隐藏） -->
+            <view class="indexTopInput">
+                <input value="" type="tel" class='input_container' />
+            </view>
+        </div>
+
+        <!--未设置过密码-->
+        <div class="pasbox nopassword">
+            <img src="https://i1.mallcoo.cn/sp_mall/74k779d8-f23b-4478-a418-02518b8884d9.png" class="pasimg" />
+            <div class="pastxt">您还未设置支持密码，请完成设置后再支付</div>
+        </div>
+
+        <!--按钮-->
+        <div class="payment-submit">
+            <div class='surebtn nopassword' id="goPayPassword">设置支付密码</div>
+            <div class='surebtn haspassword' style="display: none;" id="confirmPay">确定</div>
+        </div>
+    </div>
+
+</div>
+
+
+    <script type="text/x-dot-template" id="domTem">
+    {{if(it!= null){}}
+
+        <div class="hd">
+            <div class="lastime">剩余支付时间 @*<em id="h"></em>:*@<em id="m"></em>:<em id="s"></em></div>
+            <div class="totalnum" data-amount="{{=it.Amount.toFixed(2)}}">￥{{=it.Amount.toFixed(2)}}</div>
+        </div>
+        <div class="baglist">
+            <div class="tit">
+                <span>COCO支付</span><span class="ico"></span>
+            </div>
+            <div class="t1">
+                <div><div class="ico"></div><span>我的卡包</span></div>
+                <span class="t0">总余额：{{=it.TotalAmount}}元</span>
+            </div>
+            <div class="list">
+                {{ for(var i in it.CardExtInfo){ }}
+                {{var data = it.CardExtInfo[i];}}
+                      <div class="bar cur" data-no="{{=data.cardNo}}" data-balance="{{=data.cardBalance}}">
+                           <span>{{=data.cardName}}</span>
+                           <span class="t0">余额：{{=data.cardBalance}}元</span>
+                      </div>
+                {{ } }}
+             </div>
+        </div>
+
+        <div class="ftbox">
+            <div class="rulebox" id="goPage">我的卡包支付说明<span class="ico"></span></div>
+            <div class="btn" id="gotoPay">确认支付</div>
+        </div>
+
+    {{}else{}}
+
+    {{}}}
+    </script>
+
+    @section scripts{
+        <script src="@(BasicWebConfig.SiteDomain_Res)libs/zepto/1.1.6/zepto.min.js"></script>
+        <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+        <script type="text/javascript" src="@ScriptUrl("~/assets/js/md5.min.js")"></script>
+
+        <script>
+            //$SiteDomain_API = "https://m-t.mallcoo.cn/api/custom/";
+            window.$mcMoveIcon = { hasHome: false, hasRefresh: false, hasTop: false };
+
+            var basicPage = {
+                expireSeconds: null,
+                init: function () {
+                    var self = this;
+                    $(document).delegate('#goPage', 'click', function () {
+                        app.gotoPage($SiteDomain + $mid + "/XH/Agreement");
+                    });
+                    $(document).delegate('#gotoPay', 'click', function () {
+                        self.hasPaymentPassword()
+                        if (self.expireSeconds > 0) {
+                            $('.mask').removeClass('dis_none').addClass('dis_block')
+                            $('.poppay_panel').addClass('showpop')
+
+
+                        } else {
+                            ui_ctrl.showError("订单支付状态异常");
+                        }
+                    });
+
+                    $(document).delegate(".list .bar", 'click', function () {
+                        if ($(this).hasClass("cur")) {
+                            $(this).removeClass("cur");
+                        } else {
+                            $(this).addClass("cur");
+                        }
+                    })
+                    $('#goGiftCard').click(function () {
+                        app.gotoPage($SiteDomain + $mid + "/XHJT/giftcardIndex");
+                    })
+
+                    $('.backorder').click(function () {
+                        app.backPage();
+                    })
+                     
+                    self.getOrderDetail();
+                    self.hasPaymentPassword();
+
+                    //点击确认
+                    $('#confirmPay').click(function () {
+                        self.payOrderCardConsume();
+                    })
+                    $('#goPayPassword').click(function () {
+                        $('.mask').removeClass('dis_block').addClass('dis_none')
+                        $('.poppay_panel').removeClass('showpop')
+                        app.gotoPage($SiteDomain + $mid + "/XHJT/setpassword");
+                    })
+
+                    //关闭弹框
+                    $('.closebtn').click(function () {
+                        $('.mask').removeClass('dis_block').addClass('dis_none')
+                        $('.poppay_panel').removeClass('showpop')
+                    })
+
+                    //输入时
+                    $('.input_container').on('input', function () {
+                        var inputtext = $('.input_container').val()
+                        var inputnum = $('.input_container').val().length
+                        console.log('输入的密码', inputtext)
+                        if (inputnum == 0) {
+                            $('.cursor1').addClass('cursor').removeClass('dot')
+                            $('.cursor2,.cursor3,.cursor4,.cursor5,.cursor6').removeClass('cursor')
+                        } else if (inputnum == 1) {
+                            $('.cursor1').removeClass('cursor').addClass('dot')
+                            $('.cursor2').addClass('cursor').removeClass('dot')
+                            $('.cursor3,.cursor4,.cursor5,.cursor6').removeClass('cursor')
+                        } else if (inputnum == 2) {
+                            $('.cursor2').removeClass('cursor').addClass('dot')
+                            $('.cursor3').addClass('cursor').removeClass('dot')
+                            $('.cursor4,.cursor5,.cursor6').removeClass('cursor')
+                        } else if (inputnum == 3) {
+                            $('.cursor3').removeClass('cursor').addClass('dot')
+                            $('.cursor4').addClass('cursor').removeClass('dot')
+                            $('.cursor5,.cursor6').removeClass('cursor')
+                        } else if (inputnum == 4) {
+                            $('.cursor4').removeClass('cursor').addClass('dot')
+                            $('.cursor5').addClass('cursor').removeClass('dot')
+                            $('.cursor6').removeClass('cursor')
+                        } else if (inputnum == 5) {
+                            $('.cursor5').removeClass('cursor').addClass('dot')
+                            $('.cursor6').addClass('cursor').removeClass('dot')
+                        } else if (inputnum == 6) {
+                            $('.cursor6').removeClass('cursor').addClass('dot')
+                        }
+                    })
+
+                },
+                countdown: function () {
+                    var self = this;
+                    if (self.expireSeconds < 0) {
+                        self.abc('.lastime').innerHTML = "已取消";
+                        return;
+                    }
+                    //var s = self.expireSeconds % 60;
+                    //var m = parseInt(self.expireSeconds / 60 % 60);
+                    var s = (self.expireSeconds % 60).toString().padStart(2, '0');
+                    var m = parseInt(self.expireSeconds / 60 % 60).toString().padStart(2, '0');
+                    //var h = parseInt(self.expireSeconds / 3600 % 24);
+                    //$(this).find('#h').html(h);
+                    //$(this).find('#m').html(m);
+                    //$(this).find('#s').html(s);
+                    //self.abc('#h').innerHTML = h
+                    self.abc('#m').innerHTML = m;
+                    self.abc('#s').innerHTML = s;
+
+
+                    setTimeout(function () {
+                        if (self.expireSeconds >= 0) {
+                            self.expireSeconds--;
+                            self.countdown();
+                        } else {
+                            return false;
+                        }
+                    }, 1000);
+                },
+
+                getOrderDetail: function () {
+                    var orderID = util.getQueryString("orderId");
+                    if (util.isNullOrEmpty(orderID)) {
+                        ui_ctrl.showError("订单参数异常");
+                        return false;
+                    }
+
+                    var self = this;
+                    var postData = {
+                        MallID: $mid,//商场ID
+                        OrderNo: orderID
+                    }
+                    invokeAPI($SiteDomain_API + "XH/GetPayOrderInfo", postData, {
+                        successCallback: function (res) {
+                            if (res.d != null) {
+
+                                var result = res.d;
+                                var dot = doT.template($('#domTem').html());
+                                str = dot(result);
+                                $("#payInfo").html(str);
+
+                                if (res.d.ExpireSeconds <= 0 || (res.d.State != 1 && res.d.State != 2)) {
+                                    self.abc('.lastime').innerHTML = "订单已取消";
+                                } else {
+                                    self.expireSeconds = res.d.ExpireSeconds;
+                                    self.countdown();
+                                }
+                            }
+                        },
+                        errorCallback: function (err) {
+                            if (err.m == 320) { app.gotoPage($login_url); return false; }
+                            if (err.m == 1011) {
+                                //没有 储值卡
+                                $(".backbox").show();
+                                $("#payInfo").hide();
+                            } else {
+                                ui_ctrl.showError(err.e || "网络出现异常,请重试");
+                            }
+                        }
+                    }, 1)
+                },
+
+                hasPaymentPassword: function () {
+                    var postData = {
+                        MallID: $mid,//商场ID
+                    }
+                    invokeAPI($SiteDomain_API + "XH/HasPaymentPassword", postData, {
+                        successCallback: function (res) {
+                            if (res.d != null && res.d) {
+                                $(".nopassword").hide();
+                                $(".haspassword").show();
+                            }
+                        },
+                        errorCallback: function (err) {
+
+                        }
+                    }, 1)
+                },
+
+                payOrderCardConsume: function () {
+                    var orderID = util.getQueryString("orderId");
+                    var version = util.getQueryString("accountVersion") || 0;
+                    var returnURL = util.getQueryString("returnUrl");
+                    var orderTime = util.getQueryString("orderTime");
+
+                    //获取密码
+                    var inputtext = $('.input_container').val();
+                    if (util.isNullOrEmpty(inputtext) || inputtext.length < 6) {
+                        ui_ctrl.showError("请输入密码");
+                        return false;
+                    }
+
+                    if (util.isNullOrEmpty(orderID) || util.isNullOrEmpty(returnURL) || util.isNullOrEmpty(orderTime)) {
+                        ui_ctrl.showError("订单参数异常");
+                        return false;
+                    }
+                    var cardList = [];
+                    var balance = 0;
+                    $(".bar").each(function () {
+                        if ($(this).hasClass("cur")) {
+                            var str = $(this).data("no");
+                            var cardBalance = $(this).data("balance");
+                            if (!util.isNullOrEmpty(str)) {
+                                cardList.push(str);
+                            }
+                            if (!util.isNullOrEmpty(cardBalance) && !isNaN(cardBalance)) {
+                                balance += Number(cardBalance);
+                            }
+                        }
+                    })
+                    if (cardList.length <= 0) {
+                        ui_ctrl.showError("请选择购物卡");
+                        return false;
+                    }
+                    //计算选中卡金额
+                    var totalAmount = $(".totalnum").data("amount");
+                    if (balance < Number(totalAmount)) {
+                        ui_ctrl.showError("购物卡余额不足");
+                        return false;
+                    }
+
+                    var postData = {
+                        MallID: $mid,//商场ID
+                        OrderNo: orderID,
+                        OrderPwd: md5(orderID + "_" + inputtext.substring(0, 6) + "_" + cardList.join("")),
+                        CardNoList: cardList,
+                        Version: version,
+                        OrderTime: orderTime
+                    }
+                    invokeAPI($SiteDomain_API + "XH/PayOrderCardConsume", postData, {
+                        successCallback: function (res) {
+                            if (res.d != null && res.d) {
+                                app.gotoPage(decodeURIComponent(returnURL));
+                            }
+                        },
+                        errorCallback: function (err) {
+                            if (err.m == 320) { app.gotoPage($login_url); return false; }
+                            ui_ctrl.showError(err.e || "网络出现异常,请重试");
+                        }
+                    }, 1)
+                },
+                abc: function (s) {
+                    return document.querySelector(s)
+                }
+            };
+            //弹框
+            app.onReady(function () {
+
+                if ($IsLogin) {
+                    basicPage.init();
+                } else {
+                    let loginUrl = $SiteDomain_UserCenter_WebSite + $mid + '/login/?redirectUrl=' + encodeURIComponent(window.location.href);
+                    app.gotoPage(loginUrl);
+                }
+
+            });
+            
+        </script>
+    }
+

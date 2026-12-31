@@ -1,0 +1,42 @@
+module.exports = [
+  {
+    rule: 'mallcoo\\.cn\\/a\\/custom\\/\\d*\\/cleaning$',
+    path: '/index',
+    subpackage: 'views/cleaning',
+    isNew: true,
+    auth: true,
+    meta: { businessSrc: 15, mrk: '' },
+  },
+  {
+    rule: 'mallcoo\\.cn\\/a\\/custom\\/\\d*\\/cleaning\\/confirm',
+    path: '/confirm/index',
+    subpackage: 'views/cleaning',
+    isNew: true,
+    auth: true,
+    meta: { businessSrc: 15, mrk: '' },
+  },
+  {
+    rule: 'mallcoo\\.cn\\/a\\/custom\\/\\d*\\/cleaning\\/result',
+    path: '/result/index',
+    subpackage: 'views/cleaning',
+    isNew: true,
+    auth: true,
+    meta: { businessSrc: 15, mrk: '' },
+  },
+  {
+    rule: 'mallcoo\\.cn\\/a\\/custom\\/\\d*\\/cleaning\\/orders',
+    path: '/orders/index',
+    subpackage: 'views/cleaning',
+    isNew: true,
+    auth: true,
+    meta: { businessSrc: 15, mrk: '' },
+  },
+  {
+    rule: 'mallcoo\\.cn\\/a\\/custom\\/\\d*\\/cleaning\\/detail',
+    path: '/detail/index',
+    subpackage: 'views/cleaning',
+    isNew: true,
+    auth: true,
+    meta: { businessSrc: 15, mrk: '' },
+  },
+]

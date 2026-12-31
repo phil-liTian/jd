@@ -1,0 +1,235 @@
+﻿
+@{
+    ViewBag.Title = "运动排名";
+    ViewBag.BodyClass = "bodyClass";
+    Layout = "~/Views/Shared/_LayoutCFDYC.cshtml";
+}
+
+@section styles{
+
+    <link rel="stylesheet" href="@StyleUrl("~/assets/cfdyc/css/cf-dz.min.css")">
+}
+
+<div class="outer-wrapper">
+    <div class="total-data-item dis_flex bb-box br8 mart10">
+        <span class="rank font18" id="totalreport"></span>
+        <img src="" alt=""  id="userphoto">
+        <p class="box_flex font14 ellipsis" id="username"></p>
+        <em id="totalpoint"></em>
+    </div>
+    <p class="data-title font14 taC">上周运动排名（截止上周日24:00）</p>
+    <div class="total-data-list" id="weekly_list">
+        
+    </div>
+</div>
+
+<!--无数据-->
+<div class="nodatas" style="display:none">
+    <img src="../../assets/yl/images/nodata.png" width="100%" />
+    <p class="tip font14">哎呀，暂时还没有上周运动排名哦！</p>
+</div>
+
+
+<script type="text/x-handlebars-template" id="weeklylist">
+
+    {{?it!=null}}
+
+    {{for(i=0;i<it.length;i++){}}
+    {{var data = it[i];}}
+    {{var img = data.Avatar;}}
+    {{ if (util.isNullOrEmpty(data.Avatar)){ img = util.formatImgUrl("mc/56/46/5f/b0-7d5f-4940-bb9e-a09cb3002f0b.png",300,300); } else {  if (data.Avatar.indexOf("http") == 0) { } else { img = util.formatImgUrl(data.Avatar, 300, 300); } }}}
+    {{var name = data.SurName;}}
+    {{?name == null || name == ""}}
+    {{name = data.VipCode;}}
+    {{?}}
+    {{?name == null || name == ""}}
+    {{name = "";}}
+    {{?}}
+     <div class="total-data-item dis_flex bb-box br8 mart10">
+        <span class="rank font18 active">{{=data.RowNum}}</span>
+        <img src="{{=img}}" alt="" id="userimg">
+        <p class="box_flex font14 ellipsis">{{=name}}</p>
+        <em>{{=data.Bouns}}</em>
+    </div>
+
+    {{}}}
+
+    {{?}}
+
+</script>
+
+
+
+@section scripts{
+
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+
+    <script>
+
+        var page = {
+
+            event: function () {
+
+              
+
+            },
+            getTotalRanking: function () {
+                var postData = {
+                    MallID: $mid
+                }
+                invokeAPI($SiteDomain_API + "YDYun/GetUserInfo", postData, {
+                    successCallback: function (res) {
+                        var info = res.d;
+                        $("#username").text(info.NickName);
+                        custom_common.getAvatar("userphoto", info.Avatar);
+
+                        var reportData = res.d.ReportList;
+                        if (reportData.length > 0) {
+                            var data = reportData[0];
+                            $("#totalreport").text(data.RowNum);
+                            $("#totalpoint").text(data.Bouns);
+                        }
+
+
+                    },
+                    errorCallback: function (err) {
+
+                    }
+                });
+            },
+            getWeeklyReport: function () {
+                var _this = this;
+                var postData = {
+                    MallID: $mid
+                }
+                invokeAPI($SiteDomain_API + "YDYun/GetWeeklyReport", postData, {
+                    successCallback: function (res) {
+
+                        var reportData = res.d.ReportList;
+                        if (reportData) {
+                            if (reportData.length > 0) {
+                                $(".nodatas").hide();
+
+                                var wlist = [];
+                                var bonuslist = [];
+                                for(var i in reportData){
+                                    var wData = reportData[i];
+                                    if (wData.Bouns < 0) {
+                                        break;
+                                    }
+                                    var rid = "nickname" + i;
+                                    var wr = {
+                                        MallID: $mid,
+                                        ParaType: 3,
+                                        ParaValue: wData.VipCode,
+                                        RefID:rid
+                                    }
+                                    wlist.push(wr);
+                                    bonuslist.push(wData);
+                                }
+                                if(wlist.length > 0){
+                                    _this.getWeeklyReportUserNickName(wlist, bonuslist);
+                                } else {
+                                    $(".nodatas").show();
+                                }
+
+                            } else {
+                                $(".nodatas").show();
+                            }
+                        } else {
+                            $(".nodatas").show();
+                        }
+                    },
+                    errorCallback: function (err) {
+                        $(".nodatas").show();
+                    }
+                });
+            },
+            getWeeklyReportUserNickName: function (list,weeklydata) {
+                var postData = {
+                    GetList: list
+                }
+                invokeAPI($SiteDomain_API + "YDYun/GetWeeklyReportUserNickName", postData, {
+                    successCallback: function (res) {
+
+                        if(res.d != null){
+                            var reportData = res.d.UserBatchDic;
+                            if (reportData) {
+
+                                var reportList = [];
+                                if ($.isEmptyObject(reportData)) { //
+                                    //console.log("为空");
+                                } else {
+                                    for (var i in list) {
+                                        var wdata = weeklydata[i];
+                                        var ldata = list[i];
+                                        var key = ldata.RefID;
+                                        var rdata = reportData[key];
+
+                                        if(rdata != null && wdata != null){
+                                           
+                                            if (rdata.NickName == null || rdata.NickName == "") {
+                                                if (wdata.SurName == null || wdata.SurName == "") {
+                                                }
+                                                wdata.SurName = wdata.VipCode;
+
+                                            } else {
+                                                wdata.SurName = rdata.NickName;
+                                            }
+                                            wdata.Avatar = rdata.Avatar;
+                                            reportList.push(wdata);
+                                        }
+                                        
+                                    }
+
+                                }
+                                if(reportList.length > 0){
+                                    var str = doT.template($('#weeklylist').html())(reportList);
+                                    $("#weekly_list").html(str);
+                                } else {
+                                    var str = doT.template($('#weeklylist').html())(weeklydata);
+                                    $("#weekly_list").html(str);
+                                }
+
+                            } else {
+
+                                var str = doT.template($('#weeklylist').html())(weeklydata);
+                                $("#weekly_list").html(str);
+
+                            }
+
+
+                        } else {
+                            var str = doT.template($('#weeklylist').html())(weeklydata);
+                            $("#weekly_list").html(str);
+                        }
+                        
+                    },
+                    errorCallback: function (err) {
+
+                        var str = doT.template($('#weeklylist').html())(weeklydata);
+                        $("#weekly_list").html(str);
+
+                    }
+                });
+            },
+
+        }
+
+        app.onAction(function () {
+            page.event();
+        })
+        app.onReady(function () {
+            page.getTotalRanking();
+            page.getWeeklyReport();
+
+        })
+
+    </script>
+}
+
+
+
+
+
+

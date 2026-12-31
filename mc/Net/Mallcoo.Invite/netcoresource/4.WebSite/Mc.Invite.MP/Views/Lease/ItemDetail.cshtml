@@ -1,0 +1,505 @@
+﻿@model Mc.Custom.Entity.Lease.LeaseItemInfo
+@using Mc.Custom.Entity.Lease;
+@using Mc.Invite.MP.Util;
+
+@{
+    ViewBag.Title = "租借物品详情";
+    var cardConfigModels = ViewBag.MemberCardConfigModelList as List<Mc.ClientUser.Service.ContractModel.MemberCardConfigModel>;
+
+}
+
+@section css{
+    <link href="@(WebConfig.AssetsHost)public/cms/mp/plugins/jquery-uploadify/uploadify.css" rel="stylesheet" />
+    <link href="@(WebConfig.AssetsHost)public/cms/mp/plugins/uploadifive-v1.1.2/uploadifive.css" rel="stylesheet" />
+    <link href="@(WebConfig.AssetsHost)public/cms/mp/css/mobilepreview.css" rel="stylesheet" type="text/css" />
+
+    <style type="text/css">
+        .span-inline span {
+            display: inline-block;
+        }
+
+        .portlet-title {
+            margin-bottom: 10px;
+            padding: 0 30px;
+            background: #eee;
+            color: #666;
+            font-size: 16px;
+            line-height: 40px;
+        }
+    </style>
+}
+
+
+<div class="row">
+    <div class="col-md-12">
+        @*@Html.Partial("NoticeView")*@
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>@ViewBag.Title
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formSave" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">物品名称：</label>
+                            <div class="col-md-2">
+                                <input id="Name" name="Name" type="text" value="@Model.Name" class="form-control" disabled />
+                            </div>
+                        </div>
+                        @*<div class="form-group">
+            <label class="col-md-2 control-label">设置库存：</label>
+            <div class="col-md-2">
+                <input id="Inventory" name="Inventory" type="number" value="@Model.Inventory" class="form-control" disabled />
+                <div class="help-block text-muted">设置为0即表示该物品已全部出借</div>
+            </div>
+        </div>*@
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">库存分配：</label>
+                            <div class="col-md-2">
+                                @{
+                                    var stocks = ViewBag.Stocks as List<StockAddress>;
+                                    if (stocks != null)
+                                    {
+                                        foreach (var item in stocks)
+                                        {
+                                            <span style="display:inline-block;padding-right:20px; padding-bottom:10px;">@item.Address</span><span>@item.Count</span><br />
+                                        }
+                                    }
+
+
+                                }
+
+                                <div class="help-block text-muted"></div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">列表页展示：</label>
+                            <div class="col-md-2">
+                                <div class="make-switch" data-on="" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                    <input id="IsShow" name="IsShow" type="checkbox" value="true" class="toggle" @(Model.IsShow ? " checked='checked'" : "") disabled />
+                                </div>
+                                <div class="help-block text-muted">关闭则不在租借物品列表页展示</div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">押金金额：</label>
+                            <div class="col-md-2 span-inline">
+                                @{
+                                    foreach (var item in cardConfigModels)
+                                    {
+                                        var amount = (Model.CardLevelAmountList == null || Model.CardLevelAmountList.Count <= 0) ? Model.Amount.ToString() : "0";
+                                        if (Model.CardLevelAmountList != null && Model.CardLevelAmountList.Count > 0)
+                                        {
+                                            foreach (var level in Model.CardLevelAmountList)
+                                            {
+                                                if (level.CardID == item.ID)
+                                                {
+                                                    amount = level.Money.ToString();
+                                                }
+                                            }
+                                        }
+                                        <div style="padding-bottom:5px;">
+                                            <span style="min-width:70px;">@item.Title</span>
+                                            <input style="width:100px;display:inline-block;" name="Amount" type="number" value="@amount" class="form-control" disabled />
+                                            <span class="spanmoney" style="padding-left:2px;">元</span>
+                                        </div>
+                                    }
+                                }
+                                @*<input id="Amount" name="Amount" type="number" value="@Model.Amount" class="form-control" disabled />*@
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">积分抵扣现金：</label>
+                            <div class="col-md-2">
+                                <div class="make-switch" data-on="" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                    <input id="IsOpenBonusExchange" disabled name="IsOpenBonusExchange" type="checkbox" value="true" class="toggle" @(Model.IsOpenBonusExchange ? " checked='checked'" : "") />
+                                </div>
+                                <div class="help-block text-muted"></div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">服务费：</label>
+                            <div class="col-md-1">
+                                <select disabled id="ServiceType" name="ServiceType" class="form-control">
+                                    @{
+                                        if (Model.ServiceCharge != null)
+                                        {
+                                            <option value="0" @(Model.ServiceCharge.ServiceType == ServiceChargeEnum.Count ? "selected" : "")>按次</option>
+                                            <option value="1" @(Model.ServiceCharge.ServiceType == ServiceChargeEnum.Time ? "selected" : "")>按时长</option>
+                                        }
+                                        else
+                                        {
+                                            <option disabled value="0" selected>按次</option>
+                                            <option disabled value="1">按时长</option>
+
+                                        }
+                                    }
+
+                                </select>
+                                <div class="help-block text-muted"></div>
+                            </div>
+                            <div class="col-md-4 span-inline">
+                                @{
+                                    var cardModels = ViewBag.MemberCardConfigModelList as List<Mc.ClientUser.Service.ContractModel.MemberCardConfigModel>;
+                                    foreach (var item in cardConfigModels)
+                                    {
+                                        var money = Model.ServiceCharge == null ? "0" : (Model.ServiceCharge.CardLevelMoneyList.Count <= 0) ? Model.ServiceCharge.Money.ToString() : "0";
+                                        if (Model.ServiceCharge != null && Model.ServiceCharge.CardLevelMoneyList.Count > 0)
+                                        {
+                                            foreach (var level in Model.ServiceCharge.CardLevelMoneyList)
+                                            {
+                                                if (level.CardID == item.ID)
+                                                {
+                                                    money = level.Money.ToString();
+                                                }
+                                            }
+                                        }
+
+                                        <div style="padding-bottom:5px;">
+                                            <span style="min-width:70px;">@item.Title</span>
+                                            <input style="width:100px;display:inline-block;" name="ServiceTypeMoney" id="ServiceTypeMoney" disabled value="@(money)" class="form-control" />
+                                            <span class="spanmoney" style="padding-left:2px;">元</span>
+                                        </div>
+                                    }
+                                }
+
+                                @*@{
+                    if (Model.ServiceCharge != null)
+                    {
+                        <input style="width:100px;display:inline-block;" name="ServiceTypeMoney" disabled id="ServiceTypeMoney" value="@Model.ServiceCharge.Money.ToString()" class=" form-control" /><span>元</span>
+                    }
+                    else
+                    {
+                        <input style="width:100px;display:inline-block;" name="ServiceTypeMoney" disabled id="ServiceTypeMoney" value="" class="form-control" /><span>元</span>
+                    }
+                }*@
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label"><span class="required">*</span>超时收费：</label>
+                            <div class="col-md-5">
+                                <div>
+                                    <input disabled id="Amount" style="display:inline-block;width:250px;" name="OverTimeMoney" type="text" value="@Model.OverTimeMoney" class="form-control" /><span>元/半小时</span>
+                                </div>
+                                <p class="help-block text-muted"></p>
+                                <div>总超时不超过半小时不收费，超过半小时按总超时时长计费。（不足半小时按半小时计费）</div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label"><span class="required"></span>引导升级页地址：</label>
+                            <div class="col-md-2">
+                                <input id="UpgradeUrl" name="UpgradeUrl" type="text" value="@Model.UpgradeUrl" class="form-control" />
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">会员专享：</label>
+                            <div class="col-md-2">
+                                <div class="make-switch" data-on="" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                    <input disabled id="IsOpenMemberCardConfig" name="IsOpenMemberCardConfig" type="checkbox" value="true" class="toggle" @(Model.IsOpenMemberCardConfig ? " checked='checked'" : "") />
+                                </div>
+                                <div class="help-block text-muted">开启后仅限勾选的等级卡会员购买</div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label"></label>
+                            <div class="col-md-2" id="">
+                            </div>
+                        </div>
+                        <div class="form-group" id="cardConfigContainer" style="@(Model.IsOpenMemberCardConfig?"":"display:none")">
+                            <label class="col-md-2 control-label"></label>
+                            <div class="col-md-2">
+                                @{
+                                    var configModels = ViewBag.MemberCardConfigModelList as List<Mc.ClientUser.Service.ContractModel.MemberCardConfigModel>;
+                                    foreach (var item in configModels)
+                                    {
+                                        <input disabled name="CardConfig" data-cardtitle="@item.Title" type="checkbox" value="@item.ID" @(Model.MemberCardConfigList.Exists(d => d.ID == item.ID) == true ? "checked" : "") />@item.Title
+                                    }
+                                }
+                            </div>
+
+                        </div>
+
+
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">单人可租借物品总数：</label>
+                            <div class="col-md-3">
+                                <select id="LeaseLimit" name="LeaseLimit" class="form-control" @(ViewBag.IsEdit ?? false ? "disabled" : "") disabled>
+                                    <option value="1">1</option>
+                                    <option value="2">2</option>
+                                    <option value="3">3</option>
+                                    <option value="4">4</option>
+                                    <option value="5">5</option>
+                                    <option value="9999">不限</option>
+                                </select>
+                                <div class="help-block text-muted">选择单用户可重复租借该物品总数</div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">物品报失后退还租借机会：</label>
+                            <div class="col-md-2">
+                                <div class="make-switch" data-on="" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                    <input id="IsLossReturned" name="IsLossReturned" type="checkbox" value="true" class="toggle" @(Model.IsLossReturned ? " checked='checked'" : "") />
+                                </div>
+                                <div class="help-block text-muted">租借物品后台处理报失后，支持返还用户的租借机会</div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="control-label col-md-2"><span class="required">*</span>物品租借期限：</label>
+                            <div class="col-md-8">
+                                <div class="radio-list">
+                                    <label class="radio-inline"><input type="radio" name="DateLimitType" value="1" disabled @(Model.DateLimitType == Mc.Custom.Enum.Lease.LeaseDateLimitType.FixedTimeInterval ? "checked" : "") />固定时段</label>
+                                    <label class="radio-inline"><input type="radio" name="DateLimitType" value="2" disabled @(Model.DateLimitType == Mc.Custom.Enum.Lease.LeaseDateLimitType.EffectiveTime ? "checked" : "") />租借后有效期内</label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group" id="divFixedTimeInterval" style="@(Model.DateLimitType==Mc.Custom.Enum.Lease.LeaseDateLimitType.FixedTimeInterval?"":"display:none;")">
+                            <label class="col-md-2 control-label"></label>
+                            <div class="col-md-6 select-timespan span-inline">
+                                <span style="display:inline-block;width:100px;">
+                                    <select id="LeaseDateLimit" name="LeaseDateLimit" class="form-control" disabled>
+                                        <option>请选择</option>
+                                        @foreach (var item in Mc.Custom.Entity.DataDict.LeaseItemDateLimit)
+                                        {
+                                            <option value="@((int)item.Key)">@item.Value</option>
+                                        }
+                                    </select>
+                                </span>
+                                <input type="hidden" id="LeaseTimeLimit" name="LeaseTimeLimit" value="@Model.LeaseTimeLimit.ToString(@"hh\:mm")" disabled) />
+                                <span style="display:inline-block;width:80px;">
+                                    <select id="LeaseTimeLimitH" name="LeaseTimeLimitH" class="form-control start" disabled></select>
+                                </span>
+                                <span>时</span>
+                                <span style="display:inline-block;width:80px;">
+                                    <select id="LeaseTimeLimitM" name="LeaseTimeLimitM" class="form-control end" disabled></select>
+                                </span>
+                                <span>分</span>
+                                <span id="LeaseTimeLimitNear_c" style="display:none;">
+                                    <span style="width:20px;"></span>
+                                    <span>到期前</span>
+                                    <span>
+                                        <select id="LeaseTimeLimitNear" name="LeaseTimeLimitNear" style="width:80px;" class="form-control" disabled>
+                                            <option value="30">0.5</option>
+                                            <option value="60">1</option>
+                                            <option value="120">2</option>
+                                            <option value="180">3</option>
+                                            <option value="360">6</option>
+                                        </select>
+                                    </span>
+                                    <span>小时内不再提供租借服务</span>
+                                </span>
+                                <div class="help-block text-muted">用户至商场客服台归还租借物品的期限</div>
+                            </div>
+                        </div>
+                        <div class="form-group" id="divEffectiveTime" style="@(Model.DateLimitType==Mc.Custom.Enum.Lease.LeaseDateLimitType.EffectiveTime?"":"display:none;")">
+                            <label class="col-md-2 control-label"></label>
+                            <div class="col-md-6 select-timespan span-inline">
+                                <span>租借后</span>
+                                <span><input class="form-control" id="LeaseTimeLimitEF" name="LeaseTimeLimitEF" style="width:100px;" disabled type="number" /></span>
+                                <span>小时</span>
+                                <div class="help-block text-muted">用户至商场客服台归还租借物品的期限，逾期押金不再退还</div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">排序权重：</label>
+                            <div class="col-md-2">
+                                <input id="Rank" name="Rank" type="number" value="@Model.Rank" class="form-control" disabled />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="col-md-2 control-label">上传图片：</label>
+                        <div class="col-md-2">
+                            <div class="fileupload fileupload-new" data-provides="fileupload" style="width:210px;">
+                                <div class="fileupload-new thumbnail">
+                                    @{
+                                        var defaultSrcImage = Mc.Invite.MP.WebSite.Util.CommonBLL.DynamicImagePath + WebConfig.img_folder + WebConfig.DefaultSrc;
+
+                                        var srcImage = Mc.Web.Util.ImageUtility.GetPhotoByUrl(Model.Image, 200, 200, Mc.Web.Util.PhotoResizeTypeEnum.WidthBase);
+                                        srcImage = string.IsNullOrEmpty(srcImage) ? defaultSrcImage : srcImage;
+                                    }
+                                    <img id="imgImage" style="width: 200px;" defaultsrc="@defaultSrcImage" src="@srcImage" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="col-md-2 control-label">物品租借说明：</label>
+                        <div class="col-md-4">
+                            <textarea disabled id="ItemRemark" name="ItemRemark" rows="5" value="@Model.ItemRemark" class="form-control">@Model.ItemRemark</textarea>
+                            <div class="help-block"><button type="button" class="btn btn-primary" onclick="Page.Preview('ItemRemark')">预览</button></div>
+
+                        </div>
+                    </div>
+
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<div id="divShow_mobilebox" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">预览</h4>
+            </div>
+            <!-- start-->
+            <div class="preview-xh">
+                <div class="mp-box">
+                    <div class="mp-header"></div>
+                    <div class="mp-body">
+                        <div class="mp-wrap">
+                            <div class="mp-inner xheditorReset"></div>
+                        </div>
+                    </div>
+                    <div class="mp-footer"></div>
+                </div>
+            </div>
+            <!-- end -->
+        </div>
+    </div>
+</div>
+
+
+@section scripts
+{
+    <script type="text/javascript">
+        Window.appInit = function () {
+            Page.init();
+        }
+        var isSubmit = false;
+        var Page = function () {
+
+            var pageContent = $('#divList');
+
+            var form = $("#formList");
+            var handleForm = function () {
+                var error = $('.alert-danger', form);
+                var success = $('.alert-success', form);
+            }
+            var dataBind = function () {
+                //下拉选框绑定
+                if (@Model.LeaseLimit=== 0) {
+                    $('#LeaseLimit').val(1);
+                } else {
+                    $('#LeaseLimit').val(@Model.LeaseLimit);
+                }
+                 if ("True" === "@(Model.DateLimitType == Mc.Custom.Enum.Lease.LeaseDateLimitType.FixedTimeInterval)")
+                {
+                    $('#LeaseDateLimit').val(@((int)Model.LeaseDateLimit));
+                }
+                var leaseTimeLimitH = "@Model.LeaseTimeLimit.ToString("hh")";
+                var leaseTimeLimitM = "@Model.LeaseTimeLimit.ToString("mm")";
+                var leaseTimeLimitEF = "@Model.LeaseTimeLimit.TotalHours.ToString()";
+                if ($('#ID').val() == "0" || $("input[name='DateLimitType']").val() !=1) {
+                    $('#LeaseTimeLimitH').val(22);
+                    $('#LeaseTimeLimit').val("22:00");
+                } else {
+                    $('#LeaseTimeLimitH').val(leaseTimeLimitH);
+                    $('#LeaseTimeLimitEF').val(leaseTimeLimitEF);
+                }
+                $('#LeaseTimeLimitM').val(leaseTimeLimitM);
+                if ($('#LeaseDateLimit').val() == "0") {
+                    $('#LeaseTimeLimitNear').val('@Model.LeaseTimeLimitNear');
+                    if ($('#LeaseTimeLimitNear').val() != null) {
+                        $('#LeaseTimeLimitNear_c').show();
+                    }
+                }
+
+            };
+
+
+            var Preview = function (oid) {
+                $("#divShow_mobilebox").modal("show").find(".mp-inner").html(window.filterXSSVal($("#" + oid).val()));
+            }
+
+            return {
+                init: function () {
+
+
+                    //初始化
+                    $('#ItemRemark').xheditor({
+                        tools: 'skin1',
+                        width: '720px',
+                        //以下是添加代码
+                        cleanPaste: 2,
+                        inlineScript: false,
+                        internalScript: false,
+                        linkTag: false,
+                        onPaste: function (res) {
+                            res = res.replace(/<img.*?(?:>|\/>)/gi, '');
+                            return res;
+                        },
+                        //以上是添加代码
+                        height: '380px',
+                        loadCSS: "@(WebConfig.SiteDomain_Res)/libs/xheditor/1.1.14/xheditorResetSet.css",
+                        upImgUrl: "!" + Menu.$SiteDomain_Res + "libs/xheditor/1.1.14/uploadnew.html", upImgExt: "jpg,jpeg,gif,png",
+                    });
+
+                    $('#LeaseDateLimit').change(function () {
+                        if ($(this).val() == "0") {
+                            $('#LeaseTimeLimitNear').val(60);
+                        }
+                    });
+
+                    //时间段选择
+                    $('.select-timespan').each(function () {
+                        $this = $(this);
+                        $start = $this.find('select.start');
+                        $end = $this.find('select.end');
+                        var setSelectOption = function (obj, s, e) {
+                            for (var i = s; i <= e; i++) {
+                                var _val = i < 10 ? "0" + i : i;
+                                obj.append($('<option value="' + _val + '">' + _val + '</>'));
+                            }
+                        };
+                        setSelectOption($start, 0, 23);
+                        setSelectOption($end, 0, 59);
+                        $start.change(function () {
+                            if ($start.val() == 24) {
+                                $end.html('');
+                                setSelectOption($end, 0, 0);
+                            } else {
+                                setSelectOption($end, 0, 59);
+                            }
+                        });
+                    });
+
+                    //切换按钮
+                    $('#IsInventoryReminder').change(function () {
+                        if (this.checked === true) {
+                            $('#ReminderDiv').show();
+                        } else {
+                            $('#ReminderDiv').hide();
+                        }
+                    });
+                    $('#btnSave').click(function () {
+                        save();
+                    });
+
+                    dataBind();
+                },
+                dataBind: dataBind,
+                Preview: Preview
+
+            };
+        }();
+
+        function isNullOrEmpty (value) {
+
+            if (value == null || String.prototype.trim.call(value) === "") {
+                return true;
+            }
+            else {
+                return false;
+            }
+        }
+
+    </script>
+}

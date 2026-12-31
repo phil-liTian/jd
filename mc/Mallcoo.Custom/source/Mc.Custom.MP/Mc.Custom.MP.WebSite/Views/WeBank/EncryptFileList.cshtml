@@ -1,0 +1,268 @@
+﻿@using Mc.Util;
+@{
+    ViewBag.Title = "下载列表";
+    var MallList = (List<Mc.Mall.Service.ContractModel.AllMallListModel>)ViewBag.malllist;
+}
+<style>
+    #orderdetails, #orderdetails tr {
+        width: 100%;
+    }
+
+        #orderdetails tr, #orderdetails tr td {
+            height: 30px;
+            line-height: 30px;
+            text-align: left;
+        }
+
+            .ordertd, #orderdetails tr td {
+                padding: 5px;
+            }
+
+    .page-content {
+        margin-left: 1px !important;
+    }
+
+    .page-sidebar-menu {
+        display: none;
+    }
+</style>
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>搜索
+                </div>
+                <div class="tools">
+                    <a class="collapse" href="javascript:;"></a>
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formSearch" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">所属商场</label>
+                                    <div class="col-md-8">
+                                        <select id="MallID" name="MallID" class="form-control form-select">
+                                            <option value="">请选择商场</option>
+                                            @foreach (var item in MallList)
+                                            {
+                                                <option value="@item.MallID">@("【"+item.MallID+"】"+item.MallName)</option>
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">通知时间</label>
+                                    <div class="col-md-8">
+                                        <input type="text" id="NotifyTime" class="form-control input-medium daterangepicker-large" readonly placeholder="请选择通知时间">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-actions fluid">
+                                <div class="col-md-offset-1 col-md-11">
+                                    <button id="btnSearch" class="btn green" type="button" onclick="page.getList(1)"><i class="icon-search"></i>搜索</button>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-reorder"></i>下载列表
+                </div>
+                <div class="actions">
+                    <button class="btn green btn-sm" onclick="page.exportUser()"><i class="fa fa-upload"></i>上传用户</button>
+                </div>
+            </div> 
+            <div class="portlet-body" id="divList">
+
+            </div>
+        </div>
+    </div>
+</div>
+<!--编辑弹框-->
+<div id="divExportUser" class="modal fade" role="dialog" aria-hidden="true" style="z-index:1039!important">
+    <div class="modal-dialog  modal-full" style="max-width:1200px;max-height:900px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                @*<h4 class="modal-title">列表上传</h4>*@
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <form role="form" id="formEdit" class="form-horizontal">
+                    <div class="form-body">
+                        <input id="editID" name="editID" type="hidden" />
+                        <div class="row">
+                            <div class="col-md-10">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label" id="editMallidLabel">选择商场：</label>
+                                    <div class="col-md-8">
+                                        <select id="selectMallID" name="selectMallID" class="form-control form-select" multiple placeholder="选择商场">
+                                            @foreach (var item in MallList)
+                                            {
+                                                <option value="@item.MallID">@("【"+item.MallID+"】"+item.MallName)</option>
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button id="btnConfirmTuan" class="btn blue" type="button" onclick="page.doExportUser();">上传</button>
+                <button data-dismiss="modal" class="btn default" type="button">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+@section scripts
+{
+    <script type="text/javascript">
+        var mallid = "@ViewBag.MallID"
+        var interval;
+        var page = function () {
+            init = function () {
+                $('.form-select').select2();
+                $(".form-select").val(mallid).trigger("change");
+                $('#NotifyTime').daterangepicker({
+                    "ranges": {
+                        '今天': [moment().format('YYYY-MM-DD'), moment().add(1, 'days').format('YYYY-MM-DD')],
+                        '昨天': [moment().add(-1, 'days').format('YYYY-MM-DD'), moment().format('YYYY-MM-DD')],
+                        '后7天': [moment().format('YYYY-MM-DD'), moment().add(7, 'days').format('YYYY-MM-DD')],
+                        '后30天': [moment().format('YYYY-MM-DD'), moment().add(30, 'days').format('YYYY-MM-DD')],
+                        '这个月': [moment().format('YYYY-MM') + '-01', moment().format('YYYY-MM') + '-' + moment().daysInMonth()],
+                        '下个月': [moment().add(1, 'months').format('YYYY-MM') + '-01', moment().add(1, 'months').format('YYYY-MM') + '-' + moment().add(1, 'months').daysInMonth()],
+                    },
+                    "autoUpdateInput": false,
+                    "timePicker": true,
+                    "timePicker24Hour": true,
+                    "timePickerSeconds": true,
+                    "locale": {
+                        "direction": "ltr timeBtnRight",
+                        "customRangeLabel": "自定义",
+                        "separator": "~",
+                        "applyLabel": "确认",
+                        "cancelLabel": "删除",
+                        "format": "YYYY-MM-DD"
+                    },
+                    "maxDate": moment().add(1, 'days').format('YYYY-MM-DD')
+                }
+                );
+                $('#NotifyTime').on('apply.daterangepicker', function (ev, picker) {
+                    $(this).val(picker.startDate.format('YYYY-MM-DD') + ' ~ ' + picker.endDate.format('YYYY-MM-DD'));
+                });
+
+                $('#NotifyTime').on('cancel.daterangepicker', function (ev, picker) {
+                    $(this).val('');
+                });
+                getList()
+            }
+            getList = function (pageIndex) {
+                var pageContent = $('#divList');
+                var postData = $('#formSearch').serializeObject();
+
+                App.blockUI(pageContent, false);
+
+                postData.jsFunc = "page.getList";
+                var notifyTime = $('#NotifyTime').val()
+                if (notifyTime) {
+                    var times = notifyTime.split("~")
+                    postData.StartNotifyTime = $.trim(times[0])
+                    postData.EndNotifyTime = $.trim(times[1])
+                }
+                postData.pageIndex = (pageIndex === null) ? 1 : pageIndex;
+                postData.pageSize = App.PageSize;
+
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    url: "/WeBank/EncryptFileView",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+
+                        if (res != null && res != "") {
+                            $('#divList').html(res);
+
+                        } else {
+                            $('#divList').html("暂无数据");
+                        }
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+
+                    }
+                });
+            }
+            ///导入弹框
+            var exportUser = function () {
+                $("#divExportUser").modal("show");
+                $("#selectMallID").val([]).trigger("change")
+            }
+            //确认
+            var doExportUser = function () {
+                var pageContent = $('#divList');
+                App.blockUI(pageContent, false);
+                var mallIDList = $("#selectMallID").val();
+                if (!mallIDList) {
+                    App.showTips("请选择商场");
+                    return
+                }
+                var postData = {
+                    mallIdList: mallIDList,
+                }
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    url: "/WeBank/ExportUser",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res.success) {
+                            App.showTips("上传成功，请稍后刷新列表", 2000, function () {
+                                $("#divExportUser").modal("hide");
+                                if (interval) {
+                                    clearInterval(interval);
+                                }
+                                interval = setInterval(function () {
+                                    page.getList();
+                                }, 10 * 1000);
+                            });
+                        } else {
+                            App.showTips(res.message||"上传失败");
+                        }
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips("编辑失败");
+                    }
+                });
+            }
+            return {
+                init: init,
+                getList: getList,
+                exportUser: exportUser,
+                doExportUser: doExportUser
+            }
+        }();
+        Window.appInit = function () {
+            page.init();
+        };
+    </script>
+}
+

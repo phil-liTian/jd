@@ -1,0 +1,714 @@
+<template>
+
+    <el-card>
+      <template #header>
+        <span>编辑运费模板</span>
+      </template>
+      <el-form ref="formRef" :model="form" :rules="formRules" label-width="150px">
+        <el-form-item label="运费模板名称" prop="Name">
+          <el-input v-model="form.Name" placeholder="模板自定义名称，同一商户下不能存在相同的运费模板" maxlength="50" clearable />
+        </el-form-item>
+
+        <el-form-item label="宝贝地址">
+          <el-select v-model="form.ProvinceID" placeholder="请选择" clearable filterable @change="handleProvinceChange">
+            <el-option v-for="province in provinceList" :key="province.ID" :label="province.Name" :value="province.ID" />
+          </el-select>
+          <el-select v-if="form.ProvinceID" v-model="form.CityID" placeholder="请选择" clearable filterable @change="handleCityChange" style="margin-left: 8px;">
+            <el-option v-for="city in cityList" :key="city.ID" :label="city.Name" :value="city.ID" />
+          </el-select>
+          <el-select v-if="form.CityID" v-model="form.DistrictID" placeholder="请选择" clearable filterable style="margin-left: 8px;">
+            <el-option v-for="district in districtList" :key="district.ID" :label="district.Name" :value="district.ID" />
+          </el-select>
+        </el-form-item>
+
+        <el-form-item label="运费模板状态">
+          <el-select v-model="form.Status">
+            <el-option label="正常" :value="1" />
+            <el-option label="冻结" :value="0" />
+            <el-option label="删除" :value="-1" />
+          </el-select>
+        </el-form-item>
+
+        <el-form-item label="是否包邮" prop="ShoulderFreightType">
+          <el-select v-model="form.ShoulderFreightType" @change="handleShippingChange">
+            <el-option label="自定义运费" :value="1" />
+            <el-option label="卖家承担运费" :value="2" />
+          </el-select>
+        </el-form-item>
+
+        <el-form-item v-if="form.ShoulderFreightType === 1" label="满额包邮方式">
+          <el-radio-group v-model="form.SatisfyPinkageType">
+            <el-radio :label="1">按销售价</el-radio>
+            <el-radio :label="2">按实付金额（优惠减免后）</el-radio>
+          </el-radio-group>
+        </el-form-item>
+
+        <el-form-item v-if="!isJDProductDeliverTemplate" label="运送方式">
+          <el-checkbox-group v-model="form.TransportFormTypeList">
+            <el-checkbox :label="1" @change="handleKuaiDiChange">快递</el-checkbox>
+            <el-checkbox :label="2" @change="handleEMSChange">EMS</el-checkbox>
+            <el-checkbox :label="3" @change="handlePingYouChange">平邮</el-checkbox>
+            <el-checkbox v-if="showJDSend" :label="4" @change="handleJDSendChange">京东速配</el-checkbox>
+            <el-checkbox v-if="showJDProduct" :label="5" @change="handleJDProductChange">京东自营</el-checkbox>
+          </el-checkbox-group>
+        </el-form-item>
+
+        <!-- 快递运费设置 -->
+        <div v-if="form.TransportFormTypeList.includes(1)" class="freight-setting">
+          <el-divider content-position="left">快递运费设置</el-divider>
+          <el-table :data="expressDetailList" border>
+            <el-table-column label="配送区域" min-width="200">
+              <template #default="{ row, $index }">
+                <span v-if="row.AreaIds.length === 0">全国默认地区</span>
+                <span v-else>{{ row.AreaNames }}</span>
+                <el-button v-if="$index > 0" type="danger" plain size="small" :icon="Delete" @click="removeExpressDetail($index)">删除</el-button>
+              </template>
+            </el-table-column>
+            <el-table-column label="首件" width="120">
+              <template #default="{ row }">
+                <el-input-number v-model="row.FirstNumber" :min="1" :max="999" controls-position="right" style="width: 100%;" />
+              </template>
+            </el-table-column>
+            <el-table-column label="运费(元)默认0" width="150">
+              <template #default="{ row }">
+                <el-input-number v-model="row.FirstAmount" :min="0" :max="99999" :precision="2" controls-position="right" style="width: 100%;" />
+              </template>
+            </el-table-column>
+            <el-table-column label="续件" width="120">
+              <template #default="{ row }">
+                <el-input-number v-model="row.NextNumber" :min="1" :max="999" controls-position="right" style="width: 100%;" />
+              </template>
+            </el-table-column>
+            <el-table-column label="运费(元)默认0" width="150">
+              <template #default="{ row }">
+                <el-input-number v-model="row.NextAmount" :min="0" :max="99999" :precision="2" controls-position="right" style="width: 100%;" />
+              </template>
+            </el-table-column>
+            <el-table-column label="满XX包邮(元)(选填)" width="150">
+              <template #default="{ row }">
+                <el-input-number v-model="row.SatisfyPinkage" :min="0" :max="99999" :precision="2" controls-position="right" style="width: 100%;" />
+              </template>
+            </el-table-column>
+          </el-table>
+          <el-button v-if="form.ShoulderFreightType === 1" type="primary" :icon="Plus" @click="addExpressDetail" style="margin-top: 12px;">为指定地区城市设置运费</el-button>
+        </div>
+
+        <!-- EMS运费设置 -->
+        <div v-if="form.TransportFormTypeList.includes(2)" class="freight-setting">
+          <el-divider content-position="left">EMS运费设置</el-divider>
+          <el-table :data="emsDetailList" border>
+            <el-table-column label="运送到" min-width="200">
+              <template #default="{ row, $index }">
+                <span v-if="row.AreaIds.length === 0">全国默认地区</span>
+                <span v-else>{{ row.AreaNames }}</span>
+                <el-button v-if="$index > 0" type="danger" plain size="small" :icon="Delete" @click="removeEMSDetail($index)">删除</el-button>
+              </template>
+            </el-table-column>
+            <el-table-column label="首件" width="120">
+              <template #default="{ row }">
+                <el-input-number v-model="row.FirstNumber" :min="1" :max="999" controls-position="right" style="width: 100%;" />
+              </template>
+            </el-table-column>
+            <el-table-column label="运费(元)默认0" width="150">
+              <template #default="{ row }">
+                <el-input-number v-model="row.FirstAmount" :min="0" :max="99999" :precision="2" controls-position="right" style="width: 100%;" />
+              </template>
+            </el-table-column>
+            <el-table-column label="续件" width="120">
+              <template #default="{ row }">
+                <el-input-number v-model="row.NextNumber" :min="1" :max="999" controls-position="right" style="width: 100%;" />
+              </template>
+            </el-table-column>
+            <el-table-column label="续费(元)默认0" width="150">
+              <template #default="{ row }">
+                <el-input-number v-model="row.NextAmount" :min="0" :max="99999" :precision="2" controls-position="right" style="width: 100%;" />
+              </template>
+            </el-table-column>
+            <el-table-column label="满XX包邮(元)(选填)" width="150">
+              <template #default="{ row }">
+                <el-input-number v-model="row.SatisfyPinkage" :min="0" :max="99999" :precision="2" controls-position="right" style="width: 100%;" />
+              </template>
+            </el-table-column>
+          </el-table>
+          <el-button v-if="form.ShoulderFreightType === 1" type="primary" :icon="Plus" @click="addEMSDetail" style="margin-top: 12px;">为指定地区城市设置运费</el-button>
+        </div>
+
+        <!-- 平邮运费设置 -->
+        <div v-if="form.TransportFormTypeList.includes(3)" class="freight-setting">
+          <el-divider content-position="left">平邮运费设置</el-divider>
+          <el-table :data="pingYouDetailList" border>
+            <el-table-column label="运送到" min-width="200">
+              <template #default="{ row, $index }">
+                <span v-if="row.AreaIds.length === 0">全国默认地区</span>
+                <span v-else>{{ row.AreaNames }}</span>
+                <el-button v-if="$index > 0" type="danger" plain size="small" :icon="Delete" @click="removePingYouDetail($index)">删除</el-button>
+              </template>
+            </el-table-column>
+            <el-table-column label="首件" width="120">
+              <template #default="{ row }">
+                <el-input-number v-model="row.FirstNumber" :min="1" :max="999" controls-position="right" style="width: 100%;" />
+              </template>
+            </el-table-column>
+            <el-table-column label="运费(元)默认0" width="150">
+              <template #default="{ row }">
+                <el-input-number v-model="row.FirstAmount" :min="0" :max="99999" :precision="2" controls-position="right" style="width: 100%;" />
+              </template>
+            </el-table-column>
+            <el-table-column label="续件" width="120">
+              <template #default="{ row }">
+                <el-input-number v-model="row.NextNumber" :min="1" :max="999" controls-position="right" style="width: 100%;" />
+              </template>
+            </el-table-column>
+            <el-table-column label="续费(元)默认0" width="150">
+              <template #default="{ row }">
+                <el-input-number v-model="row.NextAmount" :min="0" :max="99999" :precision="2" controls-position="right" style="width: 100%;" />
+              </template>
+            </el-table-column>
+            <el-table-column label="满XX包邮(元)(选填)" width="150">
+              <template #default="{ row }">
+                <el-input-number v-model="row.SatisfyPinkage" :min="0" :max="99999" :precision="2" controls-position="right" style="width: 100%;" />
+              </template>
+            </el-table-column>
+          </el-table>
+          <el-button v-if="form.ShoulderFreightType === 1" type="primary" :icon="Plus" @click="addPingYouDetail" style="margin-top: 12px;">为指定地区城市设置运费</el-button>
+        </div>
+
+        <!-- 京东速配运费设置 -->
+        <div v-if="form.TransportFormTypeList.includes(4)" class="freight-setting">
+          <el-divider content-position="left">京东速配运费设置</el-divider>
+          <el-table :data="jdSendDetailList" border>
+            <el-table-column label="运送到" min-width="200">
+              <template #default="{ row, $index }">
+                <span v-if="row.AreaIds.length === 0">全国默认地区</span>
+                <span v-else>{{ row.AreaNames }}</span>
+                <el-button v-if="$index > 0" type="danger" plain size="small" :icon="Delete" @click="removeJDSendDetail($index)">删除</el-button>
+              </template>
+            </el-table-column>
+            <el-table-column label="满XX包邮(元)(选填)" width="200">
+              <template #default="{ row }">
+                <el-input-number v-model="row.SatisfyPinkage" :min="0" :max="99999" :precision="2" controls-position="right" style="width: 100%;" />
+              </template>
+            </el-table-column>
+          </el-table>
+          <el-button v-if="form.ShoulderFreightType === 1" type="primary" :icon="Plus" @click="addJDSendDetail" style="margin-top: 12px;">为指定地区城市设置运费</el-button>
+        </div>
+
+        <!-- 京东自营运费设置 -->
+        <div v-if="form.TransportFormTypeList.includes(5)" class="freight-setting">
+          <el-divider content-position="left">京东自营运费设置</el-divider>
+          <el-table :data="jdProductDetailList" border>
+            <el-table-column label="运送到" min-width="200">
+              <template #default="{ row, $index }">
+                <span v-if="row.AreaIds.length === 0">全国默认地区</span>
+                <span v-else>{{ row.AreaNames }}</span>
+                <el-button v-if="$index > 0" type="danger" plain size="small" :icon="Delete" @click="removeJDProductDetail($index)">删除</el-button>
+              </template>
+            </el-table-column>
+            <el-table-column label="满XX包邮(元)(选填)" width="200">
+              <template #default="{ row }">
+                <el-input-number v-model="row.SatisfyPinkage" :min="0" :max="99999" :precision="2" controls-position="right" style="width: 100%;" />
+              </template>
+            </el-table-column>
+          </el-table>
+        </div>
+
+        <el-form-item label="描述">
+          <el-input v-model="form.Description" placeholder="" clearable />
+        </el-form-item>
+
+        <el-form-item style="margin-top: 24px;">
+          <el-button type="primary" :loading="loading" @click="handleSubmit">保存</el-button>
+          <el-button @click="handleCancel">取消</el-button>
+        </el-form-item>
+      </el-form>
+    </el-card>
+  </div>
+</template>
+
+<script setup lang="ts">
+const __name__ = 'DeliverTemplateUpdate'
+
+import { ref, reactive, computed, onMounted } from 'vue'
+import { useRouter, useRoute } from 'vue-router'
+import { ElMessage } from 'element-plus'
+import { Plus, Delete } from '@element-plus/icons-vue'
+import * as API from './api'
+import type { DeliverTemplateForm, DeliverTemplateDetail, Province, City, District } from './etypes'
+import store from '@/store'
+
+const router = useRouter()
+const route = useRoute()
+
+const formRef = ref()
+const loading = ref(false)
+
+const showJDSend = computed(() => {
+  return store.getters.groupId === 0 && checkPermission('IsJDSendDeliverTemplate')
+})
+
+const showJDProduct = computed(() => {
+  return store.getters.groupId === 0 && store.getters.mallConfig?.IsPCL === 1
+})
+
+// 是否为京东自营运费模板（初始化后设置）
+const isJDProductDeliverTemplate = ref(false)
+
+const form = reactive<DeliverTemplateForm>({
+  ID: 0,
+  Name: '',
+  ProvinceID: undefined,
+  CityID: undefined,
+  DistrictID: undefined,
+  SendTime: 0,
+  DeliverTemplateType: 0,
+  ShoulderFreightType: 1,
+  SatisfyPinkageType: 1,
+  Status: 1,
+  MallID: store.getters.mallId,
+  ShopID: 0,
+  GroupID: store.getters.groupId,
+  TransportFormTypeList: [],
+  DetailList: [],
+  Description: ''
+})
+
+const formRules = {
+  Name: [{ required: true, message: '请输入运费模板名称', trigger: 'blur' }],
+  ShoulderFreightType: [{ required: true, message: '请选择是否包邮', trigger: 'change' }]
+}
+
+// 省市区列表
+const provinceList = ref<Province[]>([])
+const cityList = ref<City[]>([])
+const districtList = ref<District[]>([])
+
+// 各运送方式的运费详情列表
+const expressDetailList = ref<DeliverTemplateDetail[]>([])
+const emsDetailList = ref<DeliverTemplateDetail[]>([])
+const pingYouDetailList = ref<DeliverTemplateDetail[]>([])
+const jdSendDetailList = ref<DeliverTemplateDetail[]>([])
+const jdProductDetailList = ref<DeliverTemplateDetail[]>([])
+
+// 获取运费模板详情
+const getDeliverTemplateDetail = async () => {
+  try {
+    const id = Number(route.params.id)
+    const mallID = store.getters.mallId
+    const res: any = await API.DeliverTemplateGetDetailAPI(id, mallID)
+    if (res.Code === 1 && res.Data) {
+      const data = res.Data
+      
+      // 设置是否为京东自营运费模板
+      isJDProductDeliverTemplate.value = data.TransportFormTypeList && data.TransportFormTypeList.includes(5)
+      
+      // 填充表单
+      form.ID = data.ID
+      form.Name = data.Name || ''
+      form.ProvinceID = data.ProvinceID
+      form.CityID = data.CityID
+      form.DistrictID = data.DistrictID
+      form.SendTime = data.SendTime || 0
+      form.DeliverTemplateType = data.DeliverTemplateType || 0
+      form.ShoulderFreightType = data.ShoulderFreightType || 1
+      form.SatisfyPinkageType = data.SatisfyPinkageType || 1
+      form.Status = data.Status || 1
+      form.MallID = data.MallID
+      form.ShopID = data.ShopID || 0
+      form.GroupID = data.GroupID
+      form.TransportFormTypeList = data.TransportFormTypeList || []
+      form.Description = data.Description || ''
+      
+      // 加载省市区
+      if (form.ProvinceID) {
+        await loadCities(form.ProvinceID)
+      }
+      if (form.CityID) {
+        await loadDistricts(form.CityID)
+      }
+      
+      // 分配运费详情
+      distributeDetailList(data.DetailList || [])
+    } else {
+      ElMessage.error(res.Message || '获取运费模板详情失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error?.message || '获取运费模板详情失败')
+  }
+}
+
+// 分配运费详情到各个列表
+const distributeDetailList = (detailList: DeliverTemplateDetail[]) => {
+  expressDetailList.value = detailList.filter(d => d.TransportFormType === 1)
+  emsDetailList.value = detailList.filter(d => d.TransportFormType === 2)
+  pingYouDetailList.value = detailList.filter(d => d.TransportFormType === 3)
+  jdSendDetailList.value = detailList.filter(d => d.TransportFormType === 4)
+  jdProductDetailList.value = detailList.filter(d => d.TransportFormType === 5)
+  
+  // 确保每个列表至少有一个全国默认地区
+  if (expressDetailList.value.length === 0) {
+    expressDetailList.value.push({
+      ID: 0,
+      DeliverTemplateID: 0,
+      AreaIds: [],
+      AreaNames: '',
+      TransportFormType: 1,
+      FirstNumber: 1,
+      FirstAmount: 0,
+      NextNumber: 1,
+      NextAmount: 0,
+      SatisfyPinkage: undefined
+    })
+  }
+  
+  if (emsDetailList.value.length === 0) {
+    emsDetailList.value.push({
+      ID: 0,
+      DeliverTemplateID: 0,
+      AreaIds: [],
+      AreaNames: '',
+      TransportFormType: 2,
+      FirstNumber: 1,
+      FirstAmount: 0,
+      NextNumber: 1,
+      NextAmount: 0,
+      SatisfyPinkage: undefined
+    })
+  }
+  
+  if (pingYouDetailList.value.length === 0) {
+    pingYouDetailList.value.push({
+      ID: 0,
+      DeliverTemplateID: 0,
+      AreaIds: [],
+      AreaNames: '',
+      TransportFormType: 3,
+      FirstNumber: 1,
+      FirstAmount: 0,
+      NextNumber: 1,
+      NextAmount: 0,
+      SatisfyPinkage: undefined
+    })
+  }
+  
+  if (jdSendDetailList.value.length === 0) {
+    jdSendDetailList.value.push({
+      ID: 0,
+      DeliverTemplateID: 0,
+      AreaIds: [],
+      AreaNames: '',
+      TransportFormType: 4,
+      FirstNumber: 0,
+      FirstAmount: 0,
+      NextNumber: 0,
+      NextAmount: 0,
+      SatisfyPinkage: undefined
+    })
+  }
+  
+  if (jdProductDetailList.value.length === 0) {
+    jdProductDetailList.value.push({
+      ID: 0,
+      DeliverTemplateID: 0,
+      AreaIds: [],
+      AreaNames: '',
+      TransportFormType: 5,
+      FirstNumber: 0,
+      FirstAmount: 0,
+      NextNumber: 0,
+      NextAmount: 0,
+      SatisfyPinkage: undefined
+    })
+  }
+}
+
+// 获取省列表
+const getProvinceList = async () => {
+  try {
+    const res: any = await API.DeliverTemplateGetProvinceListAPI()
+    if (res.Code === 1) {
+      provinceList.value = res.Data || []
+    } else {
+      ElMessage.error(res.Message || '获取省份列表失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error?.message || '获取省份列表失败')
+  }
+}
+
+// 加载城市列表
+const loadCities = async (provinceID: number) => {
+  try {
+    const res: any = await API.DeliverTemplateGetCityListAPI(provinceID)
+    if (res.Code === 1) {
+      cityList.value = res.Data || []
+    } else {
+      ElMessage.error(res.Message || '获取城市列表失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error?.message || '获取城市列表失败')
+  }
+}
+
+// 加载区县列表
+const loadDistricts = async (cityID: number) => {
+  try {
+    const res: any = await API.DeliverTemplateGetDistrictListAPI(cityID)
+    if (res.Code === 1) {
+      districtList.value = res.Data || []
+    } else {
+      ElMessage.error(res.Message || '获取区县列表失败')
+    }
+  } catch (error: any) {
+    ElMessage.error(error?.message || '获取区县列表失败')
+  }
+}
+
+// 省份改变
+const handleProvinceChange = async (provinceID: number) => {
+  form.CityID = undefined
+  form.DistrictID = undefined
+  cityList.value = []
+  districtList.value = []
+  
+  if (provinceID) {
+    await loadCities(provinceID)
+  }
+}
+
+// 城市改变
+const handleCityChange = async (cityID: number) => {
+  form.DistrictID = undefined
+  districtList.value = []
+  
+  if (cityID) {
+    await loadDistricts(cityID)
+  }
+}
+
+// 是否包邮改变
+const handleShippingChange = () => {
+  if (form.ShoulderFreightType === 2) {
+    expressDetailList.value = [expressDetailList.value[0]]
+    emsDetailList.value = [emsDetailList.value[0]]
+    pingYouDetailList.value = [pingYouDetailList.value[0]]
+    jdSendDetailList.value = [jdSendDetailList.value[0]]
+    jdProductDetailList.value = [jdProductDetailList.value[0]]
+  }
+}
+
+// 快递改变
+const handleKuaiDiChange = (checked: boolean) => {
+  if (checked) {
+    if (expressDetailList.value.length === 0) {
+      expressDetailList.value.push({
+        ID: 0,
+        DeliverTemplateID: 0,
+        AreaIds: [],
+        AreaNames: '',
+        TransportFormType: 1,
+        FirstNumber: 1,
+        FirstAmount: 0,
+        NextNumber: 1,
+        NextAmount: 0,
+        SatisfyPinkage: undefined
+      })
+    }
+  } else {
+    form.DetailList = form.DetailList.filter(d => d.TransportFormType !== 1)
+  }
+}
+
+// EMS改变
+const handleEMSChange = (checked: boolean) => {
+  if (checked) {
+    if (emsDetailList.value.length === 0) {
+      emsDetailList.value.push({
+        ID: 0,
+        DeliverTemplateID: 0,
+        AreaIds: [],
+        AreaNames: '',
+        TransportFormType: 2,
+        FirstNumber: 1,
+        FirstAmount: 0,
+        NextNumber: 1,
+        NextAmount: 0,
+        SatisfyPinkage: undefined
+      })
+    }
+  } else {
+    form.DetailList = form.DetailList.filter(d => d.TransportFormType !== 2)
+  }
+}
+
+// 平邮改变
+const handlePingYouChange = (checked: boolean) => {
+  if (checked) {
+    if (pingYouDetailList.value.length === 0) {
+      pingYouDetailList.value.push({
+        ID: 0,
+        DeliverTemplateID: 0,
+        AreaIds: [],
+        AreaNames: '',
+        TransportFormType: 3,
+        FirstNumber: 1,
+        FirstAmount: 0,
+        NextNumber: 1,
+        NextAmount: 0,
+        SatisfyPinkage: undefined
+      })
+    }
+  } else {
+    form.DetailList = form.DetailList.filter(d => d.TransportFormType !== 3)
+  }
+}
+
+// 京东速配改变
+const handleJDSendChange = (checked: boolean) => {
+  if (checked) {
+    if (jdSendDetailList.value.length === 0) {
+      jdSendDetailList.value.push({
+        ID: 0,
+        DeliverTemplateID: 0,
+        AreaIds: [],
+        AreaNames: '',
+        TransportFormType: 4,
+        FirstNumber: 0,
+        FirstAmount: 0,
+        NextNumber: 0,
+        NextAmount: 0,
+        SatisfyPinkage: undefined
+      })
+    }
+  } else {
+    form.DetailList = form.DetailList.filter(d => d.TransportFormType !== 4)
+  }
+}
+
+// 京东自营改变
+const handleJDProductChange = (checked: boolean) => {
+  if (checked) {
+    if (jdProductDetailList.value.length === 0) {
+      jdProductDetailList.value.push({
+        ID: 0,
+        DeliverTemplateID: 0,
+        AreaIds: [],
+        AreaNames: '',
+        TransportFormType: 5,
+        FirstNumber: 0,
+        FirstAmount: 0,
+        NextNumber: 0,
+        NextAmount: 0,
+        SatisfyPinkage: undefined
+      })
+    }
+  } else {
+    form.DetailList = form.DetailList.filter(d => d.TransportFormType !== 5)
+  }
+}
+
+// 添加快递运费详情
+const addExpressDetail = () => {
+  ElMessage.info('请选择配送区域')
+}
+
+// 删除快递运费详情
+const removeExpressDetail = (index: number) => {
+  expressDetailList.value.splice(index, 1)
+}
+
+// 添加EMS运费详情
+const addEMSDetail = () => {
+  ElMessage.info('请选择配送区域')
+}
+
+// 删除EMS运费详情
+const removeEMSDetail = (index: number) => {
+  emsDetailList.value.splice(index, 1)
+}
+
+// 添加平邮运费详情
+const addPingYouDetail = () => {
+  ElMessage.info('请选择配送区域')
+}
+
+// 删除平邮运费详情
+const removePingYouDetail = (index: number) => {
+  pingYouDetailList.value.splice(index, 1)
+}
+
+// 添加京东速配运费详情
+const addJDSendDetail = () => {
+  ElMessage.info('请选择配送区域')
+}
+
+// 删除京东速配运费详情
+const removeJDSendDetail = (index: number) => {
+  jdSendDetailList.value.splice(index, 1)
+}
+
+// 添加京东自营运费详情
+const addJDProductDetail = () => {
+  ElMessage.info('请选择配送区域')
+}
+
+// 删除京东自营运费详情
+const removeJDProductDetail = (index: number) => {
+  jdProductDetailList.value.splice(index, 1)
+}
+
+// 提交
+const handleSubmit = async () => {
+  if (!formRef.value) return
+  
+  try {
+    await formRef.value.validate()
+    
+    // 合并所有运费详情
+    form.DetailList = [
+      ...expressDetailList.value,
+      ...emsDetailList.value,
+      ...pingYouDetailList.value,
+      ...jdSendDetailList.value,
+      ...jdProductDetailList.value
+    ]
+    
+    loading.value = true
+    const res: any = await API.DeliverTemplateSaveAPI(form)
+    if (res.Code === 1) {
+      ElMessage.success('保存成功')
+      router.go(-1)
+    } else {
+      ElMessage.error(res.Message || '保存失败')
+    }
+  } catch (error: any) {
+    if (error !== false) {
+      ElMessage.error(error.message || '保存失败')
+    }
+  } finally {
+    loading.value = false
+  }
+}
+
+// 取消
+const handleCancel = () => {
+  router.go(-1)
+}
+
+onMounted(async () => {
+  await getProvinceList()
+  await getDeliverTemplateDetail()
+})
+</script>
+
+<style scoped>
+.app-container {
+  padding: 20px;
+}
+
+.freight-setting {
+  margin-top: 24px;
+  padding: 16px;
+  background-color: #f5f7fa;
+  border-radius: 4px;
+}
+</style>

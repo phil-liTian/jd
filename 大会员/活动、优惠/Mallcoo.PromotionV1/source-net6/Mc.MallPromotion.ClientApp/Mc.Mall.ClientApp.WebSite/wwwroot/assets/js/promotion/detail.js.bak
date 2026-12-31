@@ -1,0 +1,360 @@
+﻿/// <reference path="http://res-t.mallcoo.net/mobile/js/app/1.0.0/app.js" />
+
+var _id = '', $st_rid = '', proName = '',$st_title = '';
+_id = $st_rid = util.getQueryString('id');
+$st_isLazy = true;//是否不需要调用埋点方法
+
+var detail = {
+    get: function () {
+        var postData = {
+            MallID: $mid,
+            PromotionID: _id,
+            UserToken: decodeURIComponent($token)
+        };
+        invokeAPI($SiteDomain_API + "Promotion/Get", postData, {
+            successCallback: function (res) {
+                if (res != null && res.d != null) {
+                    $mcShare.Title = res.d.ShareTitle;
+                    $mcShare.Content = res.d.ShareContent;
+                    $mcShare.Image = res.d.SharePhoto;
+                    if (res.d.CanWeixinShare) {
+                        $mcShare.URL = encodeURIComponent(window.location.href);
+                    }
+                    proName = $st_title = res.d.Name;
+                    funTrackPV();//埋点方法
+                    //IOS 修改微信title无效方案
+                    var $body = $('body');
+                    document.title = proName;
+                    var $iframe = $("<iframe style='display:none;' src='//res-t.mallcoo.net/img/noimage1.png'></iframe>");
+                    $iframe.on('load', function () {
+                        setTimeout(function () {
+                            $iframe.off('load').remove();
+                        }, 0);
+                    }).appendTo($body);
+                    $('#proCateTitle').html(proName);
+                    $('#promTitle').html(proName);//标题
+                    $('#subTitle').html(res.d.SubTitle);//副标题
+
+                    $("#touPhoto").attr("src", util.formatImgUrl(res.d.Photo, 710, 340, 0, 100, "jpg")); //头图
+
+                    //领取条件（会员等级）
+                    if (res.d.MemberLimit && res.d.MemberLimit.IsGetLimit && !util.isNullOrEmpty(res.d.MemberLimit.MallCardTypeName)) {
+                        $('#p_MCTypeInfo').show();
+                        if (res.d.IsAllCardType) {
+                            $('#span_MCType').html("所有会员");
+                        }
+                        else {
+                            $('#span_MCType').html(res.d.MemberLimit.MallCardTypeName.substring(0, res.d.MemberLimit.MallCardTypeName.length - 1));//报名要求
+                        }
+                    }
+
+                    //内容列表
+                    //var msgList = res.d.ProArticleModelList;
+                    //var str = '';
+                    //for (i = 0; i < msgList.length; i++) {
+                    //    //判断是否有内容，有内容展示，如果没有内容则只展示图片，反之也如此。
+                    //    if (!util.isNullOrEmpty(msgList[i].Desc)) {
+                    //        str += '<p class="acct-desc-txt font14">' + msgList[i].Desc + '</p>';
+                    //    }
+                    //    if (!util.isNullOrEmpty(msgList[i].ImgUrl)) {
+                    //        str += '<img src="' + util.formatImgUrl(msgList[i].ImgUrl, 710, 340) + '" alt="" width="100%" class="marb10">';
+                    //    }
+                    //}
+                    $("#hdstatus").val(res.d.Status);
+                    //图片地址临时处理成https
+                    if (window.location.protocol == "https:") {
+                        res.d.Article = res.d.Article.replace("http://i1.mallcoo.cn", "https://i1.mallcoo.cn");
+                    }
+                    $('#thelistMsg').html(res.d.Article);
+                    //优惠时间
+                    var time = util.dateFormat(res.d.StartTime, 'yyyy.MM.dd') + '-' + util.dateFormat(res.d.EndTime, 'yyyy.MM.dd');
+                    $('#promTime').html(time);
+
+                    var reg = new RegExp("\r\n", "g");
+                    var reg1 = new RegExp("\n", "g");
+                    var reg2 = new RegExp(" ", "g")
+                    $('#promPact').html(res.d.Pact.replace(reg2, "&nbsp;").replace(reg, "<br />").replace(reg1, "<br />"));
+
+                    detail.couponList();//券列表页面
+
+                    //微信分享
+                    $mcShare.Title = res.d.ShareTitle;
+                    $mcShare.Content = res.d.ShareContent;
+                    $mcShare.Image = util.formatFullImgUrl(res.d.SharePhoto, 100, 100, 1);
+                    $mcShare.URL = window.location.href;
+                }
+            },
+            errorCallback: function (res) {
+                if (res.m == 501) {
+                    lib.mcDialog("<span style='color:#2c2c2c;'>该优惠不存在</span>", "确定", function () {
+                        app.gotoPage($SiteDomain + $mid)
+                    });
+                }
+            }
+        });
+    },
+    couponList: function () {//券列表页面
+        var postData = {
+            MallID: $mid,
+            PromotionID: _id
+        };
+        var url = $SiteDomain_API + "Promotion/GetNoLoginDiscountList";
+        if (!util.isNullOrEmpty($token)) {
+            url = $SiteDomain_API + "Promotion/GetDiscountList";
+        }
+
+        invokeAPI(url, postData, {
+            successCallback: function (res) {
+                if (res != null && res.d != null && res.d.length > 0) {
+                    var str = '';
+                    var isAdd = '', isAddName = '', isAll = '';
+                    var lt = res.d;
+                    for (i = 0; i < lt.length; i++) {
+                        var imgClass = '', strClass = 'event_bar', strTest = '', btnText = '<button class="getarchbtn font14" data-status="2" data-id="' + lt[i].ID + '" data-name="' + lt[i].Name + '" >立即领取</button>';
+                        var btnAllText = "";
+                        imgClass = '<div class="event_icon icobg' + lt[i].Type + '"><div class="cv"><div class="event_box"><em class="type">' + detail.GetCouponTypeName(lt[i].Type) + '</em><i class="Sicon-arch"></i></div></div></div>'
+
+                        var btnClass = 'acct-btn font16 btn-start'
+
+                        if ($("#hdstatus").val() == "3")//优惠已过期
+                        {
+                            btnText = "";
+                            btnAllText = "优惠过期";
+                            btnClass = 'acct-btn font16 btn-over';
+                        } else if ($("#hdstatus").val() == "2")//优惠即将开始
+                        {
+                            btnText = "";
+                            btnAllText = "优惠未开始";
+                            btnClass = 'acct-btn font16 btn-over';
+                        }
+                        else {
+                            if (lt[i].Status == -1) {//-1:已过期；
+
+                                if (util.isNullOrEmpty(isAdd)) {
+                                    isAdd = lt[i].ID;
+                                } else {
+                                    isAdd = isAdd + ',' + lt[i].ID;
+                                }
+                                if (util.isNullOrEmpty(isAddName)) {
+                                    isAddName = lt[i].Name;
+                                } else {
+                                    isAddName = isAddName + ',' + lt[i].Name;
+                                }
+                                strClass = 'event_bar disabled';
+                                btnText = '<button class="getarchbtn font14"  data-status="-1">已过期</button>';
+                            }
+                            else if (lt[i].Status == 0) {//0:已领光
+
+                                if (util.isNullOrEmpty(isAdd)) {
+                                    isAdd = lt[i].ID;
+                                } else {
+                                    isAdd = isAdd + ',' + lt[i].ID;
+                                }
+                                if (util.isNullOrEmpty(isAddName)) {
+                                    isAddName = lt[i].Name;
+                                } else {
+                                    isAddName = isAddName + ',' + lt[i].Name;
+                                }
+                                strClass = 'event_bar disabled';
+                                btnText = '<button class="getarchbtn font14"  data-status="0">已领光</button>';
+                            }
+                            else if (lt[i].Status == 1) {//1:已达到领取上限
+                                btnText = '<button class="getarchbtn colorgreen font14" data-status="1" data-cviid="' + lt[i].CID + '" data-count="' + lt[i].UserGetCount + '" data-id="' + lt[i].ID + '" data-name="' + lt[i].Name + '">查看</button>';
+                            }
+                            else if (lt[i].Status == 2) {//2:未领取
+                                isAll = "true";
+                                if (util.isNullOrEmpty(isAdd)) {
+                                    isAdd = lt[i].ID;
+                                } else {
+                                    isAdd = isAdd + ',' + lt[i].ID;
+                                }
+                                if (util.isNullOrEmpty(isAddName)) {
+                                    isAddName = lt[i].Name;
+                                } else {
+                                    isAddName = isAddName + ',' + lt[i].Name;
+                                }
+                            }
+                            else if (lt[i].Status == 3) {//3:未领完
+                                strTest = '<p class="num2">已领' + lt[i].UserGetCount + '张</p>';
+                                isAll = "true";
+                                if (util.isNullOrEmpty(isAdd)) {
+                                    isAdd = lt[i].ID;
+                                } else {
+                                    isAdd = isAdd + ',' + lt[i].ID;
+                                }
+                                if (util.isNullOrEmpty(isAddName)) {
+                                    isAddName = lt[i].Name;
+                                } else {
+                                    isAddName = isAddName + ',' + lt[i].Name;
+                                }
+                            }
+                        }
+                        str += '<div class="' + strClass + '">' + imgClass +
+                            '<div class="event_line"><div class="border-dashed"></div></div>' +
+                            '<div class="inner"><span class="event_title font16">' + lt[i].Name +
+                            '</span><span class="event_time wordspill font14">' + (lt[i].SubTitle == null ? "" : lt[i].SubTitle) +
+                            '</span><span class="event_time wordspill">有效期: ' + lt[i].TimeBeginAEnd +
+
+                            '</span></div>' +
+                            '<div class="getcon">' + strTest + '' + btnText + '</div>' +
+                            '</div>';
+                    }
+
+                    $("#btnleadAll").attr("class", btnClass);
+                    $('#thelistCoupon').html(str);
+                    if ($("#hdstatus").val() == "3" || $("#hdstatus").val() == "2")//优惠已过期|即将开始
+                    {
+                        $("#btnleadAll").html(btnAllText);
+                        $("#btnleadAll").show();
+                    } else {
+                        if (lt.length > 0 && !util.isNullOrEmpty(isAdd) && !util.isNullOrEmpty(isAll)) {
+                            $("#btnleadAll").attr("data-id", isAdd);
+                            $("#btnleadAll").attr("data-name", isAddName);
+                            $("#btnleadAll").show();
+                        } else {
+                            $("#btnleadAll").hide();
+                        }
+                    }
+                }
+            }
+        });
+    },
+    //获取券类型简称
+    GetCouponTypeName: function (couponType) {
+        switch (couponType) {
+            case 1:
+                return "代";
+            case 2:
+                return "折";
+            case 3:
+                return "兑";
+            case 4:
+                return "惠";
+            case 5:
+                return "停";
+            case 6:
+                return "团";
+        }
+    },
+    goCouponIndex: function () {
+        app.gotoPage($HomeUrl + "/Coupon/Index");
+    },
+    ShowFail: function (res, message) {
+        if (message) {
+            ui_ctrl.showError(message);
+        }
+        else {
+            ui_ctrl.showError(errMsg(res));
+        }
+    },
+    lead: function (id, name, type) {//领券 type(1:单券领取;2:多券领取; )
+        if (util.isNullOrEmpty($token)) {
+            ui_ctrl.mcConfirm("<div class='taC'>请先登录</div>", "", function () {
+                location.href = $LoginUrl;
+            })
+        } else {
+
+            var postData = {
+                MallID: $mid,
+                PromotionID: _id,
+                RefIDList: id,
+                PromotionName: name
+            };
+            invokeAPI($SiteDomain_API + "Promotion/CouponInsert", postData, {
+                successCallback: function (res) {
+                    if (res != null && res.d != null && res.d.IsAllSuccess != null && res.d.IsAllSuccess) {
+                        detail.couponList(); //刷新列表
+                        if ($IsFromMp && type == 1 && res.d.WXCardID != undefined && res.d.WXCardID != "" && res.d.WXCardID != null) {
+                            var openid = util.getCookie($OpenIDCookieName);
+                            mp.addWxCard($WxCardSignatureAPI, $mid, res.d.WXCardID, res.d.VCode.toString(), openid);
+                        } else {
+                            //单张券领取成功
+                            if (type == 1) {
+                                ui_ctrl.mcDialog("<span style='color:#333;border-bottom:1px solid #f4f4f4;'>领取成功</span>", "确定");
+                            } else {//全部券领取成功
+                                //ui_ctrl.mcAlert("<div class='taC' style='color:#bdbdbd;'>您已全部领取成功！</div>", '领取成功', function () {
+                                //}, '确定');
+
+                                ui_ctrl.mcConfirm("<div class='taC' style='color:#bdbdbd;'>您已全部领取成功！</div>", '领取成功',
+                                    function () { detail.goCouponIndex(); }
+                                , "去券包", null, "确定");
+                            }
+                        }
+                    } else //部分失败
+                    {
+                        //部分券领取成功部分券领取失败
+<<<<<<< HEAD
+                        if (type==2&& res.d.IsPartSuccess!=undefined&&res.d.IsPartSuccess!=null&& res.d.IsPartSuccess) {
+                            //ui_ctrl.mcAlert("<div class='taC' style='color:#bdbdbd;'>" + res.d.ErrName + "</div>", '领取结果', function () {
+                            //    detail.couponList(); //刷新列表
+                            //}, '确定');
+                            ui_ctrl.mcConfirm("<div class='taC' style='color:#bdbdbd;'>" + res.d.ErrName + "</div>", '领取结果',
+                                function () { detail.goCouponIndex(); }, "去券包",
+                                function () { detail.couponList(); }, "确定");
+=======
+                        if (type == 2 && res.d.IsPartSuccess != undefined && res.d.IsPartSuccess != null && res.d.IsPartSuccess) {
+                            ui_ctrl.mcAlert("<div class='taC' style='color:#bdbdbd;'>" + res.d.ErrName + "</div>", '领取结果', function () {
+                                detail.couponList(); //刷新列表
+                            }, '确定');
+>>>>>>> 埋点
+                        } else {//全部失败
+                            ui_ctrl.mcAlert("<div class='taC'style='color:red;'>" + res.d.ErrName + "</div>", '领取失败', function () {
+                                detail.couponList(); //刷新列表
+                            }, '确定');
+                        }
+
+                    }
+                },
+                errorCallback: function (res) {
+                    if (res.m == 403) {
+                        ui_ctrl.mcDialog('您还不是会员，无法领取此优惠券。是否先去开通会员卡？', '确定', function () { app.gotoPage($ObcUrl) }, '取消');
+                    }
+                    else {
+                        detail.ShowFail(res);
+                    }
+                }
+            });
+        }
+    }
+}
+//领券或查看
+$('#thelistCoupon').bind('click', function (e) {
+    var $tar = $(e.target), $item = $tar.closest('button');
+    if ($item.data("status") == 2) //领取
+    {
+        detail.lead($item.data("id"), $item.data("name"), 1);
+    } else if ($item.data("status") == 1) //查看
+    {
+        if ($item.data("count") > 1) //多张
+        {
+            app.gotoPage($SiteDomain + $mid + '/coupon/index');
+            return;
+        } else//单张
+        {
+            app.gotoPage($SiteDomain + $mid + '/coupon/details?couponID=' + $item.data("cviid"));
+            return;
+        }
+    }
+});
+
+//全部领取
+$('#btnleadAll').bind('click', function (e) {
+    switch ($("#hdstatus").val()) {
+        case "1":
+            var $tar = $(e.target), $item = $tar.closest('button');
+            detail.lead($item.data("id"), $item.data("name"), 2);
+            break;
+        case "2":
+            //ui_ctrl.mcAlert("<div class='taC'>领取失败，优惠还未开始</div>", '领券', function () {
+            //}, '确定');
+            break;
+        case "3":
+            //ui_ctrl.mcAlert("<div class='taC'>领取失败，优惠已经结束</div>", '领券', function () {
+            //}, '确定');
+            break;
+        default:
+            ui_ctrl.mcAlert("<div class='taC'>领取失败</div>", '领券', function () {
+            }, '确定');
+            break;
+    }
+})

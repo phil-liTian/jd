@@ -1,0 +1,171 @@
+﻿
+@{
+    ViewBag.BodyClass = "bodyClass";
+}
+@section styles{
+    <link href="../../assets/HL/css/hlcenter.css" rel="stylesheet" />
+}
+
+<div class="wrap">
+    <header class="hd_nav">
+        <a href="javascript:history.go(-1);" class="icon-back_previous"></a>
+        <h3 class="tit font18">确认兑换</h3>
+    </header>
+    <div class="grp" id="tag">
+
+    </div>
+</div>
+
+<script type="text/x-dot-template" id="tag_temp">
+    {{?it!=null}}
+    <div class="grp-item mart10">
+        <div class="flm-inner dis_box">
+            <div class="pic">
+                {{?it.Image===undefined||it.Image.length===0}}
+                <img src="../../assets/HL/images/noimg.jpg" width="100%" />
+                {{??}}
+                <img src="{{=it.Image}}" alt="" width="100%">
+                {{?}}
+            </div>
+            <div class="flm-box box_flex">
+                <p class="tit font16">{{=it.RewardName}}</p>
+                <p class="num font16"><span class="fc_default1" data-value="{{=it.RequestPointsAmount}}">{{=it.RequestPointsAmount}}</span> 积分</p>
+            </div>
+        </div>
+    </div>
+    <div class="flm-con">
+        <div class="flm-list flm-pay-type">
+            <ul>
+                <li class="dis_flex">
+                    <label>兑换数量</label>
+                    <div class="box_flex taR">
+                        <div class="mc_count clearfixed">
+                            <span class="minus"></span>
+                            <input id="s-inpu" class="num" value="{{=it.SelectNum}}" data-maxcount="{{=it.LimitedRedeemTimes}}">
+                            <span class="plus"></span>
+                        </div>
+                    </div>
+                </li>
+                <li class="dis_flex">
+                    <label>兑换积分</label>
+                    <div class="box_flex taR"><span class="fc_default1" data-value="{{=it.RequestPointsAmount}}">{{=it.RequestPointsAmount}}</span> 积分</div>
+                </li>
+                @*<li class="dis_flex flextop">
+                    <label>配送方式</label>
+                    <div class="box_flex taR">店内领取处自提</div>
+                </li>*@
+            </ul>
+        </div>
+    </div>
+    <div class="pay-footer">
+        <div class="pay-inner">
+            <p class="pay-inner-pirc font16">
+                合计：<em class="fc_default1" id="total_point">{{=it.RequestPointsAmount*it.SelectNum}}</em> 积分
+            </p>
+        </div>
+        <button class="bgDefa-corFF font16" onclick="order();">立即兑换</button>
+    </div>
+    {{?}}
+</script>
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script src="@(BasicWebConfig.SiteDomain_Res)libs/mc-count/mc-count.js"></script>
+    <script src="../../assets/HL/js/PointCommon.js"></script>
+    <script type="text/javascript">
+        var data = {};
+        var id;
+        var urlData = {};
+        var requestData = { MallID: $mid };
+        $(".stabs span").click(function () {
+            $(this).addClass("cur").siblings().removeClass("cur");
+        })
+
+        function order() {
+            invokeAPI($SiteDomain_API + "hl/GetRewardRedemption", requestData, {
+                successCallback: function (res) {
+                    if (res.d.ReturnCode === 0) {
+                        //兑换成功
+                        data.TotalPoint = (data.SelectNum * data.RequestPointsAmount);
+                        urlData.TotalPoint = data.TotalPoint;
+                        urlData.SelectNum = data.SelectNum;
+                        //app.gotoPage($SiteDomain + $mid + '/hl/PointRewardSuccess?d=' + encodeURIComponent(JSON.stringify(data)))
+                        try {
+                            sessionStorage.setItem('HL_PointRewardSuccess', JSON.stringify(data));
+                        } catch (e) {
+                            console.log('save to sessionStorage fail');
+                        }
+                        app.gotoPage($SiteDomain + $mid + '/hl/PointRewardSuccess?d=' + encodeURIComponent(JSON.stringify(urlData)));
+                        return;
+                    } else {
+                        lib.showError(res.d.ReturnMessage);
+                    }
+
+                },
+                errorCallback: function (res) {
+                    if (res.m == 320) { app.gotoPage($login_url); return false; }
+                    lib.showError(typeof (res.e) == 'undefined' ? "访问异常,请重试" : res.e);
+                },
+                showLoadingFun: function () {
+                    lib.showLoading();
+                },
+                hideLoadingFun: function () {
+                    lib.hideLoading();
+                }
+            }, 1);
+        }
+        function bindData(data) {
+            requestData.RewardCode = data.RewardCode;
+            requestData.RewardQuantity = data.SelectNum;
+            var str = doT.template($('#tag_temp').html())(data);
+            $('#tag').html(str);
+            $s_ipt = $('#s-inpu');
+            $('.mc_count').mcCount({
+                grade: 1,
+                max: Number($s_ipt.data('maxcount')),
+                min: 1,
+                v: data.SelectNum,
+                callback: function (v) {
+                    //计算积分
+                    requestData.RewardQuantity = v;
+                    data.SelectNum = v;
+                    $('#total_point').html(v * data.RequestPointsAmount);
+                }
+            });
+        }
+        app.onReady(function () {
+            hl_common.init();
+        })
+        app.onAction(function () {
+            id = util.getQueryString("id");
+            data = JSON.parse(sessionStorage.getItem('HL_PointRewardConfim'));
+            if (data == null) {
+                invokeAPI($SiteDomain_API + "hl/GetRewardItem", { MallID: $mid, RewardCode: id }, {
+                    successCallback: function (res) {
+                        data = res.d.RewardItem;
+                        $.each(data.RewardImages, function () {
+                            if (this.ImageApplyto === 100000001 && this.ImageType === 100000000) {
+                                data.Image = this.ImageUrl;
+                            };
+                        });
+                        bindData(data);
+                    },
+                    errorCallback: function (res) {
+                        if (res.m == 320) { app.gotoPage($login_url); return false; }
+                        lib.showError(typeof (res.e) == 'undefined' ? "访问异常,请重试" : res.e);
+                    },
+                    showLoadingFun: function () {
+                        lib.showLoading();
+                    },
+                    hideLoadingFun: function () {
+                        lib.hideLoading();
+                    }
+                }, 1);
+                app.gotoPage($SiteDomain + $mid + '/hl/PointShop');
+                return false;
+            } else {
+                bindData(data);
+            }
+        })
+    </script>
+}

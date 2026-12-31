@@ -1,0 +1,341 @@
+﻿
+@{
+    ViewBag.Title = "优惠活动";//Vue demo ，测试暂用
+    Layout = "~/Views/Shared/_LayoutBigScreen.cshtml";
+}
+
+@section styles{
+    <style>
+     
+    </style>    
+}
+
+
+<div class="wrap" id="dynamic-component-demo">
+    <i class="handicon"></i>
+    <!--topmenu-->
+    <nav class="menutabs dis_flex">
+        <a v-for="tab in activityTabs"
+           v-bind:key="tab.type"
+           v-bind:class="[{ cur: currentTab == tab.type }]"
+           v-on:click="changeNavType(tab.type)">
+          <i v-bind:class="['menuicons', tab.icon ]"></i>
+          <span>{{ tab.title }}</span>
+        </a>
+    </nav>
+
+    <div class="couponlist dis_flex">
+        <component v-bind:is="currentTabComponent"
+                   v-for="(item, index) in items"
+                   v-bind:key="index"
+                   v-bind:item="item"></component>
+    </div>
+
+
+
+
+    <!--无数据-->
+    <div class="nodata" style="display:none">
+        <img src="../../assets/SGT/images/nodata.png">
+        <p>空空如也~</p>
+    </div>
+    <!--pagetabs-->
+    <div class="fixedpagebtns" style="display:none">
+        <a id="upPage" onclick="page.gotoPage(-1);">
+            <i class="picons picon_pre"></i>
+            <span>上页</span>
+        </a>
+        <a id="nextPage" onclick="page.gotoPage(1);">
+            <i class="picons picon_next"></i>
+            <span>下页</span>
+        </a>
+        <a onclick="page.gotoPage(0);">
+            <i class="picons picon_first"></i>
+            <span>初始页面</span>
+        </a>
+    </div>
+    <div class="pagenum" id="pagenum"></div>
+
+</div>
+
+
+
+@*定制动态组件*@
+<script type="text/x-handlebars" id="offer-list">
+    <div class="item">
+        <img v-bind:src="item.BigImage">
+        <div class="con">
+            <h3>{{ item.Title }}</h3>
+            <p>{{ item.SubTitle }}</p>
+            <img v-bind:src="item.Detail">
+        </div>
+    </div>
+</script>
+
+<script type="text/x-handlebars" id="activety-list">
+    <div class="item">
+        <img v-bind:src="item.BigImage">
+        <div class="con">
+            <h3>{{item.Title}}</h3>
+            <p>{{item.SubTitle}}</p>
+            <img v-bind:src="item.Detail">
+        </div>
+    </div>
+</script>
+
+<script type="text/x-handlebars" id="tuan-list">
+    <div class="item">
+        <img v-bind:src="item.BigImage">
+        <div class="con">
+            <h3>{{item.Title}}</h3>
+            <p>{{item.SubTitle}}</p>
+            <img v-bind:src="item.Detail">
+        </div>
+    </div>
+</script>
+
+<script type="text/x-handlebars" id="gift-list">
+    <div class="giftitem">
+        <div class="adverpic1"><img src="../../assets/sgt/images/jfpic3.png"></div>
+        <div class="adverpic2"><img src="../../assets/sgt/images/jfpic1.png"></div>
+        <img src="../../assets/sgt/images/jfpic2.png" width="393px" height="393px">
+    </div>
+</script>
+
+
+@section scripts{
+    <script src="https://cdn.jsdelivr.net/npm/vue/dist/vue.js"></script>
+
+    <script>
+        //动态组件
+        Vue.component('tab-1', {
+            props: ['item'],
+            template: '#offer-list'
+        })
+        Vue.component('tab-2', {
+            props: ['item'],
+            template: '#activety-list'
+        })
+        Vue.component('tab-3', {
+            props: ['item'],
+            template: '#tuan-list'
+        })
+        Vue.component('tab-4', {
+            props: ['item'],
+            template: '#gift-list'
+        })
+        var customTab = new Vue({
+            el: '#dynamic-component-demo',
+            data: {
+                currentTab: '1',
+                activityTabs: [
+                    { type: '1', title: '优惠', icon: 'menuicon7' },
+                    { type: '2', title: '活动', icon: 'menuicon8' },
+                    { type: '3', title: '团购', icon: 'menuicon9' },
+                    { type: '4', title: '积分换礼', icon: 'menuicon4' },
+                ],
+                items: [],
+            },
+            computed: {
+                currentTabComponent: function () {
+                    return 'tab-' + this.currentTab.toLowerCase()
+                }
+            },
+            methods: {
+                changeNavType: function (type) {
+                    this.currentTab = type;
+                    this.items = [];
+                    page.Type = type;
+                    page.dataList = [];
+                    page.init();
+                },
+            }
+        });
+
+    </script>
+
+    <script>
+        var deviceLandscape = document.body.clientWidth > $DeviceLandscapeWidth ? true : false;
+        var page = {
+            pageIndex: 0,
+            pageSize: 6,//每页显示数量
+            pageTotal: 0,
+            dataList: [],
+            switchVer: true,
+            detailPath: '',
+            detailPage: 'detail',
+            Type: 0,
+            request: {
+                MallID: $mid,
+                CID: 0,
+                SCID: 0,
+                PS: 120
+            },
+            init: function () {
+
+                if (deviceLandscape) {//横屏
+                    page.pageSize = 3;
+                } else {
+                    page.pageSize = 4;
+                }
+
+                page.getMallConfig();
+ 
+
+                //十分钟后清除数据
+                setTimeout(function () {
+                    page.activityList = [];
+                    page.dataList = [];
+                }, 600000);
+            },
+            getMallConfig: function () {
+                var _this = this;
+                var postData = {
+                    MallID: $mid,
+                    ConfigKey: "SGT_BigScreenActivities"
+                }
+                invokeAPI($SiteDomain_API + "MallExtentionConfig/GetMallExtentionConfig", postData, {
+                    successCallback: function (res) {
+                        var ConfigValue = res.d.ConfigValue;
+                        $(".nodata").hide();
+                        if (ConfigValue != null) {
+                            var value = JSON.parse(ConfigValue);
+                            if (value.length > _this.Type) {
+                                var cid = value[0];
+                                var sid = value[_this.Type];
+
+                                _this.request.CID = cid;
+                                _this.request.SCID = sid;
+                                page.getListData(function () {
+                                    page.loadListData();
+                                });
+                            }
+                        } else {
+                            $(".nodata").show();
+                        }
+                    },
+                    errorCallback: function (err) {
+                        $(".nodata").show();
+                    }
+                });
+            },
+            getListData: function (callback) {
+                var requestData = {};
+                $.extend(requestData, this.request);
+                invokeAPI($ContentServiceUrl + "Article/GetList", requestData, {
+                    successCallback: function (res) {
+                        $(".nodata").hide();
+                        var data = res.d.l;
+                        if (data != null && data.length > 0) {
+                            page.pageTotal = Math.ceil(data.length / page.pageSize);
+                            for (var i = 0; i < page.pageTotal; i++) {
+                                if (page.dataList[i] === undefined) {
+                                    page.dataList[i] = [];
+                                }
+                                for (var j = 0; j < page.pageSize; j++) {
+                                    var _index = i * page.pageSize + j;
+                                    if (_index < data.length) {
+                                        var _temp = data[_index];
+                                        _temp.BigImage = util.formatFullImgUrl(_temp.p, 392, 198, 2, 100);
+                                        _temp.Detail = util.formatFullImgUrl(_temp.ps, 156, 156, 2, 100);//二维码图片
+                                        _temp.Title = _temp.t;
+                                        _temp.SubTitle = _temp.s;
+                                        page.dataList[i].push(_temp);
+                                    }
+                                }
+                            }
+                        } else {
+                            page.dataList = undefined;
+                        }
+                        if (page.pageTotal <= 1) {
+                            $(".fixedpagebtns").hide();
+                        } else {
+                            $(".fixedpagebtns").show();
+                        }
+                        if (typeof (callback) === "function") {
+                            callback();
+                        }
+                    },
+                    errorCallback: function (res) {
+                        page.activityList = undefined;
+                        page.dataList = undefined;
+                        $(".nodata").show();
+                        $(".fixedpagebtns").hide();
+                        $("#pagenum").hide();
+                    },
+                    showLoadingFun: function () {
+                        lib.showLoading();
+                    },
+                    hideLoadingFun: function () {
+                        lib.hideLoading();
+                    }
+
+                });
+            },
+            loadListData: function () {
+                $(".nodata").hide();
+                if (page.dataList !== undefined && page.dataList.length === 0) {
+                    //获取数据
+                    page.getListData(page.loadListData);
+                    return;
+                }
+                if (page.dataList === undefined) {
+                    $(".nodata").show();
+                    $(".fixedpagebtns").hide();
+                    $("#pagenum").hide();
+                    return;
+                }
+                var data = page.dataList[page.pageIndex];
+                if (data === undefined) {
+                    if (page.pageIndex > 0) {
+                        page.pageIndex = page.dataList.length - 1;
+                    } else {
+                        page.pageIndex = 0;
+                    }
+                    data = page.dataList[page.pageIndex];
+                }
+
+                customTab.items = data;
+
+                //处理 翻页按钮
+                if (page.pageTotal <= 1) {
+                    $(".fixedpagebtns").hide();
+                    $("#pagenum").hide();
+                } else {
+                    $(".fixedpagebtns").show();
+                    $("#pagenum").show();
+                }
+                $("#upPage").removeAttr('disabled');
+                $("#nextPage").removeAttr('disabled');
+                if (page.pageIndex == 0) {
+                    $("#upPage").attr('disabled', 'disabled');
+                } else if (page.pageIndex + 1 == page.pageTotal) {
+                    $("#nextPage").attr('disabled', 'disabled');
+                }
+            },
+            gotoPage: function (num) {
+                if (num === 0) {
+                    this.pageIndex = 0;
+                } else {
+                    if (num >= page.pageTotal) {
+                        page.pageIndex = page.pageTotal;
+                    } else if (num < 0) {
+                        //page.pageIndex = 0;
+                    }
+                    page.pageIndex += num;
+                }
+                page.loadListData();
+            }
+        };
+
+        app.onAction(function () {
+            page.Type = 1;
+            page.init();
+        });
+        app.onReady(function () {
+
+        });
+
+    </script>
+    
+}

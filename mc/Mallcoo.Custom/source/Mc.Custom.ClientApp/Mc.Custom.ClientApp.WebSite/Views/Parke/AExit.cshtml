@@ -1,0 +1,108 @@
+﻿@section scripts{
+    <script type="text/javascript">
+        var page = {
+            parkCode: decodeURIComponent(util.getQueryString("pid")),
+            deviceId: decodeURIComponent(util.getQueryString("d")),
+            sp: decodeURIComponent(util.getQueryString("sp")),
+            sh: decodeURIComponent(util.getQueryString("sh") || ""),
+            getExit: function () {
+                var arrs = this.deviceId.split(",");
+                var did = "", cardNo = "";
+                if (arrs.length > 0) {
+                    did = arrs[0];
+                }
+                if (arrs.length > 1) {
+                    cardNo = arrs[1];
+                }
+                invokeAPI($SiteDomain_API + "XCWY/NoCarNotify", {
+                    OpenID: '@ViewBag.OpenID',
+                    ParkCode: this.parkCode,
+                    Building: this.sh,
+                    DeviceId: did,
+                    MallID: $mid,
+                    Type: 2,
+                    Supplier: this.sp,
+                    CardNo: cardNo
+                }, {
+                    successCallback: function (res) {
+                        if (res.d.IsFree) {
+                            app.gotoPage($SiteDomain + $mid + "/parke/ExitResult?pid=" + util.getQueryString("pid"))
+                        }
+                        else if (res.d.Plate) {
+                            var url = $SiteDomain_Parking + $mid + "/ParkFee/FeeDetails?pid=" + res.d.ParkID + "&barcode=" + encodeURIComponent(res.d.Plate);
+                            app.gotoPage(url)
+                        }
+                        else {
+                            lib.showError('未查询到待通行的车辆信息');
+                        }
+                    },
+                    errorCallback: function (err) {
+                        lib.showError(err.e);
+                    }
+                });
+            },
+            gotoParkFee: function (fs) {
+                // 截取openid的后18位
+                var openid = '@ViewBag.OpenID'
+                if (fs =="kt2" && openid && openid.length > 18) {
+                    openid = openid.substring(openid.length - 18)
+                }
+
+                invokeAPI($SiteDomain_API + "XCWY/NoCarNotify", {
+                    OpenID: openid,
+                    ParkCode: this.parkCode,
+                    Building: this.sh,
+                    DeviceId: this.deviceId,
+                    MallID: $mid,
+                    Type: 2,
+                    Supplier: this.sp
+                }, {
+                    successCallback: function (res) {
+                        if (res.d.Plate) {
+                            var url = $SiteDomain_Parking + $mid + "/ParkFee/FeeDetails?pid=" + res.d.ParkID + "&plate=&barcode=" + res.d.Plate;
+                            app.gotoPage(url);
+                        }
+                        else {
+                            lib.showError('未查询到待通行的车辆信息');
+                        }
+                    },
+                    errorCallback: function (err) {
+                        lib.showError(err.e);
+                    }
+                });
+
+                @*invokeAPI($SiteDomain_API + "Parking/GetParkID",
+                    { MallID: $mid, ParkCode: this.parkCode },
+                    {
+                        successCallback: function (res) {
+                            if (res.d) {
+                                // 截取openid的后18位
+                                var openid = '@ViewBag.OpenID'
+                                if (openid && openid.length > 18) {
+                                    openid = openid.substring(openid.length - 18)
+                                }
+                                var url = $SiteDomain_Parking + $mid + "/ParkFee/FeeDetails?pid=" + res.d + "&plate=&barcode=" + openid;
+                                app.gotoPage(url);
+                            }
+                        },
+                        errorCallback: function (err) {
+                            lib.mcAlert(err.e)
+                        }
+                    });*@
+            }
+        };
+        app.onReady(function () {
+            if ($IsFromMp || $IsFromAli) {
+                if (page.sp == "kt2" || page.sp == "fs") {
+                    page.gotoParkFee(page.sp);
+                } else {
+                    page.getExit();
+                }
+            }
+            else {
+                lib.showError("请在微信或支付宝中</br>扫码使用!");
+            }
+        });
+    </script>
+}
+

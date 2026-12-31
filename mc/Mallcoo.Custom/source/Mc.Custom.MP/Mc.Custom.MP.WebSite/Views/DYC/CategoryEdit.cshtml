@@ -1,0 +1,207 @@
+﻿
+@{
+    ViewBag.Title = "内容编辑";
+
+    Func<string, string> GetImgUrl = x =>
+    {
+        var defaultImg = CommonBLL.DynamicImagePath + WebConfig.img_folder + WebConfig.DefaultSrc;
+        if (x == "")
+        {
+            return defaultImg;
+        }
+        var imgUrl = Mc.Web.Util.ImageUtility.GetPhotoByUrl(x, 100, 1, Mc.Web.Util.PhotoResizeTypeEnum.WidthBase);
+        return string.IsNullOrEmpty(imgUrl) ? defaultImg : imgUrl;
+    };
+
+}
+@model Mc.Custom.Entity.DYC.ModuleContent
+
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-user"></i>@ViewBag.Title</div>
+            </div>
+            <div class="portlet-body form">
+                <!-- BEGIN FORM-->
+                <form id="formTemplate" class="form-horizontal" action="#">
+                    <input id="id" name="ID" type="hidden" value="@Model.ID" />
+                    <input id="mallID" name="MallID" type="hidden" value="@ViewBag.MallID" />
+                    <div class="form-body">
+
+                        <div class="row">
+                            <div class="col-md-8">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span>名称:</label>
+                                    <div class="col-md-9">
+                                        <input id="Title" name="Title" type="text" placeholder="" class="form-control" value="@(Model.Title)" maxlength="30">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-8">
+                                <div class="form-group">
+                                    <div class="control-label col-md-3"><span class="required red">*</span>图片:</div>
+                                    <div class="col-md-9">
+                                        <img id="Picture_img" src="@GetImgUrl(Model.Picture)" class="img-thumbnail" width="100" height="100" alt="" />
+                                        <div style="margin: 10px 0;">
+                                            <input id="sharePictureUploadify" type="file" style="width: 100px; display: none;" />
+                                            <a href="javascript:void(0);" style="background-color: #e5e5e5; color: #333; width: 56px; height: 25px; text-align: center; line-height: 15px; vertical-align: middle; margin: 5px 10px; text-decoration: none; cursor: pointer; " class="btn btn-sm btn-default del-btn" onclick="Category.delPhoto('Picture');">删除</a>
+                                            <input id="Picture" name="Picture" type="hidden" class="m-wrap" value="@Model.Picture">
+                                            <div id="divQueueForUploadifySharePicture" style="margin-top: 5px;"></div>
+                                        </div>
+                                        <div>
+                                            <span class="label label-sm label-warning">注意</span>
+                                            <span class="ml10" style="color: #737373; font-size: 12px;">请上传正方形比例，大小在4m以内的图片。建议尺寸 100 PX * 100 PX。仅支持png/jpg/jpeg，RGB模式。</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-8">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span>跳转链接：</label>
+                                    <div class="col-md-9">
+                                        <input id="Url" name="Url" type="text" placeholder="" class="form-control" value="@(Model.Url)">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-8">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">权重：</label>
+                                    <div class="col-md-9">
+                                        <input id="Rank" name="Rank" type="number" placeholder="" class="form-control" value="@(Model.Rank)" oninput="if(value.length>5){value = value.slice(0, 5)}else{value=value.replace(/\D/g,'')}">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+
+                    <div class="form-actions fluid">
+                        <div class="row">
+                            <div class="col-md-8">
+                                <div class="col-md-offset-3 col-md-9">
+                                    <button id="btnSave" class="btn green" type="button" onclick="Category.saveCategory();">保存</button>
+                                    <button type="button" class="btn" id="btnCancel">取消</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+
+@section scripts
+{
+    <script type="text/javascript">
+        Window.appInit = function () {
+          Category.init();
+        }
+        var Category = function () {
+
+            var pageContent = $('#formTemplate');
+
+            var saveCategory = function (pageIndex) {
+
+                var postData = $('#formTemplate').serializeObject();
+
+                if (postData.Title == "") {
+                    App.showTips("请输入分类名称");
+                    return false;
+                }
+                if (postData.Picture == "") {
+                    App.showTips("请选择分类图片");
+                    return false;
+                }
+
+                if (postData.Url == "") {
+                    App.showTips("请输入外联地址");
+                    return false;
+                }
+
+                App.blockUI(pageContent, false);
+
+                var pData = {
+                    fromdata: JSON.stringify(postData)
+                };
+                $.ajax({
+                    type: "POST",
+                    data: pData,
+                    url: "/DYC/SaveCategory?groupID=" + App.getQueryStringByName('groupID'),
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if(res.success){
+                            App.showTips('操作成功！');
+                        } else {
+                            App.showTips(res.err);
+                        }
+                        window.location.href = "/DYC/CategoryList?mallID=" + $("#mallID").val() + "&groupID=" + App.getQueryStringByName('groupID');
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            };
+            var handleForm = function () {
+
+                $('#btnCancel').click(function () {
+                    location.href = Menu.siteUrl + "DYC/CategoryList?mallID=" + "@ViewBag.MallID" + "&groupID=" + App.getQueryStringByName('groupID');
+                });
+
+
+                App.uploadifive("sharePictureUploadify", "上传", 56, 25, "divQueueForUploadifySharePicture", App.img_folder, App.UpLoadType.File, function () {
+                    if (arguments[3] != null && arguments[2] != null) {
+                        var resJSON = eval('(' + arguments[3] + ')');
+                        if (resJSON.err == '') {
+                            if (resJSON.fileSize / (1024 * 1024) > 4) {
+                                window.alert("请上传小于4M的图片");
+                                return false;
+                            }
+                            var upUrl = App.ImgBaseURL + App.img_folder + "/" + resJSON.fileGuid + "." + resJSON.fileType;
+                            App.imgLoad(upUrl, function (pw, ph) {
+                                if (pw != ph) {
+                                    window.alert("请上传方形比例的图片");
+                                    return false;
+                                }
+                                $("#Picture_img").attr("src", App.ImgBaseURL + "/" + App.img_folder + "/" + App.getNewImage(App.img_folder + "/" + resJSON.filePath, 500, 1));
+                                $("#Picture").val(App.img_folder + "/" + resJSON.filePath);
+                            });
+                        }
+                        else {
+                            window.alert(resJSON.err);
+                        }
+                    }
+                });
+
+            }
+
+            var delPhoto = function (d) {
+                $("#" + d + "_img").attr("src", App.ImgBaseURL + "mc/35cab87c-dd16-4cca-8890-1d3f12ccd7f8_500x1_3_0_0.jpg").attr("srcvalue", App.ImgBaseURL + "mc/35cab87c-dd16-4cca-8890-1d3f12ccd7f8_500x1_3_0_0.jpg");
+                $("#" + d).val("");
+            };
+
+            return {
+                init: function () {
+                    handleForm();
+                },
+                saveCategory: saveCategory,
+            };
+        }();
+
+    </script>
+}

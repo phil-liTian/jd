@@ -1,0 +1,199 @@
+﻿@using ShoppingMall.CMS.BusinessModel;
+@using ShoppingMall.Entity;
+@{
+    Layout = null;
+    var list = ViewBag.Models as List<MoneyOff>;
+
+    var IsEdit = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.SeckillEdit);
+}
+
+<style>
+    #myModal > div {
+        margin: 30px auto !important;
+        padding-bottom: 30px;
+    }
+</style>
+
+<table id="table_selectProduct2" class="table table-striped table-bordered table-hover">
+    <thead>
+        <tr>
+            <th style="text-align: center; width:100px;">活动名称</th>
+            <th style="text-align: center; width:170px;">活动有效期</th>
+            <th style="text-align: center; width:200px;">剩余预算 / 活动总预算（元）</th>
+            <th style="text-align: center; min-width:300px; max-width:700px;">参与商户</th>
+            <th style="text-align: center; width:250px;">优惠规则</th>
+            <th style="text-align: center; width:80px;">当前状态</th>
+            <th style="text-align: center; width:160px; min-width: 160px;">操作</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        @foreach (var item in list)
+        {
+
+            System.Text.StringBuilder sb = new System.Text.StringBuilder();
+
+            if (item.MoneyOffDiscountList[0].DiscountRuleType == ShoppingMall.Enum.DiscountRuleType.DiscountRate)
+            {
+                sb.Append("每");
+            }
+
+            foreach (var rule in item.MoneyOffDiscountList[0].DiscountRuleList)
+            {
+
+                sb.Append("满");
+                if (item.MoneyOffType == ShoppingMall.Enum.MoneyOffType.FullMoney)
+                {
+                    sb.Append(rule.SatisfyAmount + "元");
+                }
+                else if (item.MoneyOffType == ShoppingMall.Enum.MoneyOffType.FullQuantity)
+                {
+                    sb.Append(((int)rule.SatisfyAmount) + "件");
+                }
+
+                if (rule.DiscountType == ShoppingMall.Enum.DiscountType.DiscountAmount)
+                {
+
+                    sb.Append("减" + rule.Discount + "元");
+                }
+                else
+                {
+                    // 如数据0.95折，要转成9.5折
+                    sb.Append("打" + (rule.Discount * 10) + "折");
+                }
+                if (item.MoneyOffDiscountList[0].DiscountRuleType == ShoppingMall.Enum.DiscountRuleType.DiscountRate && rule.LimitAmount.HasValue)
+                {
+                    sb.Append("（每单最多优惠" + (rule.LimitAmount.Value) + "元）");
+                }
+
+                sb.Append("；");
+            }
+            <tr>
+                <td style="vertical-align:middle;" rowspan=@item.MoneyOffDiscountList.Count()>@item.Name</td>
+                <td style="vertical-align:middle;" rowspan=@item.MoneyOffDiscountList.Count()>@item.BeginTime.ToString("yyyy-MM-dd HH:mm:ss") ~ @item.EndTime.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                <td style="vertical-align:middle;" rowspan=@item.MoneyOffDiscountList.Count()>
+                    @if (item.OpenBudget)
+                    {
+                        @((item.RemainBudget * 1.0 / 100) +"/"  + (item.TotalBudget * 1.0 / 100))
+                    }
+                    else
+                    {
+                        @:---
+                    }
+                </td>
+                <td style="vertical-align:middle;" content=@(item.MoneyOffDiscountList[0].JoinType==ShoppingMall.Enum.MoneyOffJoinType.AllShop || item.MoneyOffDiscountList[0].Items.Count() < 30 ? "" : string.Join("；", item.MoneyOffDiscountList[0].Items.Select(t => t.ShopName).Distinct()).Replace(" ", "&#32;"))>
+                    @(item.MoneyOffDiscountList[0].JoinType == ShoppingMall.Enum.MoneyOffJoinType.AllShop ? "全部" :
+                (item.MoneyOffDiscountList[0].Items.Count() < 30 ?
+                string.Join("；", item.MoneyOffDiscountList[0].Items.Select(t => t.ShopName).Distinct()) :
+                string.Join("；", item.MoneyOffDiscountList[0].Items.Take(30).Select(t => t.ShopName).Distinct()) + " ... "))
+                    <a onclick="List.shopDetail(this)" data-toggle="modal" data-target="#myModal" style=@(item.MoneyOffDiscountList[0].JoinType == ShoppingMall.Enum.MoneyOffJoinType.AllShop  || item.MoneyOffDiscountList[0].Items.Count() < 30 ? "display:none;" : "")>[更多]</a>
+                </td>
+                <td style="vertical-align:middle;">@sb.ToString()</td>
+                <td style="vertical-align:middle;" rowspan=@item.MoneyOffDiscountList.Count()>@(item.IsOnline ? "已上线" : "已下线")</td>
+                <td style="vertical-align:middle;" rowspan=@item.MoneyOffDiscountList.Count()>
+
+                    @if (item.IsOnline)
+                    {
+                        <a href="@Url.Action("Edit", new { ID = item.ID, mallID = ViewBag.mallID, Readonly = true })" target="_blank" class="btn default btn-xs purple">查看</a>
+                        <a onclick="List.confirmOffline(@item.ID)" class="btn default btn-xs purple"><i class="icon-edit"></i>下线</a>
+                    }
+                    @if (IsEdit && !item.IsOnline)
+                    {
+                        <a href='@Url.Action("Edit", new { ID = item.ID, mallID = ViewBag.mallID })' target="_blank" class="btn default btn-xs purple"><i class="icon-edit"></i>编辑</a>
+                        <a onclick="List.confirmOnline(@item.ID)" class="btn default btn-xs purple"><i class="icon-edit"></i>上线</a>
+                        <a onclick="List.confirmDelete(@item.ID)" class="btn default btn-xs red"><i class="icon-trash"></i>删除</a>
+                    }
+                </td>
+            </tr>
+            if (item.MoneyOffDiscountList.Count() > 1)
+            {
+                for (int i = 1; i < item.MoneyOffDiscountList.Count(); i++)
+                {
+                    System.Text.StringBuilder sb2 = new System.Text.StringBuilder();
+
+                    if (item.MoneyOffDiscountList[i].DiscountRuleType == ShoppingMall.Enum.DiscountRuleType.DiscountRate)
+                    {
+                        sb2.Append("每");
+                    }
+
+                    foreach (var rule in item.MoneyOffDiscountList[i].DiscountRuleList)
+                    {
+
+                        sb2.Append("满");
+                        if (item.MoneyOffType == ShoppingMall.Enum.MoneyOffType.FullMoney)
+                        {
+                            sb2.Append(rule.SatisfyAmount + "元");
+                        }
+                        else if (item.MoneyOffType == ShoppingMall.Enum.MoneyOffType.FullQuantity)
+                        {
+                            sb2.Append(((int)rule.SatisfyAmount) + "件");
+                        }
+
+                        if (rule.DiscountType == ShoppingMall.Enum.DiscountType.DiscountAmount)
+                        {
+                            sb2.Append("减" + rule.Discount + "元");
+                        }
+                        else
+                        {
+                            // 如数据0.95折，要转成9.5折
+                            sb2.Append("打" + (rule.Discount * 10) + "折");
+
+
+                        }
+                        if (item.MoneyOffDiscountList[i].DiscountRuleType == ShoppingMall.Enum.DiscountRuleType.DiscountRate && rule.LimitAmount.HasValue)
+                        {
+                            sb2.Append("（每单最多优惠" + (rule.LimitAmount.Value) + "元）");
+                        }
+
+                        sb2.Append("；");
+                    }
+                    <tr>
+                        <td style="vertical-align:middle;" content=@(item.MoneyOffDiscountList[i].JoinType==ShoppingMall.Enum.MoneyOffJoinType.AllShop || item.MoneyOffDiscountList[i].Items.Count() < 30 ? "" : string.Join("；", item.MoneyOffDiscountList[i].Items.Select(t => t.ShopName).Distinct()).Replace(" ", "&#32;"))>
+                            @(item.MoneyOffDiscountList[i].JoinType == ShoppingMall.Enum.MoneyOffJoinType.AllShop ? "全部" :
+                (item.MoneyOffDiscountList[i].Items.Count() < 30 ?
+                string.Join("；", item.MoneyOffDiscountList[i].Items.Select(t => t.ShopName).Distinct()) :
+                string.Join("；", item.MoneyOffDiscountList[i].Items.Take(30).Select(t => t.ShopName).Distinct()) + " ... "))
+                            <a onclick="List.shopDetail(this)" data-toggle="modal" data-target="#myModal" style=@(item.MoneyOffDiscountList[i].JoinType==ShoppingMall.Enum.MoneyOffJoinType.AllShop || item.MoneyOffDiscountList[i].Items.Count() < 30 ? "display:none;" : "")>[更多]</a>
+                        </td>
+                        <td style="vertical-align:middle;">@sb2.ToString()</td>
+                    </tr>
+                }
+            }
+
+        }
+
+        @if (list.Count == 0)
+        {
+            <tr>
+                <td colspan="99" style="text-align: center;">暂无数据</td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+<!-- 模态框（Modal） -->
+<div class="modal fade" id="myModal" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true">
+    <div class="modal-dialog" style="width:700px; top:50px; bottom:50px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true">
+                    &times;
+                </button>
+                <h4 class="modal-title" id="myModalLabel">
+                    参与商户
+                </h4>
+            </div>
+            <div class="modal-body" style="overflow-y: scroll">
+                在这里添加一些文本
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">
+                    关闭
+                </button>
+            </div>
+        </div><!-- /.modal-content -->
+    </div><!-- /.modal -->
+</div>
+
+@*分页*@
+@Html.Raw(ViewBag.pager)

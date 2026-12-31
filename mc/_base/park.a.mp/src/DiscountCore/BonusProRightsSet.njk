@@ -1,0 +1,401 @@
+{% extends "base/layout.njk" %}
+
+{% block title %}项目积分抵扣Pro{% endblock %}
+
+{% block css %}
+<style>
+    .tips {
+        margin-top: 15px;
+        color: #999;
+    }
+
+    .fieldset {
+        margin-left: 15px;
+        margin-top: 15px;
+        padding-left: 20px;
+        margin-bottom: 15px;
+    }
+
+    .cardTitle {
+        margin-bottom: 14px;
+    }
+
+        .cardTitle a {
+            color: #409eff;
+            cursor: pointer;
+            font-size: 14px;
+        }
+
+            .cardTitle a:hover {
+                color: #66b1ff;
+                text-decoration: underline;
+            }
+
+    .BonusConfig input {
+        margin-left: 4px;
+        margin-right: 4px;
+    }
+
+    .edit {
+        color: #409eff;
+        cursor: pointer;
+        margin-right: 7px;
+    }
+
+    .delete {
+        color: #409eff;
+        cursor: pointer;
+    }
+
+    .edit:hover {
+        color: blue;
+    }
+
+    .delete:hover {
+        color: red;
+    }
+
+    .positionchage {
+        cursor: pointer;
+        margin-left: 5px;
+    }
+
+        .positionchage:hover {
+            color: #409eff;
+        }
+
+    .tableinner tbody tr:first-child .toTop {
+        color: #aeadad;
+        cursor: text;
+    }
+
+    .tableinner tbody tr:first-child .toUp {
+        color: #aeadad;
+        cursor: text;
+    }
+
+    .tableinner tbody tr:last-child .toBottom {
+        color: #aeadad;
+        cursor: text;
+    }
+
+    .tableinner tbody tr:last-child .toDown {
+        color: #aeadad;
+        cursor: text;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row" id="a-container">
+    <script type="text/template" id="a-template">
+        {% raw %}
+        <div class="col-md-12">
+            <div class="portlet box green">
+                <div class="portlet-title">
+                    <div class="caption"><i class="icon-user"></i>项目积分抵扣Pro</div>
+                </div>
+                <div class="portlet-body form">
+                    <form id="formLJ" class="form-horizontal form" action="#">
+                        <input id="mallID" name="MallID" type="hidden" value="{{ mallID }}" />
+                        <input id="id" name="ID" type="hidden" value="{{ item.ID }}" />
+                        <input id="parkID" name="ParkID" type="hidden" value="{{ parkID }}" />
+                        <input id="BonusProConfigs" name="BonusProConfigs" type="hidden" value="{{ bonusProConfigs }}">
+                        <div class="form-body">
+                            <ul class="nav nav-tabs custom_nav">
+                                <li><a href="javascript:void(0);" data-href="{{ url1 }}">权益配置</a></li>
+                                {% for setItem in parkDiscountSetting %}
+                                    {% if setItem.BackUrl.indexOf('?') > -1 %}
+                                        {% set url = setItem.BackUrl + '&ParkID=' + parkID + '&groupID='+ groupID + '&MallID=' + mallID %}
+                                    {% else %}
+                                        {% set url = setItem.BackUrl + '?ParkID=' + parkID + '&groupID='+ groupID + '&MallID=' + mallID %}
+                                    {% endif %}
+                                    <li class="{% if setItem.OrderRecord == '9' %}active{% endif %}"><a href="javascript:void(0);" data-href="{{ url }}">{{ setItem.DiscountName }}</a></li>
+                                {% endfor %}
+                            </ul>
+                            <div id="BonusConfig1" class="row">
+                                <div class="form-group margin-top-20">
+                                    <label class="control-label col-md-2">0元限制：</label>
+                                    <div class="col-md-10">
+                                        <div class="col-md-9" style="padding-right: 0; padding-left: 0px;">
+                                            <div id="BonusZeroLimit-switch" class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                <input name="BonusZeroLimit" id="BonusZeroLimit" type="checkbox" class="toggle" {% if item.BonusZeroLimit %}checked{% endif %} />
+                                            </div>
+                                            <p class="tips">开启时，用户在订单页打开积分使用的列表时，只能选用刚好覆盖当前实付金额的一档积分兑换选项。此选项之上更大的积分使用选项会被禁用，避免用户超额使用积分</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="control-label col-md-2">智选：</label>
+                                    <div class="col-md-10">
+                                        <div class="col-md-9" style="padding-right: 0; padding-left: 0px;">
+                                            <div id="IsIntellegent-switch" class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                <input name="IsIntellegent" id="IsIntellegent" type="checkbox" class="toggle" {% if item.IsIntellegent %}checked{% endif %} />
+                                            </div>
+                                            <p class="tips" style="margin-bottom:0">如用户有可用积分时，在进入订单页时，将按上方优惠规则使用后（如果上方优惠规则开了智选情况下）还需的实付金额，在不超过下方使用限制的情况下，自动为用户选择能够覆盖当前实付金额的积分优惠选项</p>
+                                            <p style="color: #999">提示：智选仅能作用于金额优惠，无法智选时长优惠。</p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="control-label col-md-2">配置目录：</label>
+                                    <div class="col-md-10" style="overflow-x:auto">
+                                        <div class="margin-bottom-25"><button type="button" id="addConfig" class="btn_primary btn">+新增配置</button></div>
+                                        <div>
+                                            <div class="tableinner fixed_table">
+                                                <table class="table table-striped table-bordered table-hover ">
+                                                    <thead>
+                                                        <tr>
+                                                            <th style="text-align: center">序号</th>
+                                                            <th style="text-align: center">备注名称</th>
+                                                            <th style="text-align: center;">有效期类型</th>
+                                                            <th style="text-align: center">优惠比例配置</th>
+                                                            <th style="text-align: center">顺序调整</th>
+                                                            <th style="text-align: center;">操作</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        {% if item.BonusProConfigs and item.BonusProConfigs.length > 0 %}
+                                                            {% for ParkBonusRules in item.BonusProConfigs %}
+                                                                <tr>
+                                                                    <td style="text-align: center" class="labBonusRulesID">{{ ParkBonusRules.OrderIndex }}</td>
+                                                                    <td style="text-align: center" class="labBonusDiscountName">
+                                                                        {{ ParkBonusRules.DiscountName }}
+                                                                    </td>
+                                                                    <td style="text-align: center">
+                                                                        {% if ParkBonusRules.DateValidityType == 1 %}
+                                                                            长期优惠
+                                                                        {% endif %}
+                                                                        {% if ParkBonusRules.DateValidityType == 2 %}
+                                                                            定期优惠
+                                                                        {% endif %}
+                                                                        {% if ParkBonusRules.DateValidityType == 3 %}
+                                                                            周期优惠
+                                                                        {% endif %}
+                                                                    </td>
+                                                                    <td style="text-align: center">
+                                                                        {% if ParkBonusRules.IsLimitByCard %}
+                                                                            按会员卡等级
+                                                                        {% else %}
+                                                                            全局统一
+                                                                        {% endif %}
+                                                                    </td>
+                                                                    <td style="text-align: center">
+                                                                        <div class="btn-group" data-permission-cell data-permission="MallParkEdit">
+                                                                            <a onclick="Edit.ToTop(this)" class="toTop positionchage">置顶</a>
+                                                                            <a onclick="Edit.ToUp(this)" class="toUp positionchage">上移</a>
+                                                                            <a onclick="Edit.ToDown(this)" class="toDown positionchage">下移</a>
+                                                                            <a onclick="Edit.ToBottom(this)" class="toBottom positionchage">置底</a>
+                                                                        </div>
+                                                                    </td>
+                                                                    <td style="text-align: center">
+                                                                        <div class="btn-group" data-permission-cell data-permission="MallParkEdit">
+                                                                            <a onclick="Edit.EditBonusProConfig(this)" class="edit">编辑</a>
+                                                                            <a onclick="Edit.DeleteConfig(this)" class="delete">删除</a>
+                                                                        </div>
+                                                                    </td>
+                                                                </tr>
+                                                            {% endfor %}
+                                                        {% else %}
+                                                            <tr>
+                                                                <td colspan="14" style="text-align: center;">尚未配置积分抵扣规则</td>
+                                                            </tr>
+                                                        {% endif %}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        </div>
+                                        <p class="tips margin-top-20">以上目录中的配置都处于生效状态，用户发起缴费时，将按从上至下顺序匹配到的第一条符合的配置进行积分优惠</p>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="BonusConfig2" class="row display-none">
+                                <div id="BonusConfigContent"></div>
+                                <div class="form-actions fluid">
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="col-md-offset-3 col-md-9">
+                                                <button id="btnSave" class="btn green" type="button">保存立即生效</button>
+                                                <button id="btnCancel" class="btn grey" type="button">&nbsp;放弃&nbsp;</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal fade" id="bonusRulesModal" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" style="z-index:auto;">
+                            <div class="modal-dialog modal-lg" role="document">
+                                <div class="modal-content">
+                                    <div class="modal-header">
+                                        <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">×</span></button>
+                                        <h4 class="modal-title" id="myModalLabel"><span></span>积分兑换比例配置</h4>
+                                    </div>
+                                    <div id="bonusRulesEdit" class="modal-body" style="overflow-y:auto;">
+                                        <div class="form-group">
+                                            每
+                                            <input id="ScoreInput" style="width:70px;display:inline-block" class="form-control form-control-input1" type="text" />
+                                            积分，抵扣
+                                            <input id="PriceInput" style="width:70px;display:inline-block" class="form-control form-control-input2" type="text" />
+                                            元，抵扣上限
+                                            <input id="LimitPriceInput" style="width:70px;display:inline-block" class="form-control form-control-input2" type="text" />
+                                            元
+                                            <button style="margin-left:15px" type="button" id="nowBuild" class="btn green ">立即生成</button>
+                                        </div>
+                                        <div class="form-group tips">
+                                            可使用上方工具生成积分抵扣档位，也可手动设置每档积分抵扣金额比例。手动设置更为灵活，甚至可以设成梯度不同的兑换比例 最高积分兑换档位决定了用户每单可用积分兑换的上限
+                                        </div>
+                                        <div class="row" id="BonusLimit" style="margin:0">
+
+                                        </div>
+                                        <div id="BonusConfigList" class="form-group" style="max-height:300px;overflow-y:auto">
+
+                                        </div>
+                                        <div class="form-group">
+                                            <button id="btnAddBonusConfig" type="button" style="margin-left:15px" class="btn green ">+增加</button>
+                                        </div>
+                                    </div>
+                                    <div class="modal-footer">
+                                        <a id="btn_delate" class="btn btn-default"><i class="glyphicon glyphicon-remove"></i>取消</a>
+                                        <a id="btn_submit" class="btn btn-primary"><i class="glyphicon glyphicon-floppy-disk"></i>保存</a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endraw %}
+    </script>
+</div>
+
+<script type="text/x-dot-template" id="template">
+    {% raw %}
+        <label class="control-label col-md-3" style="text-align: left;margin-left: 0;padding-left: 0;padding-right: 0;">积分使用限制：</label>
+        <div class="col-md-9">
+            <div id="BonusLimitType-switch" class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                <input name="BonusLimitType" id="BonusLimitType" type="checkbox" class="toggle" />
+            </div>
+            <div id="BonusLimitTypeList" style="display:none;">
+                <div class="margin-top-20">
+                    <label class="control-label">
+                        <input name="MaxNumberCheckBox" type="checkbox" value="0">&nbsp;每天积分可抵扣
+                    </label>
+                    <label class="control-label">
+                        <input type="text" class="form-control-input1" value="" placeholder="请输入限积分次数" name="MaxNumber"> 次
+                    </label>
+                </div>
+                <div class="margin-top-20">
+                    <label class="control-label">
+                        <input name="MaxBonbusCheckBox" type="checkbox" value="1">&nbsp;每天积分可抵扣
+                    </label>
+                    <label class="control-label">
+                        <input type="text" class="form-control-input1" value="" placeholder="请输入限积分数" name="MaxBonbus"> 积分
+                    </label>
+                </div>
+            </div>
+        </div>
+    {% endraw %}
+</script>
+
+{% include "DiscountCore/BonusProConfig.njk" %}
+
+{% endblock %}
+
+{% block scripts %}
+<script type="text/javascript">
+    var mallID = Tools.GetParam('mallID');
+    var parkID = Tools.GetParam('ParkID');
+    var groupID = Tools.GetParam('GroupID');
+
+    var mockData = {
+        mallID: mallID,
+        parkID: parkID,
+        item: {
+            ID: '',
+            IsIntellegent: false,
+            BonusZeroLimit: false,
+            BonusProConfigs: []
+        },
+        parkDiscountSetting: [],
+        url1: '/ParkExtend/ParkFeeEdit?ids=' + parkID + '&mallID=' + mallID + '&groupID=' + groupID,
+    }
+
+    function loadData(callback) {
+        function getDiscountCoreDiscountCoreConfig() {
+            var deferred = $.Deferred();
+            $.ajax({
+                type: "POST",
+                url: mpGlobalUtils.createRequestPath("/DiscountCore/GetDiscountCoreConfig"),
+                data: {
+                    parkID: parkID,
+                    mallID: mallID
+                },
+                success: function(res) {
+                    mockData.parkDiscountSetting = res.d || [];
+                    deferred.resolve(res);
+                },
+                error: function(xhr, status, error) {
+                    deferred.reject(error);
+                }
+            });
+            return deferred.promise();
+        }
+
+        function getDiscountCoreBonusProRightsSet() {
+            var deferred = $.Deferred();
+            $.ajax({
+                type: "POST",
+                url: mpGlobalUtils.createRequestPath("/DiscountCore/BonusProRightsSet?mallID=" + mallID + "&parkID=" + parkID ),
+                data: JSON.stringify({}),
+                success: function(res) {
+                    deferred.resolve(res);
+                },
+                error: function(xhr, status, error) {
+                    deferred.reject(error);
+                }
+            });
+            return deferred.promise();
+        }
+
+        $.when(getDiscountCoreDiscountCoreConfig(), getDiscountCoreBonusProRightsSet()).done(function(res1, res) {
+            if(res.e == 'success'){
+                mockData.item = {
+                    ID: res.d.Model?.ID || '',
+                    IsIntellegent: res.d.Model?.IsIntellegent || true,
+                    BonusZeroLimit: res.d.Model?.BonusZeroLimit || true,
+                    BonusProConfigs: res.d.Model?.BonusProConfigs || [],
+                }
+
+                if(res.d?.ParkDiscountSetting){
+                    mockData.parkDiscountSetting = res.d?.ParkDiscountSetting
+                }
+
+                // 渲染搜索表单区域
+                mpGlobalUtils.renderNjkTemplate({
+                    containerId: 'a-container',
+                    templateId: 'a-template',
+                    data: mockData
+                });
+
+                $("#BonusProConfigs").val(JSON.stringify(mockData.item.BonusProConfigs));
+
+                callback();
+            }
+        }).fail(function(error) {
+            console.error('请求失败:', error);
+        });
+    }
+
+
+    window.appInit = function () {
+        loadData(function (){
+            Tools.CreateJs("{{SiteDomain_MPRes}}libs/dot/1.0.3/doT.min.js", function () { });
+            Tools.CreateJs('/assets/scripts/discountcore/bonusprorightset.js', function () {
+                Edit.init();
+                mpGlobalUtils.loadPluginStyle(['switch']);
+            });
+        });
+    }
+</script>
+{% endblock %}

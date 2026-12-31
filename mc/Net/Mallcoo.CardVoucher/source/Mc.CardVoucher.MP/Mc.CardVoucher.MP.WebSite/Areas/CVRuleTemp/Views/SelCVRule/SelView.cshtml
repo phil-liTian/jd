@@ -1,0 +1,173 @@
+﻿@using Mc.CardVoucher.MP.Service.DICT;
+@using Mc.CardVoucher.Enum;
+@using Mc.CardVoucher.ContractModel.DTO.MP.CardVoucherInfo;
+@using Mc.CardVoucher.MP.WebSite.Areas.CVRuleTemp.Business;
+@{
+    Layout = null;
+    List<CardVoucherRuleResponse> list = ViewBag.List ?? new List<CardVoucherRuleResponse>();
+    var jsonStr = Newtonsoft.Json.JsonConvert.SerializeObject(list);
+
+    int platformType = ViewBag.PlatfromType != null ? (int)ViewBag.PlatfromType : 0;
+
+    LevelType level = ViewBag.LevelType;
+}
+
+<style type="text/css">
+    table table-bordered table-hover tr {
+        text-align: left;
+    }
+
+    table table-bordered table-hover td {
+        text-align: left;
+    }
+</style>
+<table class="table table-bordered table-hover" id="table_ruleput">
+    <thead>
+        <tr>
+            <th>*</th>
+            <th>券渠道</th>
+            @if (level == LevelType.Mall)  //商场层才展示券属性
+            {
+                <th>券属性</th>
+            }
+            <th>券类型</th>
+            @if (platformType == 1)//仅猫酷券展示
+            {
+                <th>集团券模板编号</th>
+            }
+            @if (level == LevelType.Mall || level == LevelType.Shop)  //商场层才展示商场券模板
+            {
+                <th>商场券模板编号</th>
+            }
+            <th>券名称</th>
+            <th>副标题</th>
+            <th>有效期</th>
+            @if (platformType == 1)//仅猫酷券展示
+            {
+                <th>适用商场</th>
+                <th>核销方</th>
+                <th>适用商户</th>
+            }
+            <th>总库存</th>
+            <th>可用库存</th>
+            <th>最后修改</th>
+        </tr>
+    </thead>
+    <tbody>
+        @if (list == null || list.Count == 0)
+        {
+            <tr>
+                <td colspan="999" style="text-align:center">暂无数据</td>
+            </tr>
+        }
+        else
+        {
+            foreach (var item in list)
+            {
+                #region 点击券模板编号跳转地址
+                //商场券
+                string toRuleUrl = SelCVRuleBusiness.GetToRuleUrl(platformType, item);
+                //集团券
+                string toGroupRuleUrl = SelCVRuleBusiness.GetToGroupRuleUrl(item);
+                #endregion
+
+                <tr data-cvrid="@item.ID">
+                    <td onclick="BtnChecked(@(item.ID),'radName@(item.ID)',true)">
+                        @if (ViewBag.SelectType == 1)   //单选
+                        {
+                            <input type="radio" id="radName@(item.ID)" name="radName" />
+                        }
+                        else if (ViewBag.SelectType == 2)   //多选
+                        {
+                            <input type="checkbox" id="radName@(item.ID)" name="radName" />
+                        }
+                    </td>
+                    @if (level == LevelType.Mall)
+                    {
+                        <td onclick="BtnChecked(@(item.ID),'radName@(item.ID)')">@(item.PlatformName)</td>
+                    }
+                    <td onclick="BtnChecked(@(item.ID),'radName@(item.ID)')">@(item.LevelType.Description())</td>
+                    <td onclick="BtnChecked(@(item.ID),'radName@(item.ID)')">@(item.TypeName)</td>
+                    @if (platformType == 1)//仅猫酷券展示
+                    {
+                        if (level == LevelType.Group)    //集团层点击集团券模板编号才能跳转
+                        {
+                            <td><a target="_blank" href="@toGroupRuleUrl">@item.GroupRuleNo</a></td>
+                        }
+                        else
+                        {
+                            <td onclick="BtnChecked(@(item.ID),'radName@(item.ID)')">@(item.GroupRuleNo)</td>
+                        }
+
+                    }
+                    @if (level == LevelType.Mall || level == LevelType.Shop)
+                    {
+                        <td><a target="_blank" href="@toRuleUrl">@item.RuleNo</a></td>
+                    }
+                    <td onclick="BtnChecked(@(item.ID),'radName@(item.ID)')">@item.Name</td>
+                    <td onclick="BtnChecked(@(item.ID),'radName@(item.ID)')">@item.Subtitle</td>
+                    <td onclick="BtnChecked(@(item.ID),'radName@(item.ID)')">@item.YXQ</td>
+
+                    @if (platformType == 1)//仅猫酷券展示
+                    {
+                        <td>
+                            @{
+                                string mallIDString = "";
+                                string joinMallJson = "";
+                                if (item.JoinMallList != null)
+                                {
+                                    mallIDString = string.Join(",", item.JoinMallList.Select(x => x.ID).ToArray());
+                                    joinMallJson = Newtonsoft.Json.JsonConvert.SerializeObject(item.JoinMallList);
+                                    <a href="javascript:;" onclick="rulePutList.showJoinMall(this)" data-desc="@mallIDString">查看详情</a>
+                                }
+                            }
+                        </td>
+                        <td>@item.Verification.Description()</td>
+                        <td>
+                            @{
+                                if (item.Verification == VerificationType.ShopVerification)
+                                {
+                                    string joinShopJson = "";
+                                    if (item.JoinShopList != null)
+                                    {
+                                        joinShopJson = Newtonsoft.Json.JsonConvert.SerializeObject(item.JoinShopList);
+                                        <a href="javascript:;" onclick="rulePutList.showJoinShop(this)" data-joinmalljson='@joinMallJson' data-joinshopjson="@joinShopJson">查看详情</a>
+                                    }
+                                }
+                            }
+                        </td>
+                    }
+                    <td onclick="BtnChecked(@(item.ID),'radName@(item.ID)')">@item.StoreCount</td>
+                    <td onclick="BtnChecked(@(item.ID),'radName@(item.ID)')">@item.StoreOverCount</td>
+                    <td onclick="BtnChecked(@(item.ID),'radName@(item.ID)')">@(item.UpdateTime.ToString("yyyy-MM-dd HH:mm:ss"))</td>
+                </tr>
+            }
+        }
+    </tbody>
+</table>
+@Html.Raw(ViewBag.pager)
+
+<script type="text/javascript">
+    var onePageRuleList =@Html.Raw(jsonStr);
+
+    //将翻页数据存入券模板数组中
+    if(onePageRuleList != null && onePageRuleList.length > 0){
+        for (var i = 0; i < onePageRuleList.length; i++) {
+            var needAdd = true; //是否需要新增到ruleList中
+            for (var j = 0; j < ruleList.length; j++) {
+                if(onePageRuleList[i].ID == ruleList[j].ID){
+                    needAdd = false;
+                    ruleList[j] = onePageRuleList[i];   //替换成最新数据
+                }
+            }
+            if(needAdd){
+                ruleList.push(onePageRuleList[i]);
+            }
+        }
+    }
+
+    //类型名称、状态、商场或商户、商户列表
+    var c_typeNa="",c_statNa="",c_msNa="",c_spL="",c_yxq="";
+
+    var returnItem="";//返回值（单选是 选中的券模板实体，多选是选中的券模板实体集合）
+</script>

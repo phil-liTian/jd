@@ -1,0 +1,1481 @@
+{% extends "base/layout.njk" %}
+{% block title %}邀请设置{% endblock %}
+
+{% block css %}
+    <link href="{{ AssetsHost }}public/cms/mp/css/mobilepreview.css" rel="stylesheet" type="text/css" />
+    <style>
+        .portlet-title {
+            margin-bottom: 10px;
+            padding: 0 30px;
+            background: #eee;
+            color: #666;
+            font-size: 16px;
+            line-height: 40px;
+        }
+
+        .addInvite {
+            padding: 4px 4px;
+            background: rgba(255, 153, 51, 1);
+            color: #FFFFFF;
+        }
+
+        .actionName {
+            width: 180px;
+            word-break: break-all;
+            white-space: normal;
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+<!-- 页面容器，API调用后用nunjucks渲染替换此内容 -->
+<div id="pageContainer">
+<!-- 加载中提示 -->
+<div class="all-loading" style="position:absolute;top:50%;left:50%;margin:-30px 0 0-30px"><img src="/assets/img/loading.gif" alt="" /></div>
+</div>
+
+<!-- 动态njk模板 -->
+<script type="text/template" id="mainTemplate">
+{% raw %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-body form">
+                <form id="formData" class="form-horizontal" action="#">
+                    <div class="form-body">
+                        <div class="portlet-title">基础设置</div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span>邀请活动名称：</label>
+                                    <div class="col-md-6">
+                                        <input id="ID" name="ID" type="hidden" value="{{ data.Model.ID }}" />
+                                        <input id="MallID" name="MallID" type="hidden" value="{{ data.MallID }}" />
+                                        <input id="Name" name="Name" type="text" placeholder="请输入邀请活动名称，不超过20个字" class="form-control" value="{{ data.Model.Name }}" maxlength="20">
+                                        <div class="help-block"><span style="color:red;"> 说明：</span>此邀请活动名称只作为后台记录，不会展示给用户</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">&nbsp;</label>
+                                    <div class="col-md-9">
+                                        <span class="required input-inline">首页头图：</span>
+                                        <div class="fileupload fileupload-new" data-provides="fileupload">
+                                            <div class="fileupload-new thumbnail" style="width: 290px;overflow: hidden">
+                                                <img id="Photo_img" style="width: 290px;" data-originalsrc="{{ data.Model.Photo }}" src="" />
+                                            </div>
+                                            <div style="height:30px;">
+                                                <input id="LogoUploadify_Photo" type="file" style="width: 100px; display: none;" class="LogoUploadify_Photo" key="LogoUploadify_Photo" />
+                                                <a style="float: left; background-color: #e5e5e5; color: #333; width: 56px; height: 25px; text-align: center; line-height: 25px; vertical-align: middle; margin: 5px 10px; text-decoration: none; cursor: pointer; " onclick="Edit.delPhoto('Photo');">删除</a>
+                                                <input id="Photo" name="Photo" type="hidden" class="m-wrap" value="{{ data.Model.Photo }}">
+                                            </div>
+                                            <div id="divQueueForUploadify_Photo" style="margin-top: 5px;"></div>
+                                        </div>
+                                        <span class="label label-danger">注意!</span>
+                                        <span style="margin: 10px auto;">
+                                            1.尺寸为750PX*548PX，大小在 4MB 以内的图片，仅支持png/jpg/jpeg格式。
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span>活动时间：</label>
+                                    <div class="col-md-6">
+                                        <input type="text" id="TimeArea" readonly name="TimeArea" placeholder="请选择活动时间" class="form-control daterangepicker-biglarge" value="{% if data.Model.ID > 0 %}{{ data.Model.StartTime }}~{{ data.Model.EndTime }}{% endif %}">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">链接地址：</label>
+                                    <div class="col-md-9">
+                                        <input id="txtLinkUrl" name="txtLinkUrl" type="text" style="cursor:text" readonly="readonly" class="form-control col-md-9" value="{{ UserHostAddress }}/a/student/{{ data.MallID }}/invite/index" autocomplete="off">
+                                        <button id="btnCopy" style="margin-left: 15px;" class="btn blue" type="button" onclick="Edit.doCopyLinkUrl()">复制链接</button>
+                                        <span class="help-block text-muted"></span>
+                                        <span class="label label-danger"> 注意!</span>
+                                        <span style="margin: 10px auto;">
+                                            该链接地址仅为小程序入口地址,不能浏览器打开。
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 区块2: 邀请方式、企微二维码选择 -->
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span>邀请方式：</label>
+                                    <div class="col-md-8">
+                                        <div class="radio-list">
+                                            <label class="radio-inline"><input type="radio" data-name="IsActivityType" name="ActivityType" {% if data.Model.ActivityType == 3 %}checked{% endif %} value="3" {% if data.Model.Status != 0 %}disabled{% endif %} />学生邀请</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row" id="DivIsActivityType" data-name="DivIsActivityType" style="display:{% if data.Model.ActivityType == 2 %}block{% else %}none{% endif %}">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span>选择企微二维码：</label>
+                                    <div class="col-md-9">
+                                        <label id="qrCodeLabel">{% if data.Model.ActivityType == 2 and data.Model.BusinessConfigId and data.Model.BusinessConfigId > 0 %}{{ data.Model.BusinessConfigId }} (已选择){% else %}当前未配置{% endif %}</label>
+                                        <input type="hidden" name="BusinessConfigId" id="businessConfigId" value="{{ data.Model.BusinessConfigId or 0 }}" />
+                                        <input type="hidden" name="QrCodeId" id="qrCodeId" value="{{ data.Model.QrCodeId or 0 }}" />
+                                        <div>
+                                            <a class="btn green" id="chooseCode" href="javascript:void(0);">点击配置</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 区块3: 邀请详情介绍、小程序分享海报 -->
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span>邀请详情介绍：</label>
+                                    <div class="col-md-9">
+                                        <textarea id="InviteDetail" name="InviteDetail" class="form-control" rows="15">{{ data.Model.InviteDetail }}</textarea>
+                                        <div class="help-block"><button type="button" class="btn btn-primary" onclick="Edit.Preview('InviteDetail')">预览</button></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span>小程序分享海报：</label>
+                                    <div class="col-md-9">
+                                        <label class="form-control-static">用户分享后收到的消息内容，为海报形式</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">&nbsp;</label>
+                                    <div class="col-md-9">
+                                        <span class="required input-inline">海报下方标题：</span>
+                                        <input id="ShareContentTitle" name="ShareContentTitle" type="text" placeholder="您的好友丽丽给您发送了一张优惠券" class="form-control input-inline input-large" value="{{ data.Model.ShareContent.Title }}" maxlength="30">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">&nbsp;</label>
+                                    <div class="col-md-9">
+                                        <span class="required input-inline">分享海报图：</span>
+                                        <div class="fileupload fileupload-new" data-provides="fileupload">
+                                            <div class="fileupload-new thumbnail" style="width: 290px;overflow: hidden">
+                                                <img id="PosterPhoto_img" style="width: 290px;" data-originalsrc="{{ data.Model.ShareContent.Poster }}" src="" />
+                                            </div>
+                                            <div style="height:30px;">
+                                                <input id="LogoUploadify_PosterPhoto" type="file" style="width: 100px; display: none;" class="LogoUploadify_PosterPhoto" key="LogoUploadify_PosterPhoto" />
+                                                <a style="float: left; background-color: #e5e5e5; color: #333; width: 56px; height: 25px; text-align: center; line-height: 25px; vertical-align: middle; margin: 5px 10px; text-decoration: none; cursor: pointer; " onclick="Edit.delPhoto('PosterPhoto');">删除</a>
+                                                <input id="PosterPhoto" name="PosterPhoto" type="hidden" class="m-wrap" value="{{ data.Model.ShareContent.Poster }}">
+                                            </div>
+                                            <div id="divQueueForUploadify_PosterPhoto" style="margin-top: 5px;"></div>
+                                        </div>
+                                        <span class="label label-danger">注意!</span>
+                                        <span style="margin: 10px auto;">
+                                            1.尺寸为582PX*316PX，大小在 4MB 以内的图片，仅支持png/jpg/jpeg格式。
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 区块4: 小程序转发设置 -->
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span>小程序转发设置：</label>
+                                    <div class="col-md-9">
+                                        <label class="form-control-static">用户分享后收到的消息内容</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">&nbsp;</label>
+                                    <div class="col-md-9">
+                                        <span class="required input-inline">转发标题：</span>
+                                        <input id="UserShareContentTitle" name="UserShareContentTitle" type="text" placeholder="您的好友丽丽给您发送了一张优惠券" class="form-control input-inline input-large" value="{{ data.Model.UserShareContent.Title }}" maxlength="20">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">&nbsp;</label>
+                                    <div class="col-md-9">
+                                        <span class="required input-inline">转发预览图：</span>
+                                        <div class="fileupload fileupload-new" data-provides="fileupload">
+                                            <div class="fileupload-new thumbnail" style="width: 290px;overflow: hidden">
+                                                <img id="SharePhoto_img" style="width: 290px;" data-originalsrc="{{ data.Model.UserShareContent.Poster }}" src="" />
+                                            </div>
+                                            <div style="height:30px;">
+                                                <input id="LogoUploadify_SharePhoto" type="file" style="width: 100px; display: none;" class="LogoUploadify_SharePhoto" key="LogoUploadify_SharePhoto" />
+                                                <a style="float: left; background-color: #e5e5e5; color: #333; width: 56px; height: 25px; text-align: center; line-height: 25px; vertical-align: middle; margin: 5px 10px; text-decoration: none; cursor: pointer; " onclick="Edit.delPhoto('SharePhoto');">删除</a>
+                                                <input id="SharePhoto" name="SharePhoto" type="hidden" class="m-wrap" value="{{ data.Model.UserShareContent.Poster }}">
+                                            </div>
+                                            <div id="divQueueForUploadify_SharePhoto" style="margin-top: 5px;"></div>
+                                        </div>
+                                        <span class="label label-danger">注意!</span>
+                                        <span style="margin: 10px auto;">
+                                            尺寸为500PX*400PX，大小在 4MB 以内的图片，仅支持png/jpg/jpeg格式。
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 区块5: 奖励规则设置 - 邀请人奖励规则 -->
+                    <div class="portlet-title">奖励规则设置</div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label class="control-label col-md-1">&nbsp;</label>
+                                <button id="InviteRuleButton" type="button" class="btn btn-primary" onclick="Edit.SelectInvite(1)">邀请人奖励规则</button>
+                                <button id="BeInviteRuleButton" type="button" class="btn" style="margin-left:-4px;display:{% if data.Has_FriendsReward %}block{% else %}none{% endif %}" onclick="Edit.SelectInvite(2)">被邀请人奖励规则</button>
+                                <span class="tooltips" style="margin:5px 20px;color:red;" data-placement="top" data-original-title="使用该功能可能会因用户投诉存在诱导分享而被微信判断违规被风控处理，针对微信要求，邀请人数上限不要超过4人（包含4人），任一奖励发放结束后系统会自动下线对应活动">功能风险提示<a href='https://developers.weixin.qq.com/miniprogram/product/#%E4%B8%80%E3%80%81%E5%8E%9F%E5%88%99%E5%8F%8A%E7%9B%B8%E5%85%B3%E8%AF%B4%E6%98%8E' target='_blank'>《存在诱导分享》</a><img style="margin:0px 5px" src="/assets/img/help.png" alt="" /></span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="Invite">
+                        {% if data.Model.InviteRewardRuleList and data.Model.InviteRewardRuleList.length > 0 %}
+                            {% for ruleModel in data.Model.InviteRewardRuleList %}
+                                <div class="InviteRule">
+                                    {% if not loop.first %}
+                                        <div class="row">
+                                            <div class="col-md-6">
+                                                <div class="form-group">
+                                                    <label class="control-label col-md-2">&nbsp;</label>
+                                                    <img class="img" src="/assets/img/splitLines.png">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    {% endif %}
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group InvitingCount">
+                                                <label class="control-label col-md-1">&nbsp;</label>
+                                                <label class="col-md-9"><span style="color:red;" class="required">*</span>每成功邀请&nbsp;&nbsp;<input type="text" data-name="InvitingCount" id="InvitingCount" class="form-control input-inline input-small" value="{{ ruleModel.InvitingCount }}">人,邀请人将获得以下奖励</label>
+                                                <input type="hidden" data-name="InviteRewardRuleNo" value="{{ ruleModel.InviteRewardRuleNo }}" />
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">奖励积分:</label>
+                                                <div class="col-md-7">
+                                                    <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                        <input id="IsRewardBonus" data-name="IsRewardBonus" type="checkbox" onchange="Edit.SwitchTab(this)" class="toggle" {% if ruleModel.IsRewardBonus %}checked{% endif %} />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="row" data-name="DivIsRewardBonus" style="display:{% if ruleModel.IsRewardBonus %}block{% else %}none{% endif %}">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3"><span class="required">*</span>积分:</label>
+                                                <div class="col-md-4">
+                                                    <input type="text" data-name="RewardBonus" id="RewardBonus" class="form-control" placeholder="请输入大于0的整数" value="{{ ruleModel.RewardBonus }}">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">奖励券:</label>
+                                                <div class="col-md-7">
+                                                    <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                        <input id="IsRewardCoupon" data-name="IsRewardCoupon" type="checkbox" onchange="Edit.SwitchTab(this)" class="toggle" {% if ruleModel.IsRewardCoupon %}checked{% endif %} />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="row" data-name="DivIsRewardCoupon" style="display:{% if ruleModel.IsRewardCoupon %}block{% else %}none{% endif %}">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">&nbsp;</label>
+                                                <div class="col-md-7">
+                                                    <button type="button" class="btn btn-primary" onclick="Edit.SelectCoupon(0,this)">选择券</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="row" data-name="DivIsRewardCoupon" style="display:{% if ruleModel.IsRewardCoupon %}block{% else %}none{% endif %}">
+                                        <div class="col-md-8">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-2">&nbsp;</label>
+                                                <div class="col-md-9">
+                                                    <div class="col-md-12">
+                                                        <div class="tableinner tblCoupon">
+                                                            <table id="tblCoupon" class="table table-striped table-bordered table-hover tablewrapper" style="margin-top:5px;">
+                                                                <thead>
+                                                                    <tr>
+                                                                        <th>券编码</th>
+                                                                        <th>投放ID</th>
+                                                                        <th>券名称</th>
+                                                                        <th>库存</th>
+                                                                        <th>可用</th>
+                                                                        <th>投放量</th>
+                                                                        <th>剩余量</th>
+                                                                        <th>发放方</th>
+                                                                        <th>支持口令验证</th>
+                                                                        <th>单次发放数量</th>
+                                                                        <th>操作</th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody>
+                                                                    {% if ruleModel.CouponRuleList %}
+                                                                        {% for crule in ruleModel.CouponRuleList %}
+                                                                            <tr data-yxq="{{ crule.YXQ }}">
+                                                                                <td>{{ crule.RuleID }}</td>
+                                                                                <td>{{ crule.PutID }}</td>
+                                                                                <td>{{ crule.Name }}</td>
+                                                                                <td>{{ crule.StoreCount }}</td>
+                                                                                <td>{{ crule.StoreOverCount }}</td>
+                                                                                <td data-val="{{ crule.PutInCount }}" data-srcval="{{ crule.PutInCount }}"><a class="btn btn-xs green" onclick="Edit.UpdatePutInCount(this)"><i class="icon-edit icon-white"></i><span>{{ crule.PutInCount }}</span></a></td>
+                                                                                <td>{{ crule.RemainCount }}</td>
+                                                                                <td>{{ crule.MallOrShopName }}</td>
+                                                                                <td>{% if crule.IsPwdForVerify %}是{% else %}否{% endif %}</td>
+                                                                                <td><input type='text' class='form-control input-inline input-small' onkeyup='Edit.CouponSingleCheck(this)' value="{{ crule.RewardCount }}"></td>
+                                                                                <td><a class='btn btn-default green' onclick='Edit.deleteCouponRow(this)'>删除</a></td>
+                                                                            </tr>
+                                                                        {% endfor %}
+                                                                    {% endif %}
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">奖励抽奖机会:</label>
+                                                <div class="col-md-7">
+                                                    <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                        <input id="IsRewardGame" data-name="IsRewardGame" type="checkbox" onchange="Edit.SwitchTab(this)" class="toggle" {% if ruleModel.IsRewardGame %}checked{% endif %} />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row" data-name="DivIsRewardGame" style="display:{% if ruleModel.IsRewardGame %}block{% else %}none{% endif %}">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">&nbsp;</label>
+                                                <div class="col-md-7">
+                                                    <button type="button" class="btn btn-primary" onclick="Edit.SelectGame(0,this)">选择抽奖</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row" data-name="DivIsRewardGame" style="display:{% if ruleModel.IsRewardGame %}block{% else %}none{% endif %}">
+                                        <div class="col-md-8">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-2">&nbsp;</label>
+                                                <div class="col-md-9">
+                                                    <div class="col-md-12">
+                                                        <div class="tableinner tblGame">
+                                                            <table id="tblGame" class="table table-striped table-bordered table-hover tablewrapper" style="margin-top:5px;">
+                                                                <thead>
+                                                                    <tr>
+                                                                        <th>抽奖类型</th>
+                                                                        <th>抽奖编号</th>
+                                                                        <th>抽奖名称</th>
+                                                                        <th>有效期</th>
+                                                                        <th>抽奖机会</th>
+                                                                        <th>状态</th>
+                                                                        <th>操作</th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody>
+                                                                    {% if ruleModel.RewardGameList %}
+                                                                        {% for game in ruleModel.RewardGameList %}
+                                                                            <tr data-t='{{ game | safe }}'>
+                                                                                <td>{{ game.TypeName }}</td>
+                                                                                <td>{{ game.ID }}</td>
+                                                                                <td><p class="actionName">{{ game.Name }}</p></td>
+                                                                                <td>{{ game.EStartTime }}至{{ game.EEndTime }}</td>
+                                                                                <td><input type='text' class='form-control input-inline input-small' onkeyup='Edit.GameCountCheck(this)' value="{{ game.RewardCount }}"></td>
+                                                                                <td>{% if game.Status == 1 %}正常{% else %}冻结{% endif %}</td>
+                                                                                <td><a class='btn btn-default green' onclick='Edit.deleteCouponRow(this)'>删除</a></td>
+                                                                            </tr>
+                                                                        {% endfor %}
+                                                                    {% endif %}
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">奖励团购机会:</label>
+                                                <div class="col-md-7">
+                                                    <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                        <input id="IsRewardTuan" data-name="IsRewardTuan" type="checkbox" onchange="Edit.SwitchTab(this)" class="toggle" {% if ruleModel.IsRewardTuan %}checked{% endif %} />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row" data-name="DivIsRewardTuan" style="display:{% if ruleModel.IsRewardTuan %}block{% else %}none{% endif %}">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">&nbsp;</label>
+                                                <div class="col-md-7">
+                                                    <button type="button" class="btn btn-primary" onclick="Edit.doSelectTuan(0,this)">选择团购机会</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row" data-name="DivIsRewardTuan" style="display:{% if ruleModel.IsRewardTuan %}block{% else %}none{% endif %}">
+                                        <div class="col-md-8">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-2">&nbsp;</label>
+                                                <div class="col-md-9">
+                                                    <div class="col-md-12">
+                                                        <div class="tableinner tblTuan">
+                                                            <table id="tblTuan" class="table table-striped table-bordered table-hover tablewrapper" style="margin-top:5px;">
+                                                                <thead>
+                                                                    <tr>
+                                                                        <th>营销活动id</th>
+                                                                        <th>活动名称</th>
+                                                                        <th>活动规则</th>
+                                                                        <th>活动标签</th>
+                                                                        <th>活动商品数量</th>
+                                                                        <th>团购机会</th>
+                                                                        <th>操作</th>
+                                                                    </tr>
+                                                                </thead>
+                                                                <tbody>
+                                                                    {% if ruleModel.RewardTuanList %}
+                                                                        {% for tuan in ruleModel.RewardTuanList %}
+                                                                            <tr data-d='{{ tuan | safe }}'>
+                                                                                <td>{{ tuan.ID }}</td>
+                                                                                <td><p class="actionName">{{ tuan.Name }}</p></td>
+                                                                                <td>{{ tuan.txtType }}</td>
+                                                                                <td>{{ tuan.TagName }}</td>
+                                                                                <td>{{ tuan.GoodsNumber }}</td>
+                                                                                <td><input type='text' class='form-control input-inline input-small' onkeyup='Edit.TuanCountCheck(this)' value="{{ tuan.Count }}"></td>
+                                                                                <td><a class='btn btn-default green' onclick='tuandelthis(this)'>删除</a></td>
+                                                                            </tr>
+                                                                        {% endfor %}
+                                                                    {% endif %}
+                                                                </tbody>
+                                                            </table>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group RewardUpperLimit">
+                                                <label class="control-label col-md-3"><span class="required">*</span>邀请奖励上限:</label>
+                                                <div class="col-md-9">
+                                                    在活动期间内，每人最多可获得：&nbsp;&nbsp;<input type="text" data-name="RewardUpperLimit" id="RewardUpperLimit" class="form-control input-inline input-small" value="{{ ruleModel.RewardUpperLimit }}">次奖励
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endfor %}
+
+                            {% if data.Model.InviteRewardRuleList.length < 5 %}
+                                <div class="row" id="addInviteRule">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2">&nbsp;</label>
+                                            <button type="button" class="btn btn-primary" onclick="Edit.AddInviteRule(this)">继续添加规则</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        {% else %}
+                            <!-- 无数据时的默认模板 -->
+                            <div class="InviteRule">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group InvitingCount">
+                                            <input type="hidden" data-name="InviteRewardRuleNo" />
+                                            <label class="control-label col-md-1">&nbsp;</label>
+                                            <label class="col-md-9"><span style="color:red;" class="required">*</span>每成功邀请&nbsp;&nbsp;<input type="text" data-name="InvitingCount" id="InvitingCount" class="form-control input-inline input-small">人,邀请人将获得以下奖励</label>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">奖励积分:</label>
+                                            <div class="col-md-7">
+                                                <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                    <input id="IsRewardBonus" data-name="IsRewardBonus" type="checkbox" onchange="Edit.SwitchTab(this)" class="toggle" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row" data-name="DivIsRewardBonus" style="display:none">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>积分:</label>
+                                            <div class="col-md-4">
+                                                <input type="text" data-name="RewardBonus" id="RewardBonus" class="form-control" placeholder="请输入大于0的整数" value="">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">奖励券:</label>
+                                            <div class="col-md-7">
+                                                <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                    <input id="IsRewardCoupon" data-name="IsRewardCoupon" type="checkbox" onchange="Edit.SwitchTab(this)" class="toggle" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" data-name="DivIsRewardCoupon" style="display:none">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">&nbsp;</label>
+                                            <div class="col-md-7">
+                                                <button type="button" class="btn btn-primary" onclick="Edit.SelectCoupon(0,this)">选择券</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" data-name="DivIsRewardCoupon" style="display:none">
+                                    <div class="col-md-8">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2">&nbsp;</label>
+                                            <div class="col-md-9">
+                                                <div class="col-md-12">
+                                                    <div class="tableinner tblCoupon">
+                                                        <table id="tblCoupon" class="table table-striped table-bordered table-hover tablewrapper" style="margin-top:5px;">
+                                                            <thead>
+                                                                <tr>
+                                                                    <th>券编码</th>
+                                                                    <th>券名称</th>
+                                                                    <th>库存</th>
+                                                                    <th>可用</th>
+                                                                    <th>投放量</th>
+                                                                    <th>剩余量</th>
+                                                                    <th>发放方</th>
+                                                                    <th>支持口令验证</th>
+                                                                    <th>单次发放数量</th>
+                                                                    <th>操作</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">奖励抽奖机会:</label>
+                                            <div class="col-md-7">
+                                                <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                    <input id="IsRewardGame" data-name="IsRewardGame" type="checkbox" onchange="Edit.SwitchTab(this)" class="toggle" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" data-name="DivIsRewardGame" style="display:none">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">&nbsp;</label>
+                                            <div class="col-md-7">
+                                                <button type="button" class="btn btn-primary" onclick="Edit.SelectGame(0,this)">选择抽奖</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" data-name="DivIsRewardGame" style="display:none">
+                                    <div class="col-md-8">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2">&nbsp;</label>
+                                            <div class="col-md-9">
+                                                <div class="col-md-12">
+                                                    <div class="tableinner tblGame">
+                                                        <table id="tblGame" class="table table-striped table-bordered table-hover tablewrapper" style="margin-top:5px;">
+                                                            <thead>
+                                                                <tr>
+                                                                    <th>抽奖类型</th>
+                                                                    <th>抽奖编号</th>
+                                                                    <th>抽奖名称</th>
+                                                                    <th>有效期</th>
+                                                                    <th>抽奖机会</th>
+                                                                    <th>状态</th>
+                                                                    <th>操作</th>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group RewardUpperLimit">
+                                            <label class="control-label col-md-3"><span class="required">*</span>邀请奖励上限:</label>
+                                            <div class="col-md-9">
+                                                在活动期间内，每人最多可获得：&nbsp;&nbsp;<input type="text" data-name="RewardUpperLimit" id="RewardUpperLimit" class="form-control input-inline input-small">次奖励
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endif %}
+                    </div>
+
+                    <!-- 区块6: 被邀请人奖励规则 -->
+                    <div class="BeInvite" style="display:none;">
+                        <div id="divFriendsReward" style="display:{% if data.Has_FriendsReward %}block{% else %}none{% endif %}">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">奖励积分:</label>
+                                        <div class="col-md-7">
+                                            <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                <input id="IsRewardBonusFriends" name="IsRewardBonusFriends" type="checkbox" onchange="Edit.SwitchTabFriend(this)" class="toggle" {% if data.Model.IsRewardBonusFriends %}checked{% endif %} />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row" data-name="DivIsRewardBonusFriends" style="display:{% if data.Model.IsRewardBonusFriends %}block{% else %}none{% endif %}">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>积分:</label>
+                                        <div class="col-md-4">
+                                            <input type="text" name="RewardBonusFriends" id="RewardBonusFriends" class="form-control" placeholder="请输入大于0的整数" value="{{ data.Model.RewardBonusFriends }}">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">奖励券:</label>
+                                        <div class="col-md-7">
+                                            <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                <input id="IsRewardCouponFriends" name="IsRewardCouponFriends" type="checkbox" onchange="Edit.SwitchTabFriend(this)" class="toggle" {% if data.Model.IsRewardCouponFriends %}checked{% endif %} />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row" data-name="DivIsRewardCouponFriends" style="display:{% if data.Model.IsRewardCouponFriends %}block{% else %}none{% endif %}">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">&nbsp;</label>
+                                        <div class="col-md-7">
+                                            <button type="button" class="btn btn-primary" onclick="Edit.SelectCoupon(1,this)">选择券</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row" data-name="DivIsRewardCouponFriends" style="display:{% if data.Model.IsRewardCouponFriends %}block{% else %}none{% endif %}">
+                                <div class="col-md-8">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-2">&nbsp;</label>
+                                        <div class="col-md-9">
+                                            <div class="col-md-12">
+                                                <div class="tableinner">
+                                                    <table id="tblCouponFriends" class="table table-striped table-bordered table-hover tablewrapper" style="margin-top:5px;">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>券编码</th>
+                                                                <th>投放ID</th>
+                                                                <th>券名称</th>
+                                                                <th>库存</th>
+                                                                <th>可用</th>
+                                                                <th>投放量</th>
+                                                                <th>剩余量</th>
+                                                                <th>发放方</th>
+                                                                <th>支持口令验证</th>
+                                                                <th>单次发放数量</th>
+                                                                <th>操作</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            {% if data.Model.CouponRuleListFriends %}
+                                                                {% for crule in data.Model.CouponRuleListFriends %}
+                                                                    <tr>
+                                                                        <td data-yxq="{{ crule.YXQ }}">{{ crule.RuleID }}</td>
+                                                                        <td>{{ crule.PutID }}</td>
+                                                                        <td>{{ crule.Name }}</td>
+                                                                        <td>{{ crule.StoreCount }}</td>
+                                                                        <td>{{ crule.StoreOverCount }}</td>
+                                                                        <td data-val="{{ crule.PutInCount }}" data-srcval="{{ crule.PutInCount }}"><a class="btn btn-xs green" onclick="Edit.UpdatePutInCount(this)"><i class="icon-edit icon-white"></i><span>{{ crule.PutInCount }}</span></a></td>
+                                                                        <td>{{ crule.RemainCount }}</td>
+                                                                        <td>{{ crule.MallOrShopName }}</td>
+                                                                        <td>{% if crule.IsPwdForVerify %}是{% else %}否{% endif %}</td>
+                                                                        <td><input type='text' class='form-control input-inline input-small' onkeyup='Edit.CouponSingleCheck(this)' value="{{ crule.RewardCount }}"></td>
+                                                                        <td><a class='btn btn-default green' onclick='Edit.deleteCouponRow(this)'>删除</a></td>
+                                                                    </tr>
+                                                                {% endfor %}
+                                                            {% endif %}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">奖励抽奖机会:</label>
+                                        <div class="col-md-7">
+                                            <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                <input id="IsRewardGameFriends" name="IsRewardGameFriends" type="checkbox" onchange="Edit.SwitchTabFriend(this)" class="toggle" {% if data.Model.IsRewardGameFriends %}checked{% endif %} />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row" data-name="DivIsRewardGameFriends" style="display:{% if data.Model.IsRewardGameFriends %}block{% else %}none{% endif %}">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">&nbsp;</label>
+                                        <div class="col-md-7">
+                                            <button type="button" class="btn btn-primary" onclick="Edit.SelectGame(1,this)">选择抽奖</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row" data-name="DivIsRewardGameFriends" style="display:{% if data.Model.IsRewardGameFriends %}block{% else %}none{% endif %}">
+                                <div class="col-md-8">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-2">&nbsp;</label>
+                                        <div class="col-md-9">
+                                            <div class="col-md-12">
+                                                <div class="tableinner">
+                                                    <table id="tblGameFriends" class="table table-striped table-bordered table-hover tablewrapper" style="margin-top:5px;">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>抽奖类型</th>
+                                                                <th>抽奖编号</th>
+                                                                <th>抽奖名称</th>
+                                                                <th>有效期</th>
+                                                                <th>抽奖机会</th>
+                                                                <th>状态</th>
+                                                                <th>操作</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            {% if data.Model.RewardGameListFriends %}
+                                                                {% for game in data.Model.RewardGameListFriends %}
+                                                                    <tr data-t='{{ game | safe }}'>
+                                                                        <td>{{ game.TypeName }}</td>
+                                                                        <td>{{ game.ID }}</td>
+                                                                        <td><p class="actionName">{{ game.Name }}</p></td>
+                                                                        <td>{{ game.EStartTime }}至{{ game.EEndTime }}</td>
+                                                                        <td><input type='text' class='form-control input-inline input-small' onkeyup='Edit.GameCountCheck(this)' value="{{ game.RewardCount }}"></td>
+                                                                        <td>{% if game.Status == 1 %}正常{% else %}冻结{% endif %}</td>
+                                                                        <td><a class='btn btn-default green' onclick='Edit.deleteCouponRow(this)'>删除</a></td>
+                                                                    </tr>
+                                                                {% endfor %}
+                                                            {% endif %}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">奖励团购机会:</label>
+                                        <div class="col-md-7">
+                                            <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                <input id="IsRewardTuanFriends" name="IsRewardTuanFriends" type="checkbox" onchange="Edit.SwitchTabFriend(this)" class="toggle" {% if data.Model.IsRewardTuanFriends %}checked{% endif %} />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row" data-name="DivIsRewardTuanFriends" style="display:{% if data.Model.IsRewardTuanFriends %}block{% else %}none{% endif %}">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">&nbsp;</label>
+                                        <div class="col-md-7">
+                                            <button type="button" class="btn btn-primary" onclick="Edit.doSelectTuan(1,this)">选择团购机会</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row" data-name="DivIsRewardTuanFriends" style="display:{% if data.Model.IsRewardTuanFriends %}block{% else %}none{% endif %}">
+                                <div class="col-md-8">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-2">&nbsp;</label>
+                                        <div class="col-md-9">
+                                            <div class="col-md-12">
+                                                <div class="tableinner">
+                                                    <table id="tblTuanFriends" class="table table-striped table-bordered table-hover tablewrapper" style="margin-top:5px;">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>营销活动id</th>
+                                                                <th>活动名称</th>
+                                                                <th>活动规则</th>
+                                                                <th>活动标签</th>
+                                                                <th>活动商品数量</th>
+                                                                <th>团购机会</th>
+                                                                <th>操作</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            {% if data.Model.RewardTuanListFriends %}
+                                                                {% for tuan in data.Model.RewardTuanListFriends %}
+                                                                    <tr data-d='{{ tuan | safe }}'>
+                                                                        <td>{{ tuan.ID }}</td>
+                                                                        <td><p class="actionName">{{ tuan.Name }}</p></td>
+                                                                        <td>{{ tuan.txtType }}</td>
+                                                                        <td>{{ tuan.TagName }}</td>
+                                                                        <td>{{ tuan.GoodsNumber }}</td>
+                                                                        <td><input type='text' class='form-control input-inline input-small' onkeyup='Edit.TuanCountCheck(this)' value="{{ tuan.Count }}"></td>
+                                                                        <td><a class='btn btn-default green' onclick='tuandelthis(this)'>删除</a></td>
+                                                                    </tr>
+                                                                {% endfor %}
+                                                            {% endif %}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-actions fluid">
+                        <div class="row">
+                            <div class="col-md-6" style="display:{% if data.Model.Status == 2 %}none{% else %}block{% endif %}">
+                                <div class="col-md-offset-3 col-md-9">
+                                    <button id="btnSave" class="btn green" type="button">保存</button>
+                                    <button class="btn default" type="button" onclick="Edit.ConfirmClose()">关闭</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 区块7: 底部弹出框 -->
+<div id="divShow_mobilebox" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">预览</h4>
+            </div>
+            <div class="preview-xh">
+                <div class="mp-box">
+                    <div class="mp-header"></div>
+                    <div class="mp-body">
+                        <div class="mp-wrap">
+                            <div class="mp-inner xheditorReset"></div>
+                        </div>
+                    </div>
+                    <div class="mp-footer"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="divShowReward" class="modal fade" role="dialog" aria-hidden="true" style="z-index:10">
+    <div class="modal-dialog modal-full">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 id="hxTitle" class="modal-title">新增券</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="formRewardPlan" role="form" class="form-horizontal">
+                            <div class="form-body">
+                                <input type="hidden" id="SortNum" />
+                                <div id="divShowCardVoucher"></div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="btnConfirm" class="btn blue" type="button" onclick="Edit.doAddContent();">保存</button>
+                <button data-dismiss="modal" class="btn default" type="button">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="divShowRewardv2" class="modal fade" role="dialog" aria-hidden="true" style="z-index:10">
+    <div class="modal-dialog modal-full">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 id="addGarm" class="modal-title">新游戏机会</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="formRewardPlan" role="form" class="form-horizontal">
+                            <div class="form-body">
+                                <input type="hidden" id="SortNum" />
+                                <div id="divShowCardVoucherv2">
+                                    <iframe id="pageIframe" ref="pageIframe" style="width: 100%; min-height: 500px; border: 0 none; overflow-y: scroll"></iframe>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="btnConfirm" class="btn blue" type="button" onclick="Edit.confirmGameHandle();">保存</button>
+                <button data-dismiss="modal" class="btn default" type="button">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="divUpdatePutIn" class="modal fade" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">修改投放库存</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="formCoupon" role="form" class="form-horizontal">
+                            <div class="form-body">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"></label>
+                                            <div class="col-md-8">
+                                                <div class="radio-list">
+                                                    <label class="radio-inline"><input type="radio" name="updatestock" checked="checked" value="True" />增加</label>
+                                                    <label class="radio-inline"><input type="radio" name="updatestock" value="False" />减少</label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">调整投放量：</label>
+                                            <div class="col-md-8">
+                                                <input type="number" id="UpdatePutInCount" name="UpdatePutInCount" class="form-control" placeholder="大于0的整数" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button onclick="Edit.DoUpdatePutInCount()" class="btn blue" type="button">保存</button>
+                <button data-dismiss="modal" class="btn default" type="button">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="confirmModal" tabindex="-1" role="dialog" aria-labelledby="myconfirmModal">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">×</span></button>
+                <h4 class="modal-title" id="myconfirmModal">提示</h4>
+            </div>
+            <div class="modal-body">
+                关闭将不保存当前任何设置,确认关闭？
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" onclick="Edit.doConfirmClose()">确定</button>
+                <button type="button" class="btn btn-default" data-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="modalID" tabindex="-1" aria-labelledby="myModalLabel" aria-hidden="true" class="modal fade" style="display: none;">
+    <div class="modal-dialog" style="min-width: 1500px;max-width: 100%;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">企微二维码选择</h4>
+            </div>
+            <div class="modal-body">
+                <iframe style="width: 100%; min-height: 600px; border: 0 none; overflow-y: auto" src=""></iframe>
+            </div>
+            <div class="modal-footer">
+                <button class="btn default" type="button" data-dismiss="modal">取消</button>
+                <button id="btnWXConfirm" class="btn blue" type="button">确认</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="text/x-dot-template" id="templateInviteRule">
+    <div class="InviteRule">
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group">
+                    <label class="control-label col-md-2">&nbsp;</label>
+                    <img class="img" src="/assets/img/splitLines.png">
+                </div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group InvitingCount">
+                    <input type="hidden" data-name="InviteRewardRuleNo" />
+                    <label class="control-label col-md-1">&nbsp;</label>
+                    <label class="col-md-9"><span style="color:red;" class="required">*</span>每成功邀请&nbsp;&nbsp;<input type="text" data-name="InvitingCount" id="InvitingCount" class="form-control input-inline input-small">人,邀请人将获得以下奖励</label>
+                    <button type="button" class="btn addInvite" onclick="Edit.DeleteInviteRule(this)">删除此规则</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group">
+                    <label class="control-label col-md-3">奖励积分:</label>
+                    <div class="col-md-7">
+                        <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                            <input id="IsRewardBonus" data-name="IsRewardBonus" type="checkbox" onchange="Edit.SwitchTab(this)" class="toggle" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row" data-name="DivIsRewardBonus" style="display:none">
+            <div class="col-md-6">
+                <div class="form-group">
+                    <label class="control-label col-md-3"><span class="required">*</span>积分:</label>
+                    <div class="col-md-4">
+                        <input type="text" data-name="RewardBonus" id="RewardBonus" class="form-control" placeholder="请输入大于0的整数" value="">
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group">
+                    <label class="control-label col-md-3">奖励券:</label>
+                    <div class="col-md-7">
+                        <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                            <input id="IsRewardCoupon" data-name="IsRewardCoupon" type="checkbox" onchange="Edit.SwitchTab(this)" class="toggle" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="row" data-name="DivIsRewardCoupon" style="display:none">
+            <div class="col-md-6">
+                <div class="form-group">
+                    <label class="control-label col-md-3">&nbsp;</label>
+                    <div class="col-md-7">
+                        <button type="button" class="btn btn-primary" onclick="Edit.SelectCoupon(0,this)">选择券</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="row" data-name="DivIsRewardCoupon" style="display:none">
+            <div class="col-md-8">
+                <div class="form-group">
+                    <label class="control-label col-md-2">&nbsp;</label>
+                    <div class="col-md-9">
+                        <div class="col-md-12">
+                            <div class="tableinner tblCoupon">
+                                <table id="tblCoupon" class="table table-striped table-bordered table-hover tablewrapper" style="margin-top:5px;">
+                                    <thead>
+                                        <tr>
+                                            <th>券编码</th>
+                                            <th>投放ID</th>
+                                            <th>券名称</th>
+                                            <th>库存</th>
+                                            <th>可用</th>
+                                            <th>投放量</th>
+                                            <th>剩余量</th>
+                                            <th>发放方</th>
+                                            <th>支持口令验证</th>
+                                            <th>单次发放数量</th>
+                                            <th>操作</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group">
+                    <label class="control-label col-md-3">奖励抽奖机会:</label>
+                    <div class="col-md-7">
+                        <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                            <input id="IsRewardGame" data-name="IsRewardGame" type="checkbox" onchange="Edit.SwitchTab(this)" class="toggle" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="row" data-name="DivIsRewardGame" style="display:none">
+            <div class="col-md-6">
+                <div class="form-group">
+                    <label class="control-label col-md-3">&nbsp;</label>
+                    <div class="col-md-7">
+                        <button type="button" class="btn btn-primary" onclick="Edit.SelectGame(0,this)">选择抽奖</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="row" data-name="DivIsRewardGame" style="display:none">
+            <div class="col-md-8">
+                <div class="form-group">
+                    <label class="control-label col-md-2">&nbsp;</label>
+                    <div class="col-md-9">
+                        <div class="col-md-12">
+                            <div class="tableinner tblGame">
+                                <table id="tblGame" class="table table-striped table-bordered table-hover tablewrapper" style="margin-top:5px;">
+                                    <thead>
+                                        <tr>
+                                            <th>抽奖类型</th>
+                                            <th>抽奖编号</th>
+                                            <th>抽奖名称</th>
+                                            <th>有效期</th>
+                                            <th>抽奖机会</th>
+                                            <th>状态</th>
+                                            <th>操作</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group">
+                    <label class="control-label col-md-3">奖励团购机会:</label>
+                    <div class="col-md-7">
+                        <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                            <input id="IsRewardTuan" data-name="IsRewardTuan" type="checkbox" onchange="Edit.SwitchTab(this)" class="toggle" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="row" data-name="DivIsRewardTuan" style="display:none">
+            <div class="col-md-6">
+                <div class="form-group">
+                    <label class="control-label col-md-3">&nbsp;</label>
+                    <div class="col-md-7">
+                        <button type="button" class="btn btn-primary" onclick="Edit.doSelectTuan(0,this)">选择团购机会</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="row" data-name="DivIsRewardTuan" style="display:none">
+            <div class="col-md-8">
+                <div class="form-group">
+                    <label class="control-label col-md-2">&nbsp;</label>
+                    <div class="col-md-9">
+                        <div class="col-md-12">
+                            <div class="tableinner tblTuan">
+                                <table id="tblTuan" class="table table-striped table-bordered table-hover tablewrapper" style="margin-top:5px;">
+                                    <thead>
+                                        <tr>
+                                            <th>营销活动id</th>
+                                            <th>活动名称</th>
+                                            <th>活动规则</th>
+                                            <th>活动标签</th>
+                                            <th>活动商品数量</th>
+                                            <th>团购机会</th>
+                                            <th>操作</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-6">
+                <div class="form-group RewardUpperLimit">
+                    <label class="control-label col-md-3"><span class="required">*</span>邀请奖励上限:</label>
+                    <div class="col-md-9">
+                        在活动期间内，每人最多可获得：&nbsp;&nbsp;<input type="text" data-name="RewardUpperLimit" id="RewardUpperLimit" class="form-control input-inline input-small">次奖励
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+</div>
+{% endraw %}
+</script>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ AssetsHost }}public/cms/mp/plugins/jquery-uploadify/jquery.uploadify.v2.1.4.min.js?v=1.0"></script>
+    <script src="{{ AssetsHost }}public/cms/mp/plugins/uploadifive-v1.1.2/jquery.uploadifive.min.js?v=1.0"></script>
+    <script src="/assets/scripts/app.js"></script>
+    <script src="/assets/scripts/InviteActivity/qrCodeQyUtil.js?t=1.2"></script>
+    <script src="{{ SiteDomain_MP_Res }}mp/js/cropper.js"></script>
+    <script src="/assets/scripts/StudentInvitation/EditStudentActivityV2.js?t=1.2"></script>
+
+    <script type="text/javascript">
+        // 2015-04图片上传地址整合 - 必须优先初始化，因为 Tools.getImageUrl 依赖这些属性
+        App.UploadBaseURL = "/upload/";
+        App.ImgBaseURL = "{{ DynamicImagePath }}";
+        App.img_folder = "{{ DynamicImgFolder }}";
+        App.DefaultSrc = App.img_folder + "{{ DynamicDefaultSrc }}";
+        App.FullDefaultSrc = App.ImgBaseURL + "/" + App.DefaultSrc;
+
+        // 全局变量
+        var mallId = Menu.mallID || 0;
+        var activityId = 0;
+
+        // Mock 数据（直接在 njk 文件中生成，用于开发/测试）
+        var mockData = {
+            Model: {
+                ID: 0,
+                Name: '',
+                Photo: '',
+                StartTime: '',
+                EndTime: '',
+                ItSelf: false,
+                ShareContent: { Title: '', Desc: '', Poster: '' },
+                UserShareContent: { Title: '', Desc: '', Poster: '' },
+                InviteRewardRuleList: []
+            },
+            MallID: mallId,
+            ActivityType: 1,
+            BusinessConfigId: 0,
+            InviteLink: Menu.siteUrl + '/a/student/' + mallId + '/invite/index'
+        };
+
+        // 渲染页面函数 - 将API返回数据包装成模板需要的结构
+        function renderPage(apiData) {
+            var template = document.getElementById('mainTemplate');
+            if (!template) {
+                App.showTips('模板元素不存在');
+                return;
+            }
+            var templateHtml = template.innerHTML;
+            // 使用nunjucks渲染 - API返回的数据直接作为Model
+            try {
+
+                var renderData = {
+                    data: {
+                        Model: apiData,
+                        MallID: apiData.MallID || mallId,
+                        ActivityType: apiData.ActivityType || 1,
+                        BusinessConfigId: apiData.BusinessConfigId || 0
+                    },
+                    UserHostAddress: Menu.userHostAddress
+                };
+
+                var html = nunjucks.renderString(templateHtml, renderData);
+                var container = document.getElementById('pageContainer');
+                container.innerHTML = html;
+
+                // 隐藏加载提示
+                $('.all-loading').hide();
+
+                // 初始化 Edit 和 bootstrapSwitch
+                setTimeout(function() {
+
+                    // 先调用 Edit.init()
+                    if (typeof Edit !== 'undefined' && Edit.init) {
+                        Edit.init();
+                    }
+                    
+                    // 检查并显示被邀请人奖励相关的DOM元素
+                    function checkFriendsRewardPermission() {
+                        var btn = document.getElementById('BeInviteRuleButton');
+                        var div = document.getElementById('divFriendsReward');
+                        
+                        var hasPermission = checkPermission(['StudentInvitationFriendsReward']);
+                        console.log('Has_FriendsReward permission check done, hasPermission:', hasPermission, 'btn:', btn, 'div:', div);
+                        
+                        if (hasPermission) {
+                            if (btn) btn.style.display = 'inline-block';
+                            if (div) div.style.display = 'block';
+                        } else {
+                            if (btn) btn.style.display = 'none';
+                            if (div) div.style.display = 'none';
+                        }
+                    }
+
+                    // 初始化权限系统后再检查权限
+                    if (window.initPermissionSystem) {
+                        initPermissionSystem().then(function() {
+                            checkFriendsRewardPermission();
+                        });
+                    } else if (window.permissionList && window.permissionList.length > 0) {
+                        checkFriendsRewardPermission();
+                    }
+                    
+                }, 1500);
+            } catch(e) {
+                App.showTips('渲染页面失败: ' + e.message);
+            }
+        }
+
+        // 页面加载完成后执行
+        jQuery(document).ready(function() {
+            // 从URL参数获取活动ID
+            var idParam = Tools.GetParam("id");
+            if (idParam) {
+                activityId = parseInt(idParam);
+            }
+
+            // 判断是否使用 Mock 数据（可以通过 URL 参数或配置控制）
+            var useMock = Tools.GetParam("mock") === "1" || !window.fetch;
+
+            if (useMock) {
+                // 使用 Mock 数据渲染（开发/测试模式）
+                renderPage(mockData);
+            } else {
+                // 调用API获取数据（生产模式）
+                $.ajax({
+                    url: '/api/invite/StudentInvitation/EditInvite',
+                    type: 'POST',
+                    contentType: 'application/json',
+                    data: JSON.stringify({
+                        mallId: mallId,
+                        id: activityId
+                    }),
+                    success: function(res) {
+                        if (res.m == 1) {
+                            var data = res.d;
+                            renderPage(data);
+                        } else {
+                            App.showTips(res.msg || '获取数据失败');
+                            // API 失败时降级使用 Mock 数据
+                            renderPage(mockData);
+                        }
+                    },
+                    error: function() {
+                        App.showTips('获取数据失败，请稍后重试');
+                        // API 失败时降级使用 Mock 数据
+                        renderPage(mockData);
+                    }
+                });
+            }
+        });
+
+        // 保存功能 - 调用 Edit.postData() 方法
+        $('#btnSave').on('click', function() {
+            if (Edit.postData) {
+                Edit.postData();
+            } else {
+                App.showTips('保存功能未初始化');
+            }
+        });
+    </script>
+{% endblock %}

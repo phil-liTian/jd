@@ -1,0 +1,84 @@
+﻿
+@{
+    ViewBag.Title = ""; // 中间页 静默注册
+    ViewBag.BodyClass = "bodyClass";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+<h1>@ViewBag.sb</h1>
+<h1>@ViewBag.s</h1>
+@section scripts{
+    <script>
+        var $Cookie_Token = '@SiteCommon.Cookie_TokenName';
+        var $Cookie_UID = "@SiteCommon.Cookie_UID";
+        var $Cookie_MID = "@SiteCommon.Cookie_MID";
+        var $Cookie_UserInfo = '@SiteCommon.Cookie_UserInfo';
+        window.$mcMoveIcon = { hasHome: false, hasRefresh: false, hasTop: false };
+        var basicPage = {
+            init: function () {
+
+                if (!util.isNullOrEmpty("@ViewBag.Message")) {
+                    ui_ctrl.showError("@ViewBag.Message");
+                    @*ui_ctrl.mcDialog("@ViewBag.Message");*@
+                } else {
+                    this.getMemberToken();
+                }
+            },
+            getMemberToken: function () {
+                var self = this;
+                debugger
+                var postData = {
+                    MallID: $mid,//商场ID
+                    Mobile: util.getQueryString("mobile"),
+                    RedirectUrl: util.getQueryString("redirectUrl"),
+                    Timestamp: util.getQueryString("timestamp"),
+                    Sign: util.getQueryString("sign"),
+                }
+                invokeAPI($SiteDomain_API + "YYTC/GetMemberTokenByMobile", postData, {
+                    successCallback: function (res) {
+                        if (res.d) {
+                            var result = res.d;
+                            if (!util.isNullOrEmpty(result.MallID)) {
+                                util.setCookie($Cookie_MID, result.MallID, $CookieExpiresDays, "/", $CookieCommonDomain);
+                            }
+                            if (!util.isNullOrEmpty(result.Token)) {
+                                util.setCookie($Cookie_Token, result.Token, $CookieExpiresDays, "/", $CookieCommonDomain);
+                            }
+                            if (!util.isNullOrEmpty(result.UID)) {
+                                util.setCookie($Cookie_UID, result.UID, $CookieExpiresDays, "/", $CookieCommonDomain);
+                            }
+                            if (!util.isNullOrEmpty(result.Mobile)) {
+                                self.setUserInfoCookie('mobile', result.Mobile);
+                                //util.setCookie($Cookie_UserInfo, 'mobile=' + result.Mobile, $CookieExpiresDays, "/", $CookieCommonDomain);
+                            }
+                            self.gotoPage();
+                        }
+                    },
+                    errorCallback: function (err) {
+                       ui_ctrl.showError(err.e || "网络出现异常,请重试");
+                    }
+                }, 1)
+            },
+            setUserInfoCookie: function (key, value) {
+                var arrInfo = util.queryStringToObj(util.getCookie($Cookie_UserInfo));
+                if (key && value) {
+                    if (arrInfo) {
+                        arrInfo[key] = value;
+                        util.setCookie($Cookie_UserInfo, util.objToQueryString(arrInfo), $CookieExpiresDays, "/", $CookieCommonDomain);
+                    }
+                    else {
+                        util.setCookie($Cookie_UserInfo, key + '=' + value, $CookieExpiresDays, "/", $CookieCommonDomain);
+                    }
+                }
+            },
+            gotoPage: function () {
+                var url = util.getQueryString("redirectUrl");
+                window.location.replace(decodeURIComponent(url));
+            }
+        };
+        //弹框
+        app.onReady(function () {
+            basicPage.init();
+        });
+    </script>
+}
+

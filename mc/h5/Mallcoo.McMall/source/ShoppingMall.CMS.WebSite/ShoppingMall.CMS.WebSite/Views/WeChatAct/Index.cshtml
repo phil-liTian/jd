@@ -1,0 +1,263 @@
+﻿
+@{
+    ViewBag.Title = "加企微发券活动";
+    ViewBag.ParentMenuName = "定制管理";
+}
+<style>
+    [v-cloak] {
+        display: none;
+    }
+</style>
+@Html.Partial("BreadCrumb")
+
+<div id="app" v-cloak>
+    <div class="row">
+        <div class="col-md-12">
+            <div class="portlet box light grey ">
+                <div class="portlet-title">
+                    <div class="caption">
+                        <i class="icon-search"></i>查询
+                    </div>
+                    <div class="tools">
+                        <a class="collapse" href="javascript:;"></a>
+                    </div>
+                </div>
+                <div class="portlet-body form">
+                    <form role="form" class="form-horizontal" id="form1">
+                        <div class="form-body">
+                            <input id="PageIndex" name="PageIndex" type="hidden" value="1" />
+                            <div class="form-group">
+                                <label class="col-md-2 control-label">手机号：</label>
+                                <div class="col-md-2">
+                                    <input v-model="formData.mobile" type="text" placeholder="请输入手机号" class="form-control" onkeydown="if(event.keyCode==13)return false;">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-actions fluid">
+                            <div class="col-md-offset-3 col-md-9">
+                                <button id="btnSearch" class="btn green" type="button" @@click="getList(1)"><i class="icon-search"></i>查询</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-12">
+            <div class="portlet box green">
+                <div class="portlet-title">
+                    <div class="caption"><i class="icon-reorder"></i>加企微发券参与人列表</div>
+                    <div class="actions">
+
+                        <a href="javascript:void(0);" class="btn green btn-sm" @@click="import_show()"><i class="icon-plus"></i>导入</a>
+                        <a href="javascript:void(0);" class="btn green btn-sm" @@click="getList(1);"><i class="icon-refresh"></i>刷新</a>
+                    </div>
+                </div>
+                <div class="portlet-body">
+                    <div class="table-responsive" id="divList">
+                        <table id="table_items" class="table table-striped table-bordered table-hover">
+                            <thead>
+                                <tr>
+                                    <th>序号</th>
+                                    <th>UID</th>
+                                    <th>手机号</th>
+                                    <th>昵称</th>
+                                    <th>创建时间</th>
+                                    <th>创建人</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="(item,index) in productTable.list">
+                                    <td>{{index+1}}</td>
+                                    <td>{{item.UID}}</td>
+                                    <td>{{item.Mobile}}</td>
+                                    <td>{{item.NickName}}</td>
+                                    <td>{{timeFormate(item.CreateTime)}}</td>
+                                    <td>{{item.Creator}}</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <pager v-show="productTable.total>0" ref="pageRef" :pindex="productTable.pageIndex" :psize="productTable.pageSize" :ptotal="productTable.total"> </pager>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+    <div id="importForm" class="modal fade" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog ">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                    <h4 class="modal-title">批量导入</h4>
+                </div>
+                <div class="modal-body">
+                    <form enctype="multipart/form-data" id="file-form">
+                        <p style="margin:10px 10px 50px 10px;">
+                            <input type="file" name="filed" id="filed" accept="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel" />
+                        </p>
+                    </form>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn blue" @@click="importExcel()"><i class="fa fa-upload"></i>&nbsp;导入Excel</button>
+                        <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">关闭</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+@Html.Partial("Template_View")
+
+@section scripts{
+    <script src="~/assets/plugins/vue/vue.js"></script>
+    <script>
+        var mallId = "@ViewBag.MallID";
+
+        var vm = new Vue({
+            el: '#app',
+            components: {
+                pager: {
+                    data() {
+                        return {
+                            pageIndex: 1,
+                            pageSize: 10,
+                            pageCount: 0,
+                            total: 0,
+                            lastIndex: 0,
+                            firstIndex: 0,
+                        }
+                    },
+                    template: "#pager",
+                    props: ['pindex', 'psize', 'ptotal'],
+                    created() {
+                        this.calculate();
+                    },
+                    watch: {
+                        "ptotal": {
+                            deep: true, //深度监听设置为 true
+                            handler: function (newV, oldV) {
+                                this.calculate();
+                            }
+                        },
+                        'pindex': function (oldVal, newVal) {
+                            if (oldVal != newVal) {
+                                this.calculate();
+                            }
+                        }
+
+
+                    },
+                    methods: {
+                        getPageList(index) {
+                            this.pageIndex = index;
+                            this.pageCount = 1;
+                            this.$parent.getList(index)
+                        },
+                        calculate() {
+                            this.pageIndex = this.pindex;
+                            this.pageSize = this.psize;
+                            this.total = this.ptotal;
+                            this.pageCount = parseInt(this.ptotal / this.pageSize);
+                            if (this.pageCount == 0) {
+                                this.pageCount = 1;
+                            }
+                            if (this.pageCount * this.pageSize < this.ptotal) this.pageCount++;
+                            if (this.pageIndex < 1) { this.pageIndex = 1; }
+                            else if (this.pageIndex > this.pageCount) { this.pageIndex = this.pageCount; }
+                            this.firstIndex = this.pageIndex - 5;
+                            this.lastIndex = this.pageIndex + 5;
+                            if (this.firstIndex < 1) { this.firstIndex = 1; }
+                            if (this.pageIndex < 7) { this.lastIndex = 10; }
+                            if (this.lastIndex > this.pageCount) { this.lastIndex = this.pageCount; }
+                        }
+                    }
+                }
+            },
+            data: {
+                formData: {
+                    mallId: 0,
+                    mobile: "",
+                    pageIndex: 1,
+                    pageSize: 10,
+                },
+                productTable: {
+                    pageIndex: 1,
+                    pageSize: 10,
+                    total: 0,
+                    list: [],
+                },
+                isImport:false
+            },
+            mounted() {
+                this.formData.mallId = mallId;
+                this.getList(1);
+            },
+            methods: {
+                getList(index) {
+                    var that = this;
+                    var pageContent = $('#divList');
+                    App.blockUI(pageContent, false);
+                    this.productTable.pageIndex = index;
+                    this.formData.pageIndex = index;
+                    this.formData.pageSize = this.productTable.pageSize;
+                    $.post("/WeChatAct/GetList", this.formData, function (res) {
+                        if (res.Code == 1) {
+                            that.productTable.list = res.Data;
+                            that.productTable.total = res.Count;
+                        } else {
+                            App.showTips("获取失败：" + res.Message, 1000);
+                        }
+                        App.unblockUI(pageContent);
+                    });
+                },
+                import_show() {
+                    $("#filed").wrap('<form></form>');
+                    $("#filed").parent()[0].reset();
+                    $("#filed").unwrap();
+                    $('#importForm').modal('show');
+                },
+                importExcel() {
+                    if (this.isImport) {
+                        App.showTips("正在导入中，请稍后", 5000);
+                        return;
+                     }
+                    var that = this;
+                    var formData = new FormData();
+                    formData.append("cusFile", $("#filed")[0].files[0]);
+                    formData.set("mallId", mallId);
+                    this.isImport = true;
+                    $.ajax({
+                        url: '/WeChatAct/ImportExcel?mallId=' + mallId ,
+                        type: 'POST',
+                        data: formData,
+                        cache: false,
+                        processData: false,
+                        contentType: false,
+                        success: function (res) {
+                            if (res.Code == 1) {
+                                App.showTips("操作成功，稍后可刷新页面查看结果")
+                                $('#importForm').modal('hide');
+                                that.getList(1);
+                            } else {
+                                App.showTips(res.Message);
+                            }
+                            $("#filed").val("");
+                            that.isImport = false;
+                        }
+                    });
+                },
+
+                timeFormate(val) {
+                    return formatSpecTime(val)
+                }
+            }
+        })
+    </script>
+
+}

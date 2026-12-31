@@ -1,0 +1,42 @@
+import axios from 'axios'
+import { ElMessage } from 'element-plus'
+import store from '@/store'
+// create an axios instance
+const service = axios.create({
+  withCredentials: true,
+  timeout: 50000,
+  headers: { 'Content-Type': 'application/json' },
+})
+
+service.interceptors.request.use(
+  (config) => {
+    if (store.getters.token) {
+      // let each request carry token
+    }
+    return config
+  },
+  (error) => {
+    return Promise.reject(error)
+  }
+)
+service.interceptors.response.use(
+  (response) => {
+    return response.data
+  },
+  () => {
+    return Promise.reject('')
+  }
+)
+
+function request(opts: any): Promise<unknown> {
+  const opts_mixin = { method: 'post', ...opts }
+  return new Promise(function (resolve, reject) {
+    return service(opts_mixin)
+      .then((data) => {
+        resolve(data)
+      })
+      .catch((e) => reject(e))
+  })
+}
+
+export default request

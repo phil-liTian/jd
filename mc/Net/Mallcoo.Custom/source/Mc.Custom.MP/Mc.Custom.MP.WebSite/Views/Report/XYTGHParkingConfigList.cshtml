@@ -1,0 +1,174 @@
+﻿@model List<Mc.Custom.Entity.CustomReport.XYTGHParkingReportConfig>
+@{
+    ViewBag.Title = "兴业太古汇车场报表设置";
+}
+@section css{
+    <link href="~/assets/css/report.css?v=1.0" rel="stylesheet" />
+}
+
+<input type="hidden" id="MallID" name="MallID" value="@ViewBag.MallID" />
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>兴业太古汇车场报表-配置列表</div>
+                <div class="actions">
+                    <a href="XYTGHParkingConfigEdit?mallid=@ViewBag.MallID" target="_blank" class="btn green btn-sm"><i class="icon-plus"></i>新增</a>
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList" style="min-height:0;">
+                    <div class="tableinner fixed_table">
+                        <table class="table table-bordered table-hover">
+                            <thead>
+                                <tr>
+                                    <th width="50">编号</th>
+                                    <th width="200">分级内容</th>
+                                    <th width="50">档期</th>
+                                    <th width="50">操作</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+                                @if (Model != null && Model.Count > 0)
+                                {
+                                    foreach (var item in Model)
+                                    {
+                                        <tr>
+                                            <td>@item.ID</td>
+                                            <td>@(item.ConfigItems!= null? string.Join("," ,item.ConfigItems.Select(o=>o.Title)):"")</td>
+                                            <td>@(item.StartDate.ToString("yyyy-MM-dd")) ~ @(item.EndDate.ToString("yyyy-MM-dd"))</td>
+                                            <td>
+                                                <a href="XYTGHParkingConfigEdit?mallid=@ViewBag.MallID&id=@item.ID" target="_blank" class="btn default btn-xs blue"><i class="icon-edit"></i>编辑</a>
+                                                <span class="btn default btn-xs red" onclick="List.deleteModel(@item.ID,this);">删除</span>
+                                            </td>
+                                        </tr>
+                                    }
+                                }
+                                else
+                                {
+                                    <tr>
+                                        <td colspan="10" style="text-align: center;">暂无数据</td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 删除Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1" role="dialog" aria-labelledby="deleteModalTitle">
+    <div class="modal-dialog" role="document" style="width:300px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true"></span></button>
+                <h4 class="modal-title" id="deleteModalTitle">提示</h4>
+            </div>
+            <div class="modal-body form-horizontal">
+                <h4>确认删除此配置？</h4>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary modal-confirm">确定</button>
+                <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+@section scripts
+{
+    <script src="~/assets/scripts/datetimeformat.js"></script>
+    <script type="text/javascript">
+        var a = null;
+        Window.appInit = function () {
+            List.init();
+        }
+
+        var List = function () {
+
+            var pageContent = $('#divList');
+            var dateRangePicker = new Object();
+            var getList = function (pageIndex) {
+
+
+            };
+            var form = $("#formList");
+            var handleForm = function () {
+                var error = $('.alert-danger', form);
+                var success = $('.alert-success', form);
+
+            }
+
+            var deleteModel = function (id, target) {
+                $('#deleteModal').data('target-id', id).data('target-content', $(target)).modal("show");
+            }
+            var initDeleteModel = function () {
+                $('#deleteModal .modal-confirm').click(function () {
+                    var id = $('#deleteModal').data('target-id');
+                    var $targetContent = $('#deleteModal').data('target-content');
+                    $('#deleteModal').modal("hide");
+                    App.blockUI(pageContent, false);
+                    $.ajax({
+                        type: "POST",
+                        contentType: "application/json; charset=utf-8",
+                        data: JSON.stringify({ MallID: $('#MallID').val(), ID: id }),
+                        async: false,
+                        url: "/report/DeleteXYTGHParkingConfig?mallid=" + $('#MallID').val(),
+                        success: function (res) {
+                            App.unblockUI(pageContent);
+                            if (res.Code === 1) {
+                                //App.showTips('成功', 2000, function () {
+                                //    //location.href = location.href;
+                                //});
+
+                                $targetContent.parents('tr').remove();
+
+                            } else {
+                                App.showTips('操作失败，' + res.Message);
+                            }
+                        },
+                        error: function (res) {
+                            App.unblockUI(pageContent);
+                            App.showTips('操作失败，请重试！');
+                        },
+                        complete: function () {
+                            $('#deleteModal').modal("hide");
+                        }
+                    });
+                });
+            }
+
+            return {
+                init: function () {
+                    handleForm();
+                    getList();
+                    initDeleteModel();
+                },
+                getList: getList,
+                deleteModel: deleteModel
+            };
+        }();
+        var valid = function (postData) {
+            //if (postData.StartDate === undefined || postData.EndDate === undefined || postData.StartDate.length === 0 || postData.EndDate.length === 0) {
+            //    App.showTips("请选择时间区间");
+            //    return false;
+            //}
+            return true;
+        }
+
+        function btnLoading(id) {
+            $('.btnDiv>button').attr('disabled', 'disabled');
+            $('#' + id).button('loading');
+        }
+        function btnReset(id) {
+            $('.btnDiv>button').removeAttr('disabled');
+            $('#' + id).button('reset');
+        }
+
+    </script>
+}

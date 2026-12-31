@@ -1,0 +1,311 @@
+﻿
+@{
+    ViewBag.Title = "环球通卡";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+@section styles{
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)mobile/css/1.0.0/reset.css">
+    <link href="../../assets/SHHQG/css/index.css" rel="stylesheet" />
+}
+
+<div class="wrap">
+    <header class="hd_nav">
+        <a href="#" class="icon-back_previous" data-back></a>
+        <h3 class="tit">环球通卡</h3>
+    </header>
+    <div class="all-scroll">
+        <div class="consumpg">
+            <div class="hd">
+                <div class="box_flex">
+                </div>
+                <span class="manag">解绑</span>
+            </div>
+            <div class="bd">
+                <div class="total">
+                    <div class="tit">环球通卡余额 (元)<i class="eyeicon"></i></div>
+                    <div class="num money"></div>
+                    <div class="num hid">*****</div>
+                </div>
+                <div class="consulist">
+                    <div class="ctabs">
+                        <span class="cur Consume">消费</span><span class="Return">退款</span>
+                    </div>
+                    <div class="clist">
+
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!--解绑弹框-->
+@*<div class="mask"></div>*@
+<!--解绑成功-->
+<div class="untietip dis_none"><i class="yesbtn"></i>解绑成功</div>
+@*<div class="untiepanel">
+    <div class="bar">解绑环球通卡</div>
+    <div class="cancelbtn">取消</div>
+</div>*@
+
+@*卡详情*@
+<script type="text/x-dot-template" id="box_flex">
+    <div class="name">环球通卡{{=it.CareIndex}}</div>
+    <div class="num">{{=it.CardCode}}</div>
+    <div class="date">( 有效期至：{{=it.ExpiryDate}} )</div>
+</script>
+@*消费、退款列表*@
+<script type="text/x-dot-template" id="clist">
+    {{?it.list!=null}}
+    {{for(let i = 0;i<it.list.length;i++){}}
+    <div class="item">
+        <div class="ltext">
+            <div class="name">{{=it.list[i].cName}}</div>
+            <div class="time">{{=it.list[i].transDate}} {{=it.list[i].transTime}}</div>
+        </div>
+        <div class="rtext">
+            <div class="cost {{?it.add}} f-add{{?}}">{{?it.add}}+{{?? !it.add}}-{{??}}{{?}}{{=it.list[i].amount}}</div>
+            <div class="type">商户消费</div>
+        </div>
+    </div>
+    {{} }}
+    {{?}}
+</script>
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script>
+        var page = {
+            showMoney:true,
+            CardCode: util.getQueryString("CardCode"),
+            CareIndex: util.getQueryString("index"),
+            ConsumePageIndex: 1,
+            ConsumeIsLastPage: false,
+            ReturnIsLastPage: false,
+            ReturnPageIndex: 1,
+            PageSize: 20,
+            Data: [],
+            lock: false,
+            init: function () {
+                $(".hid").hide()
+                page.initEvent();
+                page.CardDetail();
+                page.ConsumePost();
+            },
+            initEvent: function () {
+                //滑动固定
+                $(window).scroll(function () {
+                    var h = $(this).scrollTop();
+                    var sht = $(".ctabs").offset().top;
+                    if (h <= sht) {
+                        $('.desfixed').hide();
+                    } else {
+                        $('.desfixed').css("display", "flex")
+                    }
+                })
+                //tab切
+                $(".ctabs span").click(function () {
+                    $(this).addClass("cur").siblings().removeClass("cur");
+                    if ($(this).hasClass("Consume")) {
+                        page.ConsumePageIndex = 1;
+                        page.ConsumeIsLastPage = false;
+                        page.Data = [];
+                        page.ConsumePost()
+                    }
+                    if ($(this).hasClass("Return")) {
+                        page.ReturnPageIndex = 1;
+                        page.ReturnIsLastPage = false;
+                        page.Data = [];
+                        page.ReturnPost()
+                    }
+                })
+
+                //显示隐藏余额
+                $(".total").click(function () {
+                    $(this).toggleClass("isclosed");
+                })
+
+                //解绑卡
+                $(".manag").click(function () {
+                    ui_ctrl.mcDialog(
+                        "确定要解绑环球通卡？", "再想想", function () {
+                        }, "解绑", page.VirtualCardDeleteBind)
+                })
+
+                window.addEventListener('scroll', page.loadNewList, true);
+
+                $(".total").click(function () {
+                    page.showMoney = !page.showMoney;
+                    if (page.showMoney) {
+                        $(".hid").hide();
+                        $(".bd .total .money").show();
+                    } else {
+                        $(".hid").show()
+                        $(".bd .total .money").hide();
+                    }
+                })
+
+            },
+            CardDetail: function () {
+                let Cardpostdata = {
+                    MallID: $mid,
+                    CardCode: page.CardCode
+                };
+                invokeAPI($SiteDomain_Custom_API + "SHHQGVirtualCard/QueryVirtualCard", Cardpostdata, {
+                    successCallback: function (res) {
+                        if (res.m == 1 && res.d != null) {
+                            res.d.CareIndex = page.CareIndex;
+                            res.d.CardCode = page.formaatCard(res.d.CardCode);
+                            var str = doT.template($('#box_flex').html())(res.d);
+                            $('.box_flex').html(str);
+                            $(".bd .total .money").text(res.d.Balance);
+                        }
+                    },
+                    errorCallback: function (res) {
+                        console.error(res)
+                        if (res.d == null) {
+                            return false;
+                        }
+                    }
+                });
+            },
+            ConsumePost() {
+                page.lock = true;
+                if (!page.ConsumeIsLastPage) {
+                    let Consumepostdata = {
+                        MallID: $mid,
+                        CardCode: page.CardCode,
+                        PageIndex: page.ConsumePageIndex,
+                        PageSize: page.PageSize
+                    }
+                    invokeAPI($SiteDomain_Custom_API + "SHHQGVirtualCard/QueryConsumeLog", Consumepostdata, {
+                        successCallback: function (res) {
+                            if (res.m == 1 && res.d != null) {
+                                if (res.d.length < page.PageSize) {
+                                    page.ConsumeIsLastPage = true;
+                                }
+                                page.Data = page.Data.concat(res.d);
+                                let data = {
+                                    list: page.Data,
+                                    add:false
+                                }
+                                var str = doT.template($('#clist').html())(data);
+                                $('.clist').html(str);
+                                page.ConsumePageIndex += 1;
+                            }
+                            page.lock = false;
+                        },
+                        errorCallback: function (res) {
+                            console.error(res)
+                            if (res.d == null) {
+                                return false;
+                            }
+                        }
+                    });
+                }
+            },
+            ReturnPost() {
+                page.lock = true;
+                if (!page.ReturnIsLastPage) {
+
+                    let Returnpostdata = {
+                        MallID: $mid,
+                        CardCode: page.CardCode,
+                        PageIndex: page.ReturnPageIndex,
+                        PageSize: page.PageSize
+                    }
+                    invokeAPI($SiteDomain_Custom_API + "SHHQGVirtualCard/QueryReturnLog", Returnpostdata, {
+                        successCallback: function (res) {
+                            if (res.m == 1 && res.d != null) {
+                                if (res.d.length < page.PageSize) {
+                                    page.ReturnIsLastPage = true;
+                                }
+                                page.Data = page.Data.concat(res.d);
+                                let data = {
+                                    list: page.Data,
+                                    add: true
+                                }
+                                var str = doT.template($('#clist').html())(data);
+                                $('.clist').html(str);
+                                page.ReturnPageIndex += 1;
+                            }
+                            page.lock = false;
+                        },
+                        errorCallback: function (res) {
+                            console.error(res)
+                            if (res.d == null) {
+                                return false;
+                            }
+                        }
+                    });
+                }
+            },
+            formaatCard: function (CardCode) {
+                tempCard = "";
+                for (let i = 0; i < CardCode.length; i++) {
+                    tempCard += CardCode[i];
+                    if (i % 4 == 0 && i != 0) {
+                        tempCard += " ";
+                    }
+                }
+                return tempCard;
+            },
+            loadNewList: function () {
+                var h = document.documentElement.clientHeight;
+                var h1 = document.documentElement.scrollHeight;
+                var h2 = document.body.scrollTop || document.documentElement.scrollTop;
+                // 离底部100px && 非加载中状态
+                if (h2 >= h1 - h - 100) {
+                    if ($(".ctabs .cur").hasClass("Consume")) {
+                        if (!page.lock) {
+                            page.ConsumePost()
+                        }
+                    }
+                    if ($(".ctabs .cur").hasClass("Return")) {
+                        if (!page.lock) {
+                            page.ReturnPost()
+                        }
+                    }
+                }
+            },
+            VirtualCardDeleteBind: function () {
+                let postdata = {
+                    MallID: $mid,
+                    CardCode: page.CardCode
+                };
+                invokeAPI($SiteDomain_Custom_API + "SHHQGVirtualCard/VirtualCardDeleteBind", postdata, {
+                    successCallback: function (res) {
+                        if (res.m == 1 ) {
+                            $(".untietip").removeClass("dis_none");
+                            setTimeout(function () {
+                                $(".untietip").addClass("dis_none");
+                                app.gotoPage($SiteDomain + $mid + "/SHHQG/VirtualCardList");
+                            }, 1000);
+                            //$(".untiepanel").css("bottom", "-100%");
+                            //$(".mask").removeClass("dis_block");
+                        }
+                    },
+                    errorCallback: function (res) {
+                        console.error(res)
+                        if (res.d == null) {
+                            return false;
+                        }
+                    }
+                });
+
+            }
+        };
+        app.onReady(function () {
+            if ($IsLogin) {
+                page.init();
+            } else {
+                var loginurl = $SiteDomain_UserCenter_WebSite + $mid + '/login/?_ops_id=20000&_ops_data=' + encodeURIComponent("上海环球港定制储值卡") +'redirectUrl=' + encodeURIComponent(parent.location.href);
+                app.gotoPage(loginurl);
+            }
+        });
+        app.onAction(function () {
+
+        });
+    </script>
+}
+

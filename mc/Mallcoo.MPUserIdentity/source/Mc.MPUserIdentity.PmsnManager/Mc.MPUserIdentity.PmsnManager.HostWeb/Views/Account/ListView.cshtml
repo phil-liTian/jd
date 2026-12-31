@@ -1,0 +1,267 @@
+﻿@using Mc.MPUserIdentity.Entity;
+@using Mc.MPUserIdentity.PmsnManager.HostWeb.Util;
+@using Mc.MPUserIdentity.Enum;
+@using Mc.MPUserIdentity.ContractModel;
+@using Mc.MPUserIdentity.AuthService.Client;
+
+@{
+    Layout = null;
+    List<CMSUser> list = ViewBag.list ?? new List<CMSUser>();
+    CMSUserSModel user = ViewBag.user ?? new CMSUserSModel();
+
+    List<Role> roleList = ViewBag.roleList ?? new List<Role>();
+
+
+    List<Mc.Mall.GeneralEntity.Mall> mallList = ViewBag.mallList ?? new List<Mc.Mall.GeneralEntity.Mall>();
+    List<Mc.Mall.GeneralEntity.Shop> shopList = ViewBag.shopList ?? new List<Mc.Mall.GeneralEntity.Shop>();
+    List<long> freezMallIDList = ViewBag.freezMallIDList ?? new List<long>();
+
+    var isHasEdiItem = AuthAPIClient.GetInstance.HavePermission(Mc.MPUserIdentity.Enum.PermissionList.CMSUserEdit.ToString());
+
+    var isHasAddItem = AuthAPIClient.GetInstance.HavePermission(Mc.MPUserIdentity.Enum.PermissionList.CMSUserAdd.ToString());
+
+}
+<div class="tableinner table-responsive">
+    <table class="table table-bordered table-hover">
+        @if (list != null && list.Count() > 0)
+        {
+            <thead>
+                <tr>
+                    @*<th>编号</th>*@
+                    <th>账号</th>
+                    <th>昵称</th>
+                    <th>用户类型</th>
+                    <th style="max-width: 300px;min-width: 100px;white-space: normal;word-break: break-all;">商场权限</th>
+                    <th style="max-width: 300px;min-width: 100px;white-space: normal;word-break: break-all;">店铺权限</th>
+                    <th style="max-width: 300px;min-width: 100px;white-space: normal;word-break: break-all;">功能角色</th>
+                    <th>创建时间</th>
+                    <th>上次登录时间</th>
+                    <th>是否存在安全风险<span style="position: absolute; margin: 2px 0 0 2px" class="tooltips" data-placement="top" data-original-title="用户密码强度较低或存在泄露的风险，请尽快修改密码"><img src="/assets/img/help.png" alt="" /></span>&nbsp;&nbsp;</th>
+                    <th>状态</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var cmsUser in list)
+                {
+                    var _roleName = "";
+
+                    var roleEntityList = roleList.FindAll(x => cmsUser.RoleIDList.Contains(x.ID));
+                    var nameList = roleEntityList.Select(o => o.Name).ToList();
+                    nameList.ForEach(m =>
+                    {
+                        if (_roleName == "")
+                            _roleName = m;
+                        else
+                            _roleName += "," + m;
+                    });
+
+                    var _mallName = ""; var _shopName = "";
+                    if (cmsUser.MallIDList != null)
+                    {
+                        var getMallList = mallList.FindAll(x => cmsUser.MallIDList.Contains(x.ID) && x.Status == Mc.Mall.Enum.Status.Normal);
+                        if (getMallList != null && getMallList.Count > 0)
+                        {
+                            var nameList1 = getMallList.Select(o => o.Name).ToList();
+                            nameList1.ForEach(m =>
+                            {
+                                if (_mallName == "")
+                                    _mallName = m;
+                                else
+                                    _mallName += "," + m;
+                            });
+                        }
+                    }
+
+                    if (cmsUser.ShopIDList != null)
+                    {
+                        var getShopList = shopList.FindAll(x => cmsUser.ShopIDList.Contains(x.ID));
+                        if (getShopList != null && getShopList.Count > 0)
+                        {
+                            var nameList2 = getShopList.Select(o => o.Name).ToList();
+                            nameList2.ForEach(m =>
+                            {
+                                if (_shopName == "")
+                                    _shopName = m;
+                                else
+                                    _shopName += "," + m;
+                            });
+                        }
+                    }
+
+                    <tr>
+                        @*<td>@cmsUser.ID</td>*@
+                        <td>@cmsUser.Name</td>
+                        <td>@cmsUser.NickName</td>
+                        <td>@CommomBLL.GetUserType(cmsUser.IdentityType)</td>
+                        <td style="max-width: 180px;min-width: 100px;overflow: hidden;white-space: nowrap;text-overflow: ellipsis;" title="@_mallName">@_mallName</td>
+                        <td style="max-width: 180px;min-width: 100px;overflow: hidden;white-space: nowrap;text-overflow: ellipsis;" title="@_shopName">@_shopName</td>
+                        <td style="max-width: 180px;min-width: 100px;overflow: hidden;white-space: nowrap;text-overflow: ellipsis;" title="@_roleName">@_roleName</td>
+                        <td>@cmsUser.Createtime.ToString()</td>
+                        <td>@(cmsUser.LastLoginTime.HasValue ? cmsUser.LastLoginTime.Value.ToString() : "--")</td>
+                        <td>@(cmsUser.Flag.HasValue&& cmsUser.Flag.Value== 3 ? "是" : "否")</td>
+                        <td>
+                            @*<span class="label label-sm @(CommomBLL.GetStatusCss(cmsUser.Status))">@(DataDict.StatusDict[(Status)(cmsUser.Status)])</span>*@
+                            <span class="label label-sm " style="font-size:15px;padding-top:4px;padding-bottom:4px;padding-right:15px;padding-left:14px;@(CommomBLL.GetBackColor(cmsUser.Status, cmsUser.IsActivation))">
+                                @{
+                                    var desc = "";
+                                    if (cmsUser.IsActivation == 1)
+                                    {
+                                        desc = "未激活";
+                                    }
+                                    else
+                                    {
+                                        desc = DataDict.StatusDict[(Status)(cmsUser.Status)];
+                                    }
+                                }
+                                @desc
+                            </span>
+                        </td>
+                        <td>
+                            @{
+                                bool canEdit = false, canDelete = false, canFreezed = false, canCopy = false;
+                                if (isHasEdiItem)
+                                {
+                                    switch (user.IdentityType)
+                                    {
+                                        case CMSUserType.InnerUser:
+                                            /*内部用户可删除冻结所有用户  可编辑内部用户*/
+                                            canDelete = true;
+                                            canFreezed = true;
+                                            if (cmsUser.IdentityType == CMSUserType.OperatingUser || cmsUser.IdentityType == CMSUserType.InnerUser)
+                                            {
+                                                canEdit = true;
+                                            }
+                                            break;
+                                        case CMSUserType.OperatingUser:
+                                            /*运营账号可以编辑除内部运营之外的账号   但是只能编辑商场管辖下的*/
+                                            if (cmsUser.IdentityType != CMSUserType.OperatingUser && cmsUser.IdentityType != CMSUserType.InnerUser)
+                                            {
+                                                //商场全包含
+                                                //判断前移除被编辑用户的1.0商场
+                                                cmsUser.MallIDList.RemoveAll(x => x < 10000);
+                                                cmsUser.MallIDList.RemoveAll(x => freezMallIDList.Contains(x));
+                                                var intersectedList = user.MallIDList.Intersect(cmsUser.MallIDList);
+                                                if (intersectedList.Count() == cmsUser.MallIDList.Count)
+                                                {
+                                                    canEdit = true;
+                                                    canDelete = true;
+                                                    canFreezed = true;
+                                                }
+                                            }
+                                            break;
+                                        case CMSUserType.MallGroupUser:
+                                            /*集团账号可以编辑除内部运营之外的账号   但是只能编辑商场管辖下的*/
+                                            if (cmsUser.IdentityType != CMSUserType.OperatingUser && cmsUser.IdentityType != CMSUserType.InnerUser)
+                                            {
+                                                //商场全包含
+                                                //判断前移除被编辑用户的1.0商场
+
+                                                cmsUser.MallIDList.RemoveAll(x => x < 10000);
+                                                cmsUser.MallIDList.RemoveAll(x => freezMallIDList.Contains(x));
+                                                var intersectedList = user.MallIDList.Intersect(cmsUser.MallIDList);
+                                                if (intersectedList.Count() == cmsUser.MallIDList.Count)
+                                                {
+                                                    canEdit = true;
+                                                    canDelete = true;
+                                                    canFreezed = true;
+                                                }
+                                            }
+                                            break;
+                                        case CMSUserType.GroupMallUser:
+                                            /*多商场账号可以编辑多商场账号 / 商场账号 / 商户账号  但是只能编辑商场管辖下的*/
+                                            if (cmsUser.IdentityType == CMSUserType.GroupMallUser || cmsUser.IdentityType == CMSUserType.MallUser || cmsUser.IdentityType == CMSUserType.GroupShopUser || cmsUser.IdentityType == CMSUserType.ShopUser)
+                                            {
+                                                //商场全包含
+                                                //判断前移除被编辑用户的1.0商场
+                                                cmsUser.MallIDList.RemoveAll(x => x < 10000);
+                                                cmsUser.MallIDList.RemoveAll(x => freezMallIDList.Contains(x));
+                                                var intersectedList = user.MallIDList.Intersect(cmsUser.MallIDList);
+                                                if (intersectedList.Count() == cmsUser.MallIDList.Count)
+                                                {
+                                                    canEdit = true;
+                                                    canDelete = true;
+                                                    canFreezed = true;
+                                                }
+                                            }
+                                            break;
+                                        case CMSUserType.MallUser:
+                                            /*商场账号可以编辑商场账号 商户账号    但是只能编辑商场管辖下的*/
+                                            if (cmsUser.IdentityType == CMSUserType.MallUser || cmsUser.IdentityType == CMSUserType.GroupShopUser || cmsUser.IdentityType == CMSUserType.ShopUser)
+                                            {
+                                                //商场相等
+                                                if (user.MallIDList[0] == cmsUser.MallIDList[0])
+                                                {
+                                                    canEdit = true;
+                                                    canDelete = true;
+                                                    canFreezed = true;
+                                                }
+                                            }
+                                            break;
+                                        default:
+                                            break;
+                                    }
+                                }
+                                //有编辑权限  再有新增权限  并且用户正常的  就有复制权限
+                                if (canEdit && isHasAddItem && cmsUser.Status == 1 && cmsUser.IsActivation != 1)
+                                {
+                                    canCopy = true;
+                                }
+
+                                //Admin账号所有人不可编辑
+                                if (cmsUser.RoleIDList.Contains(1) || cmsUser.ID == 1)
+                                {
+                                    canEdit = false;
+                                    canDelete = false;
+                                    canFreezed = false;
+                                    canCopy = false;
+                                }
+                            }
+                            @if (canFreezed && cmsUser.IsActivation != 1)
+                            {
+                                <a href="javascript:;" onclick="updateStatus(@cmsUser.ID, @(cmsUser.Status == 1 ? 0 : 1))"><i class=" icon-refresh"></i>@(DataDict.StatusDict[(Status)(cmsUser.Status == 1 ? 0 : 1)])</a>
+                            }
+                            @if (canDelete && cmsUser.Status != -1)
+                            {
+                                <a href="javascript:;" onclick="updateStatus(@cmsUser.ID, -1)"><i class="icon-trash"></i>删除 </a>
+                            }
+                            @if (canEdit)
+                            {
+                                <a href="@Url.Action("EditV2", "Account", new { id = cmsUser.ID,name=cmsUser.Name })"><i class="icon-edit"></i>编辑 </a>
+                                if (canCopy)
+                                {
+                                    <a href="@Url.Action("EditV2", "Account", new { id = cmsUser.ID,name=cmsUser.Name , iscopy = 1 })"><i class="icon-copy"></i>复制 </a>
+                                }
+                            }
+                            @{
+                                //是否显示开户二维码
+                                var qrcode = false;
+                            }
+                            @if (isHasEdiItem && cmsUser.IsActivation == 1 && (user.IdentityType == CMSUserType.OperatingUser || user.IdentityType == CMSUserType.MallGroupUser || user.IdentityType == CMSUserType.GroupMallUser || user.IdentityType == CMSUserType.MallUser))
+                            {
+                                if (cmsUser.IdentityType == CMSUserType.ShopUser && cmsUser.Flag != 1)
+                                {
+                                    qrcode = true;
+                                    <a href="javascript:;" onclick="List.downLoadImage(@cmsUser.ID,@cmsUser.MallIDList[0])" class="">开户二维码 </a>
+                                }
+                            }
+                            @if (!canFreezed && !canDelete && !canEdit && !canCopy && !qrcode)
+                            {
+                                <text><span style="color:gray">无</span></text>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        }
+        else
+        {
+            <tbody>
+                <tr>
+                    <td style="text-align: center">暂无数据....</td>
+                </tr>
+            </tbody>
+        }
+    </table>
+</div>
+@Html.Raw(ViewBag.pager)

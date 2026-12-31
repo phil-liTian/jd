@@ -1,0 +1,210 @@
+﻿@using Mc.Mall.Entity;
+@using Mc.Mall.Enum;
+@using Mc.Promotion.MP.WebSite.Util
+@{
+    Layout = null;
+    List<Promotion> promotionList = ViewBag.PromotionList == null ? new List<Promotion>() : ViewBag.PromotionList as List<Promotion>;
+
+    string sf = ViewBag.SortFiled ?? "";
+    string sd = ViewBag.SortDirection ?? "";
+
+    bool hasEdit = CheckLoginUtil.IsHasPermission(Mc.Promotion.MP.WebSite.Util.PermissionList.PromotionEdit);
+    if (!hasEdit)
+    {
+        hasEdit = CheckLoginUtil.IsHasPermission(Mc.Promotion.MP.WebSite.Util.PermissionList.DiscountEdit);
+    }
+    PromotionUsedForType usedForType = (PromotionUsedForType)ViewBag.usedForType;
+    string typeString = usedForType == PromotionUsedForType.Activity ? "活动" : "优惠";
+    string editAction = usedForType == PromotionUsedForType.Activity ? "ActivityEdit" : "PromotionEdit";
+}
+<div class="tableinner fixed_table">
+    <table class="table table-striped table-bordered table-hover">
+        <thead>
+            <tr>
+
+                <th class="@(sf.Equals("_id") ? "sorting_" + sd : "sorting")" onclick="List.toggleSort(this,'_id')"><span>@(typeString)ID<i class="sorticon"></i></span></th>
+                <th>@(typeString)名称</th>
+                <th>一级分类</th>
+                <th>二级分类</th>
+                <th>列表展示</th>
+                <th>@(typeString)阶段</th>
+                <th class="@(sf.Equals("Rank") ? "sorting_" + sd : "sorting")" onclick="List.toggleSort(this, 'Rank')"><span>排序权重<i class="sorticon"></i></span></th>
+                <th class="@(sf.Equals("StartTime") ? "sorting_" + sd : "sorting")" onclick="List.toggleSort(this, 'StartTime')"><span>@(typeString)时间<i class="sorticon"></i></span></th>
+                <th>展示时间</th>
+
+                @*<th class="@(sf.Equals("PublishStartTime") ? "sorting_" + sd : "sorting")" onclick="List.toggleSort(this, 'PublishStartTime')"><span>展示时间<i class="sorticon"></i></span></th>*@
+
+                @if (usedForType == PromotionUsedForType.Activity)
+                {
+                    <th>需报名</th>
+                    <th>场次类型</th>
+                    <th>需审核</th>
+                }
+                <th>最后修改</th>
+                <th>状态</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @if (promotionList != null && promotionList.Count > 0)
+            {
+                foreach (var promotion in promotionList)
+                {
+                    <tr>
+                        <td>@(promotion.ID)</td>
+                        <td class="esip-250" title="@promotion.Name">@promotion.Name</td>
+                        <td>@promotion.CategoryName</td>
+                        <td>@promotion.SubCategoryName</td>
+                        <td>@(promotion.NotShowInList ? "隐藏" : "展示")</td>
+                        <td>
+                            @{
+                                var jieduan = "";
+                                if (promotion.StartTime > DateTime.Now)
+                                {
+                                    jieduan = "即将开始";
+                                }
+                                else if (promotion.EndTime < DateTime.Now)
+                                {
+                                    jieduan = "已结束";
+                                }
+                                else if (promotion.StartTime <= DateTime.Now && promotion.EndTime > DateTime.Now)
+                                {
+                                    jieduan = "进行中";
+                                }
+                                @jieduan
+                                ;
+                            }
+                        </td>
+                        <td><a onclick="showChangeRank(@promotion.ID,@promotion.Rank);" style="cursor:pointer"> @(promotion.Rank)</a></td>
+                        <td>
+                            @promotion.StartTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")<br />
+                            @promotion.EndTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")
+                        </td>
+                        <td>
+                            @(promotion.ShowStartTime.HasValue ? promotion.ShowStartTime.Value.ToString("yyyy-MM-dd HH:mm:ss") : "")<br />
+                            @(promotion.ShowEndTime.HasValue ? promotion.ShowEndTime.Value.ToString("yyyy-MM-dd HH:mm:ss") : "")
+                        </td>
+                        @*<td>
+                @promotion.PublishStartTime.ToString("yyyy-MM-dd HH:mm")<br />@promotion.PublishEndTime.ToString("yyyy-MM-dd HH:mm")
+                </td>*@
+
+                        @if (usedForType == PromotionUsedForType.Activity)
+                        {//活动才有是否报名
+                            <td>
+                                @(promotion.IsNeedSign ? "是" : "否")
+                            </td>
+                            <td>
+                                @{
+                                    var desc = "";
+                                    switch (promotion.SessionType)
+                                    {
+                                        case PromotionSessionType.Single:
+                                            desc = "单场次";
+                                            break;
+                                        case PromotionSessionType.Multi:
+                                            desc = "多场次";
+                                            break;
+                                        case PromotionSessionType.Cycle:
+                                            desc = "周期性";
+                                            break;
+                                        default:
+                                            break;
+                                    }
+                                }
+                                @desc
+                            </td>
+                            <td>
+                                @(promotion.IsAudit ? "是" : "否")
+                            </td>
+                        }
+                        <td>@promotion.UpdateTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ，@(string.IsNullOrEmpty(promotion.Updator) ? promotion.Creator : promotion.Updator)</td>
+                        <td>
+                            @{
+                                string str = string.Format("onclick=List.updateStatus(this,{0},{1},'{2}')", promotion.ID, Convert.ToInt32(promotion.Status), System.Web.HttpUtility.UrlEncode(promotion.Name));
+                            }
+                            <span style="cursor:pointer" class="label label-sm @(CommonBLL.GetStatusExtCss((int)promotion.Status))" @(hasEdit ? str : "")> @(Mc.Promotion.MP.Business.DataDict.StatusDict[promotion.Status]) </span>
+
+
+                        </td>
+                        <td>
+                            @if (hasEdit)
+                            {
+                                if (usedForType == PromotionUsedForType.Activity && promotion.IsNeedSign)
+                                {
+                                    if (promotion.Version >= 2)
+                                    {
+                                        string url = $"{Url.Content("~/a/hui/Activity/SignList")}?mallID={promotion.MallID}&activityId={promotion.ID}";
+                                        @* <a data-href="@Url.Action("SignList", "a/hui/Activity", new { mallID = promotion.MallID, activityId = promotion.ID})" target="_blank" class="btn default btn-xs purple">报名列表</a> *@
+                                        <a href="@url" target="_blank" class="btn default btn-xs purple">报名列表</a>
+                                    }
+                                    else
+                                    {
+                                        var acturl = $"{Url.Content("~/a/hui/Promotion/PromotionSignList")}?mallID={promotion.MallID}&activityId={promotion.ID}";
+                                        <a href="@acturl" target="_blank" class="btn default btn-xs purple">报名列表</a>
+                                    }
+                                }
+
+                                <a href="@Url.Action("PQRSceneEdit", "PQRCode", new { mallID = promotion.MallID, activityId = promotion.ID, activityName = promotion.Name, activityEndTime = promotion.EndTime, activityStartTime = promotion.StartTime, activityType = (promotion.UsedForType == PromotionUsedForType.Activity ? 1 : 2), appid = 5, _its = 4,groupID =1 })" class="btn default btn-xs purple">生成二维码</a>
+
+                                if (usedForType == PromotionUsedForType.Activity && promotion.Version >= 2)
+                                {
+                                    string url = $"{Url.Content("~/a/hui/Activity/ActivityEdit")}?ID={promotion.ID}&mallID={promotion.MallID}&groupID={ViewBag.groupID}";
+                                    <a href="@url" class="btn default btn-xs purple"><i class="icon-edit"></i>编辑</a>
+                                }
+                                else
+                                {
+                                    if (editAction == "PromotionEdit")
+                                    {
+                                        string url = $"{Url.Content("~/a/hui/Promotion/PromotionEdit")}?ID={promotion.ID}&mallID={promotion.MallID}&groupID={ViewBag.groupID}";
+                                        <a href="@url" class="btn default btn-xs purple"><i class="icon-edit"></i>编辑</a>
+                                    }
+                                    else
+                                    {
+                                        <a onclick="List.showOldActivityTips(@promotion.ID)" class="btn default btn-xs purple">编辑</a>
+                                    }
+                                    @*<a href="@Url.Action(editAction, "Promotion", new { ID = promotion.ID, mallID = promotion.MallID, groupID = ViewBag.groupID })" class="btn default btn-xs purple"><i class="icon-edit"></i>编辑</a>*@
+
+                                }
+
+                                if (usedForType == PromotionUsedForType.Activity)
+                                {
+                                    if (promotion.Version >= 2)
+                                    {
+                                        string url = $"{Url.Content("~/a/hui/Activity/ActivityCopy")}?ID={promotion.ID}&mallID={promotion.MallID}&groupID={ViewBag.groupID}";
+                                        <a href="@url" class="btn default btn-xs purple" target="_blank">复制活动</a>
+                                        if (promotion.IsNeedSign)
+                                        {
+                                            url = $"{Url.Content("~/a/hui/Activity/OrderList")}?acitivityID={promotion.ID}&mallID={promotion.MallID}&groupID={ViewBag.groupID}";
+                                            <a href="@url" class="btn default btn-xs purple" target="_blank">查看订单</a>
+                                        }
+                                    }
+                                    @*else
+                    {
+                    //老版本功能
+                    <a href="@Url.Action("ActivityCopy", "Promotion", new { ID = promotion.ID, mallID = promotion.MallID, groupID = ViewBag.groupID })" class="btn default btn-xs purple" target="_blank">复制活动</a>
+                    }*@
+                                }
+                                else
+                                {
+                                    string url = $"{Url.Content("~/a/hui/Promotion/PromotionCopy")}?ID={promotion.ID}&mallID={promotion.MallID}&groupID={ViewBag.groupID}";
+                                    <a href="@url" class="btn default btn-xs purple" target="_blank">复制</a>
+                                    url = $"{Url.Content("~/a/hui/Promotion/ReceiveList")}?promotionID={promotion.ID}&mallID={promotion.MallID}&groupID={ViewBag.groupID}";
+                                    <a href="@url" class="btn default btn-xs purple" target="_blank">领取记录</a>
+                                }
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="12" style="text-align: center;">暂无数据</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+@*分页*@
+@Html.Raw(ViewBag.pager)

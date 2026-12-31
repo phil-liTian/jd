@@ -1,0 +1,121 @@
+﻿@{
+    ViewBag.Title = "实体券查询";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+@section styles{
+    <link href="../../assets/LKF/lkf.css" rel="stylesheet" />
+}
+
+<div class="wrap">
+    <header class="hd_nav">
+        <a data-back class="icon-back_previous">返回</a>
+        <h3 class="tit">实体券查询</h3>
+        <a class="icon-s-show" href="#"></a>
+    </header>
+    <div class="all-scroll">
+        <div class="jf-vu" id="list">
+        </div>
+    </div>
+</div>
+
+<script type="text/x-dot-template" id="list_temp">
+    {{?it.coupons!=null}}
+    <div class="total-count"><p class="t0">当前余额：<span>￥{{=it.balance}}</span></p></div>
+    <div class="park-tit">
+        <h2>余额明细</h2>
+    </div>
+    <div class="jf-list">
+        {{for(var i=0;i<it.coupons.length;i++){}}
+        {{var item =it.coupons[i];}}
+        <div class="item">
+            <h3>{{=item.CouponTypeName}}</h3>
+            <p>有效期至：{{=item.ValidDate}}</p>
+            <span class="score">
+                {{?Number(item.Balance)>0}}
+                <em class="f-green">{{=item.Balance}}</em>
+                {{??}}
+                <em class="f-brown">{{=item.Balance}}</em>
+                {{?}}
+            </span>
+        </div>
+        {{} }}
+    </div>
+    {{?}}
+</script>
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script type="text/javascript">
+        var over = false; //所有数据
+        var loading = false; //加载状态
+        var page = {
+            coupons: [],
+            getList: function (isAppend) {
+                loading = true;
+                var _this = this;
+                var postData = {
+                    MallID: $mid,
+                    UID: @ViewBag.UID,
+                }
+                invokeAPI($SiteDomain_API + "LKF/QueryEntityCoupon", postData, {
+                    successCallback: function (res) {
+                        if (res.d != null) {
+                            var data = res.d;
+                            var Balance = 0;
+                            $.each(data, function (i, o) {
+                                Balance += Number(o.Balance);
+                                _this.coupons.push(o);
+                            });
+                        }
+
+                        var str = doT.template($('#list_temp').html())({ coupons: data, balance: Balance });
+                        if (str.trim() == "") {
+                            str = '<div class="nodata">暂无数据</div>';
+                        }
+                        // 加载结束
+                        loading = false;
+                        if (over && $(".nodata").length == 0) {
+                            $("#loadmsg").show();
+                        }
+                        $('#list').html(str);
+                    },
+                    errorCallback: function (err) {
+                        //ui_ctrl.showTip(err.e);
+                        // 加载结束
+                        loading = false;
+                        //lib.showError(err.e);
+                        if (!isAppend) {
+                            var str = "<div class=\"nodata\">暂无数据</div>";
+                            $('#list').html(str);
+                        }
+                    },
+                    showLoadingFun: function () {
+                        lib.showLoading();
+                    },
+                    hideLoadingFun: function () {
+                        lib.hideLoading();
+                    }
+                }, 1);
+            },
+            //detail: function (no) {
+            //    var _this = this;
+            //    app.gotoPage($SiteDomain + $mid + "/LKF/QueryConsume?d=" + encodeURIComponent(JSON.stringify(_this.coupons.filter(function (item) {
+            //        return item.cardCode == no;
+            //    })[0])));
+            //},
+            event: function () {
+                var _this = this;
+            }
+        }
+
+        app.onAction(function () {
+            page.event();
+            page.getList(false);
+        })
+
+        app.onReady(function () {
+        })
+
+    </script>
+}
+

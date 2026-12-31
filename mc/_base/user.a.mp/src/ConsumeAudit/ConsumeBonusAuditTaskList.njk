@@ -1,0 +1,310 @@
+{#
+  审计任务列表
+  转换自: Views/ConsumeAudit/ConsumeBonusAuditTaskList.cshtml
+  包含: 审计任务搜索、任务列表（含TaskListView模板）、修改目标弹窗、错误类型弹窗、删除/终止确认弹窗、导出弹窗
+
+  API数据说明:
+  - MpService.ConsumeAudit.getTaskListView: 获取任务列表视图数据
+  - MpService.ConsumeAudit.doDelTask: 删除审计任务
+  - MpService.ConsumeAudit.doEndTask: 终止审计任务
+  - MpService.ConsumeAudit.doTaskEdit: 修改审计任务
+  - MpService.ConsumeAudit.getErrorTypeList: 获取错误类型列表
+  - MpService.ConsumeAudit.doErrorTypeEdit: 保存错误类型
+  - MpService.ConsumeAudit.exportRecords: 导出审计记录
+
+  权限字段:
+  - UserListExcel: 下载中心权限
+#}
+
+{% extends "base/layout.njk" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>搜索</div>
+            </div>
+            <div class="portlet-body form">
+                <form id="formInfo" action="#" class="form-horizontal">
+                    <div class="form-body">
+                        <input id="MallID" name="MallID" type="hidden" value="" />
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-4">任务状态：</label>
+                                    <div class="col-md-8">
+                                        <select id="TaskStatus" class="form-control">
+                                            <option value="">请选择</option>
+                                            <option value="1">进行中</option>
+                                            <option value="2">已完成</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-4">关键字：</label>
+                                    <div class="col-md-8">
+                                        <input id="TaskName" name="TaskName" type="text" placeholder="任务名称" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="form-group">
+                            <div class="col-md-4">
+                                <div class="col-md-offset-4 col-md-8">
+                                    <button class="btn green" type="button" id="btnSearch"><i class="icon-search"></i>搜索</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption">
+                    审计任务列表
+                </div>
+                <div class="actions">
+                    <a href="javascript:void(0)" id="btnAddTask" class="btn green btn-sm"><i class="icon-plus"></i>新增任务</a>
+                    <a class="btn green btn-sm" id="btnErrorType"><i class="icon-plus"></i>补充错误类型</a>
+                </div>
+            </div>
+            <div class="portlet-body" id="list">
+
+            </div>
+        </div>
+    </div>
+</div>
+
+
+{# 引入消费历史列表模板 #}
+{% include "ConsumeAudit/ConsumeBonusAuditTaskListView.njk" %}
+
+{# 修改审计目标弹窗 #}
+<div id="divUpdAuditTargetPercentage" aria-hidden="true" tabindex="-1" class="modal fade" style="display: none;">
+    <div class="modal-dialog" style="width:25%;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">修改目标</h4>
+            </div>
+            <div class="portlet-body form">
+                <form id="formAuditTask" action="#" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">已审计：</label>
+                                    <div class="col-md-6">
+                                        <p class="form-control-static" id="pAudited"></p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">审计目标：</label>
+                                    <div class="col-md-6">
+                                        <input type="text" class="form-control" id="AuditTargetPercentage" name="AuditTargetPercentage" data-inputmask="'rightAlign': false" maxlength="5" />
+                                    </div>
+                                    <label class="control-label">%</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <input type="hidden" id="UpdAuditTaskID" />
+                        <button id="btnConfirmUpdAuditPercentage" class="btn blue" type="button">确认修改</button>
+                        <button data-dismiss="modal" class="btn default" type="button">取消</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# 提示信息弹窗 #}
+<div id="divTipsForm" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div id="divMsg" class="modal-body">
+
+            </div>
+            <div class="modal-footer">
+                <a href="javascript:void(0)" id="linkDownloadCenter" data-permission="UserListExcel">下载中心</a>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# 错误类型弹窗 #}
+<div id="divErrorType" aria-hidden="true" tabindex="-1" class="modal fade" style="display: none;">
+    <div class="modal-dialog" style="width:25%;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">补充错误类型</h4>
+            </div>
+            <div class="portlet-body form">
+                <form id="formErrorType" action="#" class="form-horizontal">
+                    <div class="form-body" id="divErrorTypeList" style="display:block; height:300px; overflow-y: auto;overflow-x:hidden;">
+
+                    </div>
+                    <div class="modal-footer">
+                        <button id="btnAddErrorType" class="btn blue" type="button" style="float:left;">新增一条</button>
+                        <button id="btnConfirmErrorType" class="btn blue" type="button">保存</button>
+                        <button data-dismiss="modal" class="btn default" type="button">取消</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# 删除消费积分审计任务弹窗 #}
+<div id="divDelAuditTask" aria-hidden="true" tabindex="-1" class="modal fade" style="display: none;">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">确认删除任务</h4>
+            </div>
+            <div class="modal-body">
+                <p>删除任务后，将同步删除任务中所有审计单及审计值（对应的积分单可重新审计）。</p>
+                <p>如果确认删除，请在下方输入框内输入"DELETE"，并点击确认。</p>
+                <div class="row"></div>
+                <div class="row">
+                    <div class="form-group">
+                        <label class="control-label col-md-2"></label>
+                        <div class="col-md-8">
+                            <input type="text" class="form-control" id="DelConfirmValue" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <input type="hidden" id="DelAuditTaskID" />
+                <button id="btnConfirmDelAuditTask" class="btn default" type="button" disabled>确认删除</button>
+                <button data-dismiss="modal" class="btn default" type="button">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# 终止消费积分审计任务弹窗 #}
+<div id="divEndAuditTask" aria-hidden="true" tabindex="-1" class="modal fade" style="display: none;">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">确认终止任务</h4>
+            </div>
+            <div class="modal-body">
+                <p>终止任务后，任务将处于已完成状态，并无法再次开启审计。</p>
+                <p>请确认是否终止任务？</p>
+            </div>
+            <div class="modal-footer">
+                <input type="hidden" id="EndAuditTaskID" />
+                <button id="btnConfirmEndAuditTask" class="btn blue" type="button">确认</button>
+                <button data-dismiss="modal" class="btn default" type="button">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# 导出提示信息弹窗 #}
+<div id="divExportTipsForm" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">消费审计导出列表</h4>
+            </div>
+            <div id="divExportMsg" class="modal-body">
+                <input type="hidden" id="TaskID" />
+                <div class="row">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">文件格式：</label>
+                        <div class="radio-list col-md-9">
+                            .xlsx
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">单个表格条数：</label>
+                        <div class="radio-list col-md-9">
+                            <label class="radio-inline">
+                                <input type="radio" name="exportCount" checked value="200000">
+                                20w条
+                            </label>
+                            <label class="radio-inline">
+                                <input type="radio" name="exportCount" value="500000">
+                                50w条
+                            </label>
+                            <label class="radio-inline">
+                                <input type="radio" name="exportCount" value="1000000">
+                                100w条
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn green" id="btnExportOK">确定</button>
+                <button type="button" data-dismiss="modal" class="btn default" id="btnExportCancel">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# 导出结果弹窗 #}
+<div id="divExporExcel" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div id="divExporExcelMsg" class="modal-body">
+
+            </div>
+            <div class="modal-footer">
+                <a href="javascript:void(0)" id="linkExportDownloadCenter">下载中心</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="text/javascript">
+    window.appInit = function () {
+        // 设置 mallID
+        $('#MallID').val(Menu.mallID);
+        // 设置下载中心链接
+        var downloadUrl =  Menu.$SiteDomain_Home + 'export/mlist?mallID=' + Menu.mallID + '&groupID=6';
+        $('#linkDownloadCenter').attr('href', downloadUrl);
+        $('#linkExportDownloadCenter').attr('href', downloadUrl);
+
+        Tools.CreateJs('/assets/scripts/consumeaudit/consumebonusaudittasklist.js', function () {
+            List.init();
+        });
+    };
+</script>
+{% endblock %}

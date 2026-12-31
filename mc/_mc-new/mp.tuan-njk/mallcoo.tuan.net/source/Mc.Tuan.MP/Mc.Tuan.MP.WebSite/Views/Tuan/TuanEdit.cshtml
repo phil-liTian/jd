@@ -1,0 +1,2055 @@
+﻿@using Mc.Tuan.Entity;
+@using Mc.Tuan.MP.WebSite.Util;
+@using Mc.Web.Util;
+@using Mc.Tuan.Enum;
+
+@{
+    var tuan = ViewBag.TuanOffer == null ? new TuanOffer() : ViewBag.TuanOffer as TuanOffer;
+    var td = ViewBag.TuanDetail == null ? new TuanDetail() : ViewBag.TuanDetail as TuanDetail;
+    var giList = ViewBag.GoodsInfoList == null ? new List<GoodsInfo>() : ViewBag.GoodsInfoList as List<GoodsInfo>;
+    var TuaningBuutonDict = ViewBag.TuaningBuutonDict;
+    var logList = ViewBag.TuanLogList == null ? new List<Dictionary<string, string>>() : ViewBag.TuanLogList as List<Dictionary<string, string>>;
+    var cardList = ViewBag.CardList as List<MallCardTypeObj> ?? new List<MallCardTypeObj>();
+    ViewBag.Title = tuan.ID > 0 ? "编辑团购" : "新增团购";
+    var isOpenMembershipOnlyService = ViewBag.IsOpenMembershipOnlyService;
+    var isOpenPaiedGroupService = ViewBag.IsOpenPaiedGroupService;
+    var globalConfig = ViewBag.GlobalConfigInfo as GlobalConfig ?? new GlobalConfig();
+    var isCopyTuan = ViewBag.IsCopyTuan;
+
+    var paidMembercardLevelList = ViewBag.PaidMembercardLevelList as List<MallCardTypeObj> ?? new List<MallCardTypeObj>();
+
+    //是否兼容全积分支付版本
+    var isCompatFullScore = tuan.IsAllowDynamicDeduct.HasValue;
+    //是否开启买家留言
+    var isOpenBuyerMsg = globalConfig.IsOpenBuyerMsg.HasValue == false || globalConfig.IsOpenBuyerMsg.HasValue && globalConfig.IsOpenBuyerMsg == true;
+    //限购参数
+    var buyLimitParam = tuan.BuyLimitParams ?? new BuyLimitParam();
+    //是否开启周期性限购
+    var isOpenCyclicBuyLimit = buyLimitParam != null && (buyLimitParam.DayBuyLimit > 0 || buyLimitParam.WeekBuyLimit > 0 | buyLimitParam.MonthBuyLimit > 0);
+
+    //是否开启单次限购
+    var isOpenSingleBuyLimit = buyLimitParam != null && buyLimitParam.SingleBuyLimit > 0;
+
+    //团购信息已经存在
+    bool isExistTuanInfo = tuan.ID > 0 || isCopyTuan;
+    //是否开启全局支持分账
+    bool isGlobalEnableShareProfit = globalConfig != null && globalConfig.SharingConfig != null && globalConfig.SharingConfig.EnableShareProfit == true;
+    // 是否支持设置商场抽佣 false:默认0
+    bool isSupportMallCommission =isGlobalEnableShareProfit && globalConfig != null && globalConfig.SharingConfig != null && globalConfig.SharingConfig.MallCommissionMchId > 0;
+
+    var _hidShopIdList = "";
+    if(!(tuan.ShopIDList == null || tuan.ShopIDList.Count < 1))
+    {
+        _hidShopIdList = string.Join(',', tuan.ShopIDList);
+    }
+    if (isCopyTuan)
+    {
+        _hidShopIdList = "";
+    }
+
+}
+
+<style type="text/css">
+    .deduction {
+        display: flex;
+        align-items: center;
+    }
+
+
+    .deductScore {
+        display: flex;
+        align-items: center;
+    }
+
+    .deduction .required {
+        color: #e02222;
+        font-size: 12px;
+        padding-left: 2px;
+    }
+
+    .deduction > input {
+        width: 150px;
+        margin-right: 20px;
+    }
+
+    .deduction span.help-block {
+        position: absolute;
+        bottom: -26px;
+        font-size: 12px;
+        background: none;
+    }
+
+    .deduction .setNum {
+        margin: 0 20px 0 0;
+        border: 1px solid #ddd;
+        display: flex;
+        align-items: center;
+    }
+
+        .deduction .setNum span {
+            display: inline-block;
+            width: 34px;
+            height: 34px;
+            text-align: center;
+            cursor: pointer;
+            font-size: 20px;
+            background: #f4f4f4;
+        }
+
+        .deduction .setNum input {
+            width: 80px;
+            height: 34px;
+            line-height: 34px;
+            text-align: center;
+        }
+
+    .groupExpires .form-group {
+        margin-bottom: 5px;
+        display: inline-block;
+        margin-right: 5px;
+        width: 105px;
+        margin-left: 0;
+    }
+
+    .groupExpires .help-block {
+        position: absolute;
+    }
+
+    .groupExpires select, .groupExpires input {
+        border: 1px solid #e5e5e5;
+    }
+
+    .martop20 {
+        margin-top: 20px;
+    }
+
+    .setNumerr span.help-block {
+        position: absolute;
+        bottom: -40px;
+        font-size: 12px;
+        background: none;
+    }
+
+    .setNumberShow {
+        background-color: #cccccc !important;
+    }
+</style>
+
+
+@if (tuan != null)
+{
+    var defaultSrc = WebConfig.Site_i1 + "mc/35cab87c-dd16-4cca-8890-1d3f12ccd7f8_500x1_3_0_0.jpg";
+
+    var expireDay = tuan.GroupExpire / 60 / 24;
+    var expireHour = tuan.GroupExpire / 60 % 24;
+    var expireMinute = tuan.GroupExpire % 60;
+
+    <div class="row">
+        <div class="col-md-12">
+            @*<div class="portlet box green" >
+        <div class="portlet-title" style="background-color:rgba(251, 247, 220, 1);">
+        <div class="caption" style="color:red;">
+        <span style="padding-left:20px; font-weight:600;">友情提示：</span>
+        <span>此功能目前处于公开测试阶段，可能存在未知的问题或技术缺陷，如您在使用中遇到任何问题，请与我们的客户经理联系，或发送邮件至<a href="mailto:bug@mallcoo.cn" style=" color:red; text-decoration:underline; text-decoration-color:red;">bug@mallcoo.cn</a>上报问题，我们将及时处理与反馈。</span>
+        </div>
+        </div>
+        </div>*@
+
+            <div class="portlet box green">
+                <div class="portlet-title">
+                    <div class="caption"><i class="icon-user"></i>@ViewBag.Title</div>
+                </div>
+                <div class="portlet-body form">
+                    <!-- BEGIN FORM-->
+                    <form id="formTuan" class="form-horizontal" action="#">
+                        <input id="mallID" name="MallID" type="hidden" value="@ViewBag.MallId" />
+                        <input id="id" name="ID" type="hidden" value="@tuan.ID" />
+                        <input id="initVersion" type="hidden" value="@tuan.Version" />
+                        <input id="tuanGoodsCount" type="hidden" value="@(giList!=null && giList.Count>0 ?giList.Count:0)" />
+                        <input id="hidTuanShopIDList" type="hidden" value="@_hidShopIdList">
+                        <input id="hidSupportMallCommissionValue" type="hidden" value="@(isSupportMallCommission?1:0)">
+
+                        <input id="hideIsCanMixedPay" type="hidden" value="@(globalConfig.CanMixedPay==true?1:0)" />
+                        <input id="isHasGroupType" type="hidden" value="@(CheckLoginUtil.IsHasPermission(TuanPermissionList.Group_Add) && isOpenPaiedGroupService?1:0)" />
+
+                        <div class="form-body">
+                            <fieldset>
+                                <legend>基本信息</legend>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>团购名称：</label>
+                                            <div class="col-md-9">
+                                                <input id="name" name="Name" type="text" placeholder="" class="form-control" value="@(tuan.Name)" maxlength="21">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                @if (tuan.ID > 0 && !string.IsNullOrEmpty(ViewBag.LinkUrl))
+                                {
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">链接地址：</label>
+                                                <div class="col-md-9">
+                                                    <input id="linkAddress" type="text" placeholder="" class="form-control" value="@ViewBag.LinkUrl" readonly="readonly">
+                                                </div>
+                                                <div class="help-block" style="margin-top: 0;">
+                                                    <button id="btnCopy" class="btn blue" type="button" onclick="Edit.doCopyLinkUrl()">复制链接</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>团购类型：</label>
+                                            <div class="col-md-9">
+                                                <select id="type" name="Type" class="form-control" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "")>
+                                                    <option value="1" @(tuan.Type == Mc.Tuan.Enum.TuanType.Common ? "selected" : "")>团购</option>
+                                                    <option value="3" @(tuan.Type == Mc.Tuan.Enum.TuanType.Flash ? "selected" : "")>秒杀</option>
+
+                                                    @if (tuan.ID <= 0)
+                                                    {
+                                                        if (CheckLoginUtil.IsHasPermission(TuanPermissionList.Group_Add) && isOpenPaiedGroupService)
+                                                        {
+                                                            if(!isCopyTuan || !CheckLoginUtil.IsHasPermission(TuanPermissionList.EnableShareProfit) || !isGlobalEnableShareProfit || !tuan.EnableShareProfit.HasValue || tuan.EnableShareProfit == false)
+                                                            {
+                                                                     <option value="2" @(tuan.Type == Mc.Tuan.Enum.TuanType.Group ? "selected" : "")>拼团</option>
+                                                            }
+                                                        }
+                                                    }
+                                                    else
+                                                    {
+                                                        <option value="2" @(tuan.Type == Mc.Tuan.Enum.TuanType.Group ? "selected" : "")>拼团</option>
+                                                    }
+                                                </select>
+                                            </div>
+                                            <div class="help-block text-muted" id="groupWarnInfo" style="color:red;">注意:拼团功能仅支持小程序</div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>归属分类：</label>
+                                            <div class="col-md-9">
+                                                <select id="category" name="Category" class="form-control"></select>
+                                                <input type="hidden" id="categoryId" name="CategoryId" value="@(tuan.CategoryId > 0 ? tuan.CategoryId.ToString() : "")" />
+                                            </div>
+                                            <div class="help-block text-muted" style="display:@(tuan.ShelfStatus == ShelfStatusType.ShelfOn?"none":"block")">
+                                                <ul>
+                                                    <li>
+                                                        <a style="color:blue;cursor:pointer;" id="btnCreateCategory">创建分类</a>
+                                                    </li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+
+                                <div class="row" id="divGroupPeople">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>成团人数：</label>
+                                            <div class="col-md-6">
+                                                <input id="groupPeopleNumber" name="GroupPeopleNumber" type="text" class="form-control" value="@(tuan.GroupPeopleNumber)" maxlength="3" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "")>
+
+                                                <div class="help-block text-muted" id="buylimitNum">请填写2-100的数字,建议成团人数在3人以内,以便快速成团</div>
+                                            </div>
+                                            <div class="help-block text-muted">
+                                                <ul>
+                                                    <li>
+                                                        <label><input type="checkbox" value="" id="isFormedAtMaturity" name="IsFormedAtMaturity" @(tuan.IsFormedAtMaturity ? "checked" : "") @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") />允许人数未满到期成团</label>
+                                                    </li>
+                                                </ul>
+                                            </div>
+
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row" id="divGroupExpires">
+                                    <div class="col-md-9">
+                                        <div style="margin-right: -15px;margin-left: -15px;margin-bottom: 15px;" id="groupIsShowError">
+                                            <label class="control-label col-md-2">拼团有效期：<span class="required"></span></label>
+                                            <div class="col-md-9">
+                                                <input type="hidden" value="@tuan.GroupExpire" name="GroupExpire" id="groupExpire" />
+                                                <div style="display:flex;">
+                                                    <div class="groupExpires" style="display:flex;align-items:center;">
+
+                                                        <div class="form-group">
+
+                                                            <select id="groupExpiresDay" name="GroupExpiresDay" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") style="width:100px;padding:6px 12px;height:34px;border: 1px solid #e5e5e5;">
+                                                                <option value="0" @(expireDay == 0 ? "selected" : "")>0</option>
+                                                                <option value="1" @(expireDay == 1 || tuan.ID <= 0 && !isCopyTuan ? "selected" : "")>1</option>
+                                                                <option value="2" @(expireDay == 2 ? "selected" : "")>2</option>
+                                                                <option value="3" @(expireDay == 3 ? "selected" : "")>3</option>
+                                                                <option value="4" @(expireDay == 4 ? "selected" : "")>4</option>
+                                                                <option value="5" @(expireDay == 5 ? "selected" : "")>5</option>
+                                                                <option value="6" @(expireDay == 6 ? "selected" : "")>6</option>
+                                                                <option value="7" @(expireDay == 7 ? "selected" : "")>7</option>
+                                                            </select>
+                                                        </div>
+                                                        <span style="margin-right:10px;">日</span>
+                                                    </div>
+                                                    <div class="groupExpires" style="display:flex;align-items:center;">
+                                                        <div class="form-group">
+                                                            <input id="groupExpiresHour" name="GroupExpiresHour" type="text" value="@expireHour" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") autocomplete="off" style="width:100px;padding:6px 12px;height:34px;">
+                                                        </div>
+                                                        <span style="margin-right:10px;">时</span>
+                                                    </div>
+                                                    <div class="groupExpires" style="display:flex;align-items:center;">
+
+                                                        <div class="form-group">
+                                                            <input id="groupExpiresMinute" name="GroupExpiresMinute" type="text" value="@expireMinute" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") autocomplete="off" style="width:100px;padding:6px 12px;height:34px;">
+                                                        </div>
+                                                        <span style="margin-right:10px;">分</span>
+                                                    </div>
+
+                                                </div>
+                                                <div class="help-block text-muted martop20">若设置1日,用户开团后,需要在1日内成团,超时则拼团失败.建议尽量缩短拼团有效期.</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+
+
+                                <div class="row">
+                                    <div class="col-md-6">
+
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>团购库存：</label>
+                                            <div class="col-md-9">
+                                                @{
+                                                    if (tuan.ID > 0)
+                                                    {
+                                                            @*<button type="button" class="btn" onclick="Edit.setStock(1)" style="border-width: 1px;padding: 3px 8.5px;color: #333;background-color: #fff;border-color: #ccc;">+</button>
+                                            <label class="control-label" id="lab_stock">@tuan.Stock</label>
+                                            <button type="button" class="btn" onclick="Edit.setStock(0)" style="border-width: 1px;padding: 3px 10px;color: #333;background-color: #fff;border-color: #ccc;">-</button>*@
+                                                            <div id="spinner4">
+                                                                <div class="input-group" style="width:180px;">
+                                                                    <div class="spinner-buttons input-group-btn">
+                                                                        <button type="button" class="btn spinner-up blue" onclick="Edit.setStock(1)">
+                                                                            <i class="icon-plus"></i>
+                                                                        </button>
+                                                                    </div>
+                                                                    <input id="stock" name="Stock" type="text" class="spinner-input form-control" readonly="" value="@tuan.Stock" style="text-align:center">
+                                                                    <div class="spinner-buttons input-group-btn">
+                                                                        <button type="button" class="btn spinner-down red" onclick="Edit.setStock(0)">
+                                                                            <i class="icon-minus"></i>
+                                                                        </button>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                    }
+                                                    else
+                                                    {
+                                                            <input id="stock" name="Stock" type="text" placeholder="" class="form-control" value="@(tuan.Stock)" maxlength="6">
+                                                    }
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>总限购设置：
+                                             <span class="tooltips" data-placement="bottom" data-original-title="限制单用户可购买此团购的总数"><img src="/assets/img/help.png" alt="" /></span>
+                                            </label>
+                                            <div class="col-md-9">
+                                                @if (tuan.ID > 0 || isCopyTuan == true)
+                                                {
+                                                    <input id="buyLimit" name="BuyLimit" type="text" class="form-control" value="@(tuan.BuyLimit>0?tuan.BuyLimit.ToString():"")" @(tuan.BuyLimit == 0 ? "disabled=\"disabled\"" : "") maxlength="6">
+                                                }
+                                                else
+                                                {
+                                                    <input id="buyLimit" name="BuyLimit" type="text" placeholder="请输入大于0的整数" class="form-control" value="" maxlength="6">
+                                                }
+                                                <div class="help-block text-muted" id="buylimitNum">注意：当心已选卡券是否本身有限购限制</div>
+                                                <div class="checkbox-list" id="cyclicalLimitDiv">
+                                                    <div style="display:inline-flex;align-items:center">
+                                                        <label class="checkbox-inline" style="margin-left: 20px;">
+                                                            <input id="cyclicalLimitCb" name="CyclicalLimitCb" type="checkbox"
+                                                            @((tuan.ID > 0 || isCopyTuan == true) && isOpenCyclicBuyLimit ? "checked" : "") />周期性限购
+                                                        </label>
+                                                        <div id="cyclicLimitDiv" style="@(isOpenCyclicBuyLimit?"":"display: none")">
+                                                            <div style="display:flex;margin-left:15px;margin-top:15px;">
+                                                                <div style="display:flex;align-items:center;">
+                                                                    <div class="form-group">
+                                                                        <select id="cyclicLimitType" name="CyclicLimitType" style="width:100px;padding:6px 12px;height:34px;border: 1px solid #e5e5e5;">
+                                                                            <option value="1" @(buyLimitParam != null && buyLimitParam.DayBuyLimit > 0 ? "selected" : "")>每日</option>
+                                                                            <option value="2" @(buyLimitParam != null && buyLimitParam.WeekBuyLimit > 0 ? "selected" : "")>每周</option>
+                                                                            <option value="3" @(buyLimitParam != null && buyLimitParam.MonthBuyLimit > 0 ? "selected" : "")>每月</option>
+                                                                        </select>
+                                                                    </div>
+                                                                    <span style="margin-right:25px;margin-left:25px;">限购</span>
+                                                                </div>
+
+                                                                @{
+                                                                    var cyclicLimitQuantity = 0;
+
+                                                                    if (isOpenCyclicBuyLimit)
+                                                                    {
+                                                                        if (buyLimitParam.DayBuyLimit > 0)
+                                                                        {
+                                                                            cyclicLimitQuantity = buyLimitParam.DayBuyLimit;
+                                                                        }
+                                                                        else if (buyLimitParam.WeekBuyLimit > 0)
+                                                                        {
+                                                                            cyclicLimitQuantity = buyLimitParam.WeekBuyLimit;
+                                                                        }
+                                                                        else if (buyLimitParam.MonthBuyLimit > 0)
+                                                                        {
+                                                                            cyclicLimitQuantity = buyLimitParam.MonthBuyLimit;
+                                                                        }
+                                                                    }
+                                                                }
+                                                                <div style="display:flex;align-items:center;">
+                                                                    <div class="form-group">
+                                                                        <input id="cyclicLimit" name="CyclicLimit" type="text" value="@(cyclicLimitQuantity)"
+                                                                               autocomplete="off" style="width:100px;padding:6px 12px;height:34px;">
+                                                                    </div>
+                                                                    <span style="margin-left:25px;">件</span>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <div style="display:inline-flex;align-items:center">
+                                                        <label class="checkbox-inline" style="margin-left: 20px;">
+                                                            <input id="singleOrderLimitCb" name="SingleOrderLimitCb" type="checkbox"
+                                                            @((tuan.ID > 0 || isCopyTuan == true) && isOpenSingleBuyLimit ? "checked" : "") />单笔订单限购
+                                                        </label>
+
+                                                        <div id="singleLimitDiv" style=" @(isOpenSingleBuyLimit?"":"display: none")">
+                                                            <div style="display:flex;align-items:center;">
+                                                                <div class="form-group" style="padding-left:30px;padding-top:10px;">
+                                                                    <input id="singleBuyLimit" name="SingleBuyLimit" type="text" value="@(buyLimitParam.SingleBuyLimit)"
+                                                                           autocomplete="off" style="width:100px;padding:6px 12px;height:34px;">
+                                                                </div>
+                                                                <span style="margin-left:25px;">件</span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="help-block text-muted">
+                                                <ul>
+                                                    <li>
+                                                        <label><input type="checkbox" value="" id="buyMaxLimit" name="BuyMaxLimit" @((tuan.ID > 0 || isCopyTuan == true) && tuan.BuyLimit == 0 ? "checked" : "") />不限</label>
+                                                    </li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>起购数量：</label>
+                                            <div class="col-md-9">
+                                                <input id="buyMinLimit" name="BuyMinLimit" type="text" placeholder="请输入大于0的整数" class="form-control" value="@(tuan.BuyMinLimit)" maxlength="6" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "")>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>支持退款：</label>
+                                            <div class="col-md-9" id="refundswitch">
+                                                <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                    @if (tuan.CanRefund || tuan.ExpireAutoRefund)
+                                                    {
+                                                        <input name="CanRefundSwitch" id="CanRefundSwitch" type="checkbox" class="toggle" checked="checked" value="true" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") />
+                                                    }
+                                                    else
+                                                    {
+                                                        <input name="CanRefundSwitch" id="CanRefundSwitch" type="checkbox" class="toggle" value="true" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") />
+                                                    }
+                                                </div><span for="CanRefundSwitch" style="display:inline;padding-left:10px;" class="help-block"></span>
+                                                <div class="help-block text-muted" style="@(tuan.CanRefund || tuan.ExpireAutoRefund ?"": "display: none")" id="autoRefund">
+                                                    <label class="checkbox-inline">
+                                                        <input type="checkbox" id="CanRefund" name="CanRefund" data-name="随时退"
+                                                        @(tuan.CanRefund ? "checked" : "")
+                                                        @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") /> 随时退
+                                                    </label>
+                                                    <label class="checkbox-inline" style="margin-left: 10px;">
+                                                        <input type="checkbox" id="ExpireAutoRefund" name="ExpireAutoRefund" data-name="过期自动退"
+                                                        @(tuan.ExpireAutoRefund ? "checked" : "")
+                                                        @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") /> 过期自动退
+                                                    </label>
+                                                    <div class="help-block text-muted">第三方券只支持过期自动退款，并且请保证与猫酷券系统内过期时间一致，否则可能造成损失。</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                @*<div class="row" style="@(tuan.CanRefund?"": "display: none")" id="autoRefund">
+                            <div class="col-md-6">
+                            <div class="form-group">
+                            <label class="control-label col-md-3">支持券过期自动退款：</label>
+                            <div class="col-md-9">
+                            <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                            @if (tuan.CanRefund && tuan.ExpireAutoRefund)
+                            {
+                            <input name="ExpireAutoRefund" id="expireAutoReund" type="checkbox" class="toggle" checked="checked" value="true" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") />
+                            }
+                            else
+                            {
+                            <input name="ExpireAutoRefund" id="expireAutoReund" type="checkbox" class="toggle" value="true" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") />
+                            }
+                            </div>
+                            <div class="help-block text-muted">团购券全部过期才会自动发起退款</div>
+                            </div>
+                            </div>
+                            </div>
+                            </div>*@
+
+                                <div class="row" id="checkRefundAuditDiv" style="@(tuan.CanRefund ?"": "display: none")">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">退款审核：</label>
+                                            <div class="col-md-9">
+                                                <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                    @if (tuan.NeedRefundAudit.HasValue && tuan.NeedRefundAudit == false)
+                                                    {
+                                                        <input name="NeedRefundAudit" id="needRefundAudit" type="checkbox" class="toggle" value="true" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") />
+                                                    }
+                                                    else
+                                                    {
+                                                        <input name="NeedRefundAudit" id="needRefundAudit" type="checkbox" class="toggle" checked="checked" value="true" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") />
+                                                    }
+                                                </div>
+                                                <div class="help-block text-muted">用户提交退款申请后，需后台审核通过方可退款，关闭则自动退款。为保证交易资金安全性建议开启（仅限随时退）</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+
+                                <div class="row" style="@(isOpenBuyerMsg ?"": "display: none")">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">买家留言是否必填：</label>
+                                            <div class="col-md-9">
+                                                <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                    @if (tuan.BuyerMessageRequired)
+                                                    {
+                                                        <input name="BuyerMessageRequired" id="buyerRequired" type="checkbox" class="toggle" checked="checked" value="true" />
+                                                    }
+                                                    else
+                                                    {
+                                                        <input name="BuyerMessageRequired" id="buyerRequired" type="checkbox" class="toggle" value="true" />
+                                                    }
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" style="@(isOpenBuyerMsg ?"": "display: none")">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">买家留言显示标题：</label>
+                                            <div class="col-md-9">
+                                                <input id="buyerMsgTitle" name="BuyerMessagetitle" type="text" placeholder='' class="form-control" value="@(tuan.BuyerMessageTitle)">
+                                                <div class="help-block text-muted">指买家下单页面显示的买家留言标题，为空则默认显示"买家留言"</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" style="@(isOpenBuyerMsg ?"": "display: none")">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">买家留言提示文案：</label>
+                                            <div class="col-md-9">
+                                                <input id="buyerMsgTip" name="BuyerMessageTip" type="text" placeholder='' class="form-control" value="@(tuan.BuyerMessageTip)">
+                                                <div class="help-block text-muted">为空则默认提示"请输入您要留言的信息"</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required"></span>市场价：</label>
+                                            <div class="col-md-6">
+                                                @if (tuan.MarketPrice > 0)
+                                                {
+                                                    <input id="marketPrice" name="MarketPrice" type="text" placeholder="" class="form-control" value="@(tuan.MarketPrice)" maxlength="8">
+                                                }
+                                                else
+                                                {
+                                                    <input id="marketPrice" name="MarketPrice" type="text" placeholder="" class="form-control" maxlength="8">
+                                                }
+                                                <div class="help-block text-muted">非必填项，为空则在团购列表页和详情页不显示"划线价"</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row" id="divOrderShare" style="@((tuan.ID<=0 && CheckLoginUtil.IsHasPermission(TuanPermissionList.EnableShareProfit)&& isGlobalEnableShareProfit) || (tuan.ID>0 && tuan.EnableShareProfit.HasValue && tuan.EnableShareProfit==true) ?"": "display: none")">
+                                    <div class="col-md-6">
+                                        <div class="form-group" style="margin-bottom:25px;">
+                                            <label class="control-label col-md-3">支持分账：</label>
+                                            <div class="col-md-6" id="enableShareProfitSwitch">
+                                                <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                    @if ((tuan.ID > 0 || (isCopyTuan && tuan.ID <= 0 && CheckLoginUtil.IsHasPermission(TuanPermissionList.EnableShareProfit)) && isGlobalEnableShareProfit) && tuan.EnableShareProfit.HasValue && tuan.EnableShareProfit == true)
+                                                    {
+                                                        <input name="EnableShareProfit" id="enableShareProfit" type="checkbox" class="toggle" checked="checked" value="true" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") />
+                                                    }
+                                                    else
+                                                    {
+                                                        <input name="EnableShareProfit" id="enableShareProfit" type="checkbox" class="toggle" value="true" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") />
+                                                    }
+                                                </div>
+                                                <span>开启后团购订单支持商场抽佣，支持按券核销商户分账<label style="color:red;">（需升级最新版小程序）</label></span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                @if (tuan.ID > 0)
+                                {
+                                    if ((globalConfig.CanMixedPay || tuan.IsAllowScoreDeduct) && (!tuan.EnableShareProfit.HasValue || tuan.EnableShareProfit == false))
+                                    {
+                                        <div class="row" id="divDeductScore">
+                                            <div class="col-md-6">
+                                                <div class="form-group" style="margin-bottom:25px;">
+                                                    <label class="control-label col-md-3"><span class="required">*</span>支持混合支付：</label>
+                                                    <div class="col-md-6" id="scoreDeductSwitch">
+                                                        <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+
+                                                            @if (tuan.IsAllowScoreDeduct)
+                                                            {
+                                                                <input name="IsAllowScoreDeduct" id="isAllowScoreDeduct" type="checkbox" class="toggle" checked="checked" value="true" disabled="disabled" />
+                                                            }
+                                                            else
+                                                            {
+                                                                <input name="IsAllowScoreDeduct" id="isAllowScoreDeduct" type="checkbox" class="toggle" value="true" disabled="disabled" />
+                                                            }
+                                                            <input type="hidden" name="MinDeductAmount" id="minDeductAmount" placeholder="" class="form-control" value="@(tuan.MinDeductAmount)" />
+                                                            <input type="hidden" name="MinDeductScore" id="minDeductScore" placeholder="" class="form-control" value="@(tuan.MinDeductScore)" />
+                                                            <input type="hidden" name="MaxDeductScore" id="maxDeductScore" placeholder="" class="form-control" value="@(tuan.MaxDeductScore)" />
+                                                        </div>
+
+                                                        <span id="scoreDeductRule" style="@(tuan.IsAllowScoreDeduct ?"": "display: none")">（当前@(tuan.MinDeductScore)积分可抵@((tuan.MinDeductAmount * 0.01).ToString("F2"))元）</span>
+                                                        <span style="color:red;">该功能仅支持小程序</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                }
+                                else
+                                {
+                                    if (globalConfig.CanMixedPay)
+                                    {
+                                        <div class="row" id="divDeductScore" style="@(!tuan.EnableShareProfit.HasValue || tuan.EnableShareProfit==false ?"": "display: none")">
+                                            <div class="col-md-6">
+                                                <div class="form-group" style="margin-bottom:25px;">
+                                                    <label class="control-label col-md-3"><span class="required">*</span>支持混合支付：</label>
+                                                    <div class="col-md-6" id="scoreDeductSwitch">
+                                                        <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                            @if (isCopyTuan == true && tuan.IsAllowScoreDeduct == true && (!tuan.EnableShareProfit.HasValue || tuan.EnableShareProfit == false))
+                                                            {
+                                                                <input name="IsAllowScoreDeduct" id="isAllowScoreDeduct" type="checkbox" class="toggle" checked="checked" value="true" />
+                                                            }
+                                                            else
+                                                            {
+                                                                <input name="IsAllowScoreDeduct" id="isAllowScoreDeduct" type="checkbox" class="toggle" value="true" />
+                                                            }
+                                                            <input type="hidden" name="MinDeductAmount" id="minDeductAmount" placeholder="" class="form-control" value="@(globalConfig.MinDeductAmount)" />
+                                                            <input type="hidden" name="MinDeductScore" id="minDeductScore" placeholder="" class="form-control" value="@(globalConfig.MinDeductScore)" />
+                                                            <input type="hidden" name="TuanPayScore" id="tuanPayScore" placeholder="" class="form-control" value="@(isCopyTuan?0:tuan.TuanPayScore)" />
+                                                            <input type="hidden" name="GroupPayScore" id="groupPayScore" placeholder="" class="form-control" value="@(isCopyTuan?0:tuan.GroupPayScore)" />
+                                                            <input type="hidden" name="GroupMasterPayScore" id="groupMasterPayScore" placeholder="" class="form-control" value="@(isCopyTuan?0:tuan.GroupMasterPayScore)" />
+                                                        </div>
+                                                        <span id="scoreDeductRule" style="@(tuan.IsAllowScoreDeduct ?"": "display: none")">（当前@(globalConfig.MinDeductScore)积分可抵@((globalConfig.MinDeductAmount * 0.01).ToString("F2"))元）</span>
+                                                        <span style="color:red;">该功能仅支持小程序</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                }
+
+                                <div class="row" id="divTuanPrice">
+                                    <div class="col-md-9">
+                                        <div class="form-group " style="margin-bottom:25px;">
+                                            <label class="control-label col-md-2"><span class="required">*</span>团购价：</label>
+                                            <div class="deduction col-md-9">
+                                                <input id="price" name="Price" type="text" placeholder="" class="form-control originalPriceInfo" value="@(tuan.Price)" maxlength="8" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "")>
+
+                                                <div class="deductScore" style="@((globalConfig.CanMixedPay || tuan.ID>0) && tuan.IsAllowScoreDeduct  ?"": "display: none")">
+                                                    <span>需支付：</span>
+                                                    <div class="setNum setNumerr">
+                                                        <span id="minusTuanBtn" data-tuanType="Tuan" class="minusButton" style="-moz-user-select:none; -webkit-user-select:none;-ms-user-select:none;user-select:none;">-</span>
+                                                        @if (!isCopyTuan)
+                                                        {
+                                                            <input type="text" name="TuanPayAmount" id="tuanPayAmount" placeholder="" class="form-control payAmountInfo"
+                                                                   value="@(isCompatFullScore ? tuan.TuanPayAmount : tuan.Price - tuan.MaxDeductAmount)" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "")>
+                                                        }
+                                                        else
+                                                        {
+                                                            <input type="text" name="TuanPayAmount" id="tuanPayAmount" placeholder="" class="form-control payAmountInfo"
+                                                                   value="@(tuan.Price)" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "")>
+                                                        }
+
+                                                        <span id="plusTuanBtn" data-tuanType="Tuan" class="plusButton" style="-moz-user-select:none; -webkit-user-select:none;-ms-user-select:none;user-select:none;">+</span>
+                                                    </div>
+                                                    @if (!isCopyTuan)
+                                                    {
+                                                        <span id="txtTuanPayScore" data-name="useScore" data-Score="@tuan.TuanPayScore">元+@(isCompatFullScore ? tuan.TuanPayScore : tuan.MaxDeductScore)积分</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span id="txtTuanPayScore" data-name="useScore" data-Score="0">元+0积分</span>
+                                                    }
+
+                                                    @if (tuan.ID > 0)
+                                                    {
+                                                        if (tuan.IsAllowScoreDeduct && isCompatFullScore && tuan.IsAllowDynamicDeduct == true && (tuan.TuanPayScore > 0 || tuan.MaxDeductScore > 0))
+                                                        {
+                                                            <div class="help-block text-muted" data-name="scoreMes" style="margin-left:10px;color:#3598dc;">
+                                                                (用户可在0-@(isCompatFullScore ? tuan.TuanPayScore : tuan.MaxDeductScore)积分区间自由调节)
+                                                            </div>
+                                                        }
+                                                    }
+                                                    else
+                                                    {
+                                                        if (globalConfig.CanMixedPay)
+                                                        {
+                                                            <div class="help-block text-muted" data-name="scoreMes" style="margin-left:10px;color:#3598dc;display:none;"></div>
+                                                        }
+                                                    }
+                                                </div>
+
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+
+                                <div class="row" id="divGroupPrice">
+                                    <div class="col-md-9">
+                                        <div class="form-group " style="margin-bottom:25px;">
+                                            <label class="control-label col-md-2"><span class="required">*</span>拼团价：</label>
+                                            <div class="deduction col-md-9">
+                                                <input id="groupPrice" name="GroupPrice" type="text" placeholder="" class="form-control originalPriceInfo" value="@(tuan.GroupPrice)" maxlength="8" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "")>
+
+                                                <div class="deductScore" style="@((globalConfig.CanMixedPay || tuan.ID>0 )&& tuan.IsAllowScoreDeduct  ?"": "display: none")">
+
+                                                    <span>需支付：</span>
+                                                    <div class="setNum setNumerr">
+                                                        <span id="minusGroupBtn" data-tuanType="Group" class="minusButton" style="-moz-user-select:none; -webkit-user-select:none;-ms-user-select:none;user-select:none;">-</span>
+                                                        @if (!isCopyTuan)
+                                                        {
+                                                            <input type="text" name="GroupPayAmount" id="groupPayAmount" placeholder="" class="form-control payAmountInfo"
+                                                                   value="@(isCompatFullScore ? tuan.GroupPayAmount : tuan.GroupPrice-tuan.MaxDeductAmount)" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "")>
+                                                        }
+                                                        else
+                                                        {
+                                                            <input type="text" name="GroupPayAmount" id="groupPayAmount" placeholder="" class="form-control payAmountInfo"
+                                                                   value="@(tuan.GroupPrice)" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "")>
+                                                        }
+                                                        <span id="plusGroupBtn" data-tuanType="Group" class="plusButton" style="-moz-user-select:none; -webkit-user-select:none;-ms-user-select:none;user-select:none;">+</span>
+                                                    </div>
+                                                    @if (!isCopyTuan)
+                                                    {
+                                                        <span id="txtGroupPayScore" data-name="useScore" data-Score="@tuan.GroupPayScore">元+@(isCompatFullScore ? tuan.GroupPayScore : tuan.MaxDeductScore)积分</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span id="txtGroupPayScore" data-name="useScore" data-Score="0">元+0积分</span>
+                                                    }
+
+                                                    @if (tuan.ID > 0)
+                                                    {
+                                                        if (tuan.IsAllowScoreDeduct && isCompatFullScore && tuan.IsAllowDynamicDeduct == true && (tuan.GroupPayScore > 0 || tuan.MaxDeductScore > 0))
+                                                        {
+                                                            <div class="help-block text-muted" data-name="scoreMes" style="margin-left:10px;color:#3598dc;">
+                                                                (用户可在0-@(isCompatFullScore ? tuan.GroupPayScore : tuan.MaxDeductScore)积分区间自由调节)
+                                                            </div>
+                                                        }
+                                                    }
+                                                    else
+                                                    {
+                                                        if (globalConfig.CanMixedPay)
+                                                        {
+                                                            <div class="help-block text-muted" data-name="scoreMes" style="margin-left:10px;color:#3598dc;display:none;"></div>
+                                                        }
+                                                    }
+
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" id="divGroupMasterPrice">
+                                    <div class="col-md-9">
+                                        <div class="form-group " style="margin-bottom:25px;">
+                                            <label class="control-label col-md-2">拼主价：</label>
+                                            <div class="deduction col-md-9">
+                                                <input id="groupMasterPrice" name="GroupMasterPrice" type="text" placeholder="" class="form-control originalPriceInfo" value="@(tuan.GroupMasterPrice>0?tuan.GroupMasterPrice.ToString():"")" maxlength="8" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "")>
+
+                                                <div class="deductScore" style="@((globalConfig.CanMixedPay || tuan.ID>0 ) && tuan.IsAllowScoreDeduct  ?"": "display: none")">
+
+                                                    <span>需支付：</span>
+                                                    <div class="setNum setNumerr">
+                                                        <span id="minusGroupMaster" data-tuanType="GroupMaster" class="minusButton" style="-moz-user-select:none; -webkit-user-select:none;-ms-user-select:none;user-select:none;">-</span>
+                                                        @if (!isCopyTuan)
+                                                        {
+                                                            <input type="text" name="GroupMasterPayAmount" id="groupMasterPayAmount" placeholder="" class="form-control payAmountInfo"
+                                                                   value="@(isCompatFullScore ? tuan.GroupMasterPayAmount : tuan.GroupMasterPrice > 0 ? tuan.GroupMasterPrice - tuan.MaxDeductAmount : 0)" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "")>
+                                                        }
+                                                        else
+                                                        {
+                                                            <input type="text" name="GroupMasterPayAmount" id="groupMasterPayAmount" placeholder="" class="form-control payAmountInfo"
+                                                                   value="@(tuan.GroupMasterPrice)" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "")>
+                                                        }
+                                                        <span id="plusGroupMaster" data-tuanType="GroupMaster" class="plusButton" style="-moz-user-select:none; -webkit-user-select:none;-ms-user-select:none;user-select:none;">+</span>
+                                                    </div>
+                                                    @if (!isCopyTuan)
+                                                    {
+                                                        <span id="txtGroupMasterPayScore" data-name="useScore" data-Score="@tuan.GroupMasterPayScore">元+@(isCompatFullScore ? tuan.GroupMasterPayScore : tuan.GroupMasterPrice > 0 ? tuan.MaxDeductScore : 0)积分</span>
+                                                    }
+                                                    else
+                                                    {
+                                                        <span id="txtGroupMasterPayScore" data-name="useScore" data-Score="0">元+0积分</span>
+                                                    }
+
+                                                    @if (tuan.ID > 0)
+                                                    {
+                                                        if (tuan.IsAllowScoreDeduct && isCompatFullScore && tuan.IsAllowDynamicDeduct == true && (tuan.GroupMasterPayScore > 0 || tuan.MaxDeductScore > 0))
+                                                        {
+                                                            <div class="help-block text-muted" data-name="scoreMes" style="margin-left:10px;color:#3598dc;">
+                                                                (用户可在0-@(isCompatFullScore ? tuan.GroupMasterPayScore : tuan.MaxDeductScore)积分区间自由调节)
+                                                            </div>
+                                                        }
+                                                    }
+                                                    else
+                                                    {
+                                                        if (globalConfig.CanMixedPay)
+                                                        {
+                                                            <div class="help-block text-muted" data-name="scoreMes" style="margin-left:10px;color:#3598dc;display:none;"></div>
+                                                        }
+                                                    }
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                @if (globalConfig.CanMixedPay || (tuan.ID > 0 && tuan.IsAllowScoreDeduct))
+                                {
+                                    <div class="row" id="divDynamicDeduct" style="@(tuan.IsAllowScoreDeduct ?"": "display: none")">
+                                        <div class="col-md-6">
+                                            <div class="form-group" style="margin-bottom:25px;">
+                                                <label class="control-label col-md-3"><span class="required">*</span>动态抵扣积分：</label>
+                                                <div class="col-md-6" id="dynamicDeductSwitch">
+
+                                                    <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                        @if (tuan.IsAllowDynamicDeduct.HasValue && tuan.IsAllowDynamicDeduct == false)
+                                                        {
+                                                            <input name="IsAllowDynamicDeduct" id="isAllowDynamicDeduct" type="checkbox" class="toggle" value="true" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") />
+                                                        }
+                                                        else
+                                                        {
+                                                            <input name="IsAllowDynamicDeduct" id="isAllowDynamicDeduct" type="checkbox" class="toggle" checked="checked" value="true" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") />
+                                                        }
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+
+                                <div class="row">
+                                    <div class="col-md-9">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2">团购生效时间：<span class="required"></span></label>
+                                            <div class="col-md-9">
+                                                <div class="form-group" id="div_tuanTime">
+                                                    <div class="col-md-3">
+                                                        <div class="input-group date form_datetime">
+                                                            <input id="beginTime" name="BeginTime" type="text" size="16" readonly="" class="form-control" placeholder="开始时间"
+                                                                   value="@(tuan.BeginTime.ToString("yyyy-MM-dd"))" autocomplete="off">
+                                                            <span class="input-group-btn">
+                                                                <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button>
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-md-2">
+                                                        <input id="beginTime_time" type="text" class="form-control inputmask_as_time" value="@(tuan.ID >0? tuan.BeginTime.ToString("HH:mm:ss"):"00:00:00")" />
+                                                    </div>
+                                                    <div class="col-md-3">
+                                                        <div class="input-group date form_datetime">
+                                                            <input id="endTime" name="EndTime" type="text" size="16" readonly="" class="form-control" placeholder="结束时间"
+                                                                   value="@(tuan.EndTime.ToString("yyyy-MM-dd"))" autocomplete="off">
+                                                            <span class="input-group-btn">
+                                                                <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button>
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-md-2">
+                                                        <input id="endTime_time" type="text" class="form-control inputmask_as_time" value="@(tuan.ID >0? tuan.EndTime.ToString("HH:mm:ss"):"23:59:59" )" />
+                                                    </div>
+                                                </div>
+                                                <div class="help-block text-muted">推荐有效时间在1个小时以内</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" style="display: none">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">仅支持平安付：</label>
+                                            <div class="col-md-6">
+                                                <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                    @if (tuan.AllowPaPayOnly)
+                                                    {
+                                                        <input name="AllowPaPayOnly" id="allPaPayOnly" type="checkbox" class="toggle" checked="checked" />
+                                                    }
+                                                    else
+                                                    {
+                                                        <input name="AllowPaPayOnly" id="allPaPayOnly" type="checkbox" class="toggle" />
+                                                    }
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-9">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2">会员权限限制：</label>
+                                            <div class="col-md-9">
+                                                <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                    @if (tuan.NeedMallCard)
+                                                    {
+                                                        <input name="NeedMallCard" id="needMallCard" type="checkbox" class="toggle" checked="checked" value="true" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") />
+                                                    }
+                                                    else
+                                                    {
+                                                        <input name="NeedMallCard" id="needMallCard" type="checkbox" class="toggle" value="true" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") />
+                                                    }
+                                                </div>
+                                                <div class="checkbox-list" id="mallCardCheckboxDiv" style="white-space:normal;display:@(tuan.NeedMallCard?"block;":"none;")">
+                                                    @foreach (var mcc in cardList)
+                                                    {
+                                                        <label class="checkbox-inline" style="margin-left: 20px;">
+                                                            <input type="checkbox" name="MallCardTypes" data-name="@mcc.Name"
+                                                                   value="@mcc.Id" @(tuan.MallCardTypes != null && tuan.MallCardTypes.Exists(x => x.Id == mcc.Id) ? "checked" : "")
+                                                            @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") />@mcc.Name
+                                                        </label>
+                                                    }
+                                                    @foreach (var pmc in paidMembercardLevelList)
+                                                    {
+                                                        <label class="checkbox-inline pmcLevels" style="margin-left: 20px; @(isOpenMembershipOnlyService&& !tuan.PaidMembersOnly?"":"display:none")">
+                                                            <input type="checkbox" name="PaidMemberCardLevels" data-name="@pmc.Name"
+                                                                   value="@pmc.Id" @(tuan.PaidMemberCardLevels != null && tuan.PaidMemberCardLevels.Exists(x => x.Id == pmc.Id && tuan.NeedMallCard) ? "checked" : "")
+                                                            @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") />@pmc.Name
+                                                        </label>
+                                                    }
+
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" id="divPaidMembersOnly" style="@((isOpenMembershipOnlyService ||(tuan.PaidMembersOnly&&isCopyTuan==false))?"":"display:none")">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">付费会员专享：</label>
+                                            <!--商场没开通付费会员专享功能，修改时候，如果团购设置了付费会员专享，就不可编辑-->
+                                            @if (!isOpenMembershipOnlyService && tuan.PaidMembersOnly)
+                                            {
+                                                <div class="col-md-2">
+                                                    <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                        <input name="PaidMembersOnly" id="paidMembersOnly" type="checkbox" class="toggle" checked="checked" value="true" disabled="disabled">
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-7">
+                                                    <span class="help-block text-muted" style="color: red;margin-left:-25px">(商场付费会员功能已过期）</span>
+                                                </div>
+                                            }
+                                            else
+                                            {
+                                                <div class="col-md-2" id="paidMembersOnlySwitch">
+                                                    <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                        @if (tuan.PaidMembersOnly)
+                                                        {
+                                                            <input name="PaidMembersOnly" id="paidMembersOnly" type="checkbox" class="toggle" checked="checked" value="true" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") />
+                                                        }
+                                                        else
+                                                        {
+                                                            <input name="PaidMembersOnly" id="paidMembersOnly" type="checkbox" class="toggle" value="true" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") />
+                                                        }
+                                                    </div>
+
+                                                    <div class="checkbox-list" id="paidMemberGradesChecxBoxDiv" style="@(tuan.PaidMembersOnly?"":"display:none")">
+                                                        @foreach (var pmc in paidMembercardLevelList)
+                                                        {
+                                                            <label class="checkbox-inline" style="margin-left: 20px;">
+                                                                <input type="checkbox" name="PaidMemberCardLevels" data-name="@pmc.Name"
+                                                                       value="@pmc.Id" @(tuan.PaidMemberCardLevels != null && tuan.PaidMemberCardLevels.Exists(x => x.Id == pmc.Id) || tuan.PaidMemberCardLevels == null && tuan.PaidMembersOnly ? "checked" : "")
+                                                                @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") />@pmc.Name
+                                                            </label>
+                                                        }
+                                                    </div>
+                                                </div>
+
+                                                <div class="help-block text-muted" id="groupWarnInfo" style="color:red;">开启后需首先满足以下付费会员条件</div>
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+
+
+
+                                <div class="row" id="divOpenMemberCardDiscount" style="@(tuan.Type!= TuanType.Group && tuan.EnableShareProfit==false ?"": "display: none")">
+                                    <div class="col-md-6">
+                                        <div class="form-group" style="margin-bottom:25px;">
+                                            <label class="control-label col-md-3">会员优惠价：</label>
+                                            <div class="col-md-6" id="memberCardDiscountSwitch">
+                                                <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                    @if (tuan.IsOpenMemberLevelDiscount == true)
+                                                    {
+                                                        <input name="IsOpenMemberLevelDiscount" id="isOpenMemberLevelDiscount" type="checkbox" class="toggle" checked="checked" value="true" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") />
+                                                    }
+                                                    else
+                                                    {
+                                                        <input name="IsOpenMemberLevelDiscount" id="isOpenMemberLevelDiscount" type="checkbox" class="toggle" value="true" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "") />
+                                                    }
+
+                                                </div>
+                                                <span>开启后不同会员等级可享受专享优惠价</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+
+                                @foreach (var mcc in paidMembercardLevelList)
+                                {
+                                    if (tuan.ID <= 0 || isCopyTuan || tuan.IsOpenMemberLevelDiscount && tuan.PaidMemberCardDiscount != null && tuan.PaidMemberCardDiscount.Any(p => p.Id == mcc.Id))
+                                    {
+                                        <div class="row paidMemberCardDiscountStyle" style="@(tuan.Type!= TuanType.Group && tuan.IsOpenMemberLevelDiscount ?"": "display: none")">
+                                            <div class="col-md-9">
+                                                <div class="form-group " style="margin-bottom:25px;">
+                                                    <label class="control-label col-md-2">@(mcc.Name + "：")</label>
+                                                    @{
+                                                        decimal paidMemberTuanPrice = 0;
+                                                        decimal paidMemberPayAmount = 0;
+                                                        long paidMemberPayScore = 0;
+                                                    }
+
+                                                    @if (isExistTuanInfo && tuan.PaidMemberCardDiscount != null)
+                                                    {
+                                                        MallCardDiscountObj paidMemberCardInfo = tuan.PaidMemberCardDiscount.Where(p => p.Id == mcc.Id).FirstOrDefault();
+                                                        if (paidMemberCardInfo != null)
+                                                        {
+                                                            paidMemberTuanPrice = paidMemberCardInfo.Price;
+                                                            paidMemberPayAmount = paidMemberCardInfo.PayAmount;
+                                                            paidMemberPayScore = paidMemberCardInfo.PayScore;
+                                                        }
+
+                                                    }
+
+                                                    <div class="deduction col-md-9">
+                                                        <input id="@("memberCard"+mcc.Id)" data-cardId="@mcc.Id" data-cardName="@mcc.Name" type="text" placeholder="" class="form-control originalPriceInfo" value="@(paidMemberTuanPrice>0?paidMemberTuanPrice.ToString():"")" maxlength="8" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "")>
+
+                                                        <div class="deductScore" style="@((globalConfig.CanMixedPay || tuan.ID>0 ) && tuan.IsAllowScoreDeduct ?"": "display: none")">
+
+                                                            <span>需支付：</span>
+                                                            <div class="setNum setNumerr">
+                                                                <span class="minusButton" style="-moz-user-select:none; -webkit-user-select:none;-ms-user-select:none;user-select:none;">-</span>
+
+                                                                @if (!isCopyTuan)
+                                                                {
+                                                                    <input type="text" placeholder="" class="form-control payAmountInfo"
+                                                                           value="@(isCompatFullScore ? paidMemberPayAmount : paidMemberTuanPrice - tuan.MaxDeductAmount)" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "")>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <input type="text" placeholder="" class="form-control payAmountInfo"
+                                                                           value="@(paidMemberTuanPrice)" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "")>
+                                                                }
+                                                                <span id="plusGroupBtn" data-tuanType="memberCard" class="plusButton" style="-moz-user-select:none; -webkit-user-select:none;-ms-user-select:none;user-select:none;">+</span>
+                                                            </div>
+                                                            @if (!isCopyTuan)
+                                                            {
+                                                                <span data-name="useScore" data-Score="@paidMemberPayScore">元+@(isCompatFullScore ? paidMemberPayScore : tuan.MaxDeductScore)积分</span>
+                                                            }
+                                                            else
+                                                            {
+                                                                <span data-name="useScore" data-Score="0">元+0积分</span>
+                                                            }
+
+                                                            @if (tuan.ID > 0)
+                                                            {
+                                                                if (tuan.IsAllowScoreDeduct && isCompatFullScore && tuan.IsAllowDynamicDeduct == true && (paidMemberPayScore > 0 || tuan.MaxDeductScore > 0))
+                                                                {
+                                                                    <div class="help-block text-muted" data-name="scoreMes" style="margin-left:10px;color:#3598dc;">
+                                                                        (用户可在0-@(isCompatFullScore ? paidMemberPayScore : tuan.MaxDeductScore)积分区间自由调节)
+                                                                    </div>
+                                                                }
+                                                            }
+                                                            else
+                                                            {
+                                                                if (globalConfig.CanMixedPay)
+                                                                {
+                                                                    <div class="help-block text-muted" data-name="scoreMes" style="margin-left:10px;color:#3598dc;display:none;"></div>
+                                                                }
+                                                            }
+
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                }
+
+                                @foreach (var mcc in cardList)
+                                {
+                                    if (tuan.ID <= 0 || isCopyTuan || tuan.IsOpenMemberLevelDiscount && tuan.MallCardDiscount != null && tuan.MallCardDiscount.Any(p => p.Id == mcc.Id))
+                                    {
+                                        <div class="row memberCardDiscountStyle" style="@(tuan.Type!= TuanType.Group && tuan.IsOpenMemberLevelDiscount ?"": "display: none")">
+                                            <div class="col-md-9">
+                                                <div class="form-group " style="margin-bottom:25px;">
+                                                    <label class="control-label col-md-2">@(mcc.Name + "：")</label>
+                                                    @{
+                                                        decimal memberTuanPrice = 0;
+                                                        decimal memberPayAmount = 0;
+                                                        long memberPayScore = 0;
+                                                    }
+
+                                                    @if (isExistTuanInfo && tuan.MallCardDiscount != null)
+                                                    {
+                                                        MallCardDiscountObj memberCardInfo = tuan.MallCardDiscount.Where(p => p.Id == mcc.Id).FirstOrDefault();
+                                                        if (memberCardInfo != null)
+                                                        {
+                                                            memberTuanPrice = memberCardInfo.Price;
+                                                            memberPayAmount = memberCardInfo.PayAmount;
+                                                            memberPayScore = memberCardInfo.PayScore;
+                                                        }
+
+                                                    }
+
+
+                                                    <div class="deduction col-md-9">
+                                                        <input id="@("memberCard"+mcc.Id)" data-cardId="@mcc.Id" data-cardName="@mcc.Name" type="text" placeholder="" class="form-control originalPriceInfo" value="@(memberTuanPrice>0?memberTuanPrice.ToString():"")" maxlength="8" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "")>
+
+                                                        <div class="deductScore" style="@((globalConfig.CanMixedPay || tuan.ID>0 )&& tuan.IsAllowScoreDeduct ?"": "display: none")">
+
+                                                            <span>需支付：</span>
+                                                            <div class="setNum setNumerr">
+                                                                <span class="minusButton" style="-moz-user-select:none; -webkit-user-select:none;-ms-user-select:none;user-select:none;">-</span>
+                                                                @if (!isCopyTuan)
+                                                                {
+                                                                    <input type="text" placeholder="" class="form-control payAmountInfo"
+                                                                           value="@(isCompatFullScore ? memberPayAmount : memberTuanPrice - tuan.MaxDeductAmount)" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "")>
+                                                                }
+                                                                else
+                                                                {
+                                                                    <input type="text" placeholder="" class="form-control payAmountInfo"
+                                                                           value="@(memberTuanPrice)" @(tuan.ID > 0 ? "disabled=\"disabled\"" : "")>
+                                                                }
+                                                                <span data-tuanType="memberCard" class="plusButton" style="-moz-user-select:none; -webkit-user-select:none;-ms-user-select:none;user-select:none;">+</span>
+                                                            </div>
+                                                            @if (!isCopyTuan)
+                                                            {
+                                                                <span data-name="useScore" data-Score="@memberPayScore">元+@(isCompatFullScore ? memberPayScore : tuan.MaxDeductScore)积分</span>
+                                                            }
+                                                            else
+                                                            {
+                                                                <span data-name="useScore" data-Score="0">元+0积分</span>
+                                                            }
+
+                                                            @if (tuan.ID > 0)
+                                                            {
+                                                                if (tuan.IsAllowScoreDeduct && isCompatFullScore && tuan.IsAllowDynamicDeduct == true && (memberPayScore > 0 || tuan.MaxDeductScore > 0))
+                                                                {
+                                                                    <div class="help-block text-muted" data-name="scoreMes" style="margin-left:10px;color:#3598dc;">
+                                                                        (用户可在0-@(isCompatFullScore ? memberPayScore : tuan.MaxDeductScore)积分区间自由调节)
+                                                                    </div>
+                                                                }
+                                                            }
+                                                            else
+                                                            {
+                                                                if (globalConfig.CanMixedPay)
+                                                                {
+                                                                    <div class="help-block text-muted" data-name="scoreMes" style="margin-left:10px;color:#3598dc;display:none;"></div>
+                                                                }
+                                                            }
+
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                }
+
+                                <div class="row">
+                                    <div class="col-md-9">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2">券列表：</label>
+                                            <div class="col-md-9">
+
+                                                @if (tuan.ID <= 0)
+                                                {
+                                                    <div id="addCouponBtn" style="margin-top:10px;margin-bottom:10px;">
+                                                        <a class="btn btn-xs green" onclick="Edit.addCoupon(@ViewBag.MallId)"><i class="icon-plus icon-white"></i>添加券</a>
+                                                        <span style="margin-left:10px;">每个团购最多可添加200张券</span>
+                                                    </div>
+                                                }
+
+                                                <div id="couponListDiv">
+                                                    <table id="tbCoupon" class="table table-striped table-bordered table-hover">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>类型</th>
+                                                                <th>券编号</th>
+                                                                <th width="150px">券名称</th>
+                                                                @*<th>封面图片</th>*@
+                                                                @{
+                                                                    bool isShowShareTh = (tuan.ID > 0 || (tuan.ID <= 0 && isCopyTuan && CheckLoginUtil.IsHasPermission(TuanPermissionList.EnableShareProfit))) && tuan.EnableShareProfit.HasValue && tuan.EnableShareProfit == true;
+                                                                }
+                                                                <th class="CouponShare" style="@(isShowShareTh ?"": "display: none")"> 券单价（元）</th>
+                                                                <th class="CouponShare" style="@(isShowShareTh ?"": "display: none")">商场抽佣比例</th>
+                                                                <th class="CouponShare" style="@(isShowShareTh ?"": "display: none")">单张券商场抽佣（元）</th>
+                                                                <th class="CouponShare" style="@(isShowShareTh ?"": "display: none")">单张券商户分账（元）</th>
+                                                                <th>库存</th>
+                                                                <th>发放方</th>
+                                                                <th>支持口令验证</th>
+                                                                <th>是否第三方券</th>
+                                                                <th>有效期</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            @{
+                                                                foreach (var gi in giList)
+                                                                {
+                                                                        <tr>
+                                                                            <td data-name="CardVoucherTypeName">@gi.Extended.CouponType</td>
+                                                                            <td data-name="CardVoucherNo">@gi.Extended.CouponRuleNo</td>
+                                                                            <td data-name="Name">@gi.Extended.CouponName</td>
+                                                                            <td data-name="CouponAmountTd" class="CouponShare" style="@(isShowShareTh ?"": "display: none")">@gi.Extended.CouponAmount</td>
+                                                                            <td data-name="MallCommissionRateTd" class="CouponShare" style="display:flex;@(isShowShareTh ?"": "display: none")">
+
+                                                                                @if (gi.Extended.Verification == "商场")
+                                                                            {
+                                                                                    <span style="padding-left:10px;">----</span>
+                                                                            }
+                                                                            else
+                                                                            {
+                                                                                    @gi.Extended.MallCommissionRate
+                                                                                    <span style="padding-left:10px;">%</span>
+                                                                            }
+                                                                            </td>
+                                                                            <td data-name="MallCommissionTd" class="CouponShare" style="@(isShowShareTh ?"": "display: none")">
+                                                                                @if (gi.Extended.Verification == "商场")
+                                                                            {
+                                                                                    <span style="padding-left:10px;">----</span>
+                                                                            }
+                                                                            else
+                                                                            {
+                                                                                    @gi.Extended.MallCommission
+                                                                            }
+                                                                            </td>
+                                                                            <td data-name="ShareTd" class="CouponShare" style="@(isShowShareTh ?"": "display: none")">@gi.Extended.ShopShareAmount</td>
+                                                                            <td data-name="StoreCount">@gi.Extended.StoreOverGount</td>
+                                                                            @if (gi.Extended.Verification == "商场")
+                                                                        {
+                                                                                <td data-name="Provide">@gi.Extended.Verification</td>
+                                                                        }
+                                                                        else
+                                                                        {
+                                                                                <td data-name="Provide">
+                                                                                    <a class='btn btn-xs green' onclick="Edit.showShopList('@System.Web.HttpUtility.UrlEncode(gi.Extended.ProvideShopList)')">
+                                                                                        <i class='icon-reorder icon-white'></i>@gi.Extended.Verification
+                                                                                    </a>
+                                                                                </td>
+                                                                        }
+                                                                            <td data-name="IsSupportPassword">@gi.Extended.IsPwdForVerify</td>
+                                                                            <td data-name="IsThirdVCode">@gi.Extended.IsThirdVCode</td>
+                                                                            <td data-name="YXQ">
+                                                                                @gi.Extended.YXQ
+                                                                                <input type="hidden" data-isfiexeddate="@gi.Extended.IsFixedDate" id="@gi.Extended.CouponRuleNo" value="@gi.Extended.FixedDateEnd" />
+                                                                            </td>
+                                                                        </tr>
+                                                                }
+                                                            }
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                                <div class="help-block text-muted" id="shareWarnInfoDiv" style="@((tuan.ID<=0 && CheckLoginUtil.IsHasPermission(TuanPermissionList.EnableShareProfit)&& isGlobalEnableShareProfit || tuan.ID>0)&& tuan.EnableShareProfit.HasValue && tuan.EnableShareProfit==true?"": "display: none")">
+                                                    <span>注意：</span><br />
+                                                    <span>1、目前分账时效最长180天，超出时效将导致分账失败，因此在配置券有效期时需要注意；</span><br />
+                                                    <span>2、单张券商场抽佣=券单价*抽佣比例，保留两位小数后向下取整；</span><br />
+                                                    <span>3、券核销商户均需提前配置好收款商户号，否则可能导致分账失败；</span><br />
+                                                    <span>4、由于券支持被核销后撤销核销，分账截止时间需晚于券撤销核销截止时间；</span><br />
+                                                    <span>5、一笔团购订单如果关联多张券，此团购任意券被核销即可进行分账（仅对核销券的实付金额进行分账）；</span><br />
+                                                    <span>6、鉴于单笔支付单存在分账次数限制，单笔订单团购限购数量X团购券数量不能超过20；</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </fieldset>
+                            <fieldset>
+                                <legend>描述内容</legend>
+                                <div class="row">
+                                    <div class="col-md-10">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2"><span class="required">*</span>团购头图：</label>
+                                            <div class="col-md-3">
+                                                <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                    <div class="fileupload-new thumbnail" style="">
+                                                        @{
+                                                            var src = ImageUtility.GetPhotoByUrl(tuan.BigImage, 369, 1, PhotoResizeTypeEnum.WidthBase);
+                                                            src = string.IsNullOrEmpty(src) ? defaultSrc : src;
+                                                        }
+                                                        <img id="imgBigImage" style="width: 369px;height:205px" defaultsrc="@defaultSrc" src="@src" alt="" />
+                                                    </div>
+                                                    <div>
+                                                        <input type="file" accept="image/*" class="bigImageUploadifyRef" key="bigImageUploadifyRef" />
+                                                        <button class="btn" id="btnRemoveBigImage" style="width:56px;height:25px; margin:5px 0 0 2px;">删除</button>
+                                                        <input id="bigImage" name="BigImage" type="hidden" class=" m-wrap" value="@tuan.BigImage" photowidth="" photoheight="">
+                                                    </div>
+                                                    <div id="divQueueForUploadifyBigImage" style="margin-top:5px;"></div>
+                                                </div>
+                                                <span class="label label-danger">注意!</span>
+                                                @if (globalConfig.ImageShowType == TuanImageShowType.Square)
+                                                {
+                                                    <span style="margin:10px auto;">请上传比例为1:1的图片，建议尺寸：<em class="redstar">750*750</em>；图片格式支持：PNG、JPG、JPEG；最大支持4M</span>
+                                                    <input type="hidden" id="hidImageShowType" value="@((int)TuanImageShowType.Square)" />
+                                                }
+                                                else
+                                                {
+                                                    <span style="margin:10px auto;">图片尺寸：<em class="redstar">738*410</em>；图片格式支持：PNG、JPG、JPEG；最大支持4M</span>
+                                                    <input type="hidden" id="hidImageShowType" value="@((int)TuanImageShowType.Rectangle)" />
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-10">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2">
+                                            </label>
+                                            <div class="col-md-6">
+                                                <div class="checkbox-list">
+                                                    <label class="checkbox-inline">
+                                                        <input type="checkbox" id="ckSmallImage" style="margin-left:0" @(!string.IsNullOrEmpty(tuan.SmallImage) ? "checked" : "") />设置列表小图
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" id="divSmallImage" style="@(!string.IsNullOrEmpty(tuan.SmallImage)?"":"display:none")">
+                                    <div class="col-md-10">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2"></label>
+                                            <div class="col-md-6">
+                                                <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                    <div class="fileupload-new thumbnail" style="width: 120px">
+                                                        @{
+                                                            var src1 = ImageUtility.GetPhotoByUrl(tuan.SmallImage, 120, 1, PhotoResizeTypeEnum.WidthBase);
+                                                            src1 = string.IsNullOrEmpty(src1) ? defaultSrc : src1;
+                                                        }
+                                                        <img id="imgSmallImage" style="width: 120px;height:120px" defaultsrc="@defaultSrc" src="@src1" alt="" />
+                                                    </div>
+                                                    <div>
+                                                        <input type="file" accept="image/*" class="smallImageUploadifyRef" key="smallImageUploadifyRef" />
+                                                        <button class="btn" id="btnRemoveSmallImage" style="width:56px;height:25px; margin:5px 0 0 2px;">删除</button>
+                                                        <input id="smallImage" name="SmallImage" type="hidden" class="m-wrap" value="@tuan.SmallImage" photowidth="" photoheight="">
+                                                    </div>
+                                                    <div id="divQueueForUploadifySmallImage" style="margin-top:5px;"></div>
+                                                </div>
+                                                <span class="label label-danger">注意!</span>
+                                                <span style="margin:10px auto;">建议图片尺寸：<em class="redstar">360*360</em>；图片格式支持：PNG、JPG、JPEG；最大支持4M</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-10">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2 lab-detail"><span class="required">*</span>@(tuan.Type == Mc.Tuan.Enum.TuanType.Common ? "团购详情：" : "秒杀详情：")</label>
+                                            <div class="col-md-9">
+                                                <textarea id="detail" name="Detail" class="form-control" style="width:800px;height:400px">@(td.Detail)</textarea>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-10">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2"><span class="required">*</span>购买须知：</label>
+                                            <div class="col-md-9">
+                                                <textarea id="readme" name="Readme" class="form-control" placeholder="购买须知" style="width:800px;height:400px">@(td.Readme)</textarea>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </fieldset>
+                            <fieldset>
+                                <legend>上线设置</legend>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">团购展示设置：</label>
+                                            <div class="col-md-9">
+                                                <label><input type="checkbox" value="" id="isNotShow" name="IsNotShow" @(tuan.IsNotShow ? "checked" : "") />不在团购列表中展示</label>
+                                                <div class="help-block text-muted">勾选后，该团购不在客户端团购以及对应分类列表下展示</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">是否支持分享：</label>
+                                            <div class="col-md-9">
+                                                <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                    @if (tuan.AllowShare == null || tuan.AllowShare == true)
+                                                    {
+                                                        <input name="AllowShare" id="isAllowShare" type="checkbox" class="toggle" checked="checked" value="true" />
+                                                    }
+                                                    else
+                                                    {
+                                                        <input name="AllowShare" id="isAllowShare" type="checkbox" class="toggle" value="true" />
+                                                    }
+                                                </div>
+
+                                                <div class="help-block text-muted">关闭后，小程序端将不再支持用户转发和分享朋友圈</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <!-- 适用范围 开始  -->
+                               <!-- <div class="row " id="IsOpenScopeDiv">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">适用范围：</label>
+                                            <div class="col-md-9">
+                                                <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                    @if (isCopyTuan || tuan.ID < 1 || (tuan.IsOpenScope.HasValue && tuan.IsOpenScope.Value))
+                                                    {
+                                                        <input name="IsOpenScope" id="IsOpenScope" type="checkbox" class="toggle" checked="checked" value="true" />
+                                                    }
+                                                    else
+                                                    {
+                                                        <input name="IsOpenScope" id="IsOpenScope" type="checkbox" class="toggle" value="true" />
+                                                    }
+                                                </div>
+
+                                                <div class="help-block text-muted">当前此功能主要用于AI消费助手业务，可快捷检索活动适用范围，关闭则此活动不支持AI检索</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row IsOpenScopeClass" style="margin-left:10px;display:@(isCopyTuan || tuan.ID < 1 || (tuan.IsOpenScope.HasValue && tuan.IsOpenScope.Value) ?"block":"none") ;">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"></label>
+                                            <div class="checkbox-list">
+                                                <div class="checkbox-inline" style="padding:0 0 0 15px">
+                                                    <div class="radio-list">
+                                                        <label class="radio-inline"><input type="radio" name="ScopeType" value="1" @(isCopyTuan || tuan.ID < 1 || tuan.ScopeType == 1 ? "checked" : "") />全场通用</label>
+                                                        <label class="radio-inline"><input type="radio" name="ScopeType" value="2" @(!isCopyTuan && tuan.ID > 0 && tuan.ScopeType == 2 ? "checked" : "") />选择适用商户</label>
+                                                        <span id="seller_ShopChoose" class="radio-inline" style="display:@(tuan.ScopeType == 2?"inline":"none");color:#3d95e1;font-size:14px;cursor:pointer;">
+                                                            已选择<span id="spShopCount">@((!isCopyTuan && tuan.ShopIDList != null && tuan.ShopIDList.Count > 0) ? tuan.ShopIDList.Count : 0)</span>个适用商户，点击修改>
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                -->
+                                <!-- 适用范围 结束  -->
+                                <div class="row" id="showTime">
+                                    <div class="col-md-9">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2">团购展示时间：<span class="required"></span></label>
+                                            <div class="col-md-9">
+                                                <div class="form-group">
+                                                    <div class="col-md-3">
+                                                        <div class="input-group date form_datetime">
+                                                            <input id="showBeginTime" name="ShowBeginTime" type="text" size="16" readonly="" class="form-control" placeholder="开始时间"
+                                                                   value="@(tuan.ShowBeginTime.ToString("yyyy-MM-dd"))" autocomplete="off">
+                                                            <span class="input-group-btn">
+                                                                <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button>
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-md-2">
+                                                        <input id="showBeginTime_time" type="text" class="form-control inputmask_as_time" value="@(tuan.ID>0? tuan.ShowBeginTime.ToString("HH:mm:ss"):"00:00:00")" />
+                                                    </div>
+                                                    <div class="col-md-3">
+                                                        <div class="input-group date form_datetime">
+                                                            <input id="showEndTime" name="ShowEndTime" type="text" size="16" readonly="" class="form-control" placeholder="结束时间"
+                                                                   value="@(tuan.ShowEndTime.ToString("yyyy-MM-dd"))" autocomplete="off">
+                                                            <span class="input-group-btn">
+                                                                <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button>
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-md-2">
+                                                        <input id="showEndTime_time" type="text" class="form-control inputmask_as_time" value="@(tuan.ID>0? tuan.ShowEndTime.ToString("HH:mm:ss"):"23:59:59")" />
+                                                    </div>
+                                                </div>
+                                                <div class="help-block text-muted">团购在用户端列表上展示的时间段</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" id="div_preSaled">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">预设购买人数：</label>
+                                            <div class="col-md-6">
+                                                <input id="preSaled" name="PreSaled" type="text" placeholder="" class="form-control" value="@(tuan.PreSaled)" maxlength="6">
+                                                <div class="help-block text-muted">可以预先设定团购已被多少人购买，不影响库存</div>
+                                            </div>
+                                            <div class="help-block text-muted">
+                                                <ul>
+                                                    <li>
+                                                        <label><input type="checkbox" value="" id="isHidePresetBuy" name="IsHidePresetBuy" @(tuan.IsHidePresetBuy ? "checked" : "") />隐藏团购人数</label>
+                                                    </li>
+                                                    <li>
+                                                        <span>勾选后团购列表页和详情页均不展示参与团购的人数</span>
+                                                    </li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" id="div_remark">
+                                    <div class="col-md-9">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2">特殊标签：</label>
+                                            <div class="col-md-9">
+                                                <table id="tbRemark" class="table table-striped table-bordered table-hover">
+                                                    <thead>
+                                                        <tr>
+                                                            <th>文字</th>
+                                                            <th>排序</th>
+                                                            <th><a class="btn btn-xs green" onclick="Edit.addRemark()"><i class="icon-plus icon-white"></i>添加</a></th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        @if (tuan.Remarks != null)
+                                                        {
+                                                            foreach (var r in tuan.Remarks)
+                                                            {
+                                                                <tr>
+                                                                    <td data-name="Text">@r.Text</td>
+                                                                    <td data-name="Order">@r.Order</td>
+                                                                    <td>
+                                                                        <a class="btn btn-xs green" onclick="Edit.editRemark(this)"><i class="icon-edit"></i>编辑</a>
+                                                                        <a class="btn btn-xs btn-danger" onclick="Edit.delRemark(this)"><i class="icon-trash"></i>删除</a>
+                                                                    </td>
+                                                                </tr>
+                                                            }
+                                                        }
+                                                    </tbody>
+                                                </table>
+                                                <div class="help-block text-muted">可自由添加文字在列表内展示，如：减20，7.5折，超低价 等</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>团购排序：</label>
+                                            <div class="col-md-6">
+                                                <input id="weight" name="Weight" type="text" placeholder="" class="form-control" value="@(tuan.Weight)" maxlength="4">
+                                                <div class="help-block text-muted">1为最低，Max无上限</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </fieldset>
+                            <fieldset>
+                                <legend>分享信息</legend>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">小程序分享图：</label>
+                                            <div class="col-md-6">
+                                                <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                    <div class="fileupload-new thumbnail" style="">
+                                                        @{
+                                                            var src2 = ImageUtility.GetPhotoByUrl(td.SharePicture, 360, 1, PhotoResizeTypeEnum.WidthBase);
+                                                            src2 = string.IsNullOrEmpty(src2) ? defaultSrc : src2;
+                                                        }
+                                                        <img id="imgSharePicture" style="width: 360px;height:200px" defaultsrc="@defaultSrc" src="@src2" alt="" />
+                                                    </div>
+                                                    <div>
+                                                        <input type="file" accept="image/*" class="LogoUploadifyRefSharePictureRef" key="LogoUploadifyRefSharePictureRef" />
+                                                        <button class="btn" id="btnRemoveSharePicture" style="width:56px;height:25px; margin:5px 0 0 2px;">删除</button>
+                                                        <input id="sharePicture" name="SharePicture" type="hidden" class=" m-wrap" value="@td.SharePicture" photowidth="" photoheight="">
+                                                    </div>
+                                                    <div id="divQueueForUploadifySharePicture" style="margin-top:5px;"></div>
+                                                </div>
+                                                <span class="label label-danger">注意!</span>
+                                                <span style="margin:10px auto;">图片尺寸：<em class="redstar">500*400</em>；图片格式支持：PNG、JPG、JPEG；最大支持4M</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">转发标题：</label>
+                                            <div class="col-md-6">
+                                                <input id="shareTitle" name="Sharetitle" type="text" placeholder="" class="form-control" value="@(td.ShareTitle)" maxlength="100">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">转发内容：</label>
+                                            <div class="col-md-6">
+                                                <input id="shareContent" name="ShareContent" type="text" placeholder="" class="form-control" value="@(td.ShareContent)" maxlength="100">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">H5分享图：</label>
+                                            <div class="col-md-6">
+                                                <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                    <div class="fileupload-new thumbnail" style="">
+                                                        @{
+                                                            var srcH5 = ImageUtility.GetPhotoByUrl(td.HSharePicture, 360, 1, PhotoResizeTypeEnum.WidthBase);
+                                                            srcH5 = string.IsNullOrEmpty(srcH5) ? defaultSrc : srcH5;
+                                                        }
+                                                        <img id="imgH5SharePicture" style="width: 360px;height:200px" defaultsrc="@defaultSrc" src="@srcH5" alt="" />
+                                                    </div>
+                                                    <div>
+                                                        <input type="file" accept="image/*" class="h5SharePictureUploadifyRef" key="h5SharePictureUploadifyRef" />
+                                                        <button class="btn" id="btnRemoveH5SharePicture" style="width:56px;height:25px; margin:5px 0 0 2px;">删除</button>
+                                                        <input id="h5SharePicture" name="HSharePicture" type="hidden" class=" m-wrap" value="@td.HSharePicture" photowidth="" photoheight="">
+                                                    </div>
+                                                    <div id="divQueueForUploadifyH5SharePicture" style="margin-top:5px;"></div>
+                                                </div>
+                                                <span class="label label-danger">注意!</span>
+                                                <span style="margin:10px auto;">图片尺寸：<em class="redstar">200*200</em>；图片格式支持：PNG、JPG、JPEG；最大支持2M</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">转发标题：</label>
+                                            <div class="col-md-6">
+                                                <input id="h5ShareTitle" name="HShareTitle" type="text" placeholder="" class="form-control" value="@(td.HShareTitle)" maxlength="100">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">转发内容：</label>
+                                            <div class="col-md-6">
+                                                <input id="h5ShareContent" name="HShareContent" type="text" placeholder="" class="form-control" value="@(td.HShareContent)" maxlength="100">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+
+                            </fieldset>
+                            @if (logList.Count > 1)
+                            {
+                                <fieldset>
+                                    <legend>操作记录</legend>
+                                    <div class="row">
+                                        <div class="col-md-9">
+                                            <div class="form-group" style="overflow-y:auto; overflow-x:auto; width:1200px; height:300px;">
+                                                @{
+                                                    var operate = "";
+                                                    var j = 0;
+                                                }
+                                                @foreach (var dic in logList)
+                                                {
+                                                    int i = 0;
+                                                    operate = (j == logList.Count - 1 ? "创建为" : "修改为");
+                                                    <div class="col-md-9">
+                                                        <table id="" style="border-bottom:1px solid #ccc;margin-bottom:10px;width:1160px">
+                                                            <thead>
+                                                                <tr>
+                                                                    <td>操作人：@(dic["Creator"])</td>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                                @foreach (var d in dic)
+                                                                {
+                                                                    if (i == dic.Count - 1)
+                                                                    {
+                                                                        break;
+                                                                    }
+                                                                    i++;
+                                                                    <tr>
+                                                                        <td>@(d.Key) @operate @(Html.Raw(d.Value))</td>
+                                                                    </tr>
+                                                                }
+
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                    j++;
+                                                }
+                                            </div>
+
+                                        </div>
+                                    </div>
+                                </fieldset>
+                            }
+                        </div>
+                        <div class="form-actions fluid">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="col-md-offset-3 col-md-9">
+                                        <button id="btnSave" class="btn green" type="button" @(tuan.ShelfStatus == Mc.Tuan.Enum.ShelfStatusType.ShelfOn ? "disabled" : "")>保存</button>
+                                        <button id="btnClear" class="btn default" type="reset">重置</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                    <!-- END FORM-->
+                </div>
+            </div>
+        </div>
+    </div>
+}
+<!--弹出层[领券]-->
+<div id="divShowCoupon" class="modal fade" role="dialog" aria-hidden="true" style="z-index:10">
+    <div class="modal-dialog  modal-full">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">领取内容</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="formCoupon" role="form" class="form-horizontal">
+                            <div class="form-body">
+                                <input type="hidden" id="sortNum" />
+                                <div class="row">
+                                    <label class="col-md-2 control-label">内容：</label>
+                                    <div class="col-md-9">
+                                        <div class="col-md-12">
+                                            <div class="radio-list">
+                                                <label class="radio-inline">
+                                                    <input type="radio" name="cardVoucherRadios" id="cardVoucherRadio" value="券" checked> 券
+                                                </label>
+                                                @*<label class="radio-inline">
+                                                <input type="radio" name="rewardPlanRadios" id="bonusRadio" value="积分"> 积分
+                                                </label>*@
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                </div>
+
+
+                                <div id="divShowCardVoucher">
+                                </div>
+                                @*<div id="divShowBonus" style="display:none">
+
+                                <div class="row">
+                                <div class="col-md-12">
+                                <label class="col-md-2 control-label"><span class="required">*</span>积分点数：</label>
+                                <div class="col-md-9">
+                                <div class="form-group">
+                                <input id="Points" name="Points" type="text" class="form-control input-xlarge">
+                                </div>
+                                </div>
+                                </div>
+                                </div>
+                                <div class="row">
+                                <div class="col-md-12">
+                                <label class="col-md-2 control-label"><span class="required">*</span>领取限制：</label>
+                                <div class="col-md-9 form-inline">
+                                <div class="form-group">
+                                <label class="control-label">每位用户至多领取&nbsp;&nbsp;</label><input id="GetLimit" name="GetLimit" type="text" class="form-control input-large"><label class="control-label">&nbsp;&nbsp;份</label>
+                                </div>
+                                </div>
+
+                                </div>
+                                </div>
+
+                                </div>*@
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="btnConfirm" class="btn blue" type="button" onclick="Edit.doAddContent();">保存</button>
+                <button data-dismiss="modal" class="btn default" type="button">关闭</button>
+            </div>
+        </div>
+        <!-- /.modal-content -->
+    </div>
+    <!-- /.modal-dialog -->
+</div>
+<!--弹出层[设置库存]-->
+<div id="divSetStock" tabindex="-1" class="modal fade" style="display: none;">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 id="hxSetStock" class="modal-title">设置库存</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <form id="formStock" role="form" class="form-horizontal">
+                    <div class="col-md-12">
+                        <div class="form-body">
+                            <div class="form-group">
+                                <div class="col-md-9">
+                                    <input id="setStock" name="SetStock" type="text" placeholder="大于0的整数" class="form-control" maxlength="5">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button id="btnPost" class="btn blue" type="button" onclick="Edit.doSetStock()">确认修改</button>
+            </div>
+        </div>
+
+    </div>
+    <!-- /.modal-content -->
+</div>
+<!--弹出层[特殊标签]-->
+<div id="divShowRemark" tabindex="-1" class="modal fade" style="display: none;">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">设置标签</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="formRemark" role="form" class="form-horizontal">
+                            <div class="form-body">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">文字：</label>
+                                    <div class="col-md-9">
+                                        <input id="text" name="Text" type="text" placeholder="" class="form-control" maxlength="5">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">排序：</label>
+                                    <div class="col-md-9">
+                                        <input id="order" name="Order" type="text" placeholder="" class="form-control" maxlength="5">
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+            </div>
+            <div class="modal-footer">
+                <button id="btnPost" class="btn blue" type="button" onclick="Edit.doAddOrEditRemark()">保存</button>
+                <button data-dismiss="modal" class="btn default" type="button">关闭</button>
+            </div>
+        </div>
+        <!-- /.modal-content -->
+    </div>
+    <!-- /.modal-dialog -->
+</div>
+
+<!--弹出层[操作记录]-->
+<div id="divShowLog" tabindex="-1" class="modal fade" style="display: none;">
+    <div class="modal-dialog" style="width:800px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 id="tolTitle" class="modal-title">操作记录</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row">
+                    <div class="col-md-12" id="divContent">
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+</div>
+<!-- 商户列表弹框开始 -->
+<div id="divShowSelShop" class="modal fade" role="dialog" aria-hidden="true">
+    <div class="modal-dialog  modal-full">
+        <div class="modal-content" style="min-height:552px;">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">适用商户选择</h4>
+            </div>
+            <div class="modal-body" style="height: -moz-calc(100vh -200px); height: -webkit-calc(100vh - 220px); height: calc(100vh - 220px); padding: 0;margin-right:1px;">
+                <div class="row" style="height:100%;">
+                    <div class="col-md-12" style="height:100%;">
+                        <form id="formSelShops" role="form" class="form-horizontal" style="height:100%;">
+                            <div class="form-body" style="height:100%;padding:0;">
+                                <div id="dsShopsGroupContent" style="height:100%;min-height:500px;margin-left:10px;">
+                                    <iframe src="" style="width:100%;height:100%;border:0 none;" id="iframeActivityShopSel">
+                                    </iframe>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- 商户列表弹框结束 -->
+
+<!-- 创建分类开始 -->
+<div id="divCreateCategory" tabindex="-1" class="modal fade" style="display: none;">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">新增分类</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <form id="formTuanCategory" role="form" class="form-horizontal">
+                    <div class="col-md-12">
+                        <div class="form-body">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-4"><span class="required requiredV2">*</span>分类名称：</label>
+                                        <div class="col-md-5">
+                                            <input id="txtCategoryName" name="CategoryName" type="text" placeholder="4个字以内" maxlength="4" class="form-control">
+                                            <span class="help-block text-muted"></span>
+                                        </div>
+                                        <div class="help-block text-muted">
+                                            <ul>
+                                                <li>
+                                                    <label>限4个字</label>
+                                                </li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-4">权重：</label>
+                                        <div class="col-md-5">
+                                            <input id="txtCategoryWeight" name="CategoryWeight" type="text" maxlength="4" class="form-control">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-4">描述：</label>
+                                        <div class="col-md-8">
+                                            <textarea id="txtDes" class="form-control" rows="3"></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button id="btnSaveCategory" class="btn blue" type="button">保存</button>
+                <button data-dismiss="modal" class="btn default" type="button">取消</button>
+            </div>
+        </div>
+
+    </div>
+    <!-- /.modal-content -->
+</div>
+<!-- 创建分类结束 -->
+@section scripts
+    {
+    <script src="~/assets/scripts/plugins/jquery-inputmask/jquery.inputmask.bundle.min.js"></script>
+                ////<script src="~/assets/scripts/tuan/tuanEdit.js?t=202401091"></script>
+    <script type="text/javascript">
+        var arrCouponData = new Array();
+        var couponInDateData = new Array();
+        Window.appInit = function () {
+            //Edit.init();
+            //初始化
+
+            $('#detail').xheditor({
+                tools: 'skin1',
+                width: 800,
+                height: 400,
+                cleanPaste: 2,
+                inlineScript: false,
+                internalScript: false,
+                linkTag: false,
+                onPaste: function (res) {
+                    res = res.replace(/<img.*?(?:>|\/>)/gi, '');
+                    return res;
+                },
+                loadCSS: "//res.mallcoo.net/libs/xheditor/1.1.14/xheditorResetSet.css",
+                upImgUrl: "!//res.mallcoo.net/libs/xheditor/1.1.14/upload.html", upImgExt: "jpg,jpeg,gif,png",
+            });
+            $('#readme').xheditor({
+                tools: 'skin1',
+                width: 800,
+                height: 400,
+                cleanPaste: 2,
+                inlineScript: false,
+                internalScript: false,
+                linkTag: false,
+                onPaste: function (res) {
+                    res = res.replace(/<img.*?(?:>|\/>)/gi, '');
+                    return res;
+                },
+                loadCSS: "//res.mallcoo.net/libs/xheditor/1.1.14/xheditorResetSet.css",
+                upImgUrl: "!//res.mallcoo.net/libs/xheditor/1.1.14/upload.html", upImgExt: "jpg,jpeg,gif,png",
+            });
+
+            Tools.CreateJs(Menu.siteUrl + '/assets/scripts/tuan/tuanEdit.js', function () {
+                Edit.init();
+                if ($("#hidTuanShopIDList").val() != ""){
+                    Edit.selShopIdList = $("#hidTuanShopIDList").val().split(',');
+                }                
+            });
+        }
+    </script>
+}
+

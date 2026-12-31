@@ -1,0 +1,2989 @@
+﻿
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using Mc.ClientUser.ThirdPartAgent.Model;
+using Mc.ClientUser.ThirdPartAgent.Interface;
+using Mc.ClientUser.Util;
+using Mc.ClientUser.ThirdPartAgent.Base;
+using Mc.ClientUser.Entity;
+using Mc.ClientUser.Enum;
+using Mc.Mall.Entity;
+using Mc.ClientUser.Repository;
+using Mc.Mall.Enum;
+using Mc.Mall.Code;
+using MongoDB.Driver;
+using MongoDB.Repository;
+using Mc.MessageCenter.Protocol;
+using Mc.MessageCenter.Client;
+using Mc.ClientUser.Entity.CRMSync;
+using Mc.ClientUser.Entity.Task;
+using Newtonsoft.Json.Linq;
+using Mc.ClientUser.Repository.MallBase;
+using MongoDB.Bson;
+using Mc.MVip.Contract.Model;
+using Mc.ClientUser.Service.ContractModel;
+using Newtonsoft.Json;
+using Mc.ClientUser.MQ;
+using Mc.ClientUser.ThirdPartAgent.Business;
+
+namespace Mc.ClientUser.ThirdPartAgent.Agent
+{
+    /// <summary>
+    /// 第三方接口代理
+    /// </summary>
+    public class ThirdAgent : UserBase, IUser
+    {
+        private MallCardRepo mallCardRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<MallCardRepo>();
+            }
+        }
+        private MemberCardConfigRepo memberCardConfigRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<MemberCardConfigRepo>();
+            }
+        }
+        private UserRepo userRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<UserRepo>();
+            }
+        }
+        private ProjectConfigRepo projectConfigRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<ProjectConfigRepo>();
+            }
+        }
+        private MallCardThirdRepo mallCardThirdRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<MallCardThirdRepo>();
+            }
+        }
+        private static AddMemberRepo addMemberRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<AddMemberRepo>();
+            }
+        }
+        private static UserInfoRepo userinfoRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<UserInfoRepo>();
+            }
+        }
+        private UserInfoRepo userInfoRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<UserInfoRepo>();
+            }
+        }
+        private MallCardSettingRepo mallCardSettingRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<MallCardSettingRepo>();
+            }
+        }
+        private static RegionRepo regionRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<RegionRepo>();
+            }
+        }
+        private BonusHistoryUserRepo bonushistoryuserrep
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<BonusHistoryUserRepo>();
+            }
+        }
+        private EventBusTaskRepo eventBusTaskRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<EventBusTaskRepo>();
+            }
+        }
+        private MallCardUpdateTaskRepo mallCardUpdateTaskRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<MallCardUpdateTaskRepo>();
+            }
+        }
+        private UserSNSInfoRepo userSNSInfoRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<UserSNSInfoRepo>();
+            }
+        }
+
+        private MallRepo mallRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<MallRepo>();
+            }
+        }
+        private GradeChangeRuleV2Repo gradeChangeRuleV2Repo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<GradeChangeRuleV2Repo>();
+            }
+        }
+
+
+        #region 用户信息
+        public async Task<Mall.Entity.User> GetUser(long mallid, long userid)
+        {
+            var projectconfig = await projectConfigRepo.GetAsync(t => t.IDList.Contains(mallid));
+            if (projectconfig != null)
+            {
+                var user = await userRepo.GetAsync(x => x.ProjectType == projectconfig.ID && x.ID == userid && x.Status == Status.Normal);
+                return user;
+            }
+            else
+            {
+                return null;
+            }
+        }
+
+        public async Task<BaseModel> ChangeUserMobile(long mallid, long userid, string mobile)
+        {
+            BaseModel res = new Model.BaseModel();
+            //更改mallcoo系统手机号
+            await userRepo.UpdateOneAsync(t => t.ID == userid, UserRepo.Update.Set("Mobile", mobile));
+            var mallcard = await mallCardRepo.GetAsync(t => t.MallID == mallid && t.UID == userid && t.IsBindUser == true && t.Status == Status.Normal);
+            var projectconfig = await projectConfigRepo.GetAsync(t => t.IDList.Contains(mallid));
+            if (projectconfig != null)
+            {
+                //更改会员卡上的手机号
+                await mallCardRepo.UpdateManyAsync(t => t.UID == userid && t.ProjectType == projectconfig.ID && t.IsBindUser == true && t.Status == Status.Normal, MallCardRepo.Update.Set("Mobile", mobile));
+            }
+
+            if (mallcard != null)
+            {
+                try
+                {
+                    var umpara = new MVip.Contract.Param.UpdateMemberParam() { MallID = mallcard.MallID, UID = mallcard.UID, Mobile = mallcard.Mobile, CardNo = mallcard.RefID };
+                    var dicPara = new Dictionary<string, string>();
+                    dicPara.Add("NewMobile", mobile);
+                    var res3 = MallCardHelper.MallCardOutSideHelper.UpdateUser(umpara, updateAction: MVip.Code.Enum.UpdateMemberAction.SetMobile, dic: dicPara);
+                }
+                catch (Exception ex)
+                {
+                    res.DStatus = 1;
+                    res.Message = ex.Message;
+                }
+            }
+            return res;
+        }
+
+        public async Task<BaseModel> ChangeUserMobileCheck(long mallid, string mobile)
+        {
+            BaseModel res = new Model.BaseModel();
+            var thirdlist = (await GetThirdMallCardList(mallid, mobile, 0)).Keys.ToList();
+            if (thirdlist != null && thirdlist.Count > 0)
+            {
+                res.DStatus = CodeEnum.UserPhoneIsRegistered.GetValue();
+                res.Message = CodeEnum.UserPhoneIsRegistered.GetDesc();
+                return res;
+            }
+            return res;
+        }
+        #endregion
+
+        #region 会员
+
+        public async Task<Mc.ClientUser.Entity.MallCard> GetMallCard(long mallID, long userID = 0, long ID = 0, string cardNo = "", string mobile = "", string refID = "", bool isonlythirdCRM = false, bool isrealBonus = false, bool isIgnoreState = false)
+        {
+            Mc.ClientUser.Entity.MallCard mallcard = null;
+            try
+            {
+                if (isonlythirdCRM)
+                {
+                    //MallCardHelper.Result<MVip.Contract.Model.MemberInfoModel> res = null;
+                    MVip.Contract.Model.ApiResult<MVip.Contract.Model.MemberInfoModel> res = null;
+                    if (!string.IsNullOrEmpty(mobile))
+                    {
+                        //res = MallCardHelper.MallCardOutSideHelper.QueryUser(new MVip.Contract.Param.QueryMemberParam() { MallID = mallID, QueryType = MVip.Code.Enum.QueryType.Mobile, Query = mobile });
+                        // res = MallCardHelper.MallCardOutSideHelper.QueryUser(mallID, queryType: MallCardHelper.QueryType.Mobile, query: mobile);
+                        res = MallCardHelper.MallCardOutSideHelper.QueryUser(new MVip.Contract.Param.QueryMemberParam()
+                        {
+                            MallID = mallID,
+                            QueryType = MVip.Code.Enum.QueryType.Mobile,
+                            Query = mobile,
+                            QueryMode = new MVip.Contract.Param.QueryMode() { CardNo = refID, Mobile = mobile }
+                        });
+                    }
+                    else if (!string.IsNullOrEmpty(cardNo))
+                    {
+                        //var s = MallCardHelper.MallCardOutSideHelper.QueryUser(mallID, queryType: MallCardHelper.QueryType.CardNo, query: cardNo);
+                        var s = MallCardHelper.MallCardOutSideHelper.QueryUser(new MVip.Contract.Param.QueryMemberParam()
+                        {
+                            MallID = mallID,
+                            QueryType = MVip.Code.Enum.QueryType.DisplayCardNo,
+                            Query = cardNo,
+                            QueryMode = new MVip.Contract.Param.QueryMode() { CardNo = refID, Mobile = mobile }
+                        });
+                        //var s = MallCardHelper.MallCardOutSideHelper.AnyMallCard(mallID, "GetMemberByDisplayCardNo", new List<string>() { cardNo });
+                        if (s.Code == 1)
+                        {
+                            res = new MVip.Contract.Model.ApiResult<MVip.Contract.Model.MemberInfoModel>()
+                            {
+                                Code = 1,
+                                Data = s.Data//Newtonsoft.Json.JsonConvert.DeserializeObject<MallCardHelper.Entity.MemberMallCard>(s.d)
+                            };
+                        }
+                    }
+                    //查询线下会员信息
+
+                    if (res != null && res.Code == 1 && res.Data != null)
+                    {
+                        var mmc = res.Data;
+                        var membercardconfiglist = await memberCardConfigRepo.GetListAsync(t => t.MallID == mallID && t.Status == Status.Normal);
+                        var memecc = membercardconfiglist != null ? membercardconfiglist.FirstOrDefault(t => t.Code == mmc.VipGrade) : null;
+                        mallcard = new Mc.ClientUser.Entity.MallCard();
+                        mallcard.Address = mmc.Address;
+                        mallcard.Birthday = mmc.Birthday;
+                        mallcard.UserName = mmc.UserName;
+                        mallcard.CardLevel = memecc != null ? memecc.CardLevel : 0;
+                        mallcard.CardTypeID = memecc != null ? memecc.ID : 0;
+                        mallcard.CardTitle = memecc != null ? memecc.Title : "";
+                        mallcard.RefID = mmc.CardNo;
+                        mallcard.CardNo = mmc.DisplayCardNo;
+                        mallcard.UpdateTime = DateTime.Now;
+                        mallcard.SyncTime = DateTime.Now;
+                        mallcard.ApplyTime = mmc.ApplyTime.HasValue ? mmc.ApplyTime.Value : mallcard.ApplyTime;
+                    }
+
+                    // return mallcard;
+                }
+                else
+                {
+                    if (ID != 0)
+                    {
+                        mallcard = await mallCardRepo.GetAsync(x => x.MallID == mallID && x.ID == ID && x.Status == Status.Normal && x.IsBindUser == true, readPreference: MongoDB.Driver.ReadPreference.PrimaryPreferred);
+                    }
+                    if (userID != 0)
+                    {
+                        mallcard = await mallCardRepo.GetAsync(x => x.MallID == mallID && x.UID == userID && x.Status == Status.Normal && x.IsBindUser == true, readPreference: MongoDB.Driver.ReadPreference.PrimaryPreferred);
+                    }
+                    else if (!string.IsNullOrWhiteSpace(cardNo))
+                    {
+                        mallcard = await mallCardRepo.GetAsync(t => t.MallID == mallID && t.CardNo == cardNo && t.Status == Status.Normal && t.IsBindUser == true, readPreference: MongoDB.Driver.ReadPreference.PrimaryPreferred);
+                    }
+                    else if (!string.IsNullOrWhiteSpace(mobile))
+                    {
+                        mallcard = await mallCardRepo.GetAsync(t => t.MallID == mallID && t.Mobile == mobile && t.Status == Status.Normal && t.IsBindUser == true, readPreference: MongoDB.Driver.ReadPreference.PrimaryPreferred);
+                    }
+                    else if (!string.IsNullOrWhiteSpace(refID))
+                    {
+                        mallcard = await mallCardRepo.GetAsync(t => t.MallID == mallID && t.RefID == refID && t.Status == Status.Normal && t.IsBindUser == true, readPreference: MongoDB.Driver.ReadPreference.PrimaryPreferred);
+                    }
+                    //集团商场激活
+                    if (mallcard == null)
+                    {
+                        mallcard = await ActiveMallCard(mallID, userID, mobile, cardNo, refID);
+                    }
+                    if (mallcard != null)
+                    {
+                        mallcard.CacheBonus = mallcard.Bonus;
+                        //超过一小时更新一次本地会员信息
+                        if (isrealBonus)
+                        {
+                            var mdmodel = await UserInfoMapBusinese.SyncMallCard(mallID, mallcard);
+                            if (mdmodel != null && mdmodel.MallCard != null)
+                            {
+                                mallcard = mdmodel.MallCard;
+                            }
+                            if (mallcard.Status != Status.Normal)
+                            {
+                                mallcard = null;
+                            }
+                        }
+                        else if (mallcard.SyncTime.AddHours(1) < DateTime.Now)
+                        {
+                            await mallCardUpdateTaskRepo.InsertAsync(new MallCardUpdateTask() { MallID = mallcard.MallID, UserID = mallcard.UID });
+                            mallcard.SyncTime = DateTime.Now;
+                            //await mallCardRepo.UpdateOneAsync(t => t.ID == mallcard.ID, MallCardRepo.Update.Set("SyncTime", mallcard.SyncTime));
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+
+            }
+            return mallcard;
+        }
+
+        public async Task<Dictionary<Mc.ClientUser.Entity.MallCard, UserInfo>> GetThirdMallCardList(long mallID, string mobile, long uid = 0, string userinfostr = "", UserInfo userinfotemp = null, BindSearchType? bindSearchType = null, string openID = "", string unionID = "")
+        {
+            //Tuple<MallCard, UserInfo> tuples = null;
+
+            Action<List<Mc.ClientUser.Entity.MallCardFieldsSetting>, UserInfo, MallCardHelper.Entity.MemberMallCard, System.Reflection.PropertyInfo[]> userinfoaction = (requiredFieldsList, userinfo, mmc, properties) =>
+            {
+                Dictionary<string, string> userinfoDic = new Dictionary<string, string>();
+                if (!string.IsNullOrWhiteSpace(mmc.Other))
+                {
+                    JToken jodetail = JToken.Parse(mmc.Other);
+
+                    foreach (JProperty jp in jodetail)
+                    {
+                        var k = jp.Name;
+                        var v = jp.Value.ToString();
+                        if (!userinfoDic.Keys.Contains(k))
+                        {
+                            userinfoDic.Add(k, v);
+                        }
+                    }
+                }
+                foreach (var field in requiredFieldsList)
+                {
+                    System.Reflection.PropertyInfo pinfo = null;
+                    if (field.Name == nameof(UserInfo.CarNO))
+                    {
+                        pinfo = properties.FirstOrDefault(t => t.Name == nameof(Mc.MallCardHelper.Entity.MemberMallCard.CarNo));
+                    }
+                    else
+                    {
+                        pinfo = properties.FirstOrDefault(t => t.Name == field.Name);
+                    }
+                    if (pinfo == null)
+                    {
+                        if (FieldDic.Keys.Contains(field.Name))
+                        {
+                            pinfo = properties.FirstOrDefault(t => t.Name == FieldDic[field.Name]);
+                        }
+                    }
+                    if (pinfo != null)
+                    {
+                        var pv = pinfo.GetValue(mmc);
+                        if (pv != null && !string.IsNullOrEmpty(pv.ToString()))
+                        {
+                            if (field.Name == nameof(UserInfo.Birthday))
+                            {
+                                userinfo.Birthday = mmc.Birthday;
+
+                            }
+                            else if (field.Name == nameof(UserInfo.Gender))
+                            {
+                                if (mmc.Gender == 0)
+                                {
+                                    userinfo.Gender = GenderType.Unknown;
+                                }
+                                else if (mmc.Gender == 1)
+                                {
+                                    userinfo.Gender = GenderType.Male;
+                                }
+                                else if (mmc.Gender == 2)
+                                {
+                                    userinfo.Gender = GenderType.Female;
+                                }
+                            }
+                            else if (field.Name == nameof(UserInfo.Address))
+                            {
+                                userinfo.Address = mmc.Address;
+                            }
+                            else if (field.Name == nameof(UserInfo.UserName))
+                            {
+                                userinfo.UserName = mmc.UserName;
+                            }
+                            else if (field.Name == nameof(UserInfo.CarNO))
+                            {
+                                userinfo.CarNO = mmc.CarNo;
+                            }
+                            else if (field.Name == nameof(UserInfo.Email))
+                            {
+                                userinfo.Email = mmc.Email;
+                            }
+                        }
+                        string temp = "";
+                        if (field.Name == (nameof(UserInfo.Age)) && FieldDic.Keys.Contains(nameof(UserInfo.Age)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Age)]))
+                        {
+                            temp = userinfoDic[FieldDic[nameof(UserInfo.Age)]];
+                            if (string.IsNullOrWhiteSpace(temp))
+                            {
+                                userinfo.Age = null;
+                            }
+                            else
+                            {
+                                int age = 0;
+                                if (int.TryParse(temp, out age))
+                                {
+                                    userinfo.Age = age;
+                                }
+                            }
+                        }
+
+
+                        else if (field.Name == (nameof(UserInfo.Education)) && FieldDic.Keys.Contains(nameof(UserInfo.Education)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Education)]))
+                        {
+                            temp = userinfoDic[FieldDic[nameof(UserInfo.Education)]];
+                            if (string.IsNullOrWhiteSpace(temp))
+                            {
+                                userinfo.Education = null;
+                            }
+                            else
+                            {
+                                Enum.Education education = 0;
+                                if (Enum.Education.TryParse(temp, out education))
+                                {
+                                    userinfo.Education = education;
+                                }
+                            }
+                        }
+                        else if (field.Name == (nameof(UserInfo.Marital)) && FieldDic.Keys.Contains(nameof(UserInfo.Marital)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Marital)]))
+                        {
+                            temp = userinfoDic[FieldDic[nameof(UserInfo.Marital)]];
+                            if (string.IsNullOrWhiteSpace(temp))
+                            {
+                                userinfo.Marital = null;
+                            }
+                            else
+                            {
+                                Enum.Marital marital = 0;
+                                if (Enum.Marital.TryParse(temp, out marital))
+                                {
+                                    userinfo.Marital = marital;
+                                }
+                            }
+                        }
+                        else if (field.Name == (nameof(UserInfo.HasChildren)) && FieldDic.Keys.Contains(nameof(UserInfo.HasChildren)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.HasChildren)]))
+                        {
+                            temp = userinfoDic[FieldDic[nameof(UserInfo.HasChildren)]];
+                            if (string.IsNullOrWhiteSpace(temp))
+                            {
+                                userinfo.HasChildren = null;
+                            }
+                            else
+                            {
+                                Enum.HasChildren hasChildren = 0;
+                                if (Enum.HasChildren.TryParse(temp, out hasChildren))
+                                {
+                                    userinfo.HasChildren = hasChildren;
+                                }
+                            }
+                        }
+                        else if (field.Name == (nameof(UserInfo.ChildrenCount)) && FieldDic.Keys.Contains(nameof(UserInfo.ChildrenCount)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.ChildrenCount)]))
+                        {
+                            temp = userinfoDic[FieldDic[nameof(UserInfo.ChildrenCount)]];
+                            if (string.IsNullOrWhiteSpace(temp))
+                            {
+                                userinfo.ChildrenCount = null;
+                            }
+                            else
+                            {
+                                int childrenCount = 0;
+                                if (int.TryParse(temp, out childrenCount))
+                                {
+                                    userinfo.ChildrenCount = childrenCount;
+                                }
+                            }
+                        }
+                        else if (field.Name == (nameof(UserInfo.Income)) && FieldDic.Keys.Contains(nameof(UserInfo.Income)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Income)]))
+                        {
+                            temp = userinfoDic[FieldDic[nameof(UserInfo.Income)]];
+                            if (string.IsNullOrWhiteSpace(temp))
+                            {
+                                userinfo.Income = null;
+                            }
+                            else
+                            {
+                                Enum.Income income = 0;
+                                if (Enum.Income.TryParse(temp, out income))
+                                {
+                                    userinfo.Income = income;
+                                }
+                            }
+                        }
+
+                        else if (field.Name == (nameof(UserInfo.Conveyance)) && FieldDic.Keys.Contains(nameof(UserInfo.Conveyance)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Conveyance)]))
+                        {
+                            temp = userinfoDic[FieldDic[nameof(UserInfo.Conveyance)]];
+                            if (string.IsNullOrWhiteSpace(temp))
+                            {
+                                userinfo.Conveyance = null;
+                            }
+                            else
+                            {
+                                Enum.Conveyance conveyance = 0;
+                                if (Enum.Conveyance.TryParse(temp, out conveyance))
+                                {
+                                    userinfo.Conveyance = conveyance;
+                                }
+                            }
+                        }
+
+
+                        else if (field.Name == (nameof(UserInfo.HobbyList)) && FieldDic.Keys.Contains(nameof(UserInfo.HobbyList)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.HobbyList)]))
+                        {
+                            temp = userinfoDic[FieldDic[nameof(UserInfo.HobbyList)]];
+                            var hobbyList = new List<Enum.Hobby>();
+                            if (string.IsNullOrWhiteSpace(temp))
+                            {
+                                userinfo.HobbyList = hobbyList;
+                            }
+                            else
+                            {
+                                var arr = temp.Split(',').ToList();
+                                if (arr != null && arr.Count > 0)
+                                {
+                                    foreach (var a in arr)
+                                    {
+                                        Enum.Hobby hobby = 0;
+                                        if (Enum.Hobby.TryParse(a, out hobby))
+                                        {
+                                            hobbyList.Add(hobby);
+                                        }
+                                    }
+                                    userinfo.HobbyList = hobbyList;
+                                }
+                            }
+                        }
+
+
+                        else if (field.Name == (nameof(UserInfo.IsPostal)) && FieldDic.Keys.Contains(nameof(UserInfo.IsPostal)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.IsPostal)]))
+                        {
+                            temp = userinfoDic[FieldDic[nameof(UserInfo.IsPostal)]];
+
+                            if (string.IsNullOrWhiteSpace(temp))
+                            {
+                                userinfo.IsPostal = false;
+                            }
+                            else
+                            {
+                                if (temp == "1")
+                                {
+                                    userinfo.IsPostal = true;
+                                }
+                                else
+                                {
+                                    userinfo.IsPostal = false;
+                                }
+
+                            }
+                        }
+
+                        else if (field.Name == (nameof(UserInfo.FocusInfoList)) && FieldDic.Keys.Contains(nameof(UserInfo.FocusInfoList)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.FocusInfoList)]))
+                        {
+                            temp = userinfoDic[FieldDic[nameof(UserInfo.FocusInfoList)]];
+                            var focusInfoList = new List<Enum.FocusInfo>();
+                            if (string.IsNullOrWhiteSpace(temp))
+                            {
+                                userinfo.FocusInfoList = focusInfoList;
+                            }
+                            else
+                            {
+                                var arr = temp.Split(',').ToList();
+                                if (arr != null && arr.Count > 0)
+                                {
+                                    foreach (var a in arr)
+                                    {
+                                        Enum.FocusInfo focusInfo = 0;
+                                        if (Enum.FocusInfo.TryParse(a, out focusInfo))
+                                        {
+                                            focusInfoList.Add(focusInfo);
+                                        }
+                                    }
+                                    userinfo.FocusInfoList = focusInfoList;
+                                }
+                            }
+                        }
+                        //userinfo.AcceptInfoTypeList = mallcardcmodel.AcceptInfoTypeList;
+                        else if (field.Name == (nameof(UserInfo.AcceptInfoTypeList)) && FieldDic.Keys.Contains(nameof(UserInfo.AcceptInfoTypeList)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.AcceptInfoTypeList)]))
+                        {
+                            temp = userinfoDic[FieldDic[nameof(UserInfo.AcceptInfoTypeList)]];
+                            var acceptInfoTypeList = new List<Enum.AcceptInfoType>();
+                            if (string.IsNullOrWhiteSpace(temp))
+                            {
+                                userinfo.AcceptInfoTypeList = acceptInfoTypeList;
+                            }
+                            else
+                            {
+                                var arr = temp.Split(',').ToList();
+                                if (arr != null && arr.Count > 0)
+                                {
+                                    foreach (var a in arr)
+                                    {
+                                        Enum.AcceptInfoType acceptInfoType = 0;
+                                        if (Enum.AcceptInfoType.TryParse(a, out acceptInfoType))
+                                        {
+                                            acceptInfoTypeList.Add(acceptInfoType);
+                                        }
+                                    }
+                                    userinfo.AcceptInfoTypeList = acceptInfoTypeList;
+                                }
+                            }
+                        }
+                        //userinfo.ShoppingInterestList = mallcardcmodel.ShoppingInterestList;
+                        else if (field.Name == (nameof(UserInfo.ShoppingInterestList)) && FieldDic.Keys.Contains(nameof(UserInfo.ShoppingInterestList)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.ShoppingInterestList)]))
+                        {
+                            temp = userinfoDic[FieldDic[nameof(UserInfo.ShoppingInterestList)]];
+                            var shoppingInterestList = new List<Enum.ShoppingInterest>();
+
+                            if (string.IsNullOrWhiteSpace(temp))
+                            {
+                                userinfo.ShoppingInterestList = shoppingInterestList;
+                            }
+                            else
+                            {
+                                var arr = temp.Split(',').ToList();
+                                if (arr != null && arr.Count > 0)
+                                {
+                                    foreach (var a in arr)
+                                    {
+                                        Enum.ShoppingInterest shoppingInterest = 0;
+                                        if (Enum.ShoppingInterest.TryParse(a, out shoppingInterest))
+                                        {
+                                            shoppingInterestList.Add(shoppingInterest);
+                                        }
+                                    }
+                                    userinfo.ShoppingInterestList = shoppingInterestList;
+                                }
+                            }
+                        }
+                        //userinfo.ActiveInterestList = mallcardcmodel.ActiveInterestList;
+                        else if (field.Name == (nameof(UserInfo.ActiveInterestList)) && FieldDic.Keys.Contains(nameof(UserInfo.ActiveInterestList)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.ActiveInterestList)]))
+                        {
+                            temp = userinfoDic[FieldDic[nameof(UserInfo.ActiveInterestList)]];
+
+                            var activeInterestList = new List<Enum.ActiveInterest>();
+
+                            if (string.IsNullOrWhiteSpace(temp))
+                            {
+                                userinfo.ActiveInterestList = activeInterestList;
+                            }
+                            else
+                            {
+                                var arr = temp.Split(',').ToList();
+                                if (arr != null && arr.Count > 0)
+                                {
+                                    foreach (var a in arr)
+                                    {
+                                        Enum.ActiveInterest activeInterest = 0;
+                                        if (Enum.ActiveInterest.TryParse(a, out activeInterest))
+                                        {
+                                            activeInterestList.Add(activeInterest);
+                                        }
+                                    }
+                                    userinfo.ActiveInterestList = activeInterestList;
+                                }
+                            }
+                        }
+                        userinfo.CarNO = field.Name == (nameof(UserInfo.CarNO)) && FieldDic.Keys.Contains(nameof(UserInfo.CarNO)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.CarNO)]) ? userinfoDic[FieldDic[nameof(UserInfo.CarNO)]] : userinfo.CarNO;
+                        userinfo.Remark1 = field.Name == (nameof(UserInfo.Remark1)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark1)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Remark1)]) ? userinfoDic[FieldDic[nameof(UserInfo.Remark1)]] : userinfo.Remark1;
+                        userinfo.Remark2 = field.Name == (nameof(UserInfo.Remark2)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark2)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Remark2)]) ? userinfoDic[FieldDic[nameof(UserInfo.Remark2)]] : userinfo.Remark2;
+                        userinfo.Remark3 = field.Name == (nameof(UserInfo.Remark3)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark3)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Remark3)]) ? userinfoDic[FieldDic[nameof(UserInfo.Remark3)]] : userinfo.Remark3;
+                        userinfo.Remark4 = field.Name == (nameof(UserInfo.Remark4)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark4)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Remark4)]) ? userinfoDic[FieldDic[nameof(UserInfo.Remark4)]] : userinfo.Remark4;
+                        userinfo.Remark5 = field.Name == (nameof(UserInfo.Remark5)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark5)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Remark5)]) ? userinfoDic[FieldDic[nameof(UserInfo.Remark5)]] : userinfo.Remark5;
+                        userinfo.Remark6 = field.Name == (nameof(UserInfo.Remark6)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark6)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Remark6)]) ? userinfoDic[FieldDic[nameof(UserInfo.Remark6)]] : userinfo.Remark6;
+                        userinfo.Remark7 = field.Name == (nameof(UserInfo.Remark7)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark7)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Remark7)]) ? userinfoDic[FieldDic[nameof(UserInfo.Remark7)]] : userinfo.Remark7;
+                        userinfo.Remark8 = field.Name == (nameof(UserInfo.Remark8)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark8)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Remark8)]) ? userinfoDic[FieldDic[nameof(UserInfo.Remark8)]] : userinfo.Remark8;
+                        userinfo.Remark9 = field.Name == (nameof(UserInfo.Remark9)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark9)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Remark9)]) ? userinfoDic[FieldDic[nameof(UserInfo.Remark9)]] : userinfo.Remark9;
+                        userinfo.Remark10 = field.Name == (nameof(UserInfo.Remark10)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark10)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Remark10)]) ? userinfoDic[FieldDic[nameof(UserInfo.Remark10)]] : userinfo.Remark10;
+                        userinfo.Remark11 = field.Name == (nameof(UserInfo.Remark11)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark11)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Remark11)]) ? userinfoDic[FieldDic[nameof(UserInfo.Remark11)]] : userinfo.Remark11;
+                        userinfo.Remark12 = field.Name == (nameof(UserInfo.Remark12)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark12)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Remark12)]) ? userinfoDic[FieldDic[nameof(UserInfo.Remark12)]] : userinfo.Remark12;
+                        userinfo.Remark13 = field.Name == (nameof(UserInfo.Remark13)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark13)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Remark13)]) ? userinfoDic[FieldDic[nameof(UserInfo.Remark13)]] : userinfo.Remark13;
+                        userinfo.Remark14 = field.Name == (nameof(UserInfo.Remark14)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark14)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Remark14)]) ? userinfoDic[FieldDic[nameof(UserInfo.Remark14)]] : userinfo.Remark14;
+                        userinfo.Remark15 = field.Name == (nameof(UserInfo.Remark15)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark15)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Remark15)]) ? userinfoDic[FieldDic[nameof(UserInfo.Remark15)]] : userinfo.Remark15;
+                        userinfo.Remark16 = field.Name == (nameof(UserInfo.Remark16)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark16)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Remark16)]) ? userinfoDic[FieldDic[nameof(UserInfo.Remark16)]] : userinfo.Remark16;
+                        userinfo.Remark17 = field.Name == (nameof(UserInfo.Remark17)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark17)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Remark17)]) ? userinfoDic[FieldDic[nameof(UserInfo.Remark17)]] : userinfo.Remark17;
+                        userinfo.Remark18 = field.Name == (nameof(UserInfo.Remark18)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark18)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Remark18)]) ? userinfoDic[FieldDic[nameof(UserInfo.Remark18)]] : userinfo.Remark18;
+                        userinfo.Remark19 = field.Name == (nameof(UserInfo.Remark19)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark19)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Remark19)]) ? userinfoDic[FieldDic[nameof(UserInfo.Remark19)]] : userinfo.Remark19;
+                        userinfo.Remark20 = field.Name == (nameof(UserInfo.Remark20)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark20)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Remark20)]) ? userinfoDic[FieldDic[nameof(UserInfo.Remark20)]] : userinfo.Remark20;
+
+
+                        userinfo.Wechat = field.Name == (nameof(UserInfo.Wechat)) && FieldDic.Keys.Contains(nameof(UserInfo.Wechat)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Wechat)]) ? userinfoDic[FieldDic[nameof(UserInfo.Wechat)]] : userinfo.Wechat;
+                        userinfo.Reference = field.Name == (nameof(UserInfo.Reference)) && FieldDic.Keys.Contains(nameof(UserInfo.Reference)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Reference)]) ? userinfoDic[FieldDic[nameof(UserInfo.Reference)]] : userinfo.Reference;
+                        userinfo.InviteCode = field.Name == (nameof(UserInfo.InviteCode)) && FieldDic.Keys.Contains(nameof(UserInfo.InviteCode)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.InviteCode)]) ? userinfoDic[FieldDic[nameof(UserInfo.InviteCode)]] : userinfo.InviteCode;
+                        userinfo.ThirdCardNo = field.Name == (nameof(UserInfo.ThirdCardNo)) && FieldDic.Keys.Contains(nameof(UserInfo.ThirdCardNo)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.ThirdCardNo)]) ? userinfoDic[FieldDic[nameof(UserInfo.ThirdCardNo)]] : userinfo.ThirdCardNo;
+                        userinfo.Business = field.Name == (nameof(UserInfo.Business)) && FieldDic.Keys.Contains(nameof(UserInfo.Business)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Business)]) ? userinfoDic[FieldDic[nameof(UserInfo.Business)]] : userinfo.Business;
+
+
+                    }
+
+                }
+
+            };
+            Dictionary<Mc.ClientUser.Entity.MallCard, UserInfo> mclist = new Dictionary<Mc.ClientUser.Entity.MallCard, UserInfo>();
+            Dictionary<string, string> getdic = new Dictionary<string, string>();
+            //List<MallCard> mclist = new List<MallCard>();
+            MVip.Code.Enum.BusinessType? businessType = MVip.Code.Enum.BusinessType.OpenCard;
+            if (userinfotemp != null && !string.IsNullOrEmpty(userinfostr))
+            {
+                getdic = Get3rdDic(userinfotemp, userinfostr);
+                getdic.Add("Mobile", mobile);
+            }
+            if (!string.IsNullOrEmpty(openID))
+            {
+                if (!getdic.Keys.Contains("WeiXinOpenID"))
+                {
+                    getdic.Add("WeiXinOpenID", openID);
+                }
+            }
+            if (string.IsNullOrEmpty(unionID))
+            {
+                if (!getdic.Keys.Contains("UnionID"))
+                {
+                    getdic.Add("UnionID", unionID);
+                }
+            }
+            if (bindSearchType != null)
+            {
+                if (bindSearchType.Value == BindSearchType.BindCard)
+                {
+                    businessType = MVip.Code.Enum.BusinessType.OpenCard;
+                }
+                else
+                {
+                    businessType = MVip.Code.Enum.BusinessType.ChangeCard;
+                }
+            }
+            //var res = MallCardHelper.MallCardOutSideHelper.QueryUsers(mallID, queryType: MallCardHelper.QueryType.Mobile, query: mobile);
+            var res = MallCardHelper.MallCardOutSideHelper.QueryUsers(new MVip.Contract.Param.QueryMemberParam() { MallID = mallID, QueryType = MVip.Code.Enum.QueryType.Mobile, Query = mobile, BusinessType = businessType, Dic = getdic });
+            if (res != null && res.Code == 1)
+            {
+                var membercardconfiglist = await memberCardConfigRepo.GetListAsync(t => t.MallID == mallID && t.Status == Status.Normal);
+                if (res.Data != null && res.Data.Count > 0)
+                {
+                    UserInfo userinfoOld = null;
+                    if (uid != 0)
+                    {
+                        userinfoOld = await userinfoRepo.GetAsync(t => t.UID == uid);
+                    }
+
+                    var mallcardsetting = await mallCardSettingRepo.GetAsync(t => t.MallID == mallID); //await userContext.GetMallCardSetting(mallcard.MallID);
+
+                    foreach (var mmc in res.Data)
+                    {
+                        if (mmc.IsEnable == false)
+                        {
+                            break;
+                        }
+
+                        var memecc = membercardconfiglist != null ? membercardconfiglist.FirstOrDefault(t => t.Code == mmc.VipGrade) : null;
+                        UserInfo userinfo = new UserInfo();
+                        if (userinfoOld != null)
+                        {
+                            userinfo = ModelConverter.ConvertObject<Mc.ClientUser.Entity.UserInfo, Mc.ClientUser.Entity.UserInfo>(userinfoOld);
+                            //userinfo.Remark1 = mmc.CardNo;
+                        }
+                        //var userinfo = new UserInfo() { Address = mmc.Address, Birthday = mmc.Birthday, UserName = mmc.UserName, CarNO = mmc.CarNo, Gender = gendertype, IDNum = mmc.IDCard, Email = mmc.Email, Remark1 = mmc.CardNo };
+                        if (mallcardsetting != null)
+                        {
+                            System.Reflection.PropertyInfo[] properties = mmc.GetType().GetProperties(System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public);
+                            if (mallcardsetting.RequiredFieldsList != null && mallcardsetting.RequiredFieldsList.Count > 0)
+                            {
+                                await UserInfoMapBusinese.UserinfoMap(mallcardsetting.RequiredFieldsList, userinfo, mmc, properties);
+                                if (!string.IsNullOrEmpty(mmc.Address))
+                                {
+                                    userinfo.Address = mmc.Address;
+                                }
+                                if (mmc.Birthday.HasValue)
+                                {
+                                    userinfo.Birthday = mmc.Birthday;
+                                }
+                                if (!string.IsNullOrEmpty(mmc.IDCard))
+                                {
+                                    userinfo.IDNum = mmc.IDCard;
+                                }
+                                if (!string.IsNullOrEmpty(mmc.UserName))
+                                {
+                                    userinfo.UserName = mmc.UserName;
+                                }
+                                if (!string.IsNullOrEmpty(mmc.CarNo))
+                                {
+                                    userinfo.CarNO = mmc.CarNo;
+                                }
+                                userinfo.Gender = (GenderType)mmc.Gender;
+                            }
+                            //else
+                            //{
+                            //    isAllInfo = false;
+                            //}
+                            if (mallcardsetting.ProfileFieldsList != null && mallcardsetting.ProfileFieldsList.Count > 0)
+                            {
+                                await UserInfoMapBusinese.UserinfoMap(mallcardsetting.ProfileFieldsList, userinfo, mmc, properties);
+                                if (!string.IsNullOrEmpty(mmc.Address))
+                                {
+                                    userinfo.Address = mmc.Address;
+                                }
+                                if (mmc.Birthday.HasValue)
+                                {
+                                    userinfo.Birthday = mmc.Birthday;
+                                }
+                                if (!string.IsNullOrEmpty(mmc.IDCard))
+                                {
+                                    userinfo.IDNum = mmc.IDCard;
+                                }
+                                if (!string.IsNullOrEmpty(mmc.UserName))
+                                {
+                                    userinfo.UserName = mmc.UserName;
+                                }
+                                if (!string.IsNullOrEmpty(mmc.CarNo))
+                                {
+                                    userinfo.CarNO = mmc.CarNo;
+                                }
+                                userinfo.Gender = (GenderType)mmc.Gender;
+                            }
+                            mclist.Add(new Mc.ClientUser.Entity.MallCard()
+                            {
+                                Address = mmc.Address,
+                                ApplyTime = mmc.ApplyTime.HasValue ? mmc.ApplyTime.Value : DateTime.Now,
+                                Birthday = mmc.Birthday,
+                                Mobile = mmc.Mobile,
+                                UserName = mmc.UserName,
+                                CardLevel = memecc != null ? memecc.CardLevel : 0,
+                                CardTypeID = memecc != null ? memecc.ID : 0,
+                                CardTitle = memecc != null ? memecc.Title : "",
+                                RefID = mmc.CardNo,
+                                CardNo = mmc.DisplayCardNo,
+                                Bonus = mmc.Bonus,
+
+                            }, userinfo);
+                        }
+                    }
+
+                }
+            }
+            return mclist;
+        }
+
+        public async Task<BonusUpdateDModel> UpdateBonus(long mallid, long userid, double bonus, string password, BonusAction bonusAction, string reason = "", string refID = "", double cost = 0, string other = "", string shopName = "", int businessSourceID = 0, string businessSourceData = "")
+        {
+            BonusUpdateDModel res = new BonusUpdateDModel();
+            var mallcard = await mallCardRepo.GetAsync(t => t.MallID == mallid && t.UID == userid && t.Status == Status.Normal && t.IsBindUser == true, readPreference: MongoDB.Driver.ReadPreference.PrimaryPreferred);
+            if (mallcard == null || mallcard.Status != Status.Normal)
+            {
+                res.DStatus = CodeEnum.MallCardIsNull.GetValue();
+                res.Message = CodeEnum.MallCardIsNull.GetDesc();
+                return res;
+            }
+            //if (bonus == 0)
+            //{
+            //    return res;
+            //}
+            var bac = (MVip.Code.Enum.BonusAction)ThirdCRMBonusAction(bonusAction);
+            //修改第三方积分
+            //var result = MallCardHelper.MallCardOutSideHelper.ModifyUserBonus(mallid, bonus, reason, cost, MallCardHelper.QueryType.CardNo, mallcard.RefID, userid, bonusAction: bac, TradeSerialNo: refID);
+            MVip.Contract.Model.ApiResult result = new MVip.Contract.Model.ApiResult();
+            try
+            {
+                result = MallCardHelper.MallCardOutSideHelper.ModifyUserBonus(new MVip.Contract.Param.ModifyBonusParam()
+                {
+                    MallID = mallid,
+                    Bonus = bonus,
+                    Reason = reason,
+                    Amount = cost,
+                    QueryMode = new MVip.Contract.Param.QueryMode() { CardNo = mallcard.RefID, DisplayCardNo = mallcard.CardNo, Mobile = mallcard.Mobile },
+                    //QueryType = MVip.Code.Enum.QueryType.CardNo,
+                    //Query = mallcard.RefID,
+                    BonusAction = bac,
+                    TradeSerialNo = refID,
+                    Other = other,
+                });
+            }
+            catch (Exception ex)
+            {
+                result.Code = Mc.Mall.Code.CodeEnum.TimeOut.GetValue();
+                result.Message = ex.Message;
+            }
+            if (result.Code == 1)
+            {
+                try
+                {
+                    //查询实时积分
+                    //var bonusresult = MallCardHelper.MallCardOutSideHelper.QueryUserBonus(mallid, MallCardHelper.QueryType.CardNo, mallcard.RefID);
+                    var bonusresult = MallCardHelper.MallCardOutSideHelper.QueryUserBonus(new MVip.Contract.Param.QueryMemberParam()
+                    {
+                        MallID = mallid,
+                        QueryType = MVip.Code.Enum.QueryType.CardNo,
+                        Query = mallcard.RefID,
+                    });
+                    if (bonusresult.Code == 1)
+                    {
+                        var currentbonus = bonusresult.Data;
+                        Mc.ClientUser.Entity.MallCard curmallcard = null;
+                        UpdateDefinition<Mc.ClientUser.Entity.MallCard> update = null;
+                        update = MallCardRepo.Update.Set(x => x.Bonus, currentbonus).Inc(x => x.TotalBonus, bonus).Set("UpdateTime", DateTime.Now);
+
+
+                        var mallobj = await mallRepo.GetAsync(g => g.ID == mallid && g.Status == Status.Normal);
+                        if (mallobj == null)
+                        {
+                            res.DStatus = CodeEnum.MallNotExistOrNormal.GetValue();
+                            res.Message = CodeEnum.MallNotExistOrNormal.GetDesc();
+                            return res;
+                        }
+
+                        var malllist = await mallRepo.GetListAsync(g => g.SubGroupID == mallobj.SubGroupID && g.Status == Status.Normal, includeFieldExp: p => new { p.ID });
+                        List<long> listMallIdList = malllist.Select(s => s.ID).ToList();
+                        //更新本地积分
+                        if (malllist.Count > 1)
+                        {
+                            await mallCardRepo.UpdateManyAsync(t => listMallIdList.Contains(t.MallID) && t.UID == mallcard.UID && t.IsBindUser == true && t.Status == Status.Normal, update);
+                            //curmallcard = await mallCardRepo.GetAsync(t => t.ID == mallcard.ID, readPreference: ReadPreference.PrimaryPreferred);
+                            //mallcard.TotalBonus += bonus;
+                            curmallcard = mallcard;
+                            curmallcard.Bonus = currentbonus;
+                        }
+                        else
+                        {
+                            curmallcard = await mallCardRepo.FindOneAndUpdateAsync(t => t.ID == mallcard.ID, update);
+                        }
+
+                        ////更新本地积分
+                        //var projectconfig = await projectConfigRepo.GetAsync(t => t.IDList.Contains(mallid));
+                        //if (projectconfig != null && projectconfig.IsGroupMember)
+                        //{
+                        //    await mallCardRepo.UpdateManyAsync(t => t.ProjectType == mallcard.ProjectType && t.UID == mallcard.UID && t.IsBindUser == true && t.Status == Status.Normal, update);
+                        //    //curmallcard = await mallCardRepo.GetAsync(t => t.ID == mallcard.ID, readPreference: ReadPreference.PrimaryPreferred);
+                        //    //mallcard.TotalBonus += bonus;
+                        //    curmallcard = mallcard;
+                        //    curmallcard.Bonus = currentbonus;
+                        //}
+                        //else
+                        //{
+                        //    curmallcard = await mallCardRepo.FindOneAndUpdateAsync(t => t.ID == mallcard.ID, update);
+                        //}
+
+
+                        if (curmallcard != null)
+                        {
+                            mallcard.Bonus = curmallcard.Bonus;
+                        }
+                        try
+                        {
+                            if (bonusAction == BonusAction.Cost)
+                            {
+                                //触发积分变更推送
+                                //消息推送参数
+                                Dictionary<string, string> parameters = new Dictionary<string, string>();
+                                parameters.Add("curScore", (mallcard.Bonus).ToString());
+                                parameters.Add("changeScore", bonus.ToString());
+                                parameters.Add("changeTime", DateTime.Now.ToString("yyyy年MM月dd日 HH:mm:ss"));
+                                parameters.Add("money", cost.ToString());
+                                parameters.Add("shop", shopName);
+                                parameters.Add("changeRemark", reason);
+                                TemplateMessage templateMessage = new TemplateMessage()
+                                {
+                                    BusinessModuleId = "point",
+                                    BusinessNodeId = "pointchange_consume",
+                                    MallId = (int)mallid,
+                                    Parameters = parameters,
+                                    UserId = userid
+                                };
+                                //推送消息
+                                TemplateMessageService.Instance.SendAsync(templateMessage);
+                            }
+                            else
+                            {
+                                //触发积分变更推送
+                                //消息推送参数
+                                Dictionary<string, string> parameters = new Dictionary<string, string>();
+                                parameters.Add("curScore", (mallcard.Bonus).ToString());
+                                parameters.Add("changeScore", bonus.ToString());
+                                parameters.Add("changeTime", DateTime.Now.ToString("yyyy年MM月dd日 HH:mm:ss"));
+                                parameters.Add("scoreType", bonusAction.GetDesc());
+                                parameters.Add("changeRemark", reason);
+                                TemplateMessage templateMessage = new TemplateMessage()
+                                {
+                                    BusinessModuleId = "point",
+                                    BusinessNodeId = "pointchange",
+                                    MallId = (int)mallid,
+                                    Parameters = parameters,
+                                    UserId = userid
+                                };
+                                //推送消息
+                                TemplateMessageService.Instance.SendAsync(templateMessage);
+                            }
+
+                            #region 积分变更事件埋点
+                            //积分变更事件埋点
+
+                            ClientUser.MQ.Model.MQBonusChange mqBonusChange = new ClientUser.MQ.Model.MQBonusChange()
+                            {
+                                EventID = string.Format("{0}{1}{2}", mallcard.MallID, bonusAction, refID),
+                                MallID = mallcard.MallID,
+                                UserID = mallcard.UID,
+                                CardNo = mallcard.CardNo,
+                                GetBonus = bonus,
+                                AfterBonus = mallcard.Bonus,
+                                BonusAction = bonusAction,
+                                Desc = reason,
+                                RefID = refID,
+                                CreateTime = DateTime.Now,
+                                BusinessSourceID = businessSourceID,
+                                BusinessSourceData = businessSourceData
+                            };
+
+                            MQClient.Instance.mqclient.Publish<string>(Newtonsoft.Json.JsonConvert.SerializeObject(mqBonusChange), "user.bonuschange", "user");
+
+                            #endregion
+                        }
+                        catch (Exception ex)
+                        {
+
+                        }
+
+                        mallcard.Bonus = currentbonus;
+                        mallcard.TotalBonus += bonus;
+                    }
+                }
+                catch (Exception ex)
+                {
+
+                }
+            }
+            else if (result.Code == -1)
+            {
+                res.DStatus = CodeEnum.TimeOut.GetValue();
+                res.Message = result.Message;
+            }
+            else
+            {
+                res.DStatus = result.Code;
+                res.Message = result.Message;
+            }
+            res.MallCard = mallcard;
+            return res;
+        }
+
+        public async Task<BaseModel> UpdateMallCard(long id, Mc.ClientUser.Entity.MallCard mallcard, string cardCode, string remark, int? gradeChangeType, string graderecordRemark, Status? status)
+        {
+            BaseModel basemodel = new BaseModel();
+            //修改第三方会员信息
+            //var result = MallCardHelper.MallCardOutSideHelper.QueryUser(mallcard.MallID, MallCardHelper.QueryType.CardNo, mallcard.RefID, mallcard.UID);
+            //var result = MallCardHelper.MallCardOutSideHelper.QueryUser(new MVip.Contract.Param.QueryMemberParam()
+            //{
+            //    MallID = mallcard.MallID,
+            //    QueryType = MVip.Code.Enum.QueryType.CardNo,
+            //    Query = mallcard.RefID,
+            //});
+            //if (result.Code == 1 && result.Data != null)
+            //{
+            //获取需要同步的字段
+            ////var thmallcard = result.Data;
+            //thmallcard.Address = mallcard.Address;
+            //thmallcard.Birthday = mallcard.Birthday;
+            //thmallcard.UserName = mallcard.UserName;
+            //thmallcard.Gender = mallcard.Gender.HasValue ? (int)mallcard.Gender.GetValue() : (int)GenderType.Female;
+            //thmallcard.IDCard = mallcard.IDNum;
+
+            //var upmember = new Mc.MVip.Contract.Param.UpdateMemberParam()
+            //{
+            //    MallID = mallcard.MallID,
+            //    Address = mallcard.Address,
+            //    Birthday = mallcard.Birthday,
+            //    UserName = mallcard.UserName,
+            //    Gender = mallcard.Gender.HasValue ? (int)mallcard.Gender.GetValue() : (int)GenderType.Female,
+            //    IDCard = mallcard.IDNum
+            //};
+
+            ////thmallcard.Password=mallcard.
+            //MallCardHelper.MallCardOutSideHelper.UpdateUser(upmember, updateAction: MallCardHelper.UpdateAction.Update);
+            //MallCardHelper.MallCardOutSideHelper.UpdateUser(mallcard.MallID, thmallcard, mallcard.UID);
+            Dictionary<string, string> dic = new Dictionary<string, string>();
+            //dic.Add("Address", mallcard.Address);
+            //if (mallcard.Birthday.HasValue)
+            //{
+            //    dic.Add("Birthday", mallcard.Birthday.ToString());
+            //}
+
+            //dic.Add("UserName", mallcard.UserName);
+            //dic.Add("Gender", (mallcard.Gender.HasValue ? (int)mallcard.Gender.GetValue() : (int)GenderType.Female).ToString());
+            //dic.Add("IDCard", mallcard.IDNum);
+            dic.Add("VipGrade", cardCode);
+            dic.Add("Remark", remark);
+            dic.Add("GradeChangeType", gradeChangeType?.ToString());
+            dic.Add("GraderecordRemark", graderecordRemark);
+            if (status.HasValue)
+            {
+                dic.Add("Status", status.Value.GetValue().ToString());
+            }
+
+            var res = MallCardHelper.MallCardOutSideHelper.UpdateUser(new MVip.Contract.Param.UpdateMemberParam()
+            {
+                MallID = mallcard.MallID,
+                UID = mallcard.UID,
+                Mobile = mallcard.Mobile,
+                CardNo = mallcard.RefID,
+            }, updateAction: MVip.Code.Enum.UpdateMemberAction.Update, dic: dic);
+
+            if (res.Code == 1)
+            {
+                await mallCardRepo.UpdateOneAsync(x => x.ID == id, mallcard);
+            }
+            else
+            {
+                basemodel.DStatus = res.Code;
+                basemodel.Message = res.Message;
+            }
+            //}
+            //else
+            //{
+            //    basemodel.DStatus = result.Code;
+            //    basemodel.Message = result.Message;
+            //}
+            return basemodel;
+        }
+
+        public async Task<BaseModel> AddMallCard(Mc.ClientUser.Entity.MallCard mallcard, bool IsChangeCard = false, string cardCode = "", string unionID = "")
+        {
+            BaseModel resBaseModel = new Model.BaseModel();
+            var addmember = await addMemberRepo.GetAsync(t => t.MallID == mallcard.MallID && t.UID == mallcard.UID && t.SyncState == SyncState.Processing && t.Status == Status.Normal, readPreference: ReadPreference.PrimaryPreferred);
+
+            Mc.MallCardHelper.Entity.MemberMallCard thmallcard = new Mc.MallCardHelper.Entity.MemberMallCard();
+            thmallcard.Address = addmember.Address;
+            thmallcard.Birthday = addmember.Birthday;
+            thmallcard.UserName = addmember.UserName;
+            thmallcard.Email = addmember.Email;
+            thmallcard.ApplyTime = addmember.CreateTime;
+            thmallcard.Gender = addmember.Gender.HasValue ? (int)addmember.Gender.Value : 0;
+            thmallcard.IDCard = addmember.IDNum;
+            thmallcard.Mobile = addmember.Mobile;
+            thmallcard.VipGrade = cardCode;
+            thmallcard.VipGradeName = mallcard.CardTitle;
+            thmallcard.UID = mallcard.UID;
+            thmallcard.DisplayCardNo = mallcard.CardNo;
+            thmallcard.CardNo = mallcard.RefID;
+            thmallcard.DataSource = (int)addmember.DataSource;
+            //thmallcard.
+
+            if (string.IsNullOrEmpty(addmember.OauthID))
+            {
+                var usersnsinfo = await userSNSInfoRepo.GetAsync(t => t.MallID == addmember.MallID && t.UserID == addmember.UID && t.SNSEnum == SNSType.WeiXin && t.Status == Status.Normal);
+                if (usersnsinfo != null)
+                {
+                    addmember.OauthID = usersnsinfo.OauthID;
+                }
+            }
+
+            if (!string.IsNullOrEmpty(mallcard.RefID))
+            {
+                mallcard.IsBindCard = true;
+            }
+            //thmallcard.Password = "";
+
+            //存在第三方线下卡的情况下，默认走选卡流程
+            BindSearchType bindsearchType = BindSearchType.BindCard;
+            //if (IsChangeCard)
+            //{
+            //    bindsearchType = BindSearchType.ChangBindCard;
+            //}
+            var res = await GetThirdMallCardList(mallcard.MallID, mallcard.Mobile, mallcard.UID, bindSearchType: bindsearchType, openID: addmember.OauthID);
+            //选卡
+            if (res != null && res.Count > 0)
+            {
+                //if (string.IsNullOrEmpty(mallcard.RefID))
+                //{
+                //    mallcard.RefID = res.FirstOrDefault().Key.RefID;
+                //}
+
+                var kvp = res.FirstOrDefault(t => t.Key.RefID == mallcard.RefID);
+
+                if (kvp.Key == null)
+                {
+                    kvp = res.FirstOrDefault();
+                }
+
+                if (kvp.Key != null)
+                {
+                    //res.Keys.FirstOrDefault(t => t.CardNo == mallcard.RefID);
+                    //if (bindmallcard != null)
+                    //{
+                    var bindmallcard = kvp.Key;
+                    mallcard.Address = string.IsNullOrEmpty(bindmallcard.Address) ? mallcard.Address : bindmallcard.Address;
+                    mallcard.ApplyTime = bindmallcard.ApplyTime;
+                    mallcard.Birthday = bindmallcard.Birthday.HasValue ? mallcard.Birthday : bindmallcard.Birthday;
+                    //mallcard.Mobile = bindmallcard.Mobile;
+                    mallcard.UserName = string.IsNullOrEmpty(bindmallcard.UserName) ? mallcard.UserName : bindmallcard.UserName;
+                    mallcard.CardLevel = bindmallcard.CardLevel;
+                    mallcard.CardTypeID = bindmallcard.CardTypeID;
+                    mallcard.CardTitle = bindmallcard.CardTitle;
+                    mallcard.RefID = bindmallcard.RefID;
+                    mallcard.CardNo = bindmallcard.CardNo;
+                    mallcard.Bonus = bindmallcard.Bonus;
+                    mallcard.TotalBonus = bindmallcard.TotalBonus;
+                    //mallcard.IsBindCard = true;
+                    await InsertMallCard(mallcard);
+                    //await mallCardRepo.InsertAsync(mallcard, WriteConcern.Acknowledged);
+
+                    //换卡同步集团下其他卡
+                    await UpdateGroupMallCard(mallcard);
+
+
+                    //Mc.MallCardHelper.Entity.MemberMallCard thmallcardbind = new Mc.MallCardHelper.Entity.MemberMallCard();
+                    //thmallcardbind.Mobile = mallcard.Mobile;
+                    //thmallcardbind.UID = mallcard.UID;
+                    //thmallcardbind.CardNo = mallcard.RefID;
+
+                    //回调绑卡接口
+                    Dictionary<string, string> dic = Get3rdDic_AddMember(addmember);
+                    //dic.Add("WeiXinOpenID", addmember.OauthID);
+                    //MallCardHelper.MallCardOutSideHelper.UpdateUser(mallcard.MallID, member: thmallcardbind, mcSetting: "{}", updateAction: MallCardHelper.UpdateAction.SetBindCard, dic: dic);
+
+                    MallCardHelper.MallCardOutSideHelper.UpdateUser(new MVip.Contract.Param.UpdateMemberParam()
+                    {
+                        MallID = mallcard.MallID,
+                        UID = mallcard.UID,
+                        Mobile = mallcard.Mobile,
+                        CardNo = mallcard.RefID,
+                        DisplayCardNo = mallcard.CardNo,
+                    }, updateAction: MVip.Code.Enum.UpdateMemberAction.SetBindCard, dic: dic);
+
+                    //更新userinfo
+                    var binduserinfo = kvp.Value;//res.Values.FirstOrDefault(t => t.Remark1 == mallcard.RefID);
+                    if (binduserinfo != null && binduserinfo.ID != 0)
+                    {
+                        await userinfoRepo.UpdateOneAsync(t => t.ID == binduserinfo.ID, binduserinfo, writeConcern: WriteConcern.Acknowledged);
+                    }
+                    else
+                    {
+                        binduserinfo.UID = mallcard.UID;
+                        await userinfoRepo.InsertAsync(binduserinfo, writeConcern: WriteConcern.Acknowledged);
+                    }
+
+                    return resBaseModel;
+                }
+            }
+            else
+            {
+                // MallCardHelper.MallCardOutSideHelper.SetError(1);
+                var result = CreateUser_Trd(mallcard.MallID, thmallcard, addmember);//MallCardHelper.MallCardOutSideHelper.CreateUser(mallcard.MallID, thmallcard);// 
+
+                if (result.m == 1)
+                {
+                    var refid = result.d;
+                    mallcard.RefID = refid;
+                    //开卡后查询一次
+                    res = await GetThirdMallCardList(mallcard.MallID, mallcard.Mobile, mallcard.UID, openID: addmember.OauthID);//MallCardHelper.MallCardOutSideHelper.QueryUsers(mallcard.MallID, queryType: MallCardHelper.QueryType.Mobile, query: mallcard.Mobile).d;
+                    if (res != null && res.Count > 0)
+                    {
+                        //var bindmallcard = res.FirstOrDefault(t => t.Key.CardNo == mallcard.RefID).Key;
+                        var kvp = res.FirstOrDefault(t => t.Key.RefID == mallcard.RefID);
+                        if (kvp.Key == null)
+                        {
+                            kvp = res.FirstOrDefault();
+                        }
+                        if (kvp.Key != null)
+                        {
+                            var bindmallcard = kvp.Key;
+                            //    var bindmallcard = res.Keys.FirstOrDefault(t => t.CardNo == mallcard.RefID);
+                            //if (bindmallcard != null)
+                            //{
+                            mallcard.Address = string.IsNullOrEmpty(bindmallcard.Address) ? mallcard.Address : bindmallcard.Address;
+                            mallcard.ApplyTime = bindmallcard.ApplyTime;
+                            mallcard.Birthday = bindmallcard.Birthday.HasValue ? mallcard.Birthday : bindmallcard.Birthday;
+                            //mallcard.Mobile = bindmallcard.Mobile;
+                            mallcard.UserName = string.IsNullOrEmpty(bindmallcard.UserName) ? mallcard.UserName : bindmallcard.UserName;
+                            mallcard.CardLevel = bindmallcard.CardLevel;
+                            mallcard.CardTypeID = bindmallcard.CardTypeID;
+                            mallcard.CardTitle = bindmallcard.CardTitle;
+                            mallcard.RefID = bindmallcard.RefID;
+                            mallcard.CardNo = bindmallcard.CardNo;
+                            mallcard.Bonus = bindmallcard.Bonus;
+                            mallcard.TotalBonus = bindmallcard.TotalBonus;
+                            await mallCardRepo.InsertAsync(mallcard, WriteConcern.Acknowledged);
+                            //换卡同步集团下其他卡
+                            await UpdateGroupMallCard(mallcard);
+                            //更新userinfo
+                            var binduserinfo = kvp.Value; //res.Values.FirstOrDefault(t => t.Remark1 == mallcard.RefID);
+                            if (binduserinfo != null && binduserinfo.ID != 0)
+                            {
+                                await userinfoRepo.UpdateOneAsync(t => t.ID == binduserinfo.ID, binduserinfo, writeConcern: WriteConcern.Acknowledged);
+                            }
+                            else
+                            {
+                                binduserinfo.UID = mallcard.UID;
+                                await userinfoRepo.InsertAsync(binduserinfo, writeConcern: WriteConcern.Acknowledged);
+                            }
+                            return resBaseModel;
+                        }
+                    }
+                    else
+                    {
+                        resBaseModel.DStatus = 0;
+                        resBaseModel.Message = "开卡接口返回成功，查询接口未查到";
+                    }
+                }
+                else
+                {
+                    resBaseModel.DStatus = result.m;
+                    resBaseModel.Message = result._e;
+                }
+            }
+
+            return resBaseModel;
+        }
+
+        /// <summary>
+        /// 添加积分历史
+        /// </summary>
+        /// <param name="bonusHistoryUser"></param>
+        /// <returns></returns>
+        public async Task<bool> AddBonusHistory(BonusHistoryUser bonusHistoryUser)
+        {
+            //var mallcardthird = await mallCardThirdRepo.GetAsync(t => t.MallID == bonusHistoryUser.MallID && t.MallCardID == bonusHistoryUser.MallCardID);
+            //if (mallcardthird == null)
+            //{
+            //    mallcardthird = new MallCardThird() { UserID = bonusHistoryUser.UserID };
+            //}
+            //MallCardHelper.MallCardOutSideHelper.QueryBonusList(bonusHistoryUser.MallID,MallCardHelper.QueryType.CardNo,refID);
+
+            return false;
+        }
+
+        /// <summary>
+        /// 查询积分历史
+        /// </summary>
+        /// <param name="mallid"></param>
+        /// <param name="userid"></param>
+        /// <param name="pageindex"></param>
+        /// <param name="pagesize"></param>
+        /// <returns></returns>   
+        public async Task<BonusHistoryListDModel> GetBonusHistoryList(long mallid, long userid, int pageindex, int pagesize)
+        {
+            BonusHistoryListDModel res = new Model.BonusHistoryListDModel() { BonusHistoryList = new List<Model.BonusHistoryDModel>() };
+            var mallcard = await mallCardRepo.GetAsync(t => t.MallID == mallid && t.UID == userid && t.IsBindUser == true && t.Status == Mall.Enum.Status.Normal);
+            if (mallcard == null)
+            {
+                return res;
+            }
+            //
+            //var result = MallCardHelper.MallCardOutSideHelper.QueryBonusList(mallid, MallCardHelper.QueryType.CardNo, mallcard.RefID, PageIndex: pageindex, PageSize: pagesize);
+            ApiResult<GetBonusListModel> result = new ApiResult<GetBonusListModel>();
+            try
+            {
+                result = MallCardHelper.MallCardOutSideHelper.QueryBonusList(new MVip.Contract.Param.GetBonusListParam()
+                {
+                    MallID = mallid,
+                    QueryType = MVip.Code.Enum.QueryType.CardNo,
+                    Query = mallcard.RefID,
+                    PageIndex = pageindex,
+                    PageSize = pagesize
+                });
+            }
+            catch (Exception ex)
+            {
+                return res;
+            }
+            if (result.Code == 1)
+            {
+                if (result.Data != null)
+                {
+                    res.Bonus = result.Data.Bonus;
+                    //更新积分值
+                    mallcard.Bonus = result.Data.Bonus;
+                    await mallCardRepo.UpdateOneAsync(t => t.ID == mallcard.ID, MallCardRepo.Update.Set("Bonus", mallcard.Bonus));
+                    if (result.Data.Details != null && result.Data.Details.Count > 0)
+                    {
+                        foreach (var t in result.Data.Details)
+                        {
+                            var shopname = (string.IsNullOrEmpty(t.ShopName) ? "" : t.ShopName);
+                            var productname = (string.IsNullOrEmpty(t.ProductName) ? "" : (string.IsNullOrEmpty(shopname) ? t.ProductName : ("-" + t.ProductName)));
+                            var bonusHistoryDModel = new BonusHistoryDModel()
+                            {
+                                MallName = t.MallName,
+                                Bonus = t.Bonus,
+                                BonusType = (t.Type == null ? "" : t.Type),
+                                BonusTime = t.TransactionTime,
+                                Desc = shopname + productname,
+                                BonusHistoryID = t.TransactionNo,
+                                Remark1 = t.TransactionNo,
+                                Remark2 = t.ShopName,
+                                Remark3 = t.Amount == 0 ? "" : t.Amount.ToString(),
+                                Remark4 = (t.ConsumeTime.HasValue ? t.ConsumeTime.Value.ToString("yyyy-MM-dd HH:mm:ss") : ""),// t.TransactionTime.Value.ToString("yyyy-MM-dd HH:mm:ss")
+                                TotalAmount = t.TotalAmount,
+                                PromotionAmount = t.PromotionAmount
+                            };
+                            if (t.ConsumeSku != null && t.ConsumeSku.Count > 0)
+                            {
+                                bonusHistoryDModel.ConsumeSkuList = new List<ConsumeSkuDModel>();
+                                t.ConsumeSku.ForEach(x =>
+                                {
+                                    bonusHistoryDModel.ConsumeSkuList.Add(new ConsumeSkuDModel()
+                                    {
+                                        ShopName = x.ShopName,
+                                        SkuNumber = x.SkuNumber,
+                                        ShopType = x.ShopType,
+                                        ShopNumber = x.ShopNumber,
+                                        ShopTotalPrice = x.ShopTotalPrice,
+                                        ShopUnitCost = x.ShopUnitCost,
+                                        DealWithAmount = x.DealWithAmount,
+                                        DiscountsAmount = x.DiscountsAmount,
+                                        Remark = x.Remark
+                                    });
+                                });
+                            }
+                            res.BonusHistoryList.Add(bonusHistoryDModel);
+                            //res.BonusHistoryList.Add(new BonusHistoryDModel()
+                            //{
+                            //    MallName = t.MallName,
+                            //    Bonus = t.Bonus,
+                            //    BonusType = (t.Type == null ? "" : t.Type),
+                            //    BonusTime = t.TransactionTime,
+                            //    Desc = shopname + productname,
+                            //    BonusHistoryID = t.TransactionNo,
+                            //    Remark1 = t.TransactionNo,
+                            //    Remark2 = t.ShopName,
+                            //    Remark3 = t.Amount.ToString(),
+                            //    Remark4 = ""// t.TransactionTime.Value.ToString("yyyy-MM-dd HH:mm:ss")
+                            //});
+                        }
+                    }
+                    //更新积分值
+                    mallcard.Bonus = result.Data.Bonus;
+                    await mallCardRepo.UpdateOneAsync(t => t.ID == mallcard.ID, MallCardRepo.Update.Set("Bonus", mallcard.Bonus));
+                }
+            }
+
+            return res;
+        }
+
+        #region 查询用户真实积分
+        public async Task<double> GetUserRealBonus(long mallid, long userid)
+        {
+            var mallcard = await mallCardRepo.GetAsync(t => t.UID == userid && t.MallID == mallid && t.Status == Status.Normal && t.IsBindUser == true);
+            //查询实时积分
+            //var bonusres = MallCardHelper.MallCardOutSideHelper.QueryUserBonus(mallid, MallCardHelper.QueryType.CardNo, mallcard.RefID);
+            //var bonusres = MallCardHelper.MallCardOutSideHelper.QueryUserBonus(new MVip.Contract.Param.QueryMemberParam()
+            //{
+            //    MallID = mallid,
+            //    QueryType = MVip.Code.Enum.QueryType.CardNo,
+            //    Query = mallcard.RefID
+            //});
+            //if (bonusres.m == 1)
+            //{
+            //    mallcard.Bonus = bonusres.d;
+            //}
+            //查询线下会员信息
+            //var res = MallCardHelper.MallCardOutSideHelper.QueryUser(mallid, queryType: MallCardHelper.QueryType.CardNo, query: mallcard.RefID);
+            var res = MallCardHelper.MallCardOutSideHelper.QueryUser(new MVip.Contract.Param.QueryMemberParam()
+            {
+                MallID = mallid,
+                QueryType = MVip.Code.Enum.QueryType.CardNo,
+                Query = mallcard.RefID
+            });
+            if (res.Code == 1 && res.Data != null)
+            {
+                var mmc = res.Data;
+                var membercardconfiglist = await memberCardConfigRepo.GetListAsync(t => t.MallID == mallid && t.Status == Status.Normal);
+                var memecc = membercardconfiglist != null ? membercardconfiglist.FirstOrDefault(t => t.Code == mmc.VipGrade) : null;
+                mallcard.Address = mmc.Address;
+                mallcard.Birthday = mmc.Birthday;
+                mallcard.UserName = mmc.UserName;
+                mallcard.CardLevel = memecc != null ? memecc.CardLevel : 0;
+                mallcard.CardTypeID = memecc != null ? memecc.ID : 0;
+                mallcard.CardTitle = memecc != null ? memecc.Title : "";
+                mallcard.RefID = mmc.CardNo;
+                mallcard.CardNo = mmc.DisplayCardNo;
+                mallcard.UpdateTime = DateTime.Now;
+                mallcard.SyncTime = DateTime.Now;
+                mallcard.Bonus = mmc.Bonus;
+            }
+
+            await mallCardRepo.UpdateOneAsync(t => t.ID == mallcard.ID, mallcard);
+            return mallcard.Bonus;
+        }
+        #endregion
+
+        #endregion
+
+        #region 会员卡
+        public async Task<MemberCardConfig> GetMemberCardConfig(long id)
+        {
+            var membercardconfig = await memberCardConfigRepo.GetAsync(x => x.ID == id);
+            return membercardconfig;
+        }
+        public async Task<List<MemberCardConfig>> GetMemberCardConfigList(long? mallID)
+        {
+            var memberCardConfigList = await memberCardConfigRepo.GetList(mallID);
+            return memberCardConfigList;
+        }
+        #endregion
+
+        #region 积分
+
+        //public async Task BonusRollback()
+        //{
+        //    Mc.MallCardHelper.MallCardOutSideHelper.BonusRollback(new MVip.Contract.Param.BonusDeductCashParam()
+        //    {
+        //        //  QueryType = MVip.
+        //        //BonusAction
+
+        //    });
+        //}
+        //public async Task BonusDeductCash()
+        //{
+        //    Mc.MallCardHelper.MallCardOutSideHelper.BonusDeductCash(new MVip.Contract.Param.BonusDeductCashParam()
+        //    {
+        //        //  QueryType = MVip.
+        //        //BonusAction
+
+        //    });
+        //}
+        #endregion
+
+        #region 集团商场激活生成会员
+        /// <summary>
+        /// 集团商场激活生成会员
+        /// </summary>
+        /// <param name="mallid"></param>
+        /// <param name="uid"></param>
+        /// <param name="mobile"></param>
+        /// <returns></returns>
+        public new async Task<MallCard> ActiveMallCard(long mallid, long uid, string mobile, string cardno, string refid)
+        {
+            return await base.ActiveMallCard(mallid, uid, mobile, cardno, refid);
+        }
+        #endregion
+
+
+        /// <summary>
+        /// 是否第三方CRM
+        /// </summary>
+        /// <returns></returns>
+        public bool IsThirdCRM()
+        {
+            return true;
+        }
+        public async Task<CodeDModel> GetCode(long mallID, string cardNo, string mobile, string refID, long uid = 0)
+        {
+            CodeDModel model = new Model.CodeDModel();
+
+            var mallcardsetting = await mallCardSettingRepo.GetAsync(t => t.MallID == mallID);
+            if (mallcardsetting == null)
+            {
+                return model;
+            }
+
+            if (mallcardsetting.IsDisplayDefault)
+            {
+                model = new Model.CodeDModel() { BarCode = cardNo, QrCode = cardNo };
+            }
+            else
+            {
+                string openid = "";
+                var usersnsinfo = await userSNSInfoRepo.GetAsync(t => t.MallID == mallID && t.UserID == uid && t.Status == Status.Normal && t.SNSEnum == SNSType.WeiXin);
+                if (usersnsinfo != null)
+                {
+                    openid = usersnsinfo.OauthID;
+                }
+                var res = Mc.MallCardHelper.MallCardOutSideHelper.AnyMallCard(mallID, "GetQrCode", new List<string> { mobile, refID, openid });
+                if (res.m == 1)
+                {
+                    var jsonStr = res.d;
+                    if (!string.IsNullOrEmpty(jsonStr))
+                    {
+                        try
+                        {
+                            model = Newtonsoft.Json.JsonConvert.DeserializeObject<CodeDModel>(jsonStr);
+                        }
+                        catch
+                        { }
+                    }
+                }
+            }
+
+            return model;
+        }
+        public async Task<BaseModel> UpdateUserInfo(UserInfo userinfo, long uid, long mallID, string userinfoStr = "")
+        {
+            BaseModel bm = new Model.BaseModel();
+            userinfo.UpdateTime = DateTime.Now;
+            if (userinfo.UID != 0)
+            {
+                await userInfoRepo.UpdateOneAsync(t => t.UID == userinfo.UID, userinfo, isUpsert: true, writeConcern: WriteConcern.Acknowledged);
+            }
+            else
+            {
+                userinfo.UID = uid;
+                await userInfoRepo.InsertAsync(userinfo, writeConcern: WriteConcern.Acknowledged);
+            }
+
+            var mallcard = await mallCardRepo.GetAsync(t => t.MallID == mallID && t.UID == uid && t.Status == Status.Normal && t.IsBindUser == true);
+            if (mallcard != null)
+            {
+                //修改第三方会员信息
+                //var result = MallCardHelper.MallCardOutSideHelper.QueryUser(mallID, MallCardHelper.QueryType.CardNo, mallcard.RefID, mallcard.UID);
+                //if (result.m == 1 && result.d != null)
+                //{
+                //    //获取需要同步的字段
+                //    var thmallcard = result.d;
+                //    thmallcard.Address = userinfo.Address;
+                //    thmallcard.Birthday = userinfo.Birthday;
+                //    thmallcard.UserName = userinfo.UserName;
+                //    thmallcard.Gender = userinfo.Gender.HasValue ? (int)userinfo.Gender.GetValue() : (int)GenderType.Female;
+                //    thmallcard.IDCard = userinfo.IDNum;
+                //    thmallcard.CarNo = userinfo.CarNO;
+                //    thmallcard.Email = userinfo.Email;
+                //    //thmallcard.Password=mallcard.
+                //    var upresult = UpdateUser_Trd(mallcard.MallID, thmallcard, userinfo);
+                //    if (upresult.m != 1)
+                //    {
+                //        bm.DStatus = upresult.m;
+                //        bm.Message = upresult._e;
+                //    }
+                //}
+                var upresult = UpdateUser_Trd(mallcard.MallID, uid, mallcard.Mobile, mallcard.RefID, userinfo, userinfoStr);
+                if (upresult.Code != 1)
+                {
+                    bm.DStatus = upresult.Code;
+                    bm.Message = upresult.Message;
+                }
+            }
+            return bm;
+        }
+        public async Task<BonusRollbackDModel> BonusRollback(long mallID, long UID, string TradeSerialNo, BonusAction BonusAction)
+        {
+            BonusRollbackDModel dmodel = new Model.BonusRollbackDModel();
+
+            var mallcard = await mallCardRepo.GetAsync(t => t.MallID == mallID && t.UID == UID && t.IsBindUser == true && t.Status == Status.Normal);
+            if (mallcard != null)
+            {
+                var res = MallCardHelper.MallCardOutSideHelper.BonusRollback(new MVip.Contract.Param.BonusDeductCashParam()
+                {
+                    MallID = mallID,
+                    QueryMode = new MVip.Contract.Param.QueryMode() { CardNo = mallcard.RefID, DisplayCardNo = mallcard.CardNo },
+                    //QueryType = MVip.Code.Enum.QueryType.CardNo,
+                    //Query = mallcard.RefID,
+                    TradeSerialNo = TradeSerialNo,
+                    BonusAction = (MVip.Code.Enum.BonusAction)ThirdCRMBonusAction(BonusAction)
+                });
+                if (res.Code != 1)
+                {
+                    dmodel.DStatus = res.Code;
+                    dmodel.Message = res.Message;
+                }
+                else
+                {
+                    //会员积分历史
+
+                    var model = new BonusHistoryUser();
+                    model.MallID = mallID;
+                    model.UserID = UID;
+                    model.RefID = TradeSerialNo;
+                    model.BonusAction = BonusAction;
+                    model.ActionName = BonusAction.GetDesc();
+                    model.Bonus = res.Data.Bonus;
+                    model.UsableBonus = res.Data.CurrentBonus;
+                    model.RealBonus = res.Data.Bonus;
+                    model.Desc = BonusAction.GetDesc();
+                    model.MallCardID = mallcard.ID;
+                    model.CardNo = mallcard.CardNo;
+                    model.OpenCardNo = mallcard.RefID;
+                    model.Mobile = mallcard.Mobile;
+                    model.BonusTime = DateTime.Now;
+                    model.UpdateTime = DateTime.Now;
+                    //model.CreatorID = creatorID;
+                    //model.Creator = Creator;
+                    model.CalculateTime = DateTime.Now;
+                    //model.AppchannelID = appchannelID;
+                    //model.AppchannelName = appchannelName;
+                    //model.Remark1 = remark1;
+                    // model.Remark2 = remark2;
+                    //model.Remark3 = remark3;
+                    //model.Remark4 = remark4;
+                    await bonushistoryuserrep.InsertAsync(model);
+                    dmodel.Bonus = res.Data.Bonus;
+                    dmodel.CurrentBonus = res.Data.CurrentBonus;
+                }
+            }
+            else
+            {
+                dmodel.DStatus = 0;
+                dmodel.Message = "会员不存在";
+            }
+            return dmodel;
+        }
+
+        /// <summary>
+        /// 第三方生成用户
+        /// </summary>
+        /// <param name="mallID"></param>
+        /// <param name="membermallcard"></param>
+        /// <param name="addmember"></param>
+        /// <returns></returns>
+        public MallCardHelper.Result<string> CreateUser_Trd(long mallID, Mc.MallCardHelper.Entity.MemberMallCard membermallcard, AddMember addmember)
+        {
+            string memeberJson = Newtonsoft.Json.JsonConvert.SerializeObject(membermallcard);
+            Dictionary<string, string> dic = new Dictionary<string, string>();
+            dic = Get3rdDic_AddMember(addmember);
+            var result = MallCardHelper.MallCardOutSideHelper.CreateUser(mallID, memeberJson, dic);
+            return result;
+        }
+
+
+        /// <summary>
+        /// 第三方生成用户
+        /// </summary>
+        /// <param name="mallID"></param>
+        /// <param name="membermallcard"></param>
+        /// <param name="userinfo"></param>
+        /// <returns></returns>
+        private MVip.Contract.Model.ApiResult UpdateUser_Trd(long mallID, long uid, string mobile, string refid, UserInfo userinfo, string userinfoStr)
+        {
+            Dictionary<string, string> userinfoDic = new Dictionary<string, string>();
+
+            userinfoDic = Get3rdDic(userinfo, userinfoStr);
+            //var result = MallCardHelper.MallCardOutSideHelper.UpdateUser(mallID, membermallcard, "{}", MallCardHelper.UpdateAction.Update, dic);
+            var result = MallCardHelper.MallCardOutSideHelper.UpdateUser(new MVip.Contract.Param.UpdateMemberParam() { MallID = mallID, UID = uid, Mobile = mobile, CardNo = refid }, MVip.Code.Enum.UpdateMemberAction.Update, userinfoDic);
+            return result;
+        }
+
+        private Dictionary<string, string> Get3rdDic(UserInfo userinfo, string userinfoStr)
+        {
+            Dictionary<string, string> userinfoDic = new Dictionary<string, string>();
+            if (!string.IsNullOrWhiteSpace(userinfoStr))
+            {
+                JToken jodetail = JToken.Parse(userinfoStr);
+
+                foreach (JProperty jp in jodetail)
+                {
+                    var k = jp.Name;
+                    var v = jp.Value.ToString();
+                    if (!userinfoDic.Keys.Contains(k))
+                    {
+                        userinfoDic.Add(k, v);
+                    }
+                }
+            }
+            //string memeberJson = Newtonsoft.Json.JsonConvert.SerializeObject(membermallcard);
+            Dictionary<string, string> dic = new Dictionary<string, string>();
+
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.CarNO)))
+            {
+                dic.Add("CarNo", userinfo.CarNO);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.IDNum)))
+            {
+                dic.Add("IDCard", userinfo.IDNum);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.UserName)))
+            {
+                dic.Add("UserName", userinfo.UserName);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Birthday)))
+            {
+                dic.Add("Birthday", userinfo.Birthday.HasValue ? userinfo.Birthday.Value.ToString() : "");
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Address)))
+            {
+                dic.Add("Address", userinfo.Address);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Age)))
+            {
+                dic.Add("Age", userinfo.Age.HasValue ? userinfo.Age.Value.ToString() : "");
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Business)))
+            {
+                dic.Add("Business", userinfo.Business);
+            }
+
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.ChildrenCount)))
+            {
+                dic.Add("ChildrenCount", userinfo.ChildrenCount.HasValue ? userinfo.ChildrenCount.Value.ToString() : "");
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Email)))
+            {
+                dic.Add("Email", userinfo.Email);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Gender)))
+            {
+                dic.Add("Gender", userinfo.Gender.HasValue ? userinfo.Gender.GetValue().ToString() : "");
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.HasChildren)))
+            {
+                dic.Add("HasChildren", userinfo.HasChildren.HasValue ? userinfo.HasChildren.GetValue().ToString() : "");
+            }
+
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Income)))
+            {
+                dic.Add("Income", userinfo.Income.HasValue ? userinfo.Income.GetValue().ToString() : "");
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.IsPostal)))
+            {
+                if (userinfo.IsPostal.HasValue)
+                {
+                    if (userinfo.IsPostal.Value == true)
+                    {
+                        dic.Add("IsAcceptZipcode", "1");
+                    }
+                    else
+                    {
+                        dic.Add("IsAcceptZipcode", "0");
+                    }
+                }
+                else
+                {
+                    dic.Add("IsAcceptZipcode", "");
+                }
+
+
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Marital)))
+            {
+                dic.Add("Marriage", userinfo.Marital.HasValue ? userinfo.Marital.GetValue().ToString() : "");
+            }
+
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.ProvincialAreas)))
+            {
+                if (!string.IsNullOrEmpty(userinfo.ProvincialAreas))
+                {
+                    try
+                    {
+                        JObject jodetail = JObject.Parse(userinfo.ProvincialAreas);
+                        string pcaIDStr = jodetail["ProvinceID"].ToString() + "|" + jodetail["CityID"].ToString() + "|" + jodetail["DistrictsID"].ToString();
+                        string pcaStr = jodetail["Province"].ToString() + "|" + jodetail["City"].ToString() + "|" + jodetail["Districts"].ToString();
+                        dic.Add("ProvinceCityArea", pcaIDStr);
+                        dic.Add("ProvinceCityAreaStr", pcaStr);
+                        dic.Add("ProvincialAreas", userinfo.ProvincialAreas);
+                    }
+                    catch { }
+                }
+                else
+                {
+                    dic.Add("ProvinceCityArea", "");
+                    dic.Add("ProvinceCityAreaStr", "");
+                    dic.Add("ProvincialAreas", "");
+                }
+
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Reference)))
+            {
+                dic.Add("Recommender", userinfo.Reference);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Wechat)))
+            {
+                dic.Add("WeixinNo", userinfo.Wechat);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.InviteCode)))
+            {
+                dic.Add("InviteCode", userinfo.InviteCode);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Remark1)))
+            {
+                dic.Add("Remark1", userinfo.Remark1);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Remark2)))
+            {
+                dic.Add("Remark2", userinfo.Remark2);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Remark3)))
+            {
+                dic.Add("Remark3", userinfo.Remark3);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Remark4)))
+            {
+                dic.Add("Remark4", userinfo.Remark4);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Remark5)))
+            {
+                dic.Add("Remark5", userinfo.Remark5);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Remark6)))
+            {
+                dic.Add("Remark6", userinfo.Remark6);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Remark7)))
+            {
+                dic.Add("Remark7", userinfo.Remark7);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Remark8)))
+            {
+                dic.Add("Remark8", userinfo.Remark8);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Remark9)))
+            {
+                dic.Add("Remark9", userinfo.Remark9);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Remark10)))
+            {
+                dic.Add("Remark10", userinfo.Remark10);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Remark11)))
+            {
+                dic.Add("Remark11", userinfo.Remark11);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Remark1)))
+            {
+                dic.Add("Remark12", userinfo.Remark12);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Remark13)))
+            {
+                dic.Add("Remark13", userinfo.Remark13);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Remark14)))
+            {
+                dic.Add("Remark14", userinfo.Remark14);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Remark15)))
+            {
+                dic.Add("Remark15", userinfo.Remark15);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Remark16)))
+            {
+                dic.Add("Remark16", userinfo.Remark16);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Remark17)))
+            {
+                dic.Add("Remark17", userinfo.Remark17);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Remark18)))
+            {
+                dic.Add("Remark18", userinfo.Remark18);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Remark19)))
+            {
+                dic.Add("Remark19", userinfo.Remark19);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Remark20)))
+            {
+                dic.Add("Remark20", userinfo.Remark20);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.ThirdCardNo)))
+            {
+                dic.Add("ThirdCardNo", userinfo.ThirdCardNo);
+            }
+            //if (userinfoDic.Keys.Contains(nameof(UserInfo.CarNO)))
+            //{
+            //    dic.Add("CarNo", userinfo.CarNO);
+            //}
+
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.AcceptInfoTypeList)) && userinfo.AcceptInfoTypeList != null)
+            {
+                var accepttypeStr = "";
+                foreach (var ai in userinfo.AcceptInfoTypeList)
+                {
+                    if (string.IsNullOrEmpty(accepttypeStr))
+                    {
+                        accepttypeStr += ai.GetValue();
+                    }
+                    else
+                    {
+                        accepttypeStr += ("," + ai.GetValue());
+                    }
+
+                }
+                dic.Add("AcceptType", accepttypeStr);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.ActiveInterestList)) && userinfo.ActiveInterestList != null)
+            {
+                var activityPreferencesStr = "";
+                foreach (var ai in userinfo.ActiveInterestList)
+                {
+                    if (string.IsNullOrEmpty(activityPreferencesStr))
+                    {
+                        activityPreferencesStr += ai.GetValue();
+                    }
+                    else
+                    {
+                        activityPreferencesStr += ("," + ai.GetValue());
+                    }
+
+                }
+                dic.Add("ActivityPreferences", activityPreferencesStr);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.FocusInfoList)) && userinfo.FocusInfoList != null)
+            {
+                var careMessages = "";
+                foreach (var ai in userinfo.FocusInfoList)
+                {
+                    if (string.IsNullOrEmpty(careMessages))
+                    {
+                        careMessages += ai.GetValue();
+                    }
+                    else
+                    {
+                        careMessages += ("," + ai.GetValue());
+                    }
+                }
+                dic.Add("CareMessages", careMessages);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Education)))
+            {
+                dic.Add("Education", userinfo.Education.HasValue ? userinfo.Education.GetValue().ToString() : "");
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.HobbyList)) && userinfo.HobbyList != null)
+            {
+                var hobbies = "";
+                foreach (var ai in userinfo.HobbyList)
+                {
+                    if (string.IsNullOrEmpty(hobbies))
+                    {
+                        hobbies += ai.GetValue();
+                    }
+                    else
+                    {
+                        hobbies += ("," + ai.GetValue());
+                    }
+
+                }
+                dic.Add("Hobbies", hobbies);
+            }
+
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.ShoppingInterestList)) && userinfo.ShoppingInterestList != null)
+            {
+                var shoppingPreferences = "";
+                foreach (var ai in userinfo.ShoppingInterestList)
+                {
+                    if (string.IsNullOrEmpty(shoppingPreferences))
+                    {
+                        shoppingPreferences += ai.GetValue();
+                    }
+                    else
+                    {
+                        shoppingPreferences += ("," + ai.GetValue());
+                    }
+
+                }
+                dic.Add("ShoppingPreferences", shoppingPreferences);
+            }
+            if (userinfoDic.Keys.Contains(nameof(UserInfo.Conveyance)))
+            {
+                dic.Add("Vehicle", userinfo.Conveyance.HasValue ? userinfo.Conveyance.GetValue().ToString() : "");
+            }
+            return dic;
+        }
+        public Dictionary<string, string> Get3rdDic_AddMember(AddMember addmember)
+        {
+            Dictionary<string, string> dic = new Dictionary<string, string>();
+            if (addmember.Age.HasValue)
+            {
+                dic.Add("Age", addmember.Age.Value.ToString());
+            }
+
+            dic.Add("Business", addmember.Business);
+
+            if (addmember.ChildrenCount.HasValue)
+            {
+                dic.Add("ChildrenCount", addmember.ChildrenCount.Value.ToString());
+            }
+
+            dic.Add("Email", addmember.Email);
+            if (addmember.Gender.HasValue)
+            {
+                dic.Add("Gender", addmember.Gender.GetValue().ToString());
+            }
+            if (addmember.HasChildren.HasValue)
+            {
+                dic.Add("HasChildren", addmember.HasChildren.GetValue().ToString());
+            }
+
+            if (addmember.Income.HasValue)
+            {
+                dic.Add("Income", addmember.Income.GetValue().ToString());
+            }
+            if (addmember.IsPostal.HasValue)
+            {
+                if (addmember.IsPostal.Value == true)
+                {
+                    dic.Add("IsAcceptZipcode", "1");
+                }
+                else
+                {
+                    dic.Add("IsAcceptZipcode", "0");
+                }
+
+            }
+            if (addmember.Marital.HasValue)
+            {
+                dic.Add("Marriage", addmember.Marital.GetValue().ToString());
+            }
+            if (!string.IsNullOrEmpty(addmember.ProvincialAreas))
+            {
+                try
+                {
+                    JObject jodetail = JObject.Parse(addmember.ProvincialAreas);
+                    string pcaIDStr = jodetail["ProvinceID"].ToString() + "|" + jodetail["CityID"].ToString() + "|" + jodetail["DistrictsID"].ToString();
+                    string pcaStr = jodetail["Province"].ToString() + "|" + jodetail["City"].ToString() + "|" + jodetail["Districts"].ToString();
+                    dic.Add("ProvinceCityArea", pcaIDStr);
+                    dic.Add("ProvinceCityAreaStr", pcaStr);
+                    dic.Add("ProvincialAreas", addmember.ProvincialAreas);
+                }
+                catch { }
+            }
+
+
+            dic.Add("ThirdCardNo", addmember.ThirdCardNo);
+            dic.Add("Recommender", addmember.Reference);
+            dic.Add("WeixinNo", addmember.Wechat);
+            dic.Add("InviteCode", addmember.InviteCode);
+            dic.Add("Remark1", addmember.Remark1);
+            dic.Add("Remark2", addmember.Remark2);
+            dic.Add("Remark3", addmember.Remark3);
+            dic.Add("Remark4", addmember.Remark4);
+            dic.Add("Remark5", addmember.Remark5);
+            dic.Add("Remark6", addmember.Remark6);
+            dic.Add("Remark7", addmember.Remark7);
+            dic.Add("Remark8", addmember.Remark8);
+            dic.Add("Remark9", addmember.Remark9);
+            dic.Add("Remark10", addmember.Remark10);
+            dic.Add("Remark11", addmember.Remark11);
+            dic.Add("Remark12", addmember.Remark12);
+            dic.Add("Remark13", addmember.Remark13);
+            dic.Add("Remark14", addmember.Remark14);
+            dic.Add("Remark15", addmember.Remark15);
+            dic.Add("Remark16", addmember.Remark16);
+            dic.Add("Remark17", addmember.Remark17);
+            dic.Add("Remark18", addmember.Remark18);
+            dic.Add("Remark19", addmember.Remark19);
+            dic.Add("Remark20", addmember.Remark20);
+            dic.Add("WeiXinOpenID", addmember.OauthID);
+            dic.Add("CarNo", addmember.CarNO);
+            dic.Add("UnionID", addmember.UnionID);
+
+            if (addmember.AcceptInfoTypeList != null && addmember.AcceptInfoTypeList.Count > 0)
+            {
+                var accepttypeStr = "";
+                foreach (var ai in addmember.AcceptInfoTypeList)
+                {
+                    if (string.IsNullOrEmpty(accepttypeStr))
+                    {
+                        accepttypeStr += ai.GetValue();
+                    }
+                    else
+                    {
+                        accepttypeStr += ("," + ai.GetValue());
+                    }
+
+                }
+                dic.Add("AcceptType", accepttypeStr);
+            }
+            if (addmember.ActiveInterestList != null && addmember.ActiveInterestList.Count > 0)
+            {
+                var activityPreferencesStr = "";
+                foreach (var ai in addmember.ActiveInterestList)
+                {
+                    if (string.IsNullOrEmpty(activityPreferencesStr))
+                    {
+                        activityPreferencesStr += ai.GetValue();
+                    }
+                    else
+                    {
+                        activityPreferencesStr += ("," + ai.GetValue());
+                    }
+
+                }
+                dic.Add("ActivityPreferences", activityPreferencesStr);
+            }
+            if (addmember.FocusInfoList != null && addmember.FocusInfoList.Count > 0)
+            {
+                var careMessages = "";
+                foreach (var ai in addmember.FocusInfoList)
+                {
+                    if (string.IsNullOrEmpty(careMessages))
+                    {
+                        careMessages += ai.GetValue();
+                    }
+                    else
+                    {
+                        careMessages += ("," + ai.GetValue());
+                    }
+
+                }
+                dic.Add("CareMessages", careMessages);
+            }
+            if (addmember.Education.HasValue)
+            {
+                dic.Add("Education", addmember.Education.GetValue().ToString());
+            }
+            if (addmember.HobbyList != null && addmember.HobbyList.Count > 0)
+            {
+                var hobbies = "";
+                foreach (var ai in addmember.HobbyList)
+                {
+                    if (string.IsNullOrEmpty(hobbies))
+                    {
+                        hobbies += ai.GetValue();
+                    }
+                    else
+                    {
+                        hobbies += ("," + ai.GetValue());
+                    }
+
+                }
+                dic.Add("Hobbies", hobbies);
+            }
+
+            if (addmember.ShoppingInterestList != null && addmember.ShoppingInterestList.Count > 0)
+            {
+                var shoppingPreferences = "";
+                foreach (var ai in addmember.ShoppingInterestList)
+                {
+                    if (string.IsNullOrEmpty(shoppingPreferences))
+                    {
+                        shoppingPreferences += ai.GetValue();
+                    }
+                    else
+                    {
+                        shoppingPreferences += ("," + ai.GetValue());
+                    }
+
+                }
+                dic.Add("ShoppingPreferences", shoppingPreferences);
+            }
+            if (addmember.Conveyance.HasValue)
+            {
+                dic.Add("Vehicle", addmember.Conveyance.GetValue().ToString());
+            }
+
+            return dic;
+        }
+
+        private static Dictionary<string, string> _fieldDic;
+        /// <summary>
+        ///用户信息拓展字段映射
+        /// </summary>
+        private static Dictionary<string, string> FieldDic
+        {
+            get
+            {
+                if (_fieldDic == null)
+                {
+                    _fieldDic = new Dictionary<string, string>();
+                    //_fieldDic.Add(nameof(UserInfo.UserName),"");
+                    //_fieldDic.Add(nameof(UserInfo.Gender), "Gender");
+                    _fieldDic.Add(nameof(UserInfo.Age), "Age");
+                    // _fieldDic.Add(nameof(UserInfo.Birthday), "Birthday");
+                    //_fieldDic.Add(nameof(UserInfo.IDNum), "IDNum");
+                    //_fieldDic.Add(nameof(UserInfo.Email), "Email");
+                    _fieldDic.Add(nameof(UserInfo.Education), "Education");
+                    _fieldDic.Add(nameof(UserInfo.Marital), "Marriage");
+                    _fieldDic.Add(nameof(UserInfo.HasChildren), "HasChildren");
+                    _fieldDic.Add(nameof(UserInfo.ChildrenCount), "ChildrenCount");
+                    _fieldDic.Add(nameof(UserInfo.ProvincialAreas), "ProvincialAreas");
+                    //_fieldDic.Add("ProvinceCityAreaStr", "ProvinceCityAreaStr");
+                    //_fieldDic.Add(nameof(UserInfo.Address), "Address");
+                    _fieldDic.Add(nameof(UserInfo.Business), "Business");
+                    _fieldDic.Add(nameof(UserInfo.Income), "Income");
+                    _fieldDic.Add(nameof(UserInfo.Conveyance), "Vehicle");
+                    _fieldDic.Add(nameof(UserInfo.Wechat), "WeixinNo");
+                    _fieldDic.Add(nameof(UserInfo.Reference), "Recommender");
+                    _fieldDic.Add(nameof(UserInfo.InviteCode), "InviteCode");
+                    _fieldDic.Add(nameof(UserInfo.HobbyList), "Hobbies");
+                    _fieldDic.Add(nameof(UserInfo.ThirdCardNo), "ThirdCardNo");
+                    _fieldDic.Add(nameof(UserInfo.IsPostal), "IsAcceptZipcode");
+                    _fieldDic.Add(nameof(UserInfo.FocusInfoList), "CareMessages");
+                    _fieldDic.Add(nameof(UserInfo.AcceptInfoTypeList), "AcceptType");
+                    _fieldDic.Add(nameof(UserInfo.ShoppingInterestList), "ShoppingPreferences");
+                    _fieldDic.Add(nameof(UserInfo.ActiveInterestList), "ActivityPreferences");
+                    _fieldDic.Add(nameof(UserInfo.CarNO), "CarNo");
+                    _fieldDic.Add(nameof(UserInfo.Remark1), "Remark1");
+                    _fieldDic.Add(nameof(UserInfo.Remark2), "Remark2");
+                    _fieldDic.Add(nameof(UserInfo.Remark3), "Remark3");
+                    _fieldDic.Add(nameof(UserInfo.Remark4), "Remark4");
+                    _fieldDic.Add(nameof(UserInfo.Remark5), "Remark5");
+                    _fieldDic.Add(nameof(UserInfo.Remark6), "Remark6");
+                    _fieldDic.Add(nameof(UserInfo.Remark7), "Remark7");
+                    _fieldDic.Add(nameof(UserInfo.Remark8), "Remark8");
+                    _fieldDic.Add(nameof(UserInfo.Remark9), "Remark9");
+                    _fieldDic.Add(nameof(UserInfo.Remark10), "Remark10");
+                    _fieldDic.Add(nameof(UserInfo.Remark11), "Remark11");
+                    _fieldDic.Add(nameof(UserInfo.Remark12), "Remark12");
+                    _fieldDic.Add(nameof(UserInfo.Remark13), "Remark13");
+                    _fieldDic.Add(nameof(UserInfo.Remark14), "Remark14");
+                    _fieldDic.Add(nameof(UserInfo.Remark15), "Remark15");
+                    _fieldDic.Add(nameof(UserInfo.Remark16), "Remark16");
+                    _fieldDic.Add(nameof(UserInfo.Remark17), "Remark17");
+                    _fieldDic.Add(nameof(UserInfo.Remark18), "Remark18");
+                    _fieldDic.Add(nameof(UserInfo.Remark19), "Remark19");
+                    _fieldDic.Add(nameof(UserInfo.Remark20), "Remark20");
+                    _fieldDic.Add(nameof(UserInfo.ThirdCardNo), "ThirdCardNo");
+
+                }
+                return _fieldDic;
+            }
+        }
+        #region 废弃
+        //private async Task UserinfoMap(List<Mc.ClientUser.Entity.MallCardFieldsSetting> requiredFieldsList, UserInfo userinfo, MVip.Contract.Model.MemberInfoModel mmc, System.Reflection.PropertyInfo[] properties)
+        //{
+        //    try
+        //    {
+        //        Dictionary<string, string> userinfoDic = new Dictionary<string, string>();
+        //        if (!string.IsNullOrWhiteSpace(mmc.Other))
+        //        {
+        //            JToken jodetail = JToken.Parse(mmc.Other);
+
+        //            foreach (JProperty jp in jodetail)
+        //            {
+        //                var k = jp.Name;
+        //                var v = jp.Value.ToString();
+        //                if (!userinfoDic.Keys.Contains(k))
+        //                {
+        //                    userinfoDic.Add(k, v);
+        //                }
+        //            }
+        //        }
+
+
+        //        foreach (var field in requiredFieldsList)
+        //        {
+        //            System.Reflection.PropertyInfo pinfo = null;
+        //            if (field.Name == nameof(UserInfo.CarNO))
+        //            {
+        //                pinfo = properties.FirstOrDefault(t => t.Name == nameof(Mc.MallCardHelper.Entity.MemberMallCard.CarNo));
+        //            }
+        //            else
+        //            {
+        //                pinfo = properties.FirstOrDefault(t => t.Name == field.Name);
+        //            }
+        //            if (pinfo == null)
+        //            {
+        //                if (FieldDic.Keys.Contains(field.Name))
+        //                {
+        //                    pinfo = properties.FirstOrDefault(t => t.Name == FieldDic[field.Name]);
+        //                }
+        //            }
+        //            if (pinfo != null)
+        //            {
+        //                var pv = pinfo.GetValue(mmc);
+        //                if (pv != null && !string.IsNullOrEmpty(pv.ToString()))
+        //                {
+        //                    if (field.Name == nameof(UserInfo.Birthday))
+        //                    {
+        //                        userinfo.Birthday = mmc.Birthday;
+
+        //                    }
+        //                    else if (field.Name == nameof(UserInfo.Gender))
+        //                    {
+        //                        if (mmc.Gender == 0)
+        //                        {
+        //                            userinfo.Gender = GenderType.Unknown;
+        //                        }
+        //                        else if (mmc.Gender == 1)
+        //                        {
+        //                            userinfo.Gender = GenderType.Male;
+        //                        }
+        //                        else if (mmc.Gender == 2)
+        //                        {
+        //                            userinfo.Gender = GenderType.Female;
+        //                        }
+        //                    }
+        //                    else if (field.Name == nameof(UserInfo.Address))
+        //                    {
+        //                        userinfo.Address = mmc.Address;
+        //                    }
+        //                    else if (field.Name == nameof(UserInfo.UserName))
+        //                    {
+        //                        userinfo.UserName = mmc.UserName;
+        //                    }
+        //                    else if (field.Name == nameof(UserInfo.CarNO))
+        //                    {
+        //                        userinfo.CarNO = mmc.CarNo;
+        //                    }
+        //                    else if (field.Name == nameof(UserInfo.Email))
+        //                    {
+        //                        userinfo.Email = mmc.Email;
+        //                    }
+        //                }
+        //            }
+        //            string temp = "";
+        //            if (field.Name == (nameof(UserInfo.Age)) && FieldDic.Keys.Contains(nameof(UserInfo.Age)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Age)]))
+        //            {
+        //                temp = userinfoDic[FieldDic[nameof(UserInfo.Age)]];
+        //                if (string.IsNullOrWhiteSpace(temp))
+        //                {
+        //                    userinfo.Age = null;
+        //                }
+        //                else
+        //                {
+        //                    int age = 0;
+        //                    if (int.TryParse(temp, out age))
+        //                    {
+        //                        userinfo.Age = age;
+        //                    }
+        //                }
+        //            }
+
+
+        //            else if (field.Name == (nameof(UserInfo.Education)) && FieldDic.Keys.Contains(nameof(UserInfo.Education)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Education)]))
+        //            {
+        //                temp = userinfoDic[FieldDic[nameof(UserInfo.Education)]];
+        //                if (string.IsNullOrWhiteSpace(temp))
+        //                {
+        //                    userinfo.Education = null;
+        //                }
+        //                else
+        //                {
+        //                    Enum.Education education = 0;
+        //                    if (Enum.Education.TryParse(temp, out education))
+        //                    {
+        //                        userinfo.Education = education;
+        //                    }
+        //                }
+        //            }
+        //            else if (field.Name == (nameof(UserInfo.Marital)) && FieldDic.Keys.Contains(nameof(UserInfo.Marital)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Marital)]))
+        //            {
+        //                temp = userinfoDic[FieldDic[nameof(UserInfo.Marital)]];
+        //                if (string.IsNullOrWhiteSpace(temp))
+        //                {
+        //                    userinfo.Marital = null;
+        //                }
+        //                else
+        //                {
+        //                    Enum.Marital marital = 0;
+        //                    if (Enum.Marital.TryParse(temp, out marital))
+        //                    {
+        //                        userinfo.Marital = marital;
+        //                    }
+        //                }
+        //            }
+        //            else if (field.Name == (nameof(UserInfo.HasChildren)) && FieldDic.Keys.Contains(nameof(UserInfo.HasChildren)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.HasChildren)]))
+        //            {
+        //                temp = userinfoDic[FieldDic[nameof(UserInfo.HasChildren)]];
+        //                if (string.IsNullOrWhiteSpace(temp))
+        //                {
+        //                    userinfo.HasChildren = null;
+        //                }
+        //                else
+        //                {
+        //                    Enum.HasChildren hasChildren = 0;
+        //                    if (Enum.HasChildren.TryParse(temp, out hasChildren))
+        //                    {
+        //                        userinfo.HasChildren = hasChildren;
+        //                    }
+        //                }
+        //            }
+        //            else if (field.Name == (nameof(UserInfo.ChildrenCount)) && FieldDic.Keys.Contains(nameof(UserInfo.ChildrenCount)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.ChildrenCount)]))
+        //            {
+        //                temp = userinfoDic[FieldDic[nameof(UserInfo.ChildrenCount)]];
+        //                if (string.IsNullOrWhiteSpace(temp))
+        //                {
+        //                    userinfo.ChildrenCount = null;
+        //                }
+        //                else
+        //                {
+        //                    int childrenCount = 0;
+        //                    if (int.TryParse(temp, out childrenCount))
+        //                    {
+        //                        userinfo.ChildrenCount = childrenCount;
+        //                    }
+        //                }
+        //            }
+        //            else if (field.Name == (nameof(UserInfo.Income)) && FieldDic.Keys.Contains(nameof(UserInfo.Income)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Income)]))
+        //            {
+        //                temp = userinfoDic[FieldDic[nameof(UserInfo.Income)]];
+        //                if (string.IsNullOrWhiteSpace(temp))
+        //                {
+        //                    userinfo.Income = null;
+        //                }
+        //                else
+        //                {
+        //                    Enum.Income income = 0;
+        //                    if (Enum.Income.TryParse(temp, out income))
+        //                    {
+        //                        userinfo.Income = income;
+        //                    }
+        //                }
+        //            }
+
+        //            else if (field.Name == (nameof(UserInfo.Conveyance)) && FieldDic.Keys.Contains(nameof(UserInfo.Conveyance)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.Conveyance)]))
+        //            {
+        //                temp = userinfoDic[FieldDic[nameof(UserInfo.Conveyance)]];
+        //                if (string.IsNullOrWhiteSpace(temp))
+        //                {
+        //                    userinfo.Conveyance = null;
+        //                }
+        //                else
+        //                {
+        //                    Enum.Conveyance conveyance = 0;
+        //                    if (Enum.Conveyance.TryParse(temp, out conveyance))
+        //                    {
+        //                        userinfo.Conveyance = conveyance;
+        //                    }
+        //                }
+        //            }
+
+
+        //            else if (field.Name == (nameof(UserInfo.HobbyList)) && FieldDic.Keys.Contains(nameof(UserInfo.HobbyList)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.HobbyList)]))
+        //            {
+        //                temp = userinfoDic[FieldDic[nameof(UserInfo.HobbyList)]];
+        //                var hobbyList = new List<Enum.Hobby>();
+        //                if (string.IsNullOrWhiteSpace(temp))
+        //                {
+        //                    userinfo.HobbyList = hobbyList;
+        //                }
+        //                else
+        //                {
+        //                    var arr = temp.Split(',').ToList();
+        //                    if (arr != null && arr.Count > 0)
+        //                    {
+        //                        foreach (var a in arr)
+        //                        {
+        //                            Enum.Hobby hobby = 0;
+        //                            if (Enum.Hobby.TryParse(a, out hobby))
+        //                            {
+        //                                hobbyList.Add(hobby);
+        //                            }
+        //                        }
+        //                        userinfo.HobbyList = hobbyList;
+        //                    }
+        //                }
+        //            }
+
+
+        //            else if (field.Name == (nameof(UserInfo.IsPostal)) && FieldDic.Keys.Contains(nameof(UserInfo.IsPostal)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.IsPostal)]))
+        //            {
+        //                temp = userinfoDic[FieldDic[nameof(UserInfo.IsPostal)]];
+
+        //                if (string.IsNullOrWhiteSpace(temp))
+        //                {
+        //                    userinfo.IsPostal = false;
+        //                }
+        //                else
+        //                {
+        //                    if (temp == "1")
+        //                    {
+        //                        userinfo.IsPostal = true;
+        //                    }
+        //                    else
+        //                    {
+        //                        userinfo.IsPostal = false;
+        //                    }
+
+        //                }
+        //            }
+
+        //            else if (field.Name == (nameof(UserInfo.FocusInfoList)) && FieldDic.Keys.Contains(nameof(UserInfo.FocusInfoList)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.FocusInfoList)]))
+        //            {
+        //                temp = userinfoDic[FieldDic[nameof(UserInfo.FocusInfoList)]];
+        //                var focusInfoList = new List<Enum.FocusInfo>();
+        //                if (string.IsNullOrWhiteSpace(temp))
+        //                {
+        //                    userinfo.FocusInfoList = focusInfoList;
+        //                }
+        //                else
+        //                {
+        //                    var arr = temp.Split(',').ToList();
+        //                    if (arr != null && arr.Count > 0)
+        //                    {
+        //                        foreach (var a in arr)
+        //                        {
+        //                            Enum.FocusInfo focusInfo = 0;
+        //                            if (Enum.FocusInfo.TryParse(a, out focusInfo))
+        //                            {
+        //                                focusInfoList.Add(focusInfo);
+        //                            }
+        //                        }
+        //                        userinfo.FocusInfoList = focusInfoList;
+        //                    }
+        //                }
+        //            }
+        //            //userinfo.AcceptInfoTypeList = mallcardcmodel.AcceptInfoTypeList;
+        //            else if (field.Name == (nameof(UserInfo.AcceptInfoTypeList)) && FieldDic.Keys.Contains(nameof(UserInfo.AcceptInfoTypeList)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.AcceptInfoTypeList)]))
+        //            {
+        //                temp = userinfoDic[FieldDic[nameof(UserInfo.AcceptInfoTypeList)]];
+        //                var acceptInfoTypeList = new List<Enum.AcceptInfoType>();
+        //                if (string.IsNullOrWhiteSpace(temp))
+        //                {
+        //                    userinfo.AcceptInfoTypeList = acceptInfoTypeList;
+        //                }
+        //                else
+        //                {
+        //                    var arr = temp.Split(',').ToList();
+        //                    if (arr != null && arr.Count > 0)
+        //                    {
+        //                        foreach (var a in arr)
+        //                        {
+        //                            Enum.AcceptInfoType acceptInfoType = 0;
+        //                            if (Enum.AcceptInfoType.TryParse(a, out acceptInfoType))
+        //                            {
+        //                                acceptInfoTypeList.Add(acceptInfoType);
+        //                            }
+        //                        }
+        //                        userinfo.AcceptInfoTypeList = acceptInfoTypeList;
+        //                    }
+        //                }
+        //            }
+        //            //userinfo.ShoppingInterestList = mallcardcmodel.ShoppingInterestList;
+        //            else if (field.Name == (nameof(UserInfo.ShoppingInterestList)) && FieldDic.Keys.Contains(nameof(UserInfo.ShoppingInterestList)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.ShoppingInterestList)]))
+        //            {
+        //                temp = userinfoDic[FieldDic[nameof(UserInfo.ShoppingInterestList)]];
+        //                var shoppingInterestList = new List<Enum.ShoppingInterest>();
+
+        //                if (string.IsNullOrWhiteSpace(temp))
+        //                {
+        //                    userinfo.ShoppingInterestList = shoppingInterestList;
+        //                }
+        //                else
+        //                {
+        //                    var arr = temp.Split(',').ToList();
+        //                    if (arr != null && arr.Count > 0)
+        //                    {
+        //                        foreach (var a in arr)
+        //                        {
+        //                            Enum.ShoppingInterest shoppingInterest = 0;
+        //                            if (Enum.ShoppingInterest.TryParse(a, out shoppingInterest))
+        //                            {
+        //                                shoppingInterestList.Add(shoppingInterest);
+        //                            }
+        //                        }
+        //                        userinfo.ShoppingInterestList = shoppingInterestList;
+        //                    }
+        //                }
+        //            }
+        //            //userinfo.ActiveInterestList = mallcardcmodel.ActiveInterestList;
+        //            else if (field.Name == (nameof(UserInfo.ActiveInterestList)) && FieldDic.Keys.Contains(nameof(UserInfo.ActiveInterestList)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.ActiveInterestList)]))
+        //            {
+        //                temp = userinfoDic[FieldDic[nameof(UserInfo.ActiveInterestList)]];
+
+        //                var activeInterestList = new List<Enum.ActiveInterest>();
+
+        //                if (string.IsNullOrWhiteSpace(temp))
+        //                {
+        //                    userinfo.ActiveInterestList = activeInterestList;
+        //                }
+        //                else
+        //                {
+        //                    var arr = temp.Split(',').ToList();
+        //                    if (arr != null && arr.Count > 0)
+        //                    {
+        //                        foreach (var a in arr)
+        //                        {
+        //                            Enum.ActiveInterest activeInterest = 0;
+        //                            if (Enum.ActiveInterest.TryParse(a, out activeInterest))
+        //                            {
+        //                                activeInterestList.Add(activeInterest);
+        //                            }
+        //                        }
+        //                        userinfo.ActiveInterestList = activeInterestList;
+        //                    }
+        //                }
+        //            }
+        //            else if (field.Name == (nameof(UserInfo.ProvincialAreas)) && FieldDic.Keys.Contains(nameof(UserInfo.ProvincialAreas)) && userinfoDic.Keys.Contains(FieldDic[nameof(UserInfo.ProvincialAreas)]))
+        //            {
+        //                temp = userinfoDic[FieldDic[nameof(UserInfo.ProvincialAreas)]];
+        //                try
+        //                {
+        //                    JObject jodetail = JObject.Parse(temp);
+
+        //                    string provinceID = jodetail["ProvinceID"].HasValues ? jodetail["ProvinceID"].ToString() : "";
+        //                    string cityID = jodetail["CityID"].HasValues ? jodetail["CityID"].ToString() : "";
+        //                    string districtsID = jodetail["DistrictsID"].HasValues ? jodetail["DistrictsID"].ToString() : "";
+        //                    string province = jodetail["Province"].HasValues ? jodetail["Province"].ToString() : "";
+        //                    string city = jodetail["City"].HasValues ? jodetail["City"].ToString() : "";
+        //                    string districts = jodetail["Districts"].HasValues ? jodetail["Districts"].ToString() : "";
+        //                    if (!string.IsNullOrEmpty(provinceID))
+        //                    {
+        //                        long pid = 0;
+        //                        if (long.TryParse(provinceID, out pid))
+        //                        {
+        //                            var region = await regionRepo.GetAsync(t => t.ID == pid);
+        //                            if (region != null)
+        //                            {
+        //                                province = region.Name;
+        //                            }
+
+        //                        }
+        //                    }
+        //                    if (!string.IsNullOrEmpty(cityID))
+        //                    {
+        //                        long cid = 0;
+        //                        if (long.TryParse(cityID, out cid))
+        //                        {
+        //                            var region = await regionRepo.GetAsync(t => t.ID == cid);
+        //                            if (region != null)
+        //                            {
+        //                                city = region.Name;
+        //                            }
+        //                        }
+        //                    }
+        //                    if (!string.IsNullOrEmpty(districtsID))
+        //                    {
+        //                        long did = 0;
+        //                        if (long.TryParse(districtsID, out did))
+        //                        {
+        //                            var region = await regionRepo.GetAsync(t => t.ID == did);
+        //                            if (region != null)
+        //                            {
+        //                                districts = region.Name;
+        //                            }
+        //                        }
+        //                    }
+        //                    if (string.IsNullOrEmpty(provinceID))
+        //                    {
+        //                        if (!string.IsNullOrEmpty(province))
+        //                        {
+        //                            var region = await regionRepo.GetAsync(t => t.Name == province);
+        //                            if (region != null)
+        //                            {
+        //                                provinceID = region.ID.ToString();
+        //                            }
+
+        //                        }
+        //                        if (!string.IsNullOrEmpty(city))
+        //                        {
+        //                            var region = await regionRepo.GetAsync(t => t.Name == city);
+        //                            if (region != null)
+        //                            {
+        //                                cityID = region.ID.ToString();
+        //                            }
+
+        //                        }
+        //                        if (!string.IsNullOrEmpty(districts))
+        //                        {
+        //                            var region = await regionRepo.GetAsync(t => t.Name == districts);
+        //                            if (region != null)
+        //                            {
+        //                                districtsID = region.ID.ToString();
+        //                            }
+        //                        }
+        //                    }
+        //                    userinfo.ProvincialAreas = string.Format("{\"ProvinceID\":{0},\"CityID\":{1},\"DistrictsID\":{2},\"Province\":{3},\"City\":{4},\"Districts\":{5}}", provinceID, cityID, districtsID, province, city, districts);
+
+        //                }
+        //                catch { }
+        //            }
+
+        //            userinfo.CarNO = field.Name == (nameof(UserInfo.CarNO)) && FieldDic.Keys.Contains(nameof(UserInfo.CarNO)) && userinfoDic.Keys.Contains(nameof(UserInfo.CarNO)) ? userinfoDic[FieldDic[nameof(UserInfo.CarNO)]] : userinfo.CarNO;
+        //            userinfo.Remark1 = field.Name == (nameof(UserInfo.Remark1)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark1)) && userinfoDic.Keys.Contains(nameof(UserInfo.Remark1)) ? userinfoDic[FieldDic[nameof(UserInfo.Remark1)]] : userinfo.Remark1;
+        //            userinfo.Remark2 = field.Name == (nameof(UserInfo.Remark2)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark2)) && userinfoDic.Keys.Contains(nameof(UserInfo.Remark2)) ? userinfoDic[FieldDic[nameof(UserInfo.Remark2)]] : userinfo.Remark2;
+        //            userinfo.Remark3 = field.Name == (nameof(UserInfo.Remark3)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark3)) && userinfoDic.Keys.Contains(nameof(UserInfo.Remark3)) ? userinfoDic[FieldDic[nameof(UserInfo.Remark3)]] : userinfo.Remark3;
+        //            userinfo.Remark4 = field.Name == (nameof(UserInfo.Remark4)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark4)) && userinfoDic.Keys.Contains(nameof(UserInfo.Remark4)) ? userinfoDic[FieldDic[nameof(UserInfo.Remark4)]] : userinfo.Remark4;
+        //            userinfo.Remark5 = field.Name == (nameof(UserInfo.Remark5)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark5)) && userinfoDic.Keys.Contains(nameof(UserInfo.Remark5)) ? userinfoDic[FieldDic[nameof(UserInfo.Remark5)]] : userinfo.Remark5;
+        //            userinfo.Remark6 = field.Name == (nameof(UserInfo.Remark6)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark6)) && userinfoDic.Keys.Contains(nameof(UserInfo.Remark6)) ? userinfoDic[FieldDic[nameof(UserInfo.Remark6)]] : userinfo.Remark6;
+        //            userinfo.Remark7 = field.Name == (nameof(UserInfo.Remark7)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark7)) && userinfoDic.Keys.Contains(nameof(UserInfo.Remark7)) ? userinfoDic[FieldDic[nameof(UserInfo.Remark7)]] : userinfo.Remark7;
+        //            userinfo.Remark8 = field.Name == (nameof(UserInfo.Remark8)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark8)) && userinfoDic.Keys.Contains(nameof(UserInfo.Remark8)) ? userinfoDic[FieldDic[nameof(UserInfo.Remark8)]] : userinfo.Remark8;
+        //            userinfo.Remark9 = field.Name == (nameof(UserInfo.Remark9)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark9)) && userinfoDic.Keys.Contains(nameof(UserInfo.Remark9)) ? userinfoDic[FieldDic[nameof(UserInfo.Remark9)]] : userinfo.Remark9;
+        //            userinfo.Remark10 = field.Name == (nameof(UserInfo.Remark10)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark10)) && userinfoDic.Keys.Contains(nameof(UserInfo.Remark10)) ? userinfoDic[FieldDic[nameof(UserInfo.Remark10)]] : userinfo.Remark10;
+        //            userinfo.Remark11 = field.Name == (nameof(UserInfo.Remark11)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark11)) && userinfoDic.Keys.Contains(nameof(UserInfo.Remark11)) ? userinfoDic[FieldDic[nameof(UserInfo.Remark11)]] : userinfo.Remark11;
+        //            userinfo.Remark12 = field.Name == (nameof(UserInfo.Remark12)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark12)) && userinfoDic.Keys.Contains(nameof(UserInfo.Remark12)) ? userinfoDic[FieldDic[nameof(UserInfo.Remark12)]] : userinfo.Remark12;
+        //            userinfo.Remark13 = field.Name == (nameof(UserInfo.Remark13)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark13)) && userinfoDic.Keys.Contains(nameof(UserInfo.Remark13)) ? userinfoDic[FieldDic[nameof(UserInfo.Remark13)]] : userinfo.Remark13;
+        //            userinfo.Remark14 = field.Name == (nameof(UserInfo.Remark14)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark14)) && userinfoDic.Keys.Contains(nameof(UserInfo.Remark14)) ? userinfoDic[FieldDic[nameof(UserInfo.Remark14)]] : userinfo.Remark14;
+        //            userinfo.Remark15 = field.Name == (nameof(UserInfo.Remark15)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark15)) && userinfoDic.Keys.Contains(nameof(UserInfo.Remark15)) ? userinfoDic[FieldDic[nameof(UserInfo.Remark15)]] : userinfo.Remark15;
+        //            userinfo.Remark16 = field.Name == (nameof(UserInfo.Remark16)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark16)) && userinfoDic.Keys.Contains(nameof(UserInfo.Remark16)) ? userinfoDic[FieldDic[nameof(UserInfo.Remark16)]] : userinfo.Remark16;
+        //            userinfo.Remark17 = field.Name == (nameof(UserInfo.Remark17)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark17)) && userinfoDic.Keys.Contains(nameof(UserInfo.Remark17)) ? userinfoDic[FieldDic[nameof(UserInfo.Remark17)]] : userinfo.Remark17;
+        //            userinfo.Remark18 = field.Name == (nameof(UserInfo.Remark18)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark18)) && userinfoDic.Keys.Contains(nameof(UserInfo.Remark18)) ? userinfoDic[FieldDic[nameof(UserInfo.Remark18)]] : userinfo.Remark18;
+        //            userinfo.Remark19 = field.Name == (nameof(UserInfo.Remark19)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark19)) && userinfoDic.Keys.Contains(nameof(UserInfo.Remark19)) ? userinfoDic[FieldDic[nameof(UserInfo.Remark19)]] : userinfo.Remark19;
+        //            userinfo.Remark20 = field.Name == (nameof(UserInfo.Remark20)) && FieldDic.Keys.Contains(nameof(UserInfo.Remark20)) && userinfoDic.Keys.Contains(nameof(UserInfo.Remark20)) ? userinfoDic[FieldDic[nameof(UserInfo.Remark20)]] : userinfo.Remark20;
+
+
+        //            userinfo.Wechat = field.Name == (nameof(UserInfo.Wechat)) && FieldDic.Keys.Contains(nameof(UserInfo.Wechat)) && userinfoDic.Keys.Contains(nameof(UserInfo.Wechat)) ? userinfoDic[FieldDic[nameof(UserInfo.Wechat)]] : userinfo.Wechat;
+        //            userinfo.Reference = field.Name == (nameof(UserInfo.Reference)) && FieldDic.Keys.Contains(nameof(UserInfo.Reference)) && userinfoDic.Keys.Contains(nameof(UserInfo.Reference)) ? userinfoDic[FieldDic[nameof(UserInfo.Reference)]] : userinfo.Reference;
+        //            userinfo.InviteCode = field.Name == (nameof(UserInfo.InviteCode)) && FieldDic.Keys.Contains(nameof(UserInfo.InviteCode)) && userinfoDic.Keys.Contains(nameof(UserInfo.InviteCode)) ? userinfoDic[FieldDic[nameof(UserInfo.InviteCode)]] : userinfo.InviteCode;
+        //            userinfo.ThirdCardNo = field.Name == (nameof(UserInfo.ThirdCardNo)) && FieldDic.Keys.Contains(nameof(UserInfo.ThirdCardNo)) && userinfoDic.Keys.Contains(nameof(UserInfo.ThirdCardNo)) ? userinfoDic[FieldDic[nameof(UserInfo.ThirdCardNo)]] : userinfo.ThirdCardNo;
+        //            userinfo.Business = field.Name == (nameof(UserInfo.Business)) && FieldDic.Keys.Contains(nameof(UserInfo.Business)) && userinfoDic.Keys.Contains(nameof(UserInfo.Business)) ? userinfoDic[FieldDic[nameof(UserInfo.Business)]] : userinfo.Business;
+
+        //        }
+
+        //    }
+        //    catch (Exception ex)
+        //    {
+        //        throw ex;
+        //    }
+        //}
+        #endregion
+        public async Task<BonusClearDModel> BonusClear(long mallID, long UID)
+        {
+            BonusClearDModel res = new BonusClearDModel();
+            var mallcard = await mallCardRepo.GetAsync(x => x.MallID == mallID && x.UID == UID && x.Status == Status.Normal && x.IsBindUser == true);
+            if (mallcard != null)
+            {
+                var result = MallCardHelper.MallCardOutSideHelper.QueryCleanupBonus(new MVip.Contract.Param.QueryCleanupBonusParam() { MallID = mallID, QueryMode = new MVip.Contract.Param.QueryMode() { CardNo = mallcard.RefID, DisplayCardNo = mallcard.CardNo, Mobile = mallcard.Mobile } });
+                if (result.Code != 1)
+                {
+                    res.DStatus = result.Code;
+                    res.Message = result.Message;
+                }
+                else
+                {
+                    if (result.Data != null)
+                    {
+                        res.ClearBonus = result.Data.Bonus;
+                        res.ClearTime = result.Data.ExpireDate;
+                    }
+                }
+            }
+            return res;
+        }
+
+        public async Task RegisterPotentialUser(long mallID, string openID)
+        {
+            Dictionary<string, string> dic = new Dictionary<string, string>();
+            dic.Add("WeiXinOpenID", openID);
+            try
+            {
+                //MallCardHelper.MallCardOutSideHelper.CreateUser(mallID, "", dic: dic);
+                MallCardHelper.MallCardOutSideHelper.CreateUser(new MVip.Contract.Param.CreateMemberParam()
+                {
+                    MallID = mallID,
+                    Other = "{\"WeiXinOpenID\":\"" + openID + "\"}"
+                });
+            }
+            catch
+            {
+
+            }
+        }
+
+        public async Task<GradeMarginConditionModelResponse> GetMallCardUpCondition(long mallID, long userID, string refID)
+        {
+            GradeMarginConditionModelResponse res = new GradeMarginConditionModelResponse();
+            res.Data = new GradeMarginConditionModel();
+            res.Data.GradeConditionList = new List<Service.ContractModel.GradeConditionModel>();
+            try
+            {
+                var response = MallCardHelper.MallCardOutSideHelper.GetUpCondition(new MVip.Contract.Param.GetUpConditionParam() { MallID = mallID, CardNo = refID });
+                if (response.Code == 1)
+                {
+                    res.Data.MemberCardID = response.Data.MemberCardID;
+                    res.Data.MemberCardName = response.Data.MemberCardName;
+                    res.Data.CurrentMemberCardID = response.Data.CurrentMemberCardID;
+                    res.Data.CurrentMemberCardName = response.Data.CurrentMemberCardName;
+
+                    if (response.Data.GradeConditionList != null)
+                    {
+                        string srcDataString = Newtonsoft.Json.JsonConvert.SerializeObject(response.Data.GradeConditionList);
+                        var objList = Newtonsoft.Json.JsonConvert.DeserializeObject<List<Service.ContractModel.GradeConditionModel>>(srcDataString);
+                        res.Data.GradeConditionList = objList;
+                    }
+                }
+                else
+                {
+                    res.Code = response.Code;
+                    res.Message = response.Message;
+                }
+            }
+            catch (Exception ex)
+            {
+                res.Code = CodeEnum.TimeOut.GetValue();
+                res.Message = CodeEnum.TimeOut.GetDesc();
+            }
+
+            return res;
+        }
+
+        public async Task<GradeChangeRuleV2CModelResponse> GetGradeChangeRuleV2List(long mallID, long userID)
+        {
+            //GradeChangeRuleV2CModelResponse response = new GradeChangeRuleV2CModelResponse();
+            //response.Data = new List<GradeChangeRuleV2CModel>();
+            //return response;
+
+            GradeChangeRuleV2CModelResponse res = new GradeChangeRuleV2CModelResponse();
+            res.Data = new List<GradeChangeRuleV2CModel>();
+
+            var cardconfiglist = await memberCardConfigRepo.GetListAsync(t => t.MallID == mallID, t => new { t.ID, t.Title, t.CardLevel });
+
+            var rulelist = await gradeChangeRuleV2Repo.GetListAsync(t => t.MallID == mallID && t.Status == Mall.Enum.Status.Normal);
+            if (rulelist != null && rulelist.Count > 0)
+            {
+                rulelist.ForEach((t) =>
+                {
+                    var cardcurr = cardconfiglist.Where(s => s.ID == t.CurrentMemberCardConfigID).FirstOrDefault();
+                    var cardposi = cardconfiglist.Where(s => s.ID == t.PositionMemberCardConfigID).FirstOrDefault();
+                    res.Data.Add(new GradeChangeRuleV2CModel()
+                    {
+                        CurrentMemberCardConfigID = t.CurrentMemberCardConfigID,
+                        GradeType = t.GradeType,
+                        MallID = t.MallID,
+                        PositionMemberCardConfigID = t.PositionMemberCardConfigID,
+                        CurrentMemberCardConfigTitle = cardcurr != null ? cardcurr.Title : "",
+                        PositionMemberCardConfigTitle = cardposi != null ? cardposi.Title : "",
+                        PositionCardLevel = cardposi.CardLevel,
+                        GradeConditionList = GetGradeConditionData(t.GradeConditionList)
+                    });
+                });
+            }
+            return res;
+        }
+
+        /// <summary>
+        /// 升降级条件转换
+        /// </summary>
+        /// <param name="conditionList"></param>
+        /// <returns></returns>
+        private static List<GradeCondition> GetGradeConditionData(List<GradeChangeRuleV2.GradeCondition> conditionList)
+        {
+            List<GradeCondition> gradeConditionList = new List<GradeCondition>();
+            if (conditionList == null || conditionList.Count == 0)
+            {
+                return gradeConditionList;
+            }
+
+            conditionList.ForEach((t) =>
+            {
+                gradeConditionList.Add(new GradeCondition()
+                {
+                    DeGradeTimeCondition = t.DeGradeTimeCondition,
+                    DeGradeCondition = t.DeGradeCondition,
+                    UpGradeTimeCondition = t.UpGradeTimeCondition,
+                    UpGradeCondition = t.UpGradeCondition,
+                    ConditionValue = t.ConditionValue,
+                    GradeTimeYearCondition = t.GradeTimeYearCondition
+                });
+            });
+
+            return gradeConditionList;
+        }
+
+        /// <summary>
+        /// 获取商场会员卡相关配置
+        /// </summary>
+        /// <param name="mallID"></param>
+        /// <returns></returns>
+        public async Task<Mc.ClientUser.Service.ContractModel.MallCardSettingResponse> GetMallCardSettingAsync(long mallID)
+        {
+            Mc.ClientUser.Service.ContractModel.MallCardSettingResponse res = new MallCardSettingResponse();
+            return res;
+        }
+
+        public async Task<int> CRMType(long mallID)
+        {
+            var mallcardsetting = await mallCardSettingRepo.GetAsync(t => t.MallID == mallID);
+            if (mallcardsetting != null)
+            {
+                return mallcardsetting.CRMType;
+            }
+            else
+            {
+                return 2;
+            }
+        }
+
+        public async Task<bool> LoginOffMallCard(long mallid, long userid)
+        {
+            var mallcard = await mallCardRepo.GetAsync(t => t.MallID == mallid && t.Status == Status.Normal && t.IsBindUser == true && t.UID == userid);
+            if (mallcard != null)
+            {
+                //注销第三方crm会员
+                await MallCardHelper.MallCardOutSideHelper.DeleteUserAsync(new MVip.Contract.Param.DeleteMemberParam()
+                {
+                    MallID = mallcard.MallID,
+<<<<<<< HEAD
+<<<<<<< HEAD
+                    UserID = mallcard.RefID
+=======
+                    CardNo = mallcard.RefID
+>>>>>>> loginout
+=======
+                    CardNo = mallcard.RefID
+>>>>>>> master
+                });
+            }
+            //注销本地会员
+            return await LoginOffGroupMallCard(mallid, userid);
+        }
+    }
+}

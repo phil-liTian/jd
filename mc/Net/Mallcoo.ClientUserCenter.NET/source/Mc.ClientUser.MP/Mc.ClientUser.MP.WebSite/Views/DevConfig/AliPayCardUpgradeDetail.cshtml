@@ -1,0 +1,328 @@
+﻿@using Mc.ClientUser.Entity.AliPay
+@using Mc.ClientUser.MP.WebSite.Controllers
+@using Mc.ClientUser.MP.Business.AliPay
+@using Mc.ClientUser.Enum
+@model AliPayCardUpgradeTask
+@{
+    var config = ViewBag.Config as AliPayCRMConfig;
+    var version = config != null && config.CardVersion == 31 ? "3.1" : "3.0";
+    var mallName = ViewBag.MallName as string;
+    var modern = Model.TaskModelVersion == 2;
+    var activePanel = ViewBag.ActivePanel as string ?? "overview";
+    var currentTaskId = config?.UpgradeTaskID ?? 0;
+    var canControl = AliPayCardUpgradeLifecycle.CanControl(Model, currentTaskId);
+    var canRollback = AliPayCardUpgradeLifecycle.CanRollback(Model, currentTaskId, config?.CardVersion ?? 0);
+    var canReadd = AliPayCardUpgradeLifecycle.CanReadd(Model, currentTaskId, config?.CardVersion ?? 0);
+    var hasRollback = modern && (AliPayCardUpgradeLifecycle.IsRollbackStatus(Model.Status) || Model.RollbackStartTime.HasValue);
+    var workflowSteps = new[] { "检查配置", "开始升级", "初始化", "生成明细", "推送处理", "切换版本", "升级完成" };
+    int ExecutionStep()
+    {
+        if (Model.CurrentStep == (int)AliPayCardUpgradeStep.ApplyingVersion) return 5;
+        if (modern) return !Model.Initialized ? 2 : Model.ScanCompleted ? 4 : 3;
+        if (Model.CurrentStep == (int)AliPayCardUpgradeStep.Initializing) return 2;
+        return Model.DetailGenerated || Model.CurrentStep == (int)AliPayCardUpgradeStep.Pushing
+            || Model.CurrentStep == (int)AliPayCardUpgradeStep.Finished ? 4 : 3;
+    }
+    var currentWorkflowStep = Model.Status switch
+    {
+        (int)AliPayCardUpgradeStatus.PendingCheck or (int)AliPayCardUpgradeStatus.WaitingConfig => 0,
+        (int)AliPayCardUpgradeStatus.Configured => 1,
+        (int)AliPayCardUpgradeStatus.Upgrading or (int)AliPayCardUpgradeStatus.Paused
+            or (int)AliPayCardUpgradeStatus.Failed => ExecutionStep(),
+        (int)AliPayCardUpgradeStatus.Completed => workflowSteps.Length,
+        (int)AliPayCardUpgradeStatus.Canceled => Model.StartTime.HasValue || Model.Initialized
+            || Model.DetailGenerated || !string.IsNullOrWhiteSpace(Model.TargetTemplateID) ? ExecutionStep() : 0,
+        _ => -1
+    };
+    var currentWorkflowLabel = Model.Status switch
+    {
+        (int)AliPayCardUpgradeStatus.PendingCheck => "待检查",
+        (int)AliPayCardUpgradeStatus.WaitingConfig => "待完善配置",
+        (int)AliPayCardUpgradeStatus.Configured => "待开始",
+        (int)AliPayCardUpgradeStatus.Paused or (int)AliPayCardUpgradeStatus.Failed
+            or (int)AliPayCardUpgradeStatus.Canceled => DevConfigController.StatusName(Model.Status),
+        _ => modern && currentWorkflowStep == 3 ? "生成并推送" : "进行中"
+    };
+    string pill = Model.Status switch
+    {
+        11 or 12 => "is-config",
+        20 or 40 => "is-run",
+        21 => "is-pause",
+        22 or 41 => "is-fail",
+        30 or 42 => "is-done",
+        90 => "is-cancel",
+        _ => "is-wait"
+    };
+    string When(DateTime? time) => time.HasValue ? time.Value.ToString("yyyy-MM-dd HH:mm") : "—";
+    ViewBag.Title = "升级详情";
+}
+@section css {
+    <link href="~/assets/css/devconfig.css?v=20261102-manual-skip" rel="stylesheet" />
+}
+<div class="page-content">
+    <div class="devcfg" data-page-size="@DevConfigController.UpgradeDetailPageSize">
+        <p class="devcfg-kicker"><a href="/DevConfig">研发配置</a> / <a href="/DevConfig/AliPayCardUpgradeList">支付宝会员卡升级</a></p>
+        <div class="devcfg-head" data-task-status="@Model.Status">
+            <div>
+                <h1 class="devcfg-title">@Model.MallID @(string.IsNullOrEmpty(mallName) ? "" : mallName)</h1>
+                <p class="devcfg-lead">@Model.CurrentStepName · 操作人 @Model.Creator</p>
+            </div>
+            <span class="devcfg-pill @pill">@DevConfigController.StatusName(Model.Status)</span>
+        </div>
+        @if (canRollback || canReadd)
+        {
+            <div class="devcfg-actions">
+                @if (canRollback)
+                {
+                    <button class="btn btn-default devcfg-btn" type="button" onclick="UpgradeList.rollback(@Model.ID, @Model.Status)">@(Model.Status == 40 ? "重试同步" : Model.Status == 41 ? "重试回滚" : "回滚")</button>
+                }
+                @if (canReadd)
+                {
+                    <button class="btn btn-default devcfg-btn" type="button" onclick="UpgradeList.readd(@Model.ID)">重新添加</button>
+                }
+            </div>
+        }
+        <div class="devcfg-workflow">
+            <ol class="devcfg-steps" id="upgradeSteps" aria-label="升级主流程" role="list">
+                @for (var index = 0; index < workflowSteps.Length; index++)
+                {
+                    var completed = index < currentWorkflowStep;
+                    var current = index == currentWorkflowStep;
+                    var state = completed ? "is-complete" : current ? "is-current" : "is-pending";
+                    <li class="devcfg-step @state" aria-current="@(current ? "step" : null)">
+                        <span class="devcfg-step-marker" aria-hidden="true">@(completed ? "✓" : (index + 1).ToString())</span>
+                        <span class="devcfg-step-name">@workflowSteps[index]</span>
+                        <span class="devcfg-step-state">@(completed ? "已完成" : current ? currentWorkflowLabel : "未开始")</span>
+                    </li>
+                }
+            </ol>
+        </div>
+        <div class="devcfg-tabs" role="tablist">
+            @foreach (var tab in new[] { new { Key = "overview", Name = "概览" }, new { Key = "failed", Name = "失败明细" }, new { Key = "details", Name = "全部明细" }, new { Key = "logs", Name = "升级日志" }, new { Key = "changes", Name = "配置变更" }, new { Key = "templates", Name = "卡模板" }, new { Key = "auth", Name = "授权信息" } })
+            {
+                <button class="devcfg-tab @(activePanel == tab.Key ? "is-on" : "")" id="tab-@tab.Key" type="button" role="tab" aria-selected="@(activePanel == tab.Key ? "true" : "false")" aria-controls="@tab.Key" data-panel="@tab.Key" tabindex="@(activePanel == tab.Key ? "0" : "-1")">@tab.Name</button>
+            }
+            @if (canControl && (Model.Status == 20 || Model.Status == 21 || Model.Status == 22))
+            {
+                <button class="btn btn-default devcfg-btn devcfg-tab-action" id="btnRetry" type="button" hidden="@(activePanel != "failed")">重推选中失败明细</button>
+            }
+        </div>
+        <p id="manualSkipResult" class="devcfg-lead" role="status" aria-live="polite"></p>
+        <div class="devcfg-panel devcfg-overview" id="overview" role="tabpanel" aria-labelledby="tab-overview" hidden="@(activePanel != "overview")">
+            <div id="overviewSummary">
+                <div class="devcfg-stats">
+                    <div class="devcfg-stat"><b class="@(version == "3.1" ? "devcfg-ver is-new" : "devcfg-ver")">@version</b><span>当前版本</span></div>
+                    @if (modern)
+                    {
+                        <div class="devcfg-stat"><b>@(Model.Initialized || Model.InitialTotalCountCaptured ? Model.InitialTotalCount.ToString() : "待初始化")</b><span>预估总量</span></div>
+                        <div class="devcfg-stat"><b>@(Model.ScanCompleted ? Model.TotalCount.ToString() : "待确定")</b><span>确定总量</span></div>
+                        <div class="devcfg-stat"><b>@Model.GeneratedCount</b><span>已生成</span></div>
+                        <div class="devcfg-stat"><b>@Model.PushedCount</b><span>首次交付</span></div>
+                        <div class="devcfg-stat"><b>@Model.ProcessedCount</b><span>已处理</span></div>
+                        <div class="devcfg-stat"><b>@Model.SkippedCount</b><span>跳过</span></div>
+                    }
+                    else
+                    {
+                        <div class="devcfg-stat"><b>@Model.TotalCount</b><span>历史总量</span></div>
+                    }
+                    <div class="devcfg-stat"><b>@Model.SuccessCount</b><span>成功</span></div>
+                    <div class="devcfg-stat"><b>@Model.FailCount</b><span>失败</span></div>
+                    @if (!modern)
+                    {
+                        <div class="devcfg-stat @(Model.UnresolvedFailCount > 0 ? "is-alert" : "")"><b>@Model.UnresolvedFailCount</b><span>未解决</span></div>
+                    }
+                    <div class="devcfg-stat"><b>@Model.RetryCount</b><span>累计重试</span></div>
+                </div>
+                @if (hasRollback)
+                {
+                    <div class="devcfg-stats" aria-label="回滚统计">
+                        <div class="devcfg-stat"><b>@Model.RollbackTotalCount</b><span>回滚总量</span></div>
+                        <div class="devcfg-stat"><b>@Model.RollbackSuccessCount</b><span>回滚成功</span></div>
+                        <div class="devcfg-stat"><b>@Model.RollbackSkippedCount</b><span>回滚跳过</span></div>
+                        <div class="devcfg-stat @(Model.RollbackFailCount > 0 ? "is-alert" : "")"><b>@Model.RollbackFailCount</b><span>回滚失败</span></div>
+                    </div>
+                    <p class="devcfg-lead">回滚源上界 @Model.RollbackUpperID · 回滚扫描游标 @Model.RollbackCursor · @(Model.RollbackScanCompleted ? "扫描完成" : "扫描中，总量持续归集")</p>
+                    <p class="devcfg-lead">回滚开始 @When(Model.RollbackStartTime) · 回滚结束 @When(Model.RollbackEndTime)</p>
+                    <p class="devcfg-lead">回滚保留现有卡号，按会员当前等级退回 3.0 模板；原升级统计和明细保留。</p>
+                    @if (Model.Status == 40) { <p class="devcfg-lead">回滚处理中，等待周期任务；配置同步异常时可重试同步。</p> }
+                    @if (Model.Status == 41) { <p class="devcfg-lead">回滚尚未完成，可重试回滚；完成前不能恢复原升级或重新添加。</p> }
+                    @if (Model.Status == 42) { <p class="devcfg-lead">回滚完成后可重新添加新升级轮次，历史记录保留。</p> }
+                    @if (!string.IsNullOrWhiteSpace(Model.RollbackLastError)) { <p class="devcfg-lead">最近回滚错误：@Model.RollbackLastError</p> }
+                }
+                @if (modern)
+                {
+                    <p class="devcfg-lead">源上界 @Model.SourceUpperID · 扫描游标 @Model.ScanCursor · 推送游标 @Model.PushCursor · 更新时间 @When(Model.UpdateTime) · 最近调度 @When(Model.NextDispatchTime)</p>
+                    <p class="devcfg-lead">目标模板 @Model.TargetTemplateID · 累计失败尝试 @Model.FailureAttemptCount</p>
+                    <p class="devcfg-lead">增量补偿：@(config?.AliPayNextCompensationTime == null ? "未安排下一轮或尚无记录" : "下次周期 " + When(config.AliPayNextCompensationTime))；历史总量不含新增旧卡，补偿数量暂无持久统计。</p>
+                }
+                else
+                {
+                    <p class="devcfg-lead">历史模型仅供查看；操作前请先完成迁移。</p>
+                }
+                @if (modern && !AliPayCardUpgradeLifecycle.IsCurrent(Model, currentTaskId))
+                {
+                    <p class="devcfg-lead">历史任务，仅可查看；请在列表中操作当前升级任务。</p>
+                }
+                @if (!string.IsNullOrWhiteSpace(Model.LastError)) { <p class="devcfg-lead">最近错误：@Model.LastError</p> }
+                <p class="devcfg-lead">开始 @When(Model.StartTime) · 结束 @When(Model.EndTime)</p>
+            </div>
+        </div>
+        <div class="devcfg-panel" id="failed" role="tabpanel" aria-labelledby="tab-failed" hidden="@(activePanel != "failed")">
+            <p id="failedError" class="devcfg-query-error" role="alert" hidden></p>
+            <div id="failedList"></div>
+            <div class="devcfg-pager" id="failedPager">
+                <span class="devcfg-muted" id="failedCount" role="status"></span>
+                <button type="button" class="btn btn-default devcfg-btn" id="failedPrevious" onclick="UpgradeList.failedPage(-1)" disabled>上一页</button>
+                <span>第 <span id="failedPage">1</span> 页</span>
+                <button type="button" class="btn btn-default devcfg-btn" id="failedNext" onclick="UpgradeList.failedPage(1)" disabled>下一页</button>
+            </div>
+            <p id="retryResult" class="devcfg-lead" role="status"></p>
+        </div>
+        <div class="devcfg-panel" id="details" role="tabpanel" aria-labelledby="tab-details" hidden="@(activePanel != "details")">
+            <form class="devcfg-detail-search" id="detailSearch">
+                <div class="devcfg-field">
+                    <label for="txtDetailUserId">用户 ID</label>
+                    <input type="text" class="form-control devcfg-input" id="txtDetailUserId" inputmode="numeric" placeholder="输入用户 ID 精确搜索" autocomplete="off">
+                </div>
+                <div class="devcfg-field">
+                    <label for="ddlDetailStatus">处理状态</label>
+                    <select class="form-control devcfg-input" id="ddlDetailStatus">
+                        <option value="">全部状态</option>
+                        <option value="pending">待处理 / 待重试</option>
+                        <option value="processing">处理中</option>
+                        <option value="success">成功</option>
+                        <option value="failed">失败</option>
+                        @if (modern) { <option value="skipped">跳过</option> }
+                    </select>
+                </div>
+                @if (modern)
+                {
+                    <div class="devcfg-field">
+                        <label for="ddlRollbackStatus">回滚状态</label>
+                        <select class="form-control devcfg-input" id="ddlRollbackStatus">
+                            <option value="">全部回滚状态</option>
+                            <option value="none">未回滚</option>
+                            <option value="pending">待回滚</option>
+                            <option value="success">回滚成功</option>
+                            <option value="skipped">回滚跳过</option>
+                            <option value="failed">回滚失败</option>
+                        </select>
+                    </div>
+                }
+                <div class="devcfg-actions">
+                    <button type="submit" class="btn devcfg-btn devcfg-btn-primary">搜索</button>
+                    <button type="button" class="btn btn-default devcfg-btn" id="btnDetailReset">重置</button>
+                </div>
+                <p class="devcfg-muted">查看本轮已生成的升级与回滚明细，两个处理状态可独立筛选。</p>
+            </form>
+            <p id="detailsError" class="devcfg-query-error" role="alert" hidden></p>
+            <div id="detailList"></div>
+            <div class="devcfg-pager" id="detailsPager">
+                <span class="devcfg-muted" id="detailsCount" role="status"></span>
+                <button type="button" class="btn btn-default devcfg-btn" id="detailsPrevious" onclick="UpgradeList.detailPage(-1)" disabled>上一页</button>
+                <span>第 <span id="detailsPage">1</span> 页</span>
+                <button type="button" class="btn btn-default devcfg-btn" id="detailsNext" onclick="UpgradeList.detailPage(1)" disabled>下一页</button>
+            </div>
+        </div>
+        <div class="devcfg-panel" id="logs" role="tabpanel" aria-labelledby="tab-logs" hidden="@(activePanel != "logs")">
+            <p id="logsError" class="devcfg-query-error" role="alert" hidden></p>
+            <div id="logList"></div>
+            <div class="devcfg-pager" id="logsPager">
+                <span class="devcfg-muted" id="logsCount" role="status"></span>
+                <button type="button" class="btn btn-default devcfg-btn" id="logsPrevious" onclick="UpgradeList.logPage(-1)" disabled>上一页</button>
+                <span>第 <span id="logsPage">1</span> 页</span>
+                <button type="button" class="btn btn-default devcfg-btn" id="logsNext" onclick="UpgradeList.logPage(1)" disabled>下一页</button>
+            </div>
+        </div>
+        <div class="devcfg-panel" id="changes" role="tabpanel" aria-labelledby="tab-changes" hidden="@(activePanel != "changes")">
+            <p id="changesError" class="devcfg-query-error" role="alert" hidden></p>
+            <div id="changeList"></div>
+            <div class="devcfg-pager" id="changesPager">
+                <span class="devcfg-muted" id="changesCount" role="status"></span>
+                <button type="button" class="btn btn-default devcfg-btn" id="changesPrevious" onclick="UpgradeList.changePage(-1)" disabled>上一页</button>
+                <span>第 <span id="changesPage">1</span> 页</span>
+                <button type="button" class="btn btn-default devcfg-btn" id="changesNext" onclick="UpgradeList.changePage(1)" disabled>下一页</button>
+            </div>
+        </div>
+        <div class="devcfg-panel" id="templates" role="tabpanel" aria-labelledby="tab-templates" hidden="@(activePanel != "templates")">
+            <form class="devcfg-detail-search devcfg-template-search" id="templateSearch">
+                <div class="devcfg-field">
+                    <label for="ddlTemplateVersion">支付宝版本</label>
+                    <select class="form-control devcfg-input" id="ddlTemplateVersion">
+                        <option value="">全部版本</option>
+                        <option value="30">3.0 · 等级模板</option>
+                        <option value="31">3.1 · 项目模板</option>
+                        <option value="other">其他版本</option>
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-default devcfg-btn">刷新列表</button>
+                <p class="devcfg-muted">查看本项目保存的模板及历史记录。</p>
+            </form>
+            <p id="templatesError" class="devcfg-query-error" role="alert" hidden></p>
+            <div id="templateList"></div>
+            <div class="devcfg-pager" id="templatesPager">
+                <span class="devcfg-muted" id="templatesCount" role="status"></span>
+                <button type="button" class="btn btn-default devcfg-btn" id="templatesPrevious" onclick="UpgradeList.templatePage(-1)" disabled>上一页</button>
+                <span>第 <span id="templatesPage">1</span> 页</span>
+                <button type="button" class="btn btn-default devcfg-btn" id="templatesNext" onclick="UpgradeList.templatePage(1)" disabled>下一页</button>
+            </div>
+        </div>
+        <div class="devcfg-panel" id="auth" role="tabpanel" aria-labelledby="tab-auth" hidden="@(activePanel != "auth")">
+            <div class="devcfg-detail-search">
+                <button type="button" class="btn btn-default devcfg-btn" id="btnAuthRefresh">刷新授权信息</button>
+                <p class="devcfg-muted">从 OP 查询本商场的会员卡及集团会员卡授权。</p>
+            </div>
+            <p id="authError" class="devcfg-query-error" role="alert" hidden></p>
+            <p id="authCount" class="devcfg-muted" role="status"></p>
+            <div id="authList"></div>
+        </div>
+    </div>
+</div>
+<div class="modal fade devcfg-modal devcfg-detail-modal" id="upgradeDetailModal" tabindex="-1" role="dialog" aria-labelledby="upgradeDetailTitle">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="关闭"><span aria-hidden="true">&times;</span></button>
+                <h4 class="modal-title" id="upgradeDetailTitle">用户升级明细</h4>
+            </div>
+            <div class="modal-body" id="upgradeDetailBody" aria-live="polite"></div>
+            <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">关闭</button></div>
+        </div>
+    </div>
+</div>
+@if (ViewBag.CanSkip == true)
+{
+    <div class="modal fade devcfg-modal devcfg-detail-modal" id="manualSkipModal" tabindex="-1" role="dialog" aria-labelledby="manualSkipTitle">
+        <div class="modal-dialog" role="document">
+            <form class="modal-content" id="manualSkipForm" novalidate>
+                @Html.AntiForgeryToken()
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-label="关闭"><span aria-hidden="true">&times;</span></button>
+                    <h4 class="modal-title" id="manualSkipTitle">人工跳过失败明细</h4>
+                </div>
+                <div class="modal-body">
+                    <div id="manualSkipDetailBody" aria-live="polite"></div>
+                    <p class="alert alert-warning">该记录将从失败移至跳过，本轮不再重推。这不证明远端已升级，也不代表无需回滚。恢复升级后，若其余记录完成，整批可能切换3.1。暂停或失败任务需手动恢复升级。</p>
+                    <div class="form-group">
+                        <label for="manualSkipReason">跳过原因（必填，1至500字符）</label>
+                        <textarea class="form-control" id="manualSkipReason" name="reason" rows="4" required maxlength="500" aria-describedby="manualSkipError"></textarea>
+                    </div>
+                    <p id="manualSkipError" class="devcfg-query-error" role="alert" hidden></p>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-default" data-dismiss="modal">取消</button>
+                    <button type="submit" class="btn btn-primary" id="btnManualSkipConfirm" disabled>确认人工跳过</button>
+                </div>
+            </form>
+        </div>
+    </div>
+}
+@section scripts {
+<script type="text/javascript">
+    Window.appInit = function () {
+        Tools.CreateJs(Menu.siteUrl + 'assets/scripts/devconfig/alipaycardupgrade.js?v=20261102-manual-skip', function () {
+            UpgradeList.loadDetail('@Model.ID', '@Model.MallID');
+        });
+    };
+</script>
+}

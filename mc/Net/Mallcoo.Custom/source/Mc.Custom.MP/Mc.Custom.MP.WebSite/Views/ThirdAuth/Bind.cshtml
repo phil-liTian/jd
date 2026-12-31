@@ -1,0 +1,194 @@
+﻿
+@{
+    Layout = null;
+}
+@model Mc.Custom.MP.WebSite.Models.ThirdAuth.ThirdUserModel
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+    <title>确认授权</title>
+    <link rel="stylesheet" href="../assets/css/xc_coupon.css">
+    <link rel="stylesheet" href="https://res.mallcoo.net/libs/zebra_dialog/1.3.8/zebra_dialog.css">
+    <style>
+        body {
+            background: #fff;
+        }
+        .errortip{display:none;background:rgba(0,0,0,.7);text-align:center;color:#fff;border-radius:5px;padding:10px;position:fixed;bottom:100px;left:50%;-webkit-transform:translate(-50%,0);transform:translate(-50%,0);z-index:1100;}
+    </style>
+</head>
+<body>
+    <!--错误提示框-->
+    <div class="errortip" id="error" style="display: none;"></div>
+    <!-- loading -->
+    <div class="loadon" id="loadon" style="display:none;"><span></span></div>
+    <div class="wrap applyconfirm">
+        <div class="hd">
+            <div class="bar">
+                <label>商户名称</label>
+                <strong>@Model.accountName</strong>
+            </div>
+            <div class="bar">
+                <label>所属商场</label>
+                <strong>@Model.prjName</strong>
+            </div>
+        </div>
+        <!--填写信息-->
+        <div class="verifycon">
+            <div class="tit">猫管家商户账号授权</div>
+            <div class="con">
+                <div class="bar">
+                    <label>用户账号</label>
+                    <input type="text" id="McName" placeholder="请输入您的猫管家账号" />
+                </div>
+                <div class="bar">
+                    <label>用户密码</label>
+                    <input type="password" id="McPassword" placeholder="请输入您的猫管家密码" />
+                </div>
+            </div>
+            <div class="isokbox">
+                <i class="mp-nocheck"></i>同意授权使用猫管家账户进行申购券业务
+            </div>
+            <button class="bindapply disabled" onclick="applyBind(this)">申请绑定</button>
+        </div>
+
+        <!--弹框-->
+        <div class="popauthor" style="bottom:-100%;">
+            <div class="mask" style="display:none;"></div>
+            <div class="inner">
+                <div class="tit">授权绑定信息确认<span class="closebtn"></span></div>
+
+                <div class="con">
+                    <div class="bar">
+                        <label>当前账号</label>
+                        <strong id="mcName"></strong>
+                    </div>
+                    <div class="bar">
+                        <label>手机号</label>
+                        <strong id="mcMobile"></strong>
+                    </div>
+                    <div class="bar">
+                        <label>账号昵称</label>
+                        <strong id="mcNName"></strong>
+                    </div>
+                    <div class="bar">
+                        <label>所属商户</label>
+                        <strong id="mcShop"></strong>
+                    </div>
+                    <div class="bar">
+                        <label>所属商场</label>
+                        <strong  id="mcMall"></strong>
+                    </div>
+                </div>
+
+                <!--授权失败-->
+                <div class="failbox dis_none">
+                    <i class="iconfail"></i>
+                    <p class="word">授权失败或异常，请重新绑定授权</p>
+                </div>
+
+                <button class="popconfirm" onclick="confirmAuth()">确认授权</button>
+            </div>
+        </div>
+    </div>
+    <script src="https://res.mallcoo.net/libs/zepto/1.1.6/zepto.min.js"></script>
+    <script src="https://res.mallcoo.net/libs/zebra_dialog/1.3.8/zebra_dialog.src.js"></script>
+    <script src="https://res.mallcoo.net/libs/fastclick/1.0.6/fastclick.min.js"></script>
+    <script src="../assets/scripts/ui_ctrl.js"></script>
+    <script>
+
+        var thirduser = '@Json.Encode(Model)'
+        //showLoading();
+        //ui_ctrl.showTip("12121212")
+        $(".isokbox").click(function () {
+            $(this).toggleClass("cur");
+            if ($(this).hasClass("cur")) {
+                $(".bindapply").removeClass("disabled")
+            }
+            else {
+                $(".bindapply").addClass("disabled")
+            }
+        })
+
+        //关闭弹框
+        $(".mask,.closebtn").click(function () {
+            $(".popauthor").css("bottom", "-100%");
+            $(".mask").hide();
+        })
+
+        function applyBind(tg) {
+            if ($(tg).hasClass("disabled")) {
+                return;
+            }
+            // 用户名与密码的校验
+            var name = $("#McName").val()
+            var password = $("#McPassword").val()
+            if (!name) {
+                ui_ctrl.showTip("猫管家账号不能为空")
+                return;
+            }
+            if (!password) {
+                ui_ctrl.showTip("密码不能为空")
+                return;
+            }
+            // 账号校验
+            showLoading();
+            $.ajax({
+                type: 'POST',
+                url: '/ThirdAuth/CheckMcAccount',
+                data: { UserName: name, Password: password },
+                dataType: 'json',
+                success: function (data) {
+                    hideLoading();
+                    if (data.success) {
+                        // 有效账号
+                        $("#mcName").text(name)
+                        $("#mcMobile").text(data.d.mobile)
+                        $("#mcNName").text(data.d.nickName)
+                        $("#mcShop").text(data.d.accountName)
+                        $("#mcMall").text(data.d.prjName)
+                        $(".popauthor").css("bottom", "0");
+                        $(".mask").show();
+                    }
+                    else
+                        ui_ctrl.showTip(data.err)
+                },
+                error: function (xhr, type) {
+                    hideLoading();
+                    ui_ctrl.showTip("请求异常,请重试")
+                }
+            })
+        }
+
+        function confirmAuth() {
+            // 用户名与密码的校验
+            var name = $("#McName").val()
+            var password = $("#McPassword").val()
+            showLoading();
+            var bind_user = JSON.parse(thirduser.replace(new RegExp('&quot;', "gm"), '"'))
+            bind_user.UserName = name
+            bind_user.Password = password
+            $.ajax({
+                type: 'POST',
+                url: '/ThirdAuth/DoBind',
+                data: bind_user,
+                dataType: 'json',
+                success: function (data) {
+                    hideLoading();
+                    if (data.success) {
+                        lib.mcAlert("绑定成功", "", function () { location.href = data.url })
+                    }
+                    else
+                        $(".failbox").show();
+                },
+                error: function (xhr, type) {
+                    hideLoading();
+                    ui_ctrl.showTip("请求异常,请重试")
+                }
+            })
+        }
+    </script>
+</body>
+</html>

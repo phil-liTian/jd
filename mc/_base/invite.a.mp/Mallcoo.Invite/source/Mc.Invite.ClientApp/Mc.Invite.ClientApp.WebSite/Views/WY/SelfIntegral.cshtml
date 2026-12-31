@@ -1,0 +1,267 @@
+﻿
+@{
+    ViewBag.Title = "自助积分";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+
+@section styles{
+<style>
+    .upload_ipt {
+        position: relative;
+    }
+
+        .upload_ipt input {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            opacity: 0;
+            left: 0;
+            right: 0;
+        }
+
+    .bor-b {
+        border-bottom: 1px #ccc solid;
+    }
+</style>
+}
+
+<div class="wrap">
+    <img src="../../assets/wjwy/images/hd.jpg" width="100%"  class="bor-b"/>
+    <a href="javascript:;" id="scanQRCode"><img src="../../assets/wjwy/images/pic1.jpg" width="100%"  class="bor-b"/></a>
+    <a href="javascript:;" id="gotoShop"><img src="../../assets/wjwy/images/pic2.jpg" width="100%"  class="bor-b"/></a>
+    @*<div class="upload_ipt" style="position:relative;">
+        <input type="file" name="filePhotoBox" id="files" accept="image/*" style="position: absolute; opacity: 0;top:0;bottom:0;width:100%;">
+        <a href="javascript:;" id="use-card"><img src="../../assets/wjwy/images/pic3.jpg" width="100%"  class="bor-b"/></a>
+    </div>*@
+    <div class="xheditorReset" id="divDiyDesc"></div>
+</div>
+
+@section scripts {
+<script src="@(BasicWebConfig.SiteDomain_Res)mobile/js/base64upload/1.0.0/base64upload.js?v=1.0"></script>
+<!--上传图片插件-->
+<script src="@(BasicWebConfig.SiteDomain_Res)libs/make-thumb/binaryajax.js"></script>
+<script src="@(BasicWebConfig.SiteDomain_Res)libs/make-thumb/exif.js"></script>
+<script src="@(BasicWebConfig.SiteDomain_Res)libs/make-thumb/megapix-image.js"></script>
+<script src="@(BasicWebConfig.SiteDomain_Res)libs/make-thumb/jquery.make-thumb.js"></script>
+<script>
+    //var regUrl = new RegExp("_type=\\d{1}", "gi");
+    //$mcShare = { Title: document.title, Content: '', Image: '', URL: window.location.href.replace(regUrl, "") };
+    var page = {
+        init: function () {
+            $(document).delegate("#scanQRCode", "click", function () {
+                console.log('scanQRCode');
+                if ($IsFromApp) {
+                    appNative.device.qrScan('ui_ctrl.scanQRCodeSuccess');
+                }
+                else {//调用微信自带的扫码功能
+                    mp.scanQRCode(1);
+                }
+            })
+            $(document).delegate("#gotoShop", "click", function () {
+                console.log('gotoShop');
+                var url = $(this).data('url');
+                app.gotoPage(url);
+
+            })
+
+            if (window.IsWXminiprogramEnv) {
+                $('#files').remove();
+
+                $(document).delegate(".upload_ipt", "click", function () {
+                    wx.chooseImage({
+                        count: 1, // 最多可以选择的图片张数，默认9
+                        sizeType: ['original', 'compressed'], // original 原图，compressed 压缩图，默认二者都有
+                        sourceType: ['album', 'camera'], // album 从相册选图，camera 使用相机，默认二者都有
+                        success: function (res) {
+                            // success
+                            var id = res.localIds[0];
+                            wx.getLocalImgData({
+                                localId: id,
+                                success: function (res2) {
+                                    if (window.navigator.userAgent.match(/iPhone|ipad|ipod|ios/i)) {
+                                        res2.localData = res2.localData.replace("data:image/jgp;base64,", "");
+                                    }
+                                    var base64 = 'data:image/jgp;base64,' + res2.localData;
+                                    uploadImage(base64);
+                                }
+                            });
+                        },
+                        fail: function () {
+                            // fail
+                        },
+                        complete: function () {
+                            // complete
+                        }
+                    });
+                })
+
+            } else {
+
+                //初始化图片上传
+                var _type = getUrlParam('_type');
+                var _html = '<div class="appCre"><div class="mask"style="display: block"></div><div class="appCre-pop"><div class="appCre-chose"><ul><li class="Cre">拍照</li><li class="Album">相册</li></ul></div><button class="appCre-exit">取消</button></div></div>';
+
+                if (_type == 1 || _type == 2) {
+                    $('html').on('click', '.appCre .Cre', function () {
+                        $('.appCre').remove();
+                        MallcooJavaScriptInterface.opendCamera('opendCamera', '0');
+                        zloading = $.Zebra_Dialog('', { buttons: false, show_close_button: false, modal: false, custom_class: 'ZebraDialog_loading' });
+                    });
+                    $('html').on('click', '.appCre .Album', function () {
+                        $('.appCre').remove();
+                        MallcooJavaScriptInterface.openAlbum('openAlbum', '0');
+                        zloading = $.Zebra_Dialog('', { buttons: false, show_close_button: false, modal: false, custom_class: 'ZebraDialog_loading' });
+                    });
+                    $('html').on('click', '.appCre .appCre-exit', function () {
+                        $('.appCre').remove();
+                    });
+                   
+                    $('#files').bind("click", function () {
+                        var _this = this;
+                        $('body').append(_html);
+                        window.openAlbum = function (dataURL) {
+                            if (!dataURL) { zloading.close(); return }
+                            uploadImage(dataURL)
+                        }
+                        window.opendCamera = function (dataURL) {
+                            if (!dataURL) { zloading.close(); return }
+                            uploadImage(dataURL)
+                        }
+                        return false;
+                    });
+
+                } else {
+                    $('#files').makeThumb({
+                        width: 1920,
+                        height: 1080,
+                        success: function (dataURL, tSize, file, sSize, fEvt) {
+                            uploadImage(dataURL)
+                        }
+                    });
+                }
+
+            }
+
+
+
+        },
+        getMallExtentionConfig: function () {
+            var self = this;
+            var postData = {
+                MallID: $mid,
+                ConfigKey: "QPWY_PointStrategyOrPointShop"
+            }
+            invokeAPI($SiteDomain_API + "MallExtentionConfig/GetMallExtentionConfig", postData, {
+                successCallback: function (res) {
+                    if(res.d && res.d.ConfigValue){
+                        var ConfigValue = res.d.ConfigValue;
+                        var typeData = JSON.parse(ConfigValue);
+                        self.getArticleList(typeData.id);
+                        $("#gotoShop").attr("data-url", typeData.url);
+                    }
+
+                }
+            });
+        },
+        getArticleList: function (pid) {
+            var self = this;
+            var postData = {
+                mallid: $mid,
+                id: pid,
+            }
+            invokeAPI($ContentServiceUrl + "article/getdetail", postData, {
+                successCallback: function (res) {
+                    if (res.d) {
+                        var data = res.d;
+                        var strDesc = data.c;
+                        $("#divDiyDesc").html(strDesc);
+                        $("#divDiyDesc").show();
+                        $mcShare.Title = data.st;
+                        $mcShare.Content = data.sc;
+                        $mcShare.Image = util.formatImgUrl(data.sp, 100, 100);
+
+                        //app分享
+                        //initHeaderRightAppShareHeader();
+                    }
+                }
+            });
+        },
+        gotoOBC: function (message) {
+            var url = $SiteDomain_UserCenter_WebSite + $mid + "/OBC?callbackUrl=" + encodeURIComponent(location.href);
+            ui_ctrl.mcDialog(message, "去开卡", function () {
+                app.gotoPage(url);
+            })
+        },
+    }
+
+    app.onAction(function () {
+
+    });
+    app.onReady(function () {
+        page.init();
+        page.getMallExtentionConfig();
+
+    });
+
+    var zloading;
+    ///上传图片的配置相关
+    File.UploadBaseURL = '@WebConfig.UploadBasePath';
+    File.Img_folder = '@WebConfig.DynamicImgFolder';
+    var scanType = 3;
+    function IsUploadUserInfo(res1) {
+        var imageUrl = res1.filePath;
+        var bonusImgList = [];
+        bonusImgList.push(imageUrl);
+        invokeAPI($SiteDomain_User_API + 'user/IsUploadUserInfo', { MallID: $mid }, {
+            successCallback: function (res2) {
+                if (res2.m == 1) {
+                    if (res2.d) {// 跳转到用户资料页面
+                        app.gotoPage($SiteDomain_UserCenter_WebSite + $mid + "/UserInfoSubmit?scanType=" + scanType + "&PosTicketPhoto=" + imageUrl);
+                    }
+                    else {// 直接返回成功
+                        invokeAPI($SiteDomain_User_API + 'user/RegisterPosTicket', { MallID: $mid, PosTicketPhotoList: bonusImgList }, {
+                            successCallback: function (res) {
+                                if (res.m == 1) {
+                                    app.gotoPage($SiteDomain_UserCenter_WebSite + $mid + "/SelfIntegralOK?scanType=" + scanType);
+                                }
+                            },
+                            errorCallback: function (res) {
+                                //如果没有会员卡的话，就跳转到开卡页面
+                                if (res.m == 403) {
+                                    page.gotoOBC(res.e);
+                                }
+                                else {
+                                    ui_ctrl.showError(errMsg(res.e));
+                                }
+                            },
+                            showLoadingFun: function () { }
+                        });
+                    }
+
+                }
+            }, errorCallback: function (res) { }, showLoadingFun: function () { }
+        })
+
+    }
+
+    function uploadImage(base64data) {
+        zloading && zloading.close();
+        File.UploadBase64("1.jpg", File.Img_folder, base64data, {
+            successCallback: function (res) {
+                IsUploadUserInfo(res);
+            },
+            hideLoadingFun: function () { }
+        });
+    }
+
+    //拍照积分
+    function getUrlParam(name) {
+        var reg = new RegExp("(^|&)" + name + "=([^&]*)(&|$)");
+        var r = window.location.search.substr(1).match(reg);
+        if (r != null) return unescape(r[2]); return null;
+    }
+
+
+    </script>    
+    
+}

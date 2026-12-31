@@ -1,0 +1,144 @@
+﻿
+@{
+    ViewBag.Title = "积分电子券";
+    ViewBag.BodyClass = "bodyClass";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+@section styles{
+    <link rel="stylesheet" href="@StyleUrl("~/assets/coupon/css/smc_arch.css")">
+}
+<div class="wrap">
+    <header class="hd_nav pre-hd">
+        <div class="navbar_sear">
+            <a href="javascript:void(0);" class="icon-back_previous"></a>
+            <h3 class="tit font18">积分电子券</h3>
+        </div>
+        <div class="nav-sear">
+            <div class="section font14 cur">
+                <span>
+                    <i class="Sicon-classify"></i>
+                    <span id="span_Type">可提礼品</span>
+                </span>
+            </div>
+            <div class="section font14">
+                <span>
+                    <i class="Sicon-usable_arch"></i>
+                    <span id="span_State">历史</span>
+                </span>
+            </div>
+        </div>
+    </header>
+    <div class="archlist mart10" style="display:block" id="list">
+    </div>
+</div>
+
+<script type="text/x-dot-template" id="tempList">
+    {{if(it!=null && it.length>0){}}
+    {{  for(i=0;i<it.length;i++){}}
+    {{ var item = it[i];}}
+    <div class="architem" > @*onclick="page.detail('{{=item.Giftid}}')"*@
+        <div class="event_bar">
+            <div class="event_icon icobg3">
+                <div class="cv">
+                    <div class="event_box">
+                        <em class="type">礼</em><i class="Sicon-arch"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="event_line">
+                <div class="border-dashed"></div>
+            </div>
+            <div class="inner">
+                <span class="event_title font16">{{=item.GiftDesc}}</span>
+                <span class="event_time_list">有效期: {{=dateInit(item.ReceiveStartDate)}}-{{=dateInit(item.ReceiveEndDate)}}</span>
+                {{if(item.GiftStatus==2){}}
+                <i class="archstate1"></i>
+                {{  }else if(item.GiftStatus==3){}}
+                <i class="archstate2"></i>
+                {{  }else if(item.GiftStatus==4){}}
+                <i class="archstate3"></i>
+                {{  }else{ }}
+
+                {{  } }}
+            </div>
+        </div>
+    </div>
+    {{  } }}
+    {{} }}
+</script>
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script>
+        function Page() { }
+
+        Page.prototype = {
+
+            coupons: [],
+            getList: function (status) {
+                status = status || 1;
+                var _this = this;
+                var postData = {
+                    MallID: $mid,
+                    CouponStatus: status
+                }
+                invokeAPI($SiteDomain_API + "Coupon/GetLHCouponList", postData, {
+                    timeout:5000,
+                    successCallback: function (res) {
+
+                        _this.coupons = res.d;
+
+                        var str = doT.template($('#tempList').html())(_this.coupons);
+                        if (str.trim() == "") {
+                            str = '<div class="nodata">暂无数据</div>';
+                        }
+                        $("#list").html(str);
+                    },
+                    errorCallback: function (res) {
+                        if (res.m == 320) { app.gotoPage($login_url); return false; }
+                        lib.showError(res.e);
+
+                        var str = '<div class="nodata">暂无数据</div>';
+                        $("#list").html(str);
+                    },
+                    //showLoadingFun: function () {
+                    //    lib.showLoading();
+                    //},
+                    //hideLoadingFun: function () {
+                    //    lib.hideLoading();
+                    //}
+                }, 1);
+            },
+            //detail: function (no) {
+            //    var _this = this;
+            //    app.gotoPage($SiteDomain + $mid + "/Coupon/Detail?d=" + encodeURIComponent(JSON.stringify(_this.coupons.filter(function (item) {
+            //        return item.couponNo == no;
+            //    })[0])));
+            //},
+            event: function () {
+                var _this = this;
+                $(".nav-sear div").click(function () {
+                    var index = $(this).index();
+                    $(this).addClass("cur").siblings().removeClass("cur");
+
+                    switch (index) {
+                        case 0: _this.getList(1); break;
+                        case 1: _this.getList(-1); break;
+                    }
+                })
+            }
+        }
+
+        var dateInit = function (date) {
+            return date.replace(/-/g, ".").split(" ")[0];
+        }
+        var page = new Page();
+
+        app.onAction(function () {
+            page.event();
+        })
+        app.onReady(function () {
+            page.getList(1);
+        })
+    </script>
+}

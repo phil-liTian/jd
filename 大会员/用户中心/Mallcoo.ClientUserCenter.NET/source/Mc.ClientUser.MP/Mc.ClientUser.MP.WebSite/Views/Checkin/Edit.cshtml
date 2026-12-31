@@ -1,0 +1,748 @@
+﻿@using Mc.ClientUser.MP.Business.DataDict;
+@using Mc.ClientUser.Entity;
+@using Mc.Mall.Enum;
+@using Mc.ClientUser.Enum;
+@using Mc.ClientUser.ViewModel;
+@using Mc.Mall.Code
+@using Newtonsoft.Json
+@{
+    var checkinActivity = ViewBag.CheckinActivity == null ? new CheckinActivity() : ViewBag.CheckinActivity as CheckinActivity;
+    if (checkinActivity != null && checkinActivity.PositionAreaLimit<=0)
+    {
+        checkinActivity.PositionAreaLimit = 5;
+    }
+    var rewardPlanList = ViewBag.RewardPlanList == null ? new List<VoucherBonusViewModel>() : ViewBag.RewardPlanList as List<VoucherBonusViewModel>;
+    var continuityRewardPlanList = ViewBag.ContinuityRewardPlanList == null ? new List<VoucherBonusViewModel>() : ViewBag.ContinuityRewardPlanList as List<VoucherBonusViewModel>;
+    var cumulativeRewardPlanList = ViewBag.CumulativeRewardPlanList == null ? new List<VoucherBonusViewModel>() : ViewBag.CumulativeRewardPlanList as List<VoucherBonusViewModel>;
+    ViewBag.CheckinRewardRuleType = checkinActivity.CheckinRewardRuleType.GetValue();
+    ViewBag.Title = checkinActivity.ID > 0 ? "编辑签到积分规则" : "新增签到积分规则";
+    bool isHas = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.CheckinActivityEdit);
+
+
+    var hasCheckinWecomLimit = true;
+    bool hasCheckinPositionLimit = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.CheckinPositionLimit);
+    bool hasGroupCheckinLimit = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.GroupCheckinLimit);
+    var memberCardList = ViewBag.MemberCardList as List<MemberCardTypeObj> ?? new List<MemberCardTypeObj>();
+    var memberProCardList = ViewBag.MemberProCardList as List<MemberCardTypeObj> ?? new List<MemberCardTypeObj>();
+}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            @*<div class="portlet-title" style="margin-top:10px;">
+                    <div class="caption"><i class="icon-user"></i>签到设置</div>
+                </div>*@
+            <div class="portlet-body form">
+                <!-- BEGIN FORM-->
+                <form id="formCheckinActivity" class="form-horizontal" action="#">
+                    <input id="IsNew" value="@ViewBag.isNew" type="hidden" />
+                    <input id="IsEffect" value="@ViewBag.IsEffect" type="hidden" />
+                    <input id="ID" name="ID" type="hidden" value="@checkinActivity.ID" />
+                    <input id="MallID" name="MallID" type="hidden" value="@ViewBag.mallID" />
+                    <input id="MallName" name="MallName" type="hidden" value="@ViewBag.mallName" />
+                    <input id="LastEffectTime" type="hidden" value="@ViewBag.LastEffectTime" />
+                    <input id="OldEffectTime" name="OldEffectTime" type="hidden" value="@(checkinActivity.EffectTime!=null?checkinActivity.EffectTime.ToLocalTime().ToString("yyyy-MM-dd") : string.Empty)">
+
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="portlet box green">
+                                    <div class="portlet-title">
+                                        <div class="caption"><i class="icon-user"></i>签到设置</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <div class="control-label col-md-2">
+                                        <label>开启签到 </label>
+                                        <span class="tooltips" data-placement="bottom" data-original-title="签到开关在开启状态下，即便未设置奖励，用户也可以通过个人中心的入口进行签到。为避免影响后期的签到奖励规则，建议在未设置奖励的情况下，不要随便开启。"><img src="/assets/img/help.png" alt="" style="margin-top:-3px;"></span>：
+                                    </div>
+
+                                    <div class="col-md-3">
+                                        <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                            <input id="IsOpenCheckin" name="IsOpenCheckin" type="checkbox" class="toggle" @(checkinActivity.IsOpenCheckin ? "Checked" : "") />
+                                        </div>
+                                    </div>
+                                </div>
+                                @if (hasGroupCheckinLimit)
+                                {
+                                    <div class="form-group" id="IsOpenCheckinForGroupArea" style="@(checkinActivity.IsOpenCheckin ? "" : "display: none;")">
+                                        <div class="control-label col-md-2">
+                                            <label>集团签到限制 </label>：
+                                        </div>
+
+                                        <div class="col-md-8">
+                                            <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                <input id="IsOpenCheckinForGroup" name="IsOpenCheckinForGroup" type="checkbox" class="toggle" @(checkinActivity.IsOpenCheckinForGroup ? "Checked" : "") />
+                                            </div>
+                                            <span style="padding-left:12px;color:#999;">
+                                                所有开启集团签到限制的商场，集团内只能签到一次（可能会带来客诉，请谨慎配置）
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <div class="form-group" id="IsOpenCheckinForGroupTips" style="@(checkinActivity.IsOpenCheckinForGroup?"":"display:none;")">
+                                        <label class="control-label col-md-2">集团签到限制提醒文案：</label>
+                                        <div class="col-md-4">
+                                            <input id="GroupTips" name="GroupTips" type="text" placeholder="在任一集团商场签到后，无法在该集团下其他商场签到" class="form-control" value="@(checkinActivity.GroupTips)">
+                                        </div>
+                                    </div>
+                                }
+                                <div class="form-group" id="IsOpenLoopArea" style="@(checkinActivity.IsOpenCheckin?"":"display:none;")">
+                                    <div class="control-label col-md-2">
+                                        <label>循环签到 </label>：
+                                    </div>
+
+                                    <div class="col-md-8">
+                                        <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                            <input id="IsOpenLoop" name="IsOpenLoop" type="checkbox" class="toggle" @(checkinActivity.IsOpenCheckin && checkinActivity.IsOpenLoop ? "Checked" : "") />
+                                        </div>
+                                        <span style="padding-left:12px;color:#999;">
+                                            按总签到周期进行循环，包括签到奖励
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div class="form-group" id="IsOpenMemberCardArea" style="@(checkinActivity.IsOpenCheckin?"":"display:none;")">
+                                    <div class="control-label col-md-2">
+                                        <label>会员权限限制 </label>：
+                                    </div>
+
+                                    <div class="col-md-10">
+                                        <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                            <input id="IsOpenMemberCard" name="IsOpenMemberCard" type="checkbox" class="toggle" @(checkinActivity.IsOpenCheckin && checkinActivity.IsOpenMemberCard ? "Checked" : "") />
+                                        </div>
+                                        <span style="padding-left:12px;color:#999;">
+                                            仅限勾选的会员卡可参与
+                                        </span>
+
+                                        <div class="checkbox-list" id="mallCardCheckboxDiv" style="@(checkinActivity.IsOpenCheckin && checkinActivity.IsOpenMemberCard?"":"display:none;")">
+                                            @foreach (var mcc in memberCardList)
+                                            {
+                                                <label class="checkbox-inline">
+                                                    <input type="checkbox" name="MemberCardList" data-name="@mcc.Name"
+                                                           value="@mcc.ID" @(checkinActivity.MemberCardList != null && checkinActivity.MemberCardList.Exists(x => x.ID == mcc.ID) ? "checked" : "") />@mcc.Name
+                                                    </label>
+                                                }
+
+
+                                            @foreach (var pmc in memberProCardList)
+                                            {
+                                                <label class="checkbox-inline">
+                                                    <input type="checkbox" name="MemberProCardLevelList" data-name="@pmc.Name"
+                                                           value="@pmc.ID" @(checkinActivity.MemberProCardLevelList != null && checkinActivity.MemberProCardLevelList.Exists(x => x.ID == pmc.ID) ? "checked" : "") />@pmc.Name
+                                                    </label>
+                                                }
+
+                                        </div>
+                                    </div>
+                                </div>
+
+                                @if (hasCheckinPositionLimit)
+                                {
+                                    <div class="form-group" id="IsOpenCheckinForPositionArea">
+                                        <div class="control-label col-md-2">
+                                            <label>商场定位限制 </label>：
+                                        </div>
+
+                                        <div class="col-md-8">
+                                            <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                <input id="IsOpenCheckinForPosition" name="IsOpenCheckinForPosition" type="checkbox" class="toggle" @(checkinActivity.IsOpenCheckinForPosition ? "Checked" : "") />
+                                            </div>
+                                            <span style="padding-left:12px;color:#999;">
+                                                仅限在商场定位范围以内的用户可签到（<a href="@(WebConfig.SiteDomain_MallMp.TrimEnd('/'))/Mall/BasicSetting?mallID=@ViewBag.mallID" target="_blank">配置商场地图坐标</a>）
+                                            </span>
+                                            <div id="CheckinForPositionLimitArea" style="@(checkinActivity.IsOpenCheckinForPosition?"":"display:none;")">
+                                                <span>用户距离商场地图坐标</span>
+                                                <input id="PositionAreaLimit" name="PositionAreaLimit" type="text" placeholder="" class="form-control" value="@(checkinActivity.PositionAreaLimit)" style="width:100px; display: inline-block;">
+                                                <span>km范围内才可签到</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+
+                                @if (hasCheckinWecomLimit)
+                                {
+                                    <div class="form-group" id="IsOpenCheckinForWecomArea">
+                                        <div class="control-label col-md-2">
+                                            <label>加企微签到 </label>：
+                                        </div>
+
+                                        <div class="col-md-8">
+                                            <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                <input id="IsOpenCheckinForWecom" name="IsOpenCheckinForWecom" type="checkbox" class="toggle" @(checkinActivity.IsOpenCheckinForWecom ? "Checked" : "") />
+                                            </div>
+                                            <span style="padding-left:12px;color:#999;">
+                                                仅限添加以下企微账号的用户可参与签到
+                                            </span>
+
+                                            <div id="IsOpenCheckinForWecomSupportMultiArea" style="padding-top: 20px;@(checkinActivity.IsOpenCheckinForWecom?"":"display:none;")">
+                                                <div>
+                                                    <span id="WecomConfigInfoConfigLabel">@(string.IsNullOrWhiteSpace(checkinActivity.WecomConfigInfo.ConfigID) ? "当前未配置" : checkinActivity.WecomConfigInfo.ConfigID)</span>
+                                                    <span style="padding-left:12px;">
+                                                        <button class="btn btn-link" id="chooseWecomCode" style="padding-top:0;padding-bottom:0;">选择企微码</button>
+                                                    </span>
+                                                    <input id="WecomConfigInfoConfigID" type="hidden" value="@checkinActivity.WecomConfigInfo.ConfigID" />
+                                                    <input id="WecomConfigInfoQrCodeID" type="hidden" value="@checkinActivity.WecomConfigInfo.QrCodeID" />
+                                                </div>
+                                                <div>
+                                                    <label class="checkbox-inline" style="padding-left: 0;">
+                                                        <input type="checkbox" name="WecomConfigInfoSupportMulti" data-name="支持多次添加企微"
+                                                               @(checkinActivity.WecomConfigInfo != null && checkinActivity.WecomConfigInfo.SupportMulti ? "checked" : "") />
+                                                        支持多次添加企微（企微码变更后用户需重新加企微后方可签到，可能导致客诉）
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="form-group" id="IsOpenCheckinForWecomTitleArea" style="@(checkinActivity.IsOpenCheckinForWecom?"":"display:none;")">
+                                        <label class="control-label col-md-2">加企微页面主标题：</label>
+                                        <div class="col-md-8">
+                                            <input id="WecomConfigInfoTitle" type="text" placeholder="关注企微签到领取好礼" class="form-control" value="@(checkinActivity.WecomConfigInfo.Title)">
+                                        </div>
+                                    </div>
+                                    <div class="form-group" id="IsOpenCheckinForWecomSubTitleArea" style="@(checkinActivity.IsOpenCheckinForWecom?"":"display:none;")">
+                                        <label class="control-label col-md-2">加企微页面主标题：</label>
+                                        <div class="col-md-8">
+                                            <input id="WecomConfigInfoSubTitle" type="text" placeholder="长按识别下方二维码，关注企微后即可签到" class="form-control" value="@(checkinActivity.WecomConfigInfo.SubTitle)">
+                                        </div>
+                                    </div>
+                                }
+                            </div>
+                        </div>
+
+
+                        <div class="row">
+
+                            <div class="col-md-12">
+                                <div class="portlet box green">
+                                    <div class="portlet-title">
+                                        <div class="caption"><i class="icon-user"></i>签到奖励规则设置</div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2">签到规则名称：</label>
+                                            <div class="col-md-4">
+                                                <input id="Name" name="Name" type="text" placeholder="" class="form-control" value="@(checkinActivity.Name)">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <div class="control-label col-md-2">
+                                                <label>
+                                                    签到规则描述
+                                                </label>
+                                                <span class="tooltips" data-placement="bottom" data-original-title="请在此详细描述签到规则<br/>(选填)，填写后将在用户<br/>端显示。若不填写，则将会自<br/>动生成签到规则描述。">
+                                                    <img src="/assets/img/help.png" alt="" style="margin-top:-3px;" />
+                                                </span>：
+                                            </div>
+
+                                            <div class="col-md-4">
+                                                <div>
+                                                    <textarea id="checkinActivityRemark" class="form-control" rows="20">
+                                                        @checkinActivity.CheckinRuleDescribe
+                                                    </textarea>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!--/row-->
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <div class="control-label col-md-2">
+                                                <label><span class="required">*</span>生效日期 </label>
+                                                <span class="tooltips" data-placement="bottom" data-original-title="若想要在某个活动期间临时进行签到奖励，为了避免之前的签到记录影响奖励的发放，可在活动开始前临时关闭签到功能1天以上，这样就可以针对该活动期间的签到进行专门奖励了。但这样也会导致之前连续签到的数据丢失。因此是否要这样做需要权衡。"><img src="/assets/img/help.png" alt="" style="margin-top:-3px;"></span>：
+                                            </div>
+
+                                            <div class="col-md-2 inline" style="width:180px;">
+                                                <div class="input-group date" style="display:inline-block">
+                                                    <div class="input-group date startForm_Date form_datetime" id="effectDateTime">
+                                                        <div style="vertical-align:top;display:table-cell">
+                                                            <input id="EffectTime" name="EffectTime" type="text" size="16" readonly class="form-control" placeholder="开始日期" value="@(checkinActivity.EffectTime.ToLocalTime().ToString("yyyy-MM-dd"))">
+                                                        </div>
+                                                        <div style="vertical-align:top;display:table-cell">
+                                                            <span class="input-group-btn">
+                                                                <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button>
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+
+                                                @*@if (ViewBag.IsEffect != null && ViewBag.IsEffect == 0)
+                                                    {
+                                                        <label class="" style="display:inline-block;vertical-align:middle;margin:-25px 0 0 10px">生效日期必须晚于 @ViewBag.LastEffectTime</label>
+                                                    }*@
+
+                                            </div>
+                                            <label class="col-md-1" style="width:30px; line-height:30px; text-align:center; padding-left:10px;">至</label>
+                                            <div class="col-md-2 inline" style="width:180px;">
+                                                <div class="input-group date" style="display:inline-block">
+                                                    <div class="input-group date endForm_Date form_datetime" id="effectEndDateTime">
+                                                        <div style="vertical-align:top;display:table-cell">
+                                                            <input id="EffectEndTime" name="EffectEndTime" type="text" size="16" readonly class="form-control" placeholder="结束日期" value="@(checkinActivity.ID>0? checkinActivity.EffectEndTime.ToLocalTime().ToString("yyyy-MM-dd"):"")">
+                                                        </div>
+                                                        <div style="vertical-align:top;display:table-cell">
+                                                            <span class="input-group-btn">
+                                                                <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button>
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="col-md-2 control-label" for="title"><em class="font-color">*</em> 奖励规则设置：</label>
+                                            <div class="col-md-3">
+                                                <div class="radio-list">
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="CheckinRewardRuleType" class="cb_CheckinRewardRule_class" @(checkinActivity.CheckinRewardRuleType == CheckinRewardRuleType.Continuity ? "checked" : "") value="0">连续签到奖励
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="CheckinRewardRuleType" class="cb_CheckinRewardRule_class" @(checkinActivity.CheckinRewardRuleType == CheckinRewardRuleType.Cumulative ? "checked" : "") value="2">累计签到奖励
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!--/row-->
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2"></label>
+                                            <div class="col-md-10">
+                                                <label class="control-label" style="text-align:left;padding-bottom:15px;color:red;">注意：1.请确保签到奖励规则的时间区间不重合。 2.若用户连续签到或累计签到天数超过了奖励设置的最大天数，则无奖励。3.若设置为连续签到奖励规则，签到一旦中断，将重置签到连续天数。</label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2"></label>
+                                            <div class="col-md-10">
+                                                @if (isHas)
+                                                {<button class="btn green" onclick="Edit.addContent();" type="button">
+                                                        添加
+                                                    </button>
+                                                }
+                                            </div>
+                                        </div>
+
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        @Html.Partial("CardVoucherSelectedList", rewardPlanList)
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div style="text-align:center; margin-top:10px; padding-top:10px;">
+                                    @if (isHas)
+                                    {
+                                        <button id="btnSave" class="btn green" type="button">保存</button>
+                                        @*<button id="btnClear" class="btn default" type="reset">重置</button>*@
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </form>
+            </div>
+
+            <!-- END FORM-->
+        </div>
+    </div>
+</div>
+
+<!--弹出层[券和积分奖励计划]-->
+<div id="divShowReward" class="modal fade" role="dialog" aria-hidden="true" style="z-index:10">
+    <div class="modal-dialog  modal-full">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 id="hxTitle" class="modal-title">积分奖励计划</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="formRewardPlan" role="form" class="form-horizontal">
+                            <div class="form-body">
+                                <div class="row form-inline">
+                                    <div class="col-md-12">
+                                        <label class="control-label col-md-2"> <span class="required">*</span>时间段：</label>
+                                        <div class="col-md-9">
+                                            <div class="form-group">
+                                                <div id="divCheckinRewardRuleTypeLabel1" style="white-space:nowrap;display:inline-block">
+                                                    <label class="control-label">从第&nbsp;&nbsp;</label><input id="StartDay" name="StartDay" type="text" class="form-control input-small" maxlength="6" />
+                                                </div>
+                                                <div id="divCheckinRewardRuleTypeLabel2" style="white-space:nowrap;display:inline-block">
+                                                    &nbsp;&nbsp;<label class="control-label">天</label>
+                                                    <label class="control-label">&nbsp;&nbsp;至&nbsp;&nbsp;</label>
+                                                </div>
+                                                <div style="white-space:nowrap;display:inline-block">
+                                                    <input id="EndDay" name="EndDay" type="text" class="form-control input-small" maxlength="6" />
+                                                </div>
+                                                <div style="white-space:nowrap;display:inline-block">
+                                                    &nbsp;&nbsp;<label class="control-label">天</label>
+                                                </div>
+                                                <input type="hidden" id="SortNum" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <label class="col-md-2 control-label">内容：</label>
+                                    <div class="col-md-9">
+                                        <div class="col-md-12">
+                                            <div class="radio-list">
+                                                <label class="radio-inline">
+                                                    <input type="radio" name="rewardPlanRadios" id="cardVoucherRadio" value="券" checked> 券
+                                                </label>
+                                                <label class="radio-inline">
+                                                    <input type="radio" name="rewardPlanRadios" id="bonusRadio" value="积分"> 积分
+                                                </label>
+                                                <label class="radio-inline">
+                                                    <input type="radio" name="rewardPlanRadios" id="lotteryRadio" value="抽奖机会"> 抽奖机会
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                </div>
+                                <div id="divShowCardVoucher">
+
+                                </div>
+                                <div id="divShowBonus" style="display:none">
+
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label class="col-md-2 control-label"><span class="required">*</span>积分点数：</label>
+                                            <div class="col-md-9">
+                                                <div class="form-group">
+                                                    <input id="Points" name="Points" type="text" class="form-control input-xlarge">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div id="divShowLottery" style="display:none">
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label class="col-md-2 control-label"><span class="required">*</span>抽奖选择：</label>
+                                            <div class="col-md-9">
+                                                <div class="form-group">
+                                                    <label id="LotteryLabel"></label>
+                                                    <button type="button" class="btn btn-primary" onclick="Edit.SelectLottery()">选择抽奖</button>
+                                                    <input id="LotteryID" name="LotteryID" type="hidden" />
+                                                    <input id="LotteryName" type="hidden" />
+                                                    <input id="LotteryTimeEnd" type="hidden" />
+                                                    <input id="LotteryTimeBegin" type="hidden" />
+                                                    <input id="LotteryTypeName" type="hidden" />
+                                                    <input id="LotteryTypeID" type="hidden" />
+                                                    <input id="LotteryVersion" type="hidden" />
+                                                    <input id="LotteryUrl" type="hidden" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <label class="col-md-2 control-label"><span class="required">*</span>奖励机会：</label>
+                                            <div class="col-md-9">
+                                                <div class="form-group">
+                                                    <input id="LotteryCount" name="LotteryCount" type="text" class="form-control input-xlarge">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                @if (isHas)
+                {
+                    <button id="btnConfirm" class="btn blue" type="button" onclick="Edit.doAddContent();">保存</button>
+                }
+                <button data-dismiss="modal" class="btn default" type="button">关闭</button>
+            </div>
+        </div>
+        <!-- /.modal-content -->
+    </div>
+    <!-- /.modal-dialog -->
+</div>
+
+
+<!--弹出层【修改券投放量】-->
+<div id="div_UpdateStoreCount" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">更改数量</h4>
+            </div>
+            <div class="modal-body">
+                <table class="table">
+                    <tr>
+                        <th>券编号</th>
+                        <th>券名称</th>
+                        <th>总库存</th>
+                        <th>可用库存</th>
+                    </tr>
+                    <tr>
+                        <td id="td_RuleNo">1</td>
+                        <td id="td_Name">2</td>
+                        <td id="td_StoreCount">33</td>
+                        <td id="td_StoreOverGount">22</td>
+                    </tr>
+                </table>
+                <div id="div_usc1">
+                    <form id="formEditeReward" style="text-align:center;">
+                        <div class="form-group">
+                            <div class="text-left" style="margin-left:-20px">
+                                <label class="radio-inline">
+                                    <input type="radio" name="inlineRadioOptions" id="inlineRadio3" value="option1"> 增加
+                                </label>
+                                <label class="radio-inline">
+                                    <input type="radio" name="inlineRadioOptions" id="inlineRadio4" value="option2" checked="checked"> 减少
+                                </label>
+
+                            </div>
+
+                            <div class="text-left" style="margin-top:10px">
+                                <div>
+                                    <input type="text" style="width:30%" class="form-control" min="1" id="txt_UpdateStoreCount" name="txt_UpdateStoreCount" placeholder="大于0的整数">
+                                    <input id="ChangeNum" name="ChangeNum" type="hidden">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button data-dismiss="modal" class="btn default" type="button">取消</button>
+                            @if (isHas)
+                            {
+                                <button id="btnConfirm" class="btn blue" type="button" onclick="Edit.updateEditeReward(this);">确认</button>
+                            }
+
+                        </div>
+                    </form>
+                </div>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="divShowLotteryModal" class="modal fade" role="dialog" aria-hidden="true" style="z-index:10">
+    <div class="modal-dialog  modal-full">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 id="addGarm" class="modal-title">新抽奖机会</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="formLotteryPlan" role="form" class="form-horizontal">
+                            <div class="form-body">
+                                <div id="divShowLotteryForm">
+                                    <iframe id="iframeLotteryPage" ref="iframeLotteryPage" style="width: 100%; min-height: 500px; border: 0 none; overflow-y: scroll"></iframe>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="btnConfirmLottery" class="btn blue" type="button" onclick="Edit.ConfirmLotteryHandle();">保存</button>
+                <button data-dismiss="modal" class="btn default" type="button">关闭</button>
+            </div>
+        </div>
+        <!-- /.modal-content -->
+    </div>
+    <!-- /.modal-dialog -->
+</div>
+
+<!-- 弹出层【企微二维码】 -->
+<div id="divShowWecomModal" tabindex="-1" aria-labelledby="myModalLabel" aria-hidden="true" class="modal fade" style="display: none;">
+    <div class="modal-dialog" style="min-width: 1500px;max-width: 100%;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">企微二维码选择</h4>
+            </div>
+            <div class="modal-body">
+                <iframe style="width: 100%; min-height: 600px; border: 0 none; overflow-y: auto" src=""></iframe>
+            </div>
+            <div class="modal-footer">
+                <button class="btn default" type="button" data-dismiss="modal">取消</button>
+                <button id="btnConfirmWecom" class="btn blue" type="button">确认</button>
+            </div>
+        </div>
+    </div>
+    <!-- <button id="submitData">业务提交数据</button> -->
+</div>
+
+@section scripts
+{
+    <script type="text/javascript">
+        var arpArr = new Array();
+        var planSortNum = 1;
+        let continuityRewardPlanRuleList = new Array(); // 连续签到奖励规则
+        let cumulativeRewardPlanRuleList = new Array(); // 累计签到奖励规则
+    </script>
+    @foreach (var item in rewardPlanList)
+    {
+        <script type="text/javascript">
+            var plan = { };
+            plan.ID =@item.ID;
+            plan.SortNum = planSortNum;
+            plan.StartDay = @item.StartDay;
+            plan.EndDay = @item.EndDay;
+            plan.CardVoucherID = @item.CardVoucherID;
+            plan.RewardTitle= '@Html.Raw(item.RewardTitle)';
+            plan.UseNumber = @item.UseNumber;
+            plan.BalanceUseNumber= @item.BalanceUseNumber;
+            plan.PerDayLimite = @item.PerDayLimite;
+            plan.BalancePerDayLimite=@item.BalancePerDayLimite;
+            plan.CardVoucherTypeID = @item.CardVoucherTypeID;
+            plan.RefID=@item.RefID;
+            plan.RewardType="@item.RewardType.ToString()";
+            plan.PerLimit=@item.PerLimit;
+            plan.CardVoucherNo="@item.CardVoucherNo";
+            plan.Count =@item.Count;
+            plan.LotteryUrl = "@(item.LotteryUrl ?? string.Empty)";
+            plan.LotteryVersion =@item.LotteryVersion;
+            plan.LotteryTimeBegin="@(item.LotteryTimeBegin.HasValue ? item.LotteryTimeBegin.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"):"")";
+            plan.LotteryTimeEnd="@(item.LotteryTimeEnd.HasValue ? item.LotteryTimeEnd.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"):"")";
+            arpArr.push(plan);
+            planSortNum=planSortNum+1;
+        </script>
+
+    };
+    @* 以下兼容签到的不同奖励规则切换后的回切问题 *@
+    @{
+        var continuityPlanSortNum = 1;
+        var continuityRewardPlanListTemp = continuityRewardPlanList.Select(x => new
+        {
+            ID = x.ID,
+            SortNum = continuityPlanSortNum++,
+            StartDay = x.StartDay,
+            EndDay = x.EndDay,
+            RewardTitle = x.RewardTitle ?? string.Empty,
+            CardVoucherID = x.CardVoucherID,
+            CardVoucherTypeName = x.CardVoucherTypeName ?? string.Empty,
+            CardVoucherTypeID = x.CardVoucherTypeID,
+            CardVoucherNo = x.CardVoucherNo ?? string.Empty,
+            CardVoucherImg = x.CardVoucherImg,
+            Inventory = x.Inventory,
+            Available = x.Available,
+            UseNumber = x.UseNumber,
+            BalanceUseNumber = x.BalanceUseNumber,
+            BalancePerDayLimite = x.BalancePerDayLimite,
+            PerDayLimite = x.PerDayLimite,
+            PerLimit = x.PerLimit,
+            Provide = x.Provide,
+            IsSupportPassword = x.IsSupportPassword ?? string.Empty,
+            CardVoucherStatus = x.CardVoucherStatus ?? string.Empty,
+            ProvideShopList = x.ProvideShopList,
+            GetLimit = x.GetLimit,
+            Count = x.Count,
+            RefID = x.RefID,
+            RewardType = x.RewardType.GetValue(),
+            RewardTypeText = x.RewardType.ToString(),
+            LotteryUrl = x.LotteryUrl ?? string.Empty,
+            LotteryVersion = x.LotteryVersion,
+            LotteryTimeBegin = x.LotteryTimeBegin.HasValue ? x.LotteryTimeBegin.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : "",
+            LotteryTimeEnd = x.LotteryTimeEnd.HasValue ? x.LotteryTimeEnd.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : "",
+        }).ToList();
+        <script type="text/javascript">
+        continuityRewardPlanRuleList = JSON.parse('@Html.Raw(JsonConvert.SerializeObject(continuityRewardPlanListTemp))');
+        </script>
+    }
+    @{
+        var cumulativePlanSortNum = 1;
+        var cumulativeRewardPlanListTemp = cumulativeRewardPlanList.Select(x => new
+        {
+            ID = x.ID,
+            SortNum = cumulativePlanSortNum++,
+            StartDay = x.StartDay,
+            EndDay = x.EndDay,
+            RewardTitle = x.RewardTitle ?? string.Empty,
+            CardVoucherID = x.CardVoucherID,
+            CardVoucherTypeName = x.CardVoucherTypeName ?? string.Empty,
+            CardVoucherTypeID = x.CardVoucherTypeID,
+            CardVoucherNo = x.CardVoucherNo ?? string.Empty,
+            CardVoucherImg = x.CardVoucherImg,
+            Inventory = x.Inventory,
+            Available = x.Available,
+            UseNumber = x.UseNumber,
+            BalanceUseNumber = x.BalanceUseNumber,
+            BalancePerDayLimite = x.BalancePerDayLimite,
+            PerDayLimite = x.PerDayLimite,
+            PerLimit = x.PerLimit,
+            Provide = x.Provide,
+            IsSupportPassword = x.IsSupportPassword ?? string.Empty,
+            CardVoucherStatus = x.CardVoucherStatus ?? string.Empty,
+            ProvideShopList = x.ProvideShopList,
+            GetLimit = x.GetLimit,
+            Count = x.Count,
+            RefID = x.RefID,
+            RewardType = x.RewardType.GetValue(),
+            RewardTypeText = x.RewardType.ToString(),
+            LotteryUrl = x.LotteryUrl ?? string.Empty,
+            LotteryVersion = x.LotteryVersion,
+            LotteryTimeBegin = x.LotteryTimeBegin.HasValue ? x.LotteryTimeBegin.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : "",
+            LotteryTimeEnd = x.LotteryTimeEnd.HasValue ? x.LotteryTimeEnd.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : "",
+
+        }).ToList();
+        <script type="text/javascript">
+        cumulativeRewardPlanRuleList = JSON.parse('@Html.Raw(JsonConvert.SerializeObject(cumulativeRewardPlanListTemp))');
+        </script>
+    }
+
+    <script type="text/javascript" src="~/assets/scripts/qyUtil.js"></script>
+    <script type="text/javascript">
+
+        var iseffect=(@ViewBag.IsEffect==0?false:true);
+
+        Window.appInit = function () {
+
+            $('#checkinActivityRemark').xheditor({
+                tools: 'skin1',
+                loadCSS: "//res.mallcoo.net/libs/xheditor/1.1.14/xheditorResetSet.css",
+                upImgUrl: "!//res.mallcoo.net/libs/xheditor/1.1.14/upload.html", upImgExt: "jpg,jpeg,gif,png",
+            });
+
+
+
+            Tools.CreateJs(Menu.siteUrl + 'assets/scripts/checkin/edit.js', function () {
+                Edit.init();
+            });
+        }
+    </script>
+}

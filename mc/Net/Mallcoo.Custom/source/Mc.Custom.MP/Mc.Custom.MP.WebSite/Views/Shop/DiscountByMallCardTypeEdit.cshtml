@@ -1,0 +1,338 @@
+﻿@model Mc.Custom.Entity.Shop.ShopDiscountConfig
+@{
+    ViewBag.Title = "配置商户折扣";
+}
+
+@section css{
+    <style type="text/css">
+        .err-div > h4 { font-weight: 600 !important; }
+        .err-div > .err-block { border-top: 1px solid #ccc; padding: 5px; }
+    </style>
+}
+
+<div class="portlet box green">
+    <div class="portlet box light-grey">
+        <div class="portlet-title">
+            <div class="caption">
+                配置商户折扣
+            </div>
+        </div>
+        <form id="formInfo" class="form-horizontal" method="post" action="/Shop/DiscountByMallCardTypeEdit">
+            <input type="hidden" name="ID" value="@(Model == null?0:Model.ID)" autocomplete="off">
+            <input type="hidden" name="mallId" value="@ViewBag.MallID" autocomplete="off">
+            <input type="hidden" name="mallName" value="@ViewBag.MallName" autocomplete="off">
+            <div class="form-body">
+
+                <div style="position:relative">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label class="col-md-3 control-label">
+                                    <span class="required red">*</span>
+                                    预约时间：
+                                </label>
+                                <div class="col-md-6">
+                                    <input type="text" class="form-control daterangepicker-biglarge" readonly value="@(Model==null?"":Model.StartTime.ToString("yyyy-MM-dd HH:mm:ss")+"~"+Model.EndTime.ToString("yyyy-MM-dd HH:mm:ss"))">
+                                    <input name="startTime" type="hidden" size="16" value="@(Model==null?"":Model.StartTime.ToString("yyyy-MM-dd HH:mm:ss"))" readonly class="form-control" placeholder="开始时间">
+                                    <input name="endTime" type="hidden" size="16" readonly value="@(Model==null?"":Model.EndTime.ToString("yyyy-MM-dd HH:mm:ss"))" class="form-control" placeholder="结束时间">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">
+                                    <span class="required red">*</span>
+                                    规则名称：
+                                </label>
+                                <div class="col-md-6">
+                                    <input type="text" name="ruleName" class="form-control" value="@(Model==null?"":Model.RuleName)" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">
+                                    <span class="required red">*</span>
+                                    参与商户：
+                                </label>
+                                <div class="col-md-6">
+                                    <span class="seller_SelShopCss" type="button" id="seller_Shop_DivModal">
+                                        <span id="seller_Choose">已选择<span class="has-Business-Select-Num">0</span>家商户,点击修改></span>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">
+                                    <span class="required red">*</span>折扣配置：
+                                </label>
+                                <div class="col-md-9">
+                                    <table class="table table-border">
+                                        <thead>
+                                            <tr>
+                                                <th width="200">会员等级</th>
+                                                <th width="200">折扣率(%)</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="mallcardType_tbody">
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="col-md-offset-3 col-md-9">
+
+                            <!-- Button trigger modal -->
+                            @*<button type="button" class="btn btn-primary" data-toggle="modal" data-target="#myModal">
+                                    预览
+                                </button>*@
+
+                            <!-- Modal -->
+
+
+                            <button type="button" class="btn green" id="btnSave" onclick="page.save();">保存</button>
+                            @*<button type="reset" class="btn default"><a href="/Template/Index?appID=5&amp;groupID=1&amp;channel=Wechat&amp;mallId=10008">返回</a></button>*@
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- 选择商户控件 -->
+<div id="seller_Shop_Modal" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialogShop">
+        <div class="modal-content" id="seller_Shop_Content">
+        </div>
+    </div>
+</div>
+
+<div id="save_Error_Modal" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            @*<div class="modal-header">错误</div>*@
+            <div class="modal-body" id="save_Error_Content"></div>
+            <div class="modal-footer">
+                <button class="btn" data-dismiss="modal">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+@section scripts
+{
+    <script src="~/assets/scripts/Shop/SelectShop.js"></script>
+    <script type="text/javascript">
+        var typeid;
+        var mallcardList = getListJsonByString('@Html.Raw(ViewBag.MallCardTypes)');
+        var mallcardDiscountJsonString = '@Html.Raw(ViewBag.MallCardDiscount)';
+        var mallcardDiscount = getListJsonByString('@Html.Raw(ViewBag.MallCardDiscount)');
+        /* 商户选择组件-开始 */
+        var selectShopIds = getListJsonByString('@Html.Raw(ViewBag.SelectShopIds)');
+        /* 商户选择组件-结束 */
+        function getListJsonByString(instring) {
+            if (instring) {
+                return JSON.parse(instring);
+            }
+            return [];
+        }
+        Window.appInit = function () {
+            page.init();
+        }
+        var page = function () {
+            var init = function () {
+                /* 初始化商户选择组件 */
+                selectShop.InitSingleMall(selectShopIds);
+                /* 初始化商户选择组件 */
+
+                $('.daterangepicker-biglarge').daterangepicker({
+                    "timePicker": true,
+                    "timePicker24Hour": true,
+                    "timePickerSeconds": true,
+                    "autoUpdateInput": false,
+                    "locale": {
+                        "separator": "~",
+                        "applyLabel": "确认",
+                        "cancelLabel": "删除",
+                        "format": "YYYY-MM-DD HH:mm:ss"
+                    },
+                }
+                    //, function(start, end, label) {
+                    //alert('开始时间: ' + start.format('YYYY-MM-DD HH:mm:ss') + ' 至 ' + end.format('YYYY-MM-DD HH:mm:ss'));
+                    //}
+                );
+
+                $('.daterangepicker-biglarge').on('apply.daterangepicker', function (ev, picker) {
+                    $this = $(this);
+                    $this.next().val(picker.startDate.format('YYYY-MM-DD HH:mm:ss'));
+                    $this.next().next().val(picker.endDate.format('YYYY-MM-DD HH:mm:ss'));
+                    $this.val(picker.startDate.format('YYYY-MM-DD HH:mm:ss') + ' ~ ' + picker.endDate.format('YYYY-MM-DD HH:mm:ss'));
+                });
+
+                $('.daterangepicker-biglarge').on('cancel.daterangepicker', function (ev, picker) {
+                    $this = $(this);
+                    $this.val('');
+                    $this.next().val('');
+                    $this.next().next().val('');
+                });
+
+                //加载会员卡类型
+                $.each(mallcardList,function () {
+                    var $tr = $('<tr>');
+                    $tr.data('id', this.MallCardTypeID);
+                    var $td1 = $('<td>');
+                    $td1.html(this.MallCardTitle);
+                    $tr.append($td1);
+                    var $td2 = $('<td>');
+                    var $input = $('<input type="number" class="form-control" name="discount" />')
+                    var discountConfig = mallcardDiscount.find(o => o.MallCardTypeID === this.MallCardTypeID)
+                    if (discountConfig !== undefined) {
+                        $input.val(discountConfig.Discount);
+                    }
+                    $td2.html($input);
+                    $tr.append($td2);
+                    $('#mallcardType_tbody').append($tr);
+                })
+            }
+            var getDiscount = function () {
+                var discount = [];
+                $('#mallcardType_tbody>tr').each(function () {
+                    $this = $(this);
+                    var $input = $this.find('input[name = discount]');
+                    if ($input.val()) {
+                        discount.push({ MallCardTypeID: $this.data('id'), Discount: $input.val() });
+                    }
+                })
+                return discount;
+            }
+            var pageContent = $('#formTemplate');
+            var selectModule = function (id) {
+                console.log(id, "id")
+                $(".selectImg").hide();
+                $("#div_" + id).show();
+                typeid = id;
+            }
+
+            var valid = function (postData) {
+                if (!postData.startTime || !postData.endTime) {
+                    App.showTips("请选择预约时间");
+                    return false;
+                }
+                if (!postData.ruleName) {
+                    App.showTips("请输入规则名称");
+                    return false;
+                }
+                if (postData.ShopIDs.length == 0) {
+                    App.showTips("请选择参与商户");
+                    return false;
+                }
+                if (postData.MallCardTypeDiscountList.length == 0) {
+                    App.showTips("请至少设置一个会员等级的折扣率");
+                    return false;
+                }
+                $.each(postData.MallCardTypeDiscountList, function (index, item) {
+                    if (item.Discount < 0 || item.Discount > 100) {
+                        App.showTips("请设置一个正确的折扣率");
+                    }
+                })
+
+                return true;
+            }
+
+            var save = function () {
+
+                var form = $('#formInfo');
+
+                if (form.validate().form()) {
+                    var formJson = form.serializeObject();
+                    formJson.ShopIDs = selectShop.getJoinShopIdList();
+                    formJson.MallCardTypeDiscountList = getDiscount();
+                    if (valid(formJson) == false) {
+                        return false;
+                    }
+                    //var formJson = {
+                    //    MallID: mallId,
+                    //    TemplateID: $('#wechatTemplateId').val(),
+                    //    Title: $('Title').val(),
+                    //    ContentParams: contentParams
+                    //};
+                    console.log(formJson);
+                    App.blockUI(form, false);
+                    $.ajax({
+                        type: form[0].method,
+                        data: JSON.stringify(formJson),
+                        //dataType: 'json',
+                        contentType: "application/json; charset=utf-8",
+                        //processData: false,
+                        url: form[0].action,
+                        success: function (res) {
+                            switch (res.Code) {
+                                case 1:
+                                    App.showTips('保存成功！', undefined, function () {
+                                        window.close();
+                                    });
+                                    break;
+                                case 2:
+                                    var $errHtml = $('<div class="err-div"></div>');
+                                    $errHtml.append($('<h4>保存失败，有冲突的折扣规则！</h4>'));
+                                    $.each(res.Data, function () {
+                                        var _mallcard = mallcardList.find(o => o.MallCardTypeID === this.MallCardTypeID)
+                                        //输出错误信息 按会员等级分组，展示全部冲突商户
+                                        var $errBlock = $('<div class="err-block">')
+                                        $errBlock.append('<div class="title">会员卡级：' + _mallcard.MallCardTitle);
+                                        var errShops = [];
+                                        $.each(this.ShopIDs, function (index,item) {
+                                            var _shop = shopList.find(o => o.ShopID === item);
+                                            errShops.push(_shop.ShopName);
+                                        });
+                                        $errBlock.append('<div class="content">商户：' + errShops.join('、'));
+                                        $errHtml.append($errBlock);
+                                    })
+                                    //App.showTips($errHtml[0]);
+                                    $('#save_Error_Content').html($errHtml[0]);
+                                    $('#save_Error_Modal').modal('show');
+                                    //App.showTips('保存失败，请重试！');
+                                    break;
+                                default:
+                                App.showTips('保存失败，请重试！');
+                                    break;
+                            }
+                            console.log(res);
+                        },
+                        error: function (res) {
+                            App.showTips('保存失败，请重试！');
+                            console.log(res);
+                        },
+                        complete: function () {
+                            App.unblockUI(form, false);
+                        }
+                    });
+                }
+            }
+            var cancel = function () {
+                history.go(-1);
+            }
+            return {
+                save: save,
+                init: init,
+                getDiscount:getDiscount,
+            };
+        }();
+
+    </script>
+}

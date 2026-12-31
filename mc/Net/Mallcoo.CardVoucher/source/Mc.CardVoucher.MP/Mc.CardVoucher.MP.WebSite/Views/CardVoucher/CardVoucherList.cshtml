@@ -1,0 +1,628 @@
+﻿﻿﻿﻿﻿﻿﻿﻿﻿@using Mc.CardVoucher.MP.WebSite.Core;
+@using Mc.CardVoucher.MP.Service.DICT;
+@using Mc.CouponCenter.Enum;
+@{
+    var staticJs = Mc.CardVoucher.MP.WebSite.Core.WebConfig.Site_JSBasePath + "cms/mp/plugins/";
+
+
+    string couponCodeExportUrl = string.Format("{0}codeexport?mallID={1}&platformType=1&ruleNo=", WebConfig.Site_MP_CouponCodeExport, ViewBag.MallID);
+}
+
+@section css {
+    <link href="~/assets/css/Page/CardVoucher/RuleAutoPublick.css" rel="stylesheet" />
+}
+
+<input id="mallID" type="hidden" value=@(ViewBag.mallID) />
+<input id="groupID" type="hidden" value="@ViewBag.mgroupID" />
+<input id="couponCodeExportUrl" type="hidden" value="@couponCodeExportUrl" />
+
+<!-- 券渠道导航 -->
+<div id="div_platformNavigation"></div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="topbreadcrumb clearfix">
+            <div class="actions">
+                券属性：
+                <a class="btn green" name="a_BlevelType" data-bleveltype="2">商场券</a>
+                <!-- 如果商场被分配过集团券，才会显示此分类 -->
+                @if (ViewBag.IsDistrib)
+                {
+                    <a class="btn" name="a_BlevelType" data-bleveltype="3">集团券</a>
+                }
+                <a class="btn" name="a_BlevelType" data-bleveltype="7">商户券</a>
+                <input type="hidden" id="bleveltype" value="2" />
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="topbreadcrumb clearfix">
+            <div class="sub">@(ViewBag.Title)</div>
+            <div class="actions">
+                @if (CheckLoginUtil.IsHasPermission(PermissionList.cv_CouponEdit))
+                {
+                    <a class="btn green" id="btn_addRule" data-toggle="modal" data-target="#choseCVModal" role="button">
+                        <i class="icon-plus"></i>新增券
+                    </a>
+                }
+                @if (CheckLoginUtil.IsHasPermission(PermissionList.cv_CouponBatchAdd))
+                {
+                    <a class="btn green" id="btn_batchImport" role="button">
+                        <i class="icon-upload"></i>批量添加
+                    </a>
+                }
+                @if (CheckLoginUtil.IsHasPermission(PermissionList.cv_Config_ShopRuleAudit))
+                {
+                    <a class="btn green" id="btn_ConfigAudit" role="button" style="display:none;">
+                        <i class="icon-plus"></i>商户券基础配置
+                    </a>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 排版2 -->
+<div class="portlet-title">查询</div>
+<div class="form-customize">
+    <div class="form-option">
+        <label for="">券名称</label>
+        <div>
+            <input id="txt_Name" name="Name" type="text" class="form-control">
+        </div>
+    </div>
+    <div class="form-option" id="div_GroupRuleNo" style="display:none;">
+        <label for="">集团券模板编号</label>
+        <div>
+            <input id="txt_GroupRuleNo" name="GroupRuleNo" type="text" class="form-control">
+        </div>
+    </div>
+    <div class="form-option" id="div_ShopRuleNo" style="display:none;">
+        <label for="">商户券模板编号</label>
+        <div>
+            <input id="txt_ShopRuleNo" name="ShopRuleNo" type="text" class="form-control">
+        </div>
+    </div>
+    <div class="form-option">
+        <label for="">商场券模板编号</label>
+        <div>
+            <input id="txt_RuleNo" name="RuleNo" type="text" class="form-control">
+        </div>
+    </div>
+    <div class="form-option" id="div_Verification">
+        <label for="">核销方</label>
+        <div>
+            <select id="ddl_Verification" name="Verification" class="form-control" data-placeholder="核销方">
+                <option value="">全部</option>
+                <option value="2">商场</option>
+                <option value="3">商户</option>
+            </select>
+        </div>
+    </div>
+    <div class="form-option" id="div_IsThirdVCode">
+        <label for="">自定义券</label>
+        <div>
+            <select id="ddl_IsThirdVCode" name="IsThirdVCode" class="form-control" data-placeholder="自定义券">
+                <option value="">全部</option>
+                <option value="true">是</option>
+                <option value="false">否</option>
+            </select>
+        </div>
+    </div>
+    <div class="form-option">
+        <label for=""> 券类型</label>
+        <div>
+            <select class="form-control" id="sel_Type" name="sel_Type" data-placeholder="券类型">
+                <option value="0">全部</option>
+                @foreach (var dict in DataDict_CardVoucher.CardVoucherTypeDict)
+                {
+                    if ((int)dict.Key == Convert.ToInt32(ViewBag.cvTypeID))
+                    {
+                        <option value="@((int)dict.Key)" selected>@dict.Value</option>
+                    }
+                    else
+                    {
+                        <option value="@((int)dict.Key)">@dict.Value</option>
+                    }
+                }
+            </select>
+        </div>
+    </div>
+
+    <div class="form-option">
+        <label for="">创建时间</label>
+        <div>
+            <div class="input-group date-picker input-daterange" data-date="10/11/2012" data-date-format="mm/dd/yyyy">
+                <input type="text" id="txt_CreateTimeBegin" name="CreateTimeBegin" class="form-control input-small" value="" readonly="">
+                <span class="input-group-addon" style="width:40px;height:34px;">至</span>
+                <input type="text" id="txt_CreateTimeEnd" name="CreateTimeEnd" class="form-control input-small" value="" readonly="">
+            </div>
+        </div>
+    </div>
+
+    <div class="form-option">
+        <label for="">修改时间</label>
+        <div>
+            <div class="input-group date-picker input-daterange" data-date="10/11/2012" data-date-format="mm/dd/yyyy">
+                <input type="text" id="txt_UpdateTimeBegin" name="UpdateTimeBegin" class="form-control input-small" value="" readonly="">
+                <span class="input-group-addon" style="width:40px;height:34px;">至</span>
+                <input type="text" id="txt_UpdateTimeEnd" name="UpdateTimeEnd" class="form-control input-small" value="" readonly="">
+            </div>
+        </div>
+    </div>
+
+    <div class="form-option" id="div_IsPwdForVerify">
+        <label for="">口令核销</label>
+        <div>
+            <select id="ddl_IsPwdForVerify" name="IsPwdForVerify" class="form-control">
+                <option value="">全部</option>
+                <option value="true">开启</option>
+                <option value="false">关闭</option>
+            </select>
+        </div>
+    </div>
+    <div class="form-option" id="div_ShopName" style="display:none;">
+        <label for="">适用商户</label>
+        <div>
+            <input id="txt_ShopName" name="RuleNo" type="text" class="form-control">
+        </div>
+    </div>
+
+    <div class="form-option" id="div_ActiveStatus" style="display:none;">
+        <label for="">券状态</label>
+        <div>
+            <select id="ddl_ActiveStatus" name="ActiveStatus" class="form-control">
+                <option value="">全部</option>
+                <option value="1">待审核</option>
+                <option value="2">审核通过</option>
+                <option value="4">审核驳回</option>
+            </select>
+        </div>
+    </div>
+
+    <div class="form-option form-btn">
+        <button id="btnSearch" class="btn green" type="button" onclick="CVL.PageSelect(1)"><i class="icon-search"></i>查询</button>
+    </div>
+</div>
+
+<div class="portlet-title">
+    商场券模板列表
+    <a class="btn green" id="btn_LiteappSetting" role="button">
+        <i class="icon-plus"></i>设置券码扫码打开环境
+    </a>
+    <div style="float: right;">
+        <label>
+            <input type="checkbox" id="cb_isStock">只看有可用库存的券模板
+        </label>
+    </div>
+</div>
+<div class="row" id="div_Mall">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-body" id="list">
+                <div class="x-responsive table-responsive" id="divList">
+                    <table id="table_PageData" class="table table-hover">
+                        <thead id="thead_Title"></thead>
+                        <tbody id="tbody_Data"></tbody>
+                    </table>
+                    <div id="div_Page">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- BEGIN DELETE CONFIRM-->
+<div id="divConfirm" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div class="modal-body">
+                <p id="p_confirmBody_delete">删除该卡券后不可恢复</p>
+                <p id="p_confirmBody_copy">确认复制<<span style="color:red;"></span>>券模板？</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">取消</button>
+                <button type="button" data-dismiss="modal" class="btn green" id="btnConfirm">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- END DELETE CONFIRM-->
+<!-- BEGIN Msg CONFIRM-->
+<div id="divMsgConfirm" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div id="divMsg" class="modal-body">
+            </div>
+            <div class="modal-footer">
+                <a href="@Url.Action("List", "Export", new { mallId = ViewBag.MallID, __its = 1, groupID = 1 })">下载列表</a>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- 修改库存 -->
+<div id="div_UpdateStoreCount" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">更新库存</h4>
+            </div>
+            <div class="modal-body">
+                <table class="table">
+                    <tr>
+                        <th>券编号</th>
+                        <th>券名称</th>
+                        <th>总库存</th>
+                        <th>可用库存</th>
+                    </tr>
+                    <tr>
+                        <td id="td_RuleNo">1</td>
+                        <td id="td_Name">2</td>
+                        <td id="td_StoreCount">33</td>
+                        <td id="td_StoreOverGount">22</td>
+                    </tr>
+                </table>
+                <div id="div_usc1">
+                    <form style="text-align:right;">
+                        <div class="form-group">
+                            <div class="text-left" style="margin-left:-20px">
+                                <label class="radio-inline">
+                                    <input type="radio" name="inlineRadioOptions" id="inlineRadio3" value="option1"> 增加
+                                </label>
+                                <label class="radio-inline">
+                                    <input type="radio" name="inlineRadioOptions" id="inlineRadio4" value="option2" checked="checked"> 减少
+                                </label>
+
+                            </div>
+                            <input style="display: none;" type="text" />
+                            <div class="text-left" style="margin-top:10px">
+                                <div>
+                                    <input type="number" style="width:30%;text-align: left;" class="form-control" min="1" id="txt_UpdateStoreCount" placeholder="大于0的整数" data-inputmask=" 'rightAlign'
+                                           false">
+                                </div>
+                            </div>
+                        </div>
+
+                        <button type="button" class="btn default" name="btn_esc">取消</button>
+                        <button type="button" class="btn btn-primary" id="btn_USC">确认</button>
+                    </form>
+                </div>
+                <div id="div_usc2" style="text-align:center; display:none;">
+                    <form>
+                        <div class="form-group">
+                            <div class="text-left" style="margin-left:-20px">
+                                <label class="radio-inline">
+                                    <input type="radio" name="inlineRadioOptions" id="inlineRadio1" value="option1"> 增加
+                                </label>
+                                <label class="radio-inline">
+                                    <input type="radio" name="inlineRadioOptions" id="inlineRadio2" value="option2" checked="checked"> 减少
+                                </label>
+                                <input style="display: none;" type="text" />
+                            </div>
+                            <div class="text-left">
+                                <div name="thirdcodestoreadd" class="sr-only" style="margin-top:10px">
+                                    请导入新增的第三方券码
+                                </div>
+                                <div name="thirdcodestorereduice" style="margin-top:10px">
+                                    <input type="number" style="width:30%" class="form-control" min="1" id="txt_LessenStoreCount" placeholder="正数为增加库存，负数为减少库存">
+                                </div>
+                            </div>
+
+
+                        </div>
+                        <div name="thirdcodestoreadd" class="sr-only">
+
+                            <button type="button" class="btn btn-primary" name="btn_esc">取消</button>
+                            <button type="button" class="btn btn-primary" id="btn_export">导入</button>
+                        </div>
+                        <div name="thirdcodestorereduice">
+                            <button type="button" class="btn btn-primary" name="btn_esc">取消</button>
+                            <button type="button" class="btn btn-primary" id="btn_DSC">确认</button>
+                        </div>
+
+                    </form>
+                    <div id="div_Result">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="choseCVModal" tabindex="-1" role="dialog" aria-labelledby="exampleModalLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"></button>
+                <h4 class="modal-title" id="exampleModalLabel">新增券</h4>
+            </div>
+            <div class="modal-body">
+                <form>
+                    <div class="form-group">
+                        <label>选择你要创建的卡券类型</label>
+                        <div class="radio-list" id="cvrlist">
+                            <label>
+                                <input type="radio" name="optionsRadios" id="optionsRadios1" value="1" checked> <span class="font15">代金券</span><br />
+                                <sp style="color:gray;font-size: 12px;margin-left:25px;">可用于抵扣现金，可设置成为“满*元，减*元”</sp>
+                            </label>
+                            <label>
+                                <input type="radio" name="optionsRadios" id="optionsRadios2" value="2"> <span class="font15">折扣券</span><br />
+                                <sp style="color:gray;font-size: 12px;margin-left:25px;">可为用户提供消费折扣</sp>
+                            </label>
+                            <label>
+                                <input type="radio" name="optionsRadios" id="optionsRadios3" value="3"> <span class="font15">兑换券</span><br />
+                                <sp style="color:gray;font-size: 12px;margin-left:25px;">凭券兑换物品，可用于提供消费送赠品服务</sp>
+                            </label>
+                            <label>
+                                <input type="radio" name="optionsRadios" id="optionsRadios5" value="5"> <span class="font15">停车券</span><br />
+                                <sp style="color:gray;font-size: 12px;margin-left:25px;">可用于抵扣停车费用或停车时长</sp>
+                            </label>
+                            <label>
+                                <input type="radio" name="optionsRadios" id="optionsRadios4" value="4"> <span class="font15">优惠券</span><br />
+                                <sp style="color:gray;font-size: 12px;margin-left:25px;">即“通用券”，建议当以上四种无法满足需求时采用</sp>
+                            </label>
+                            <label>
+                                <input type="radio" name="optionsRadios" id="optionsRadios7" value="7"> <span class="font15">入场券</span><br />
+                                <sp style="color:gray;font-size: 12px;margin-left:25px;">用于有场次信息的“活动”等业务中，用户可凭券入场</sp>
+                            </label>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">取消</button>
+                <a class="btn btn-primary" id="btnAddCVR" href="#">确认</a>
+
+
+
+            </div>
+        </div>
+    </div>
+</div>
+<!-- 批量添加券弹框 -->
+<div id="div_BatchImport" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">批量添加券</h4>
+            </div>
+            <div id="batchImportLoddingDiv"></div>
+            <div class="modal-body">
+                <div style="color:#888;font-size:12px;margin-bottom:8px;">导入说明：每次导入不能超过50条数据</div>
+                <input type="file" id="file_batchImport" />
+                <div id="file_batchImport_queueID"></div>
+                <div id="div_batchImportResult"></div>
+            </div>
+            <div class="modal-footer">
+                <a class="btn btn-default" id="btn_downloadBatchTemplate" role="button">
+                    <i class="icon-arrow-down"></i>下载导入模板
+                </a>
+                <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- 批量添加券弹框 END -->
+<div id="div_Import" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">导入第三方券码</h4>
+            </div>
+            <div id="cardvoucherlimitmsg"><h5>&nbsp;&nbsp;&nbsp;券码最大长度为50位，支持数字与字母。注：使用字母可能导致扫码设备识别率降低</h5></div>
+
+            <div id="loddingDiv"></div>
+            <div class="modal-body">
+                <input type="file" id="file_excel" />
+                <div id="file_picture_queueID"></div>
+                <!-- 弹出导入失败数据开始 -->
+                <div class="row" id="divThirdCode" style="display:none;">
+                    <div class="col-md-12">
+                        <div class="portlet box green">
+                            <div class="portlet-body">
+                                <div class="table-responsive">
+                                    <div style="margin-top: 0;padding-bottom: 10px; display:none;" id="divExport">
+                                        <a class="btn btn-primary" id="btnExport" role="button">
+                                            <i class="icon-arrow-down"></i>导出券数据
+                                        </a>
+                                    </div>
+                                    <div class="inline-block" id="divThirdVCodeResult" style="font-weight: bold;font-size: 15px;padding-bottom: 15px;">
+                                    </div>
+                                    <div style="overflow-y:auto;max-height:500px;">
+                                        <table class="table table-hover" id="tab_thirdCodelist" style="display:none;">
+                                            <tr>
+                                                <th style="text-align:center;">导入失败的券码</th>
+                                                <th style="text-align:center;">失败原因</th>
+                                            </tr>
+                                            <tbody id="div_thirdCodeList"></tbody>
+                                        </table>
+                                    </div>
+                                    <div style="overflow-y:auto;max-height:500px;">
+
+                                        <div id="div_thirdCodeListJUMP" style="display:none"></div>
+
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!-- 弹出导入失败数据结束 -->
+                <a name="a_temp" id="downloadmodel" href="#" style="float:right;">下载模板</a>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+<div class="modal fade" id="div_DelCoupon" tabindex="-1" role="dialog" aria-labelledby="myModalLabel">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true"></span></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div class="modal-body">
+                <div id="div_DelMess">MSG</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 适用商场控件 -->
+<div id="seller_Mall_Modal" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialogShop">
+        <div class="modal-content" id="seller_Mall_Content">
+        </div>
+    </div>
+</div>
+<!-- 核销商户控件 -->
+<div id="seller_Shop_Modal" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialogShop">
+        <div class="modal-content" id="seller_Shop_Content">
+        </div>
+    </div>
+</div>
+
+
+
+<!-- 券模板审核前的券模板信息展示弹窗 -->
+<div class="modal fade" id="div_RuleInfoModel" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" style="margin-left:-400px;">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content" style="width:850px;">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">商户券模板信息确认</h4>
+                <input type="hidden" id="shopID_hidden" />
+                <input type="hidden" id="ruleID_hidden" />
+                <input type="hidden" id="active_hidden" />
+            </div>
+            <div class="modal-body" id="div_RuleInfoHtml">
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="btn_Active" data-resultstatus="2" class="btn btn-primary">激活</button>
+                <button type="button" id="btn_ActiveCancel" data-resultstatus="4" class="btn btn-default">驳回</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 券模板审核时的审核结果确认弹窗 -->
+<div class="modal fade" id="div_RuleActiveModel" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" style="margin-left:-400px;">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content" style="width:850px;">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">审核结果确认</h4>
+            </div>
+            <div class="modal-body">
+                <div class="form-group">
+                    <div class="row">
+                        <label class="control-label col-md-2">审核结果:</label>
+                        <div class="col-md-9">
+                            <label class="control-label" id="lbl_ResultDesc"></label>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <div class="row">
+                        <label class="control-label col-md-2">审核意见:</label>
+                        <div class="col-md-9">
+                            <textarea id="txtarea_Opinion" rows="8" class="form-control" placeholder="100个汉字以内"></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="btn_ActiveConfirm" data-resultstatus="1" class="btn btn-primary">确定</button>
+                <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- 设置小程序跳转 弹窗 -->
+<div class="modal fade" id="divSetLiteApp" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" style="margin-left:-400px;">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content" style="width:600px;">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">设置小程序跳转</h4>
+            </div>
+            <div class="modal-body" id="divSetLiteAppContent">
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="btn_SaveLiteappSetting" data-resultstatus="1" class="btn btn-primary">保存</button>
+                <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts
+{
+    @*商场券表格*@
+    @Html.Partial("~/Views/CardVoucher/RuleList/MallList.cshtml")
+
+    @*集团券表格*@
+    @Html.Partial("~/Views/CardVoucher/RuleList/GroupToMallList.cshtml")
+
+    @*商户券表格*@
+    @Html.Partial("~/Views/CardVoucher/RuleList/ShopList.cshtml")
+
+    @*商户券模板信息确认*@
+    @Html.Partial("~/Views/CardVoucher/RuleList/ShopRuleAuditInfoTemp.cshtml")
+
+    <script type="text/javascript">
+        $("#link_uploadify").remove();
+        $("#script_swfobject").remove();
+        $("#script_uploadify").remove();
+    </script>
+    <link href="~/assets/plugins/uploadify/uploadify.css" rel="stylesheet" />
+    <script src="~/assets/plugins/uploadify/jquery.uploadify-3.1.min.js"></script>
+    <script src="~/assets/plugins/moment.min.js"></script>
+    <script src="~/assets/scripts/CardVoucher/RuleAudit.js?v=202110261607"></script>
+    <script src="~/assets/scripts/CardVoucher/LiteappSetting.js"></script>
+    <script src="~/assets/scripts/CardVoucher/CardVoucherList.js?v=202606161000"></script>
+    <script type="text/javascript" src="~/assets/scripts/AutoComplete.js?v=202307041102"></script>
+    <script type="text/javascript" src="~/assets/scripts/Module/ShopShow.js?v=202102021539"></script>
+    <script type="text/javascript">
+        Window.appInit = function () {
+
+            CVL.PermissionEdit = '@CheckLoginUtil.IsHasPermission(PermissionList.cv_CouponEdit)';
+
+            CVL.cv_Config_ShopRuleAudit = @CheckLoginUtil.IsHasPermission(PermissionList.cv_Config_ShopRuleAudit).ToString().ToLower();
+
+            CVL.cv_CouponBatchAdd = @CheckLoginUtil.IsHasPermission(PermissionList.cv_CouponBatchAdd).ToString().ToLower();
+
+            //为当前页面初始化自动补全事件
+            CVL.initAutoCompleteForPage();
+
+            CVL.init();
+
+
+            $("#btnAddCVR").click(function () { location.href = 'CardVoucherEdit?mallid=@(ViewBag.mallID)&groupID=@(ViewBag.groupID)&cvTypeID=' + $('#cvrlist input:radio:checked').val() + '&cvrid=0'; });
+
+            //券模板审核信息展示模板
+            CVL.RuleInfoTemp = doT.template($("#ruleAuditTemp").html());
+
+            //券模板审核js事件初始化
+            ruleAudit.init();
+        }
+    </script>
+}

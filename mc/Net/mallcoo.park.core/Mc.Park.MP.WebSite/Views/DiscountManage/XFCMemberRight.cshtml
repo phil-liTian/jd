@@ -1,0 +1,498 @@
+﻿@using Mc.Park.Entity;
+@using Mc.Park.DiscountService.ContractModel;
+@using Mc.ClientUser.Service.ContractModel;
+@{
+    ViewBag.Title = "车场优惠定制";
+    var model = ViewBag.model == null ? new XFCMemberRightRightSet() : ViewBag.model as XFCMemberRightRightSet;
+    if (model.MemberRights == null)
+    {
+        model.MemberRights = new List<XFCTypeMemberRight>();
+    }
+    var parkDiscountSetting = ViewBag.parkDiscountSetting == null ? new List<GetDiscountSettingListModel>() : ViewBag.parkDiscountSetting as List<GetDiscountSettingListModel>;
+    var cards = ViewBag.CardLevels == null ? new List<MemberCardConfigModel>() : ViewBag.CardLevels as List<MemberCardConfigModel>;
+    var DaysList = new List<Tuple<int, string>>()
+    {
+        new Tuple<int, string>(1, "周一"),
+        new Tuple<int, string>(2, "周二"),
+        new Tuple<int, string>(3, "周三"),
+        new Tuple<int, string>(4, "周四"),
+        new Tuple<int, string>(5, "周五"),
+        new Tuple<int, string>(6, "周六"),
+        new Tuple<int, string>(0, "周日")
+    };
+}
+@section css{
+    <style>
+        .pt7 {
+            padding-top: 7px;
+        }
+
+        input {
+            padding: 0 10px;
+            height: 24px;
+            border-radius: 4px;
+            margin-right: 5px;
+        }
+    </style>
+}
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-user"></i>@ViewBag.Title</div>
+            </div>
+            <div class="portlet-body form">
+                <!-- BEGIN FORM-->
+                <form id="formEdit" class="form-horizontal" action="#" novalidate="novalidate">
+                    <input id="mallID" name="MallID" type="hidden" value="@ViewBag.mallID" />
+                    <input id="parkID" name="ParkID" type="hidden" value="@ViewBag.parkID" />
+                    <input id="id" name="ID" type="hidden" value="@(model.ID)" />
+                    <div class="form-body">
+                        <ul class="nav nav-tabs custom_nav">
+                            @{
+                                var url1 = string.Format("{0}ParkExtend/ParkFeeEdit?ids={1}&mallID={2}&groupID=6", WebConfig.SiteDomain_Current.EndsWith("/") ? WebConfig.SiteDomain_Current : WebConfig.SiteDomain_Current + "/", ViewBag.parkID, ViewBag.mallID);
+                            }
+                            <li><a href="@(url1)">权益配置</a></li>
+                            @foreach (var setItem in parkDiscountSetting)
+                            {
+                                var url = setItem.BackUrl.IndexOf("?") > -1 ? (setItem.BackUrl + "&ParkID=" + ViewBag.parkID + "&groupID=6") : (setItem.BackUrl + "?ParkID=" + ViewBag.parkID + "&groupID=6");
+                                if (url.ToUpper().Contains("/DiscountManage/XFCMemberRight".ToUpper()))
+                                {
+                                    <li class="active"><a href="@(url)">@(setItem.DiscountName)</a></li>
+                                }
+                                else
+                                {
+                                    <li><a href="@(url)">@(setItem.DiscountName)</a></li>
+                                }
+                            }
+                        </ul>
+                        <div style="margin-bottom: 15px;">注：优先级从高到低(使用配置大于0的会员权益配置)</div>
+
+                        <div class="form-group">
+                            <label class="control-label col-md-2"> 智选：</label>
+                            <div class="form-group col-md-10">
+                                <div class="row">
+                                    <div class="col-md-9 btnTitleMinWidth">
+                                        <div id="IsIntellegent-switch" class="make-switch" data-on-label="
+                                            <i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                            <input name="IsIntellegent" id="IsIntellegent" type="checkbox" class="toggle" @(model.IsIntellegent ? "checked" : "")/>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" style="margin-top:10px;">
+                                    <div class="col-md-9 btnTitleMinWidth">
+                                        <p>当用户有需实付金额时，如用户有可用的会员权益，在进入订单页时默认为用户选中会员权益以使用</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+
+                        @*分类型1*@
+                        <div class="form-group" data-group="Fixed_1">
+                            @{
+                                int i = 0;
+                                int itemType = 1;
+                                var memberRightType = model.MemberRights.FirstOrDefault(x => x.TimeType == itemType);
+                            }
+                           @* <input id="StartTimeI" name="StartTimeI" type="hidden" value="@(memberRightType != null && memberRightType.BeginTime.HasValue ? memberRightType.BeginTime.Value.ToString("yyyy-MM-dd") : "")" />
+                            <input id="EndTimeI" name="EndTimeI" type="hidden" value="@(memberRightType != null && memberRightType.EndTime.HasValue ? memberRightType.EndTime.Value.ToString("yyyy-MM-dd") : "")" />
+                            *@
+                            <label class="control-label col-md-2">固定时间段：</label>
+                            @*<div class="col-md-10">
+                                <div class="col-md-3" style="padding-left:0">
+                                    <div class="form-search">
+                                        <input type="text" id="TimeRange" class="form-control daterangepicker-large">
+                                    </div>
+                                </div>
+                            </div>*@
+                            <div class="col-md-10">
+                                <div class="col-md-2">
+                                    <input value="@(memberRightType != null && memberRightType.BeginTime.HasValue ? memberRightType.BeginTime.Value.ToString("yyyy-MM-dd HH:mm:ss") : DateTime.Today.ToString("yyyy-MM-dd")+" 00:00:00")" id="StartTime" name="StartTime" type="text" class="Wdate form-control" style="height:200%" onfocus="WdatePicker({ dateFmt: 'yyyy-MM-dd HH:mm:ss', isShowClear: false, readOnly: true })">
+                                </div>
+                                <div class="col-md-2">
+                                    <input value="@(memberRightType != null && memberRightType.EndTime.HasValue ? memberRightType.EndTime.Value.ToString("yyyy-MM-dd HH:mm:ss") : DateTime.Today.ToString("yyyy-MM-dd")+" 23:59:59")" id="EndTime" name="EndTime" type="text" class="Wdate form-control" style="height:200%" onfocus="WdatePicker({ dateFmt: 'yyyy-MM-dd HH:mm:ss', isShowClear: false, readOnly: true })">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group" data-group="Fixed_MemberRights_1">
+                            <label class="control-label col-md-2"></label>
+                            <div class="col-md-10  allowances-pl">
+                                @foreach (var item in cards)
+                                {
+                                    i++;
+                                    var istr = i.ToString();
+                                    XFCMemberRight memberRight = null;
+                                    if (memberRightType != null && memberRightType.MemberRights?.Count > 0)
+                                    {
+                                        memberRight = memberRightType.MemberRights.FirstOrDefault(y => y.CardTypeID == item.ID);
+                                        if (memberRight == null)
+                                        {
+                                            memberRight = memberRightType.MemberRights.FirstOrDefault(y => y.MemberLevel == item.Title);
+                                        }
+                                    }
+
+                                    if (memberRight == null)
+                                    {
+                                        <div class="form-group memberRight marLft0">
+                                            <label class="control-label memberLevel" data-id="@(item.ID)">
+                                                @item.Title
+                                            </label>
+                                            <div class="radio-list">
+                                                <div class="from-group">
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="@(item.ID + "_MemberRight" + "_" + itemType)" value="Cash" checked> 现金补贴
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="@(item.ID + "_MemberRightAmount" + "_" + itemType)" name="@(item.ID + "_MemberRightAmount" + "_" + itemType)" class="required number" type="text" placeholder="" value="0">元
+                                                        <span for="@(item.ID + "_MemberRightAmount" + "_" + itemType)" class="help-block"></span>
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="@(item.ID + "_MemberRight" + "_" + itemType)" value="Time">免费停车时长
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="@(item.ID + "_MemberRightTime" + "_" + itemType)" name="@(item.ID + "_MemberRightTime"+ "_" + itemType)" class="required digits" type="text" placeholder="" value="0">分钟
+                                                        <span for="@(item.ID + "_MemberRightTime" + "_" + itemType)" class="help-block"></span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="form-group memberRight marLft0">
+                                            <label class="control-label memberLevel" data-id="@(item.ID)">
+                                                @item.Title
+                                            </label>
+                                            <div class="radio-list">
+                                                <div class="from-group">
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="@(item.ID + "_MemberRight" + "_" + itemType)" value="Cash" @(memberRight.RightType == Mc.Park.Enum.MallAllowanceType.Cash ? "checked" : "")> 现金补贴
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="@(item.ID + "_MemberRightAmount"+ "_" + itemType)" name="@(item.ID + "_MemberRightAmount" + "_" + itemType)" class="required number" type="text" placeholder="" value="@(memberRight.MemberAmount / 100.0)">元
+                                                        <span for="@(item.ID + "_MemberRightAmount"+ "_" + itemType)" class="help-block"></span>
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="@(item.ID + "_MemberRight"+ "_" + itemType)" value="Time" @(memberRight.RightType == Mc.Park.Enum.MallAllowanceType.Time ? "checked" : "")>免费停车时长
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="@(item.ID + "_MemberRightTime"+ "_" + itemType)" name="@(item.ID + "_MemberRightTime"+ "_" + itemType)" class="required digits" type="text" placeholder="" value="@(memberRight.MemberTime)">分钟
+                                                        <span for="@(item.ID + "_MemberRightTime"+ "_" + itemType)" class="help-block"></span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                }
+                            </div>
+                        </div>
+                        @*分类型2*@
+                        <div class="form-group" data-group="Fixed_2">
+                            <label class="control-label col-md-2">法定节假日：</label>
+                        </div>
+                        <div class="form-group" data-group="Fixed_MemberRights_2">
+                            <label class="control-label col-md-2"></label>
+                            <div class="col-md-10  allowances-pl">
+                                @{
+                                    i = 0;
+                                    itemType = 2;
+                                    memberRightType = model.MemberRights.FirstOrDefault(x => x.TimeType == itemType);
+                                }
+                                @foreach (var item in cards)
+                                {
+                                    i++;
+                                    var istr = i.ToString();
+                                    XFCMemberRight memberRight = null;
+                                    if (memberRightType != null && memberRightType.MemberRights?.Count > 0)
+                                    {
+                                        memberRight = memberRightType.MemberRights.FirstOrDefault(y => y.CardTypeID == item.ID);
+                                        if (memberRight == null)
+                                        {
+                                            memberRight = memberRightType.MemberRights.FirstOrDefault(y => y.MemberLevel == item.Title);
+                                        }
+                                    }
+
+                                    if (memberRight == null)
+                                    {
+                                        <div class="form-group memberRight marLft0">
+                                            <label class="control-label memberLevel" data-id="@(item.ID)">
+                                                @item.Title
+                                            </label>
+                                            <div class="radio-list">
+                                                <div class="from-group">
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="@(item.ID + "_MemberRight"+ "_" + itemType)" value="Cash" checked> 现金补贴
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="@(item.ID + "_MemberRightAmount"+ "_" + itemType)" name="@(item.ID + "_MemberRightAmount"+ "_" + itemType)" class="required number" type="text" placeholder="" value="0">元
+                                                        <span for="@(item.ID + "_MemberRightAmount"+ "_" + itemType)" class="help-block"></span>
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="@(item.ID + "_MemberRight"+ "_" + itemType)" value="Time">免费停车时长
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="@(item.ID + "_MemberRightTime"+ "_" + itemType)" name="@(item.ID + "_MemberRightTime"+ "_" + itemType)" class="required digits" type="text" placeholder="" value="0">分钟
+                                                        <span for="@(item.ID + "_MemberRightTime"+ "_" + itemType)" class="help-block"></span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="form-group memberRight marLft0">
+                                            <label class="control-label memberLevel" data-id="@(item.ID)">
+                                                @item.Title
+                                            </label>
+                                            <div class="radio-list">
+                                                <div class="from-group">
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="@(item.ID + "_MemberRight"+ "_" + itemType)" value="Cash" @(memberRight.RightType == Mc.Park.Enum.MallAllowanceType.Cash ? "checked" : "")> 现金补贴
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="@(item.ID + "_MemberRightAmount"+ "_" + itemType)" name="@(item.ID + "_MemberRightAmount" + "_" + itemType)" class="required number" type="text" placeholder="" value="@(memberRight.MemberAmount / 100.0)">元
+                                                        <span for="@(item.ID + "_MemberRightAmount"+ "_" + itemType)" class="help-block"></span>
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="@(item.ID + "_MemberRight" + "_" + itemType)" value="Time" @(memberRight.RightType == Mc.Park.Enum.MallAllowanceType.Time ? "checked" : "")>免费停车时长
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="@(item.ID + "_MemberRightTime" + "_" + itemType)" name="@(item.ID + "_MemberRightTime" + "_" + itemType)" class="required digits" type="text" placeholder="" value="@(memberRight.MemberTime)">分钟
+                                                        <span for="@(item.ID + "_MemberRightTime" + "_" + itemType)" class="help-block"></span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                }
+                            </div>
+                        </div>
+                        @*分类型3*@
+                       <div class="form-group" data-group="Fixed_3">
+                            <label class="control-label col-md-2">周末休息日配置：</label>
+                            <div class="col-md-10">
+                                @{
+                                    itemType = 3;
+                                    memberRightType = model.MemberRights.FirstOrDefault(x => x.TimeType == itemType);
+                                }
+                                @foreach (var v in DaysList)
+                                {
+                                    if(memberRightType != null)
+                                    {
+                                        <label class="checkbox-inline">
+                                            <input type="checkbox" data-type="@(v.Item1)" name="WeekList" value="@(v.Item1)" @(memberRightType.WeekList.Contains(v.Item1) ? "checked" : "") onchange="WeekListChange3">@(v.Item2)
+                                        </label>
+                                    }
+                                    else
+                                    {
+                                        <label class="checkbox-inline">
+                                            <input type="checkbox" data-type="@(v.Item1)" name="WeekList" value="@(v.Item1)" onchange="WeekListChange3">@(v.Item2)
+                                        </label>
+                                    }
+                                }
+                            </div>
+                       </div>
+                        <div class="form-group" data-group="Fixed_MemberRights_3">
+                            <label class="control-label col-md-2"></label>
+                            <div class="col-md-10  allowances-pl">
+                            @{
+                                i = 0;
+                            }
+                            @foreach (var item in cards)
+                            {
+                                i++;
+                                var istr = i.ToString();
+                                XFCMemberRight memberRight = null;
+                                if (memberRightType != null && memberRightType.MemberRights?.Count > 0)
+                                {
+                                    memberRight = memberRightType.MemberRights.FirstOrDefault(y => y.CardTypeID == item.ID);
+                                    if (memberRight == null)
+                                    {
+                                        memberRight = memberRightType.MemberRights.FirstOrDefault(y => y.MemberLevel == item.Title);
+                                    }
+                                }
+
+                                if (memberRight == null)
+                                {
+                                    <div class="form-group memberRight marLft0">
+                                        <label class="control-label memberLevel" data-id="@(item.ID)">
+                                            @item.Title
+                                        </label>
+                                        <div class="radio-list">
+                                            <div class="from-group">
+                                                <label class="radio-inline">
+                                                        <input type="radio" name="@(item.ID + "_MemberRight" + "_" + itemType)" value="Cash" checked> 现金补贴
+                                                </label>
+                                                <label class="radio-inline">
+                                                    <input id="@(item.ID + "_MemberRightAmount" + "_" + itemType)" name="@(item.ID + "_MemberRightAmount" + "_" + itemType)" class="required number" type="text" placeholder="" value="0">元
+                                                    <span for="@(item.ID + "_MemberRightAmount" + "_" + itemType)" class="help-block"></span>
+                                                </label>
+                                                <label class="radio-inline">
+                                                    <input type="radio" name="@(item.ID + "_MemberRight" + "_" + itemType)" value="Time">免费停车时长
+                                                </label>
+                                                <label class="radio-inline">
+                                                        <input id="@(item.ID + "_MemberRightTime" + "_" + itemType)" name="@(item.ID + "_MemberRightTime" + "_" + itemType)" class="required digits" type="text" placeholder="" value="0">分钟
+                                                    <span for="@(item.ID + "_MemberRightTime" + "_" + itemType)" class="help-block"></span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="form-group memberRight marLft0">
+                                        <label class="control-label memberLevel" data-id="@(item.ID)">
+                                            @item.Title
+                                        </label>
+                                        <div class="radio-list">
+                                            <div class="from-group">
+                                                <label class="radio-inline">
+                                                    <input type="radio" name="@(item.ID + "_MemberRight" + "_" + itemType)" value="Cash" @(memberRight.RightType == Mc.Park.Enum.MallAllowanceType.Cash ? "checked" : "")> 现金补贴
+                                                </label>
+                                                <label class="radio-inline">
+                                                    <input id="@(item.ID + "_MemberRightAmount" + "_" + itemType)" name="@(item.ID + "_MemberRightAmount" + "_" + itemType)" class="required number" type="text" placeholder="" value="@(memberRight.MemberAmount / 100.0)">元
+                                                    <span for="@(item.ID + "_MemberRightAmount" + "_" + itemType)" class="help-block"></span>
+                                                </label>
+                                                <label class="radio-inline">
+                                                    <input type="radio" name="@(item.ID + "_MemberRight" + "_" + itemType)" value="Time" @(memberRight.RightType == Mc.Park.Enum.MallAllowanceType.Time ? "checked" : "")>免费停车时长
+                                                </label>
+                                                <label class="radio-inline">
+                                                        <input id="@(item.ID + "_MemberRightTime" + "_" + itemType)" name="@(item.ID + "_MemberRightTime" + "_" + itemType)" class="required digits" type="text" placeholder="" value="@(memberRight.MemberTime)">分钟
+                                                    <span for="@(item.ID + "_MemberRightTime" + "_" + itemType)" class="help-block"></span>
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                            }
+                        </div>
+                        </div>
+                        @*分类型4*@
+                        <div class="form-group" data-group="Fixed_4">
+                            <label class="control-label col-md-2">其他星期配置：</label>
+                            <div class="col-md-10">
+                                @{
+                                    itemType = 4;
+                                    memberRightType = model.MemberRights.FirstOrDefault(x => x.TimeType == itemType);
+                                }
+                                @foreach (var v in DaysList)
+                                {
+                                    if(memberRightType != null)
+                                    {
+                                        <label class="checkbox-inline">
+                                            <input type="checkbox" data-type="@(v.Item1)" name="WeekListOther" value="@(v.Item1)" @(memberRightType.WeekList.Contains(v.Item1) ? "checked" : "") onchange="">@(v.Item2)
+                                    </label>
+                                    }
+                                    else
+                                    {
+                                        <label class="checkbox-inline">
+                                            <input type="checkbox" data-type="@(v.Item1)" name="WeekListOther" value="@(v.Item1)" onchange="">@(v.Item2)
+                                        </label>
+                                    }
+                                }
+                            </div>
+                        </div>
+                        <div class="form-group" data-group="Fixed_MemberRights_4">
+                            <label class="control-label col-md-2"></label>
+                            <div class="col-md-10  allowances-pl">
+                                @{
+                                    i = 0;
+                                }
+                                @foreach (var item in cards)
+                                {
+                                    i++;
+                                    var istr = i.ToString();
+                                    XFCMemberRight memberRight = null;
+                                    if (memberRightType != null && memberRightType.MemberRights?.Count > 0)
+                                    {
+                                        memberRight = memberRightType.MemberRights.FirstOrDefault(y => y.CardTypeID == item.ID);
+                                        if (memberRight == null)
+                                        {
+                                            memberRight = memberRightType.MemberRights.FirstOrDefault(y => y.MemberLevel == item.Title);
+                                        }
+                                    }
+
+                                    if (memberRight == null)
+                                    {
+                                        <div class="form-group memberRight marLft0">
+                                            <label class="control-label memberLevel" data-id="@(item.ID)">
+                                                @item.Title
+                                            </label>
+                                            <div class="radio-list">
+                                                <div class="from-group">
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="@(item.ID + "_MemberRight" + "_" + itemType)" value="Cash" checked> 现金补贴
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="@(item.ID + "_MemberRightAmount" + "_" + itemType)" name="@(item.ID + "_MemberRightAmount" + "_" + itemType)" class="required number" type="text" placeholder="" value="0">元
+                                                        <span for="@(item.ID + "_MemberRightAmount" + "_" + itemType)" class="help-block"></span>
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="@(item.ID + "_MemberRight" + "_" + itemType)" value="Time">免费停车时长
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="@(item.ID + "_MemberRightTime" + "_" + itemType)" name="@(item.ID + "_MemberRightTime" + "_" + itemType)" class="required digits" type="text" placeholder="" value="0">分钟
+                                                        <span for="@(item.ID + "_MemberRightTime" + "_" + itemType)" class="help-block"></span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="form-group memberRight marLft0">
+                                            <label class="control-label memberLevel" data-id="@(item.ID)">
+                                                @item.Title
+                                            </label>
+                                            <div class="radio-list">
+                                                <div class="from-group">
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="@(item.ID + "_MemberRight" + "_" + itemType)" value="Cash" @(memberRight.RightType == Mc.Park.Enum.MallAllowanceType.Cash ? "checked" : "")> 现金补贴
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="@(item.ID + "_MemberRightAmount" + "_" + itemType)" name="@(item.ID + "_MemberRightAmount" + "_" + itemType)" class="required number" type="text" placeholder="" value="@(memberRight.MemberAmount / 100.0)">元
+                                                        <span for="@(item.ID + "_MemberRightAmount" + "_" + itemType)" class="help-block"></span>
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="@(item.ID + "_MemberRight" + "_" + itemType)" value="Time" @(memberRight.RightType == Mc.Park.Enum.MallAllowanceType.Time ? "checked" : "")>免费停车时长
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="@(item.ID + "_MemberRightTime" + "_" + itemType)" name="@(item.ID + "_MemberRightTime" + "_" + itemType)" class="required digits" type="text" placeholder="" value="@(memberRight.MemberTime)">分钟
+                                                        <span for="@(item.ID + "_MemberRightTime" + "_" + itemType)" class="help-block"></span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                }
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="col-md-offset-3 col-md-9">
+                                    <button id="btnSave" class="btn green" type="button">保存</button>
+                                    <button id="btnClear" class="btn default" type="reset">重置</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+                <!-- END FORM-->
+            </div>
+        </div>
+    </div>
+</div>
+@section scripts{
+    <script src="~/assets/datePicker/WdatePicker.js"></script>
+    <script>
+        Window.appInit = function () {
+            Tools.CreateJs("https://i0.mallcoo.net/public/cms/mp/plugins/bootstrap-switch/static/js/bootstrap-switch.min.js", function () { });
+            Tools.CreateJs(Menu.siteUrl + '/assets/scripts/discountmanage/XFCMemberRight.js', function () {
+                Edit.init();
+            });
+        }
+    </script>
+}

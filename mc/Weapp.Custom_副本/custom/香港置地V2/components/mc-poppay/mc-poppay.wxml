@@ -1,0 +1,181 @@
+<wxs module="sheetDrag" src="./pay-sheet-drag.wxs"></wxs>
+<view class="mask {{_isShow?'':'dis-none dis_none'}}" hidden="{{!_isShow}}" bindtap="closepal" aria-label="关闭支付弹框" catch:touchmove="stopPageScroll"></view>
+<view class="poppay-panel poppay_panel" style="bottom:{{_bottom}}" catchtouchmove="stopPageScroll" change:prop="{{sheetDrag.resetSheet}}" prop="{{_isShow}}">
+  <view class="inner">
+    <!-- 拖动条：下滑拖动关闭（WXS 视图层处理），点击仍复用原关闭事件 -->
+    <view
+      class="pay-sheet-handle"
+      bindtap="closepal"
+      aria-label="下滑或点击关闭支付弹框"
+      catch:touchstart="{{sheetDrag.touchStart}}"
+      catch:touchmove="{{sheetDrag.touchMove}}"
+      catch:touchend="{{sheetDrag.touchEnd}}"
+      catch:touchcancel="{{sheetDrag.touchCancel}}"
+    >
+      <view class="pay-sheet-handle-line"></view>
+    </view>
+
+    <block wx:if="{{isLoading}}">
+      <view class="totalbox">
+        <view class="numbox"><view class="num">--.--</view><view class="num-unit">元</view></view>
+        <view class="countbox">支付有效时间--:-- </view>
+      </view>
+       <!--loading-->
+      <view class="loadingbox">
+        <view class="loadingbox-img"><mc-image src="https://res.mallcoo.net/mobile/css/1.0.0/images/bt_loading.gif" mode="aspectFit" height="38.17rpx" noLazyLoad="{{true}}"></mc-image></view>
+        正在查询支付渠道...
+      </view>
+    </block>
+
+    <block wx:else>
+      <!--总价格-->
+      <view class="totalbox">
+        <view class="numbox"><view class="num">{{amount}}</view><view class="num-dot" wx:if="{{amount_dot}}">{{amount_dot}}</view><view class="num-unit">元</view></view>
+        <view wx:if="{{ time.leftTime > 0 }}" class="countbox"
+          >支付有效时间<block wx:if="{{time.hour}}">{{time.hour}}:</block>{{time.minute}}:{{time.second}}
+        </view>
+        <!--订单超时-->
+        <view wx:else class="countbox f-redtip">订单超时关闭</view>
+      </view>
+      <!--选择支付方式-->
+      <scroll-view scroll-y bindscroll="scroll" class="paytypes {{time.leftTime <= 10?'disabled':''}}">
+        <view class="paytypes-inner" wx:if="{{ time.leftTime > 10 }}" >
+          <!-- 支付列表 -->
+          <view
+            class='item {{_isCurI == index?"cur":""}} {{!item.IsSupport?"disabled":""}}'
+            data-index="{{index}}"
+            wx:key="id"
+            wx:for="{{payTypeList}}"
+            bindtap="itemtap"
+            data-channel="{{item.Channel}}"
+            data-useNewExecute="{{item.UseNewExecute}}"
+            data-executeType="{{item.ExcuteType}}"
+            data-sharingChannel="{{item.SharingChannel}}"
+          >
+            <block wx:if="{{item.Channel == 38}}">
+              <view class="item-inner">
+                <view class="item-icon"><mc-image src="{{item.IconUrl}}" mode="aspectFit" height="45.80rpx" noLazyLoad="{{true}}"></mc-image></view>
+                <view class="item-con box-flex">
+                  <view>{{item.ChannelName}}</view>
+                  <view class="firfree" wx:if="{{item.ShowDescription}}">{{item.Description}}</view>
+                </view>
+                <view wx:if="{{!item.IsSupport}}" class="item-status fc-default"><view class="text" decode="true">{{item.NotSupportReason}}</view></view>
+                <view wx:elif="{{ loading && _isCurI == index}}" class="item-status">
+                  <view class="text">支付中</view><view class="loading-icons"
+                    ><view class="loading-icon" wx:for="{{loadingNum}}" wx:key="index"><view class="loading-icon-inner"></view></view
+                  ></view>
+                </view>
+                <view wx:else class="iconchecker"></view>
+              </view>
+              <view class="item-detail" wx:if="{{planList.length && item.IsSupport}}">
+                <view class="installment-list">
+                  <view
+                    class="installment-item {{planSelect === item2.PlanNum?'installment-item--active':''}}"
+                    wx:for="{{planList}}"
+                    wx:for-index="index2"
+                    wx:key="index2"
+                    wx:for-item="item2"
+                    bindtap="handleClickPlanItem"
+                    data-disabled="{{!item2.IsUseOrder}}"
+                    data-plannum="{{item2.PlanNum}}"
+                  >
+                    <view class="installment-title">{{item2.Title}}</view>
+                    <view class="installment-desc">{{item2.Desc}}</view>
+                    <view class="installment-tag" wx:if="{{planSelect === item2.PlanNum && item2.PlanFee === 0}}">免息</view>
+                  </view>
+                </view>
+                  <!-- <view class="item-tip">可用额度 ¥ 0.00</view> -->
+              </view>
+            </block>
+
+            <block wx:else>
+              <view class="item-inner">
+                <view class="item-icon"><mc-image src="{{item.IconUrl}}" mode="aspectFit" height="45.80rpx" noLazyLoad="{{true}}"></mc-image></view>
+                <view class="item-con box-flex">
+                  <view>{{item.ChannelName}}</view>
+                  <view wx:if="{{item.ShowDescription}}" class="firfree">{{item.Description}}</view>
+                </view>
+                <view class="iconchecker"></view>
+              </view>
+            </block> 
+          </view>
+        </view>
+        <view class="paytypes-inner" wx:if="{{ time.leftTime <= 10 }}" >
+          <view
+            class='item {{_isCurI == index?"cur":" "}}'
+            data-index="{{index}}"
+            wx:key="id"
+            wx:for="{{payTypeList}}"
+            bindtap="itemtap"
+          >
+            <block wx:if="{{item.Channel == 38}}">
+              <view class="item-inner">
+                <view class="item-icon"><mc-image src="{{item.IconUrl}}" mode="aspectFit" height="45.80rpx" noLazyLoad="{{true}}"></mc-image></view>
+                <view class="item-con box-flex">
+                  <view>{{item.ChannelName}}</view>
+                  <view class="firfree" wx:if="{{item.ShowDescription}}">{{item.Description}}</view>
+                </view>
+                <view wx:if="{{!item.IsSupport}}" class="item-status fc-default"><view class="text" decode="true">{{item.NotSupportReason}}</view></view>
+              </view>
+              <view class="item-detail" wx:if="{{planList.length}}">
+                <view class="installment-list">
+                  <view
+                    class="installment-item {{planSelect === item2.PlanNum?'installment-item--active':''}}"
+                    wx:for="{{planList}}"
+                    wx:key="item2.PlanNum"
+                    wx:for-item="item2"
+                  >
+                    <view class="installment-title">{{item2.Title}}</view>
+                    <view class="installment-desc">{{item2.Desc}}</view>
+                    <view class="installment-tag" wx:if="{{planSelect === item2.PlanNum && item2.PlanFee === 0}}">免息</view>
+                  </view>
+                </view>
+                <!-- <view class="item-tip">可用额度 ¥ 0.00</view> -->
+              </view>
+            </block>
+            <block wx:else>
+              <view class="item-inner">
+                <view class="item-icon"><mc-image src="{{item.IconUrl}}" mode="aspectFit" height="45.80rpx" noLazyLoad="{{true}}"></mc-image></view>
+                <view class="item-con box-flex">
+                  <view>{{item.ChannelName}}</view>
+                  <view wx:if="{{item.ShowDescription}}" class="firfree">{{item.Description}}</view>
+                </view>
+              </view>
+            </block>
+          </view>
+        </view>
+      </scroll-view>
+    </block>
+
+    <!--按钮-->
+    <view class="payment-submit">
+      <view wx:if="{{time.leftTime > 10 && !isLoading}}" class='pay-button s_btn_lg {{ wxloading || (channel == 38 && planSelect === null)?"disabled":""}}' bindtap="paymentOrder"
+        ><view class="{{wxloading?'dis-inblock dis_inblock':'dis-none dis_none'}}"
+          ><view class="loadbtn"><view class="loader"></view></view></view
+        ><view class="pay-button-label" aria-label="立即付款">立即付款</view></view
+      >
+      <button wx:elif="{{ time.leftTime <= 10 && time.leftTime > 0 }}" class="pay-button s_btn_lg disabled">订单即将超时，请重新下单</button>
+      <button wx:else class="pay-button s_btn_lg disabled">订单已关闭</button>
+    </view>
+  </view>
+</view>
+<!-- mc-confirm弹框组件 -->
+<mc-confirm
+  modalType="normal"
+  bindconfirmCallBack="hideDiscountMcComformModel"
+  isShow="{{isShowDiscountMcComfirm}}"
+  title="支付失败"
+  content="{{customdata}}"
+  confirmText="确定"
+>
+</mc-confirm>
+<!-- 获取支付渠道提示框 -->
+<mc-confirm
+  modalType="normal"
+  bindconfirmCallBack="hideChannelsConfirmModal"
+  isShow="{{isShowChannelsConfirmModal}}"
+  title="提示"
+  content="{{channelsErrMsg}}"
+  confirmText="确定"
+>
+</mc-confirm>

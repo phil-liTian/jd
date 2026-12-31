@@ -1,0 +1,137 @@
+﻿
+@{
+    ViewBag.Title = "环球通卡";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+@section styles{
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)mobile/css/1.0.0/reset.css">
+    <link href="../../assets/SHHQG/css/index.css" rel="stylesheet" />
+}
+<div class="wrap">
+    <header class="hd_nav">
+        <a href="#" class="icon-back_previous" data-back></a>
+        <h3 class="tit">环球通卡</h3>
+    </header>
+    <div class="all-scroll">
+        <div class="storedval">
+            <div class="hd" data-href="">
+                <img src="https://i1.mallcoo.cn/sp_mall/68j3v8b7-1244-4298-92e0-eaf3bbd50136.png" />
+                <div>付钱</div>
+            </div>
+
+            <div class="cardlist">
+                <div class="tit"><span class="font14">我的环球通卡</span><span id="cardnum"></span>张<span class="moneyTotal"><span>总余额：</span><span class="money">￥0</span></span></div>
+                <div class="inner">
+                    @*<div class="item">
+                            <div class="tag">建设银行</div>
+                            <div class="num">5635 2563 2563 2456</div>
+                            <div class="arrow-r"></div>
+                        </div>
+                        <div class="item">
+                            <div class="tag">工商银行</div>
+                            <div class="num">5635 2563 2563 2456</div>
+                            <div class="arrow-r"></div>
+                        </div>*@
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script type="text/x-dot-template" id="bindCardList">
+    {{?it!=null}}
+    {{for(var i = 0;i<it.length;i++){}}
+    <div class="item" data-href='{{=it[i].Mid}}/SHHQG/VirtualCardDetail?CardCode={{=it[i].CardCode}}&index={{=i+1}}'>
+        <div class="tag">环球通卡{{=i+1}}</div>
+        <div class="num">{{=page.replaceCard(it[i].CardCode)}}<span class="moneyInCard">￥{{=it[i].Balance}}</span></div>
+        <div class="arrow-r"></div>
+    </div>
+    {{} }}
+    {{?}}
+    <div class="item">
+        <span class="addcard" data-href="">添加环球通卡</span>
+    </div>
+</script>
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script>
+        var page = {
+            init: function () {
+                var addCardUrl = $SiteDomain + $mid + "/SHHQG/VirtualCardBind";
+                $(".addcard").attr("data-href", addCardUrl);
+                var postdata = {
+                    MallID: $mid,
+                }
+                invokeAPI($SiteDomain_Custom_API + "SHHQGVirtualCard/QueryVirtualCardIsBind", postdata, {
+                    successCallback: function (res) {
+                        if (res.m == 1 && res.d != null) {
+                            var data = res.d;
+                            if (data.IsBind) {
+                                var payCardUrl = $SiteDomain + $mid + "/SHHQG/VirtualCardPay?CardCode=" + data.VirtualCards[0].CardCode;
+                                $(".hd").attr("data-href", payCardUrl);
+                            }
+                            let totalMoney = 0;
+                            data.VirtualCards.forEach(item => {
+                                item.Mid = $SiteDomain + $mid;
+                                totalMoney += Number(item.Balance)
+                            });
+                            var str = doT.template($('#bindCardList').html())(data.VirtualCards);
+                            $('.inner').html(str);
+                            $("#cardnum").text(data.VirtualCards.length);
+                            $(".addcard").attr("data-href", addCardUrl);
+                            $(".moneyTotal .money").text('￥'+totalMoney);
+                        }
+                    },
+                    errorCallback: function (res) {
+                        ui_ctrl.mcAlert("网络异常")
+                        //return false;
+                    }
+                });
+
+            },
+            CardDetail: function (CardCode) {
+                app.gotoPage($SiteDomain + $mid + "/SHHQG/VirtualCardDetail?CardCode=" + CardCode);
+            },
+            replaceCard: function (str) {
+                let count = str.length;
+                let tempstr = '';
+                for (let i = 0; i < count; i++) {
+                    if (i < 4 || i >= count - 4) {
+                        tempstr = tempstr + '' + str[i];
+                    } else {
+                        tempstr = tempstr + "*"
+                    }
+                }
+                return tempstr
+            },
+            getMallCard: function () {
+                var postData = {
+                    MallID: $mid
+                };
+                invokeAPI($SiteDomain_Custom_API + "Common/GetMallCard", postData, {
+                    successCallback: function (res) {
+
+                    },
+                    errorCallback: function (res) {
+                        var loginurl = $SiteDomain_UserCenter_WebSite + $mid + '/login/?_ops_id=20000&_ops_data=' + encodeURIComponent("上海环球港定制储值卡") +'redirectUrl=' + encodeURIComponent(parent.location.href);
+                        app.gotoPage(loginurl);
+                    }
+                });
+            }
+        }
+
+        app.onReady(function () {
+            if ($IsLogin) {
+                page.getMallCard();
+                page.init();
+            } else {
+                var loginurl = $SiteDomain_UserCenter_WebSite + $mid + '/login/?_ops_id=20000&_ops_data=' + encodeURIComponent("上海环球港定制储值卡") +'redirectUrl=' + encodeURIComponent(parent.location.href);
+                app.gotoPage(loginurl);
+            }
+        });
+
+        app.onAction(function () {
+
+        });
+    </script>
+}
+

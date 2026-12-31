@@ -1,0 +1,208 @@
+{% extends "base/layout.njk" %}
+
+{% block content %}
+<div class="row" id="a-container">
+    <script type="text/template" id="a-template">
+        {% raw %}
+        <div class="col-md-12">
+            <div class="portlet box light-grey ">
+                <div class="portlet-title">
+                    <div class="caption">
+                        <i class="icon-search"></i>查询
+                    </div>
+                </div>
+                <div class="portlet-body form">
+                    <form role="form" class="form-horizontal">
+                        <input id="mallID" name="MallID" type="hidden" value="{{ mallID }}" />
+                        
+                        <div class="form-body">
+                            <div class="form-group">
+                                <div class="col-md-2">
+                                    <div class="radio-list" style="text-align:right;">
+                                        <label class="radio-inline">
+                                            <input type="radio" name="keyType" value="0" checked>
+                                            手机号
+                                        </label>
+                                        <label class="radio-inline" style="margin-left:0;">
+                                            <input type="radio" name="keyType" value="1">
+                                            用户id
+                                        </label>
+                                    </div>
+                                </div>
+                                <div class="col-md-2">
+                                    <input id="keyword" name="Keyword" type="text" placeholder="请输入手机号/用户id" class="form-control">
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="col-md-2 control-label">权益配置</label>
+                                <div class="col-md-9">
+                                    <div class="checkbox-list">
+                                        {% for key, value in dic %}
+                                            <label class="checkbox-inline">
+                                                <input type="checkbox" value="{{ key }}" onchange="List.getBoxCheck('orderRecords')">{{ value.DiscountName }}
+                                            </label>
+                                        {% endfor %}
+                                        <input id="orderRecords" name="orderRecords" value="" type="hidden" />
+                                    </div>
+                                    <p></p>
+                                    <p class="help-block">用户权益配置含上述勾选的任意权益即会呈现在搜索结果中</p>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-actions fluid">
+                            <div class="col-md-offset-2 col-md-9">
+                                <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endraw %}
+    </script>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>无感停车用户授权权益情况</div>
+                <div class="actions">
+                    <div style="display:none;">
+                        <a onclick="List.orderExport();" class="btn green btn-sm"><i class="icon-arrow-down"></i>Excel导出</a>
+                        页面
+                        <input id="pageIndexExport" name="pageIndexExport" value="" type="text" />
+                        总数
+                        <input id="pageSizeExport" name="pageSizeExport" value="" type="text" />
+                    </div>
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="text/template" id="UserAuthInfoListTemplate">
+    {% raw %}
+    <div class="tableinner" style="overflow-x:scroll;">
+        <table class="table table-bordered fixed_table table-responsive">
+            <thead>
+                <tr>
+                    <th style="text-align:center">用户id</th>
+                    <th style="text-align:center">会员卡号</th>
+                    <th style="text-align:center">姓名</th>
+                    <th style="text-align:center">手机号</th>
+
+                    {% for key, value in dic %}
+                        <th style="text-align:center">{{ value.DiscountName }}</th>
+                    {% endfor %}
+                    <th style="text-align:center">最近权益授权修改</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% if userAuthInfoList and userAuthInfoList.length > 0 %}
+                    {% for userAuth in userAuthInfoList %}
+                        {% set uidStr = userAuth.UID if userAuth.UID else "" %}
+                        {% set user = userModelDic[uidStr.toString()] if uidStr else null %}
+                        <tr style="">
+                            <td style="text-align: center">{{ userAuth.UID }}</td>
+                            <td style="text-align: center">{% if user %}{{ user.CardNo }}{% else %}""{% endif %}</td>
+                            <td style="text-align: center">{% if user %}{{ user.NickName }}{% else %}""{% endif %}</td>
+                            <td style="text-align: center">{% if user %}{{ user.Mobile }}{% else %}""{% endif %}</td>
+                            {% for key, value in dic %}
+                                {% if userAuth.AllowOrderRecord and userAuth.AllowOrderRecord.includes(key) %}
+                                    <td style="text-align: center;color:#52C41A;font-weight:700;">&radic;</td>
+                                {% else %}
+                                    <td style="text-align: center;color:#7F7F7F;">-</td>
+                                {% endif %}
+                            {% endfor %}
+                            <td style="text-align: center">{{ userAuth.UpdateTime }}{% if userAuth.Updator %}；{{ userAuth.Updator }}{% endif %}</td>
+                        </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="14" style="text-align: center;">暂无数据</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+
+    <div id="pager"></div>
+
+
+    {% if pager %}
+        {# <div style="width:112px;margin-top:10px;margin-left:15px;float:left;">
+            <select onchange="List.getList()" id="pageSize_wrap" name="pageSize_wrap" class="form-control" data-placeholder="分页条数">
+                <option value="5" {% if pageSize == 5 %}selected{% endif %}>5条/每页</option>
+                <option value="10" {% if pageSize == 10 %}selected{% endif %}>10条/每页</option>
+                <option value="20" {% if pageSize == 20 %}selected{% endif %}>20条/每页</option>
+                <option value="30" {% if pageSize == 30 %}selected{% endif %}>30条/每页</option>
+                <option value="40" {% if pageSize == 40 %}selected{% endif %}>40条/每页</option>
+                <option value="50" {% if pageSize == 50 %}selected{% endif %}>50条/每页</option>
+            </select>
+        </div> #}
+    {% endif %}
+    {% endraw %}
+</script>
+{% endblock %}
+
+{% block scripts %}
+<script type="text/javascript">
+    var mallID = Tools.GetParam('mallID');
+
+    var mockData = {
+        mallID: mallID,
+        dic: {},
+    }
+
+    function loadData(callback) {
+        function getParkFeeExtendUserAuthInfoList() {
+            var deferred = $.Deferred();
+            $.ajax({
+                type: "POST",
+                url: mpGlobalUtils.createRequestPath("/ParkFeeExtend/UserAuthInfoList?mallID=" + mallID),
+                data: JSON.stringify({}),
+                success: function(res) {
+                    deferred.resolve(res);
+                },
+                error: function(xhr, status, error) {
+                    deferred.reject(error);
+                }
+            });
+            return deferred.promise();
+        }
+
+        $.when(getParkFeeExtendUserAuthInfoList()).done(function(res) {
+            if(res.e == 'success'){
+                var data = res.d;
+                mockData.dic = data.Dic;
+
+                // 渲染页面
+                mpGlobalUtils.renderNjkTemplate({
+                    containerId: 'a-container',
+                    templateId: 'a-template',
+                    data: mockData,
+                });
+                callback();
+            }
+        })
+        .fail(function(error) {
+            console.error('请求失败:', error);
+        });
+    }
+
+    window.appInit = function () {
+        loadData(function (){
+            Tools.CreateJs('/assets/scripts/parkfeeextend/userauthinfolist.js', function () {
+                mpGlobalUtils.loadPluginStyle(['checkbox', 'radio']);
+                List.init();
+            });
+        });
+    }
+</script>
+{% endblock %}

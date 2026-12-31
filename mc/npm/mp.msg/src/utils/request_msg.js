@@ -1,0 +1,90 @@
+import axios from "axios";
+import { Message, MessageBox } from "element-ui";
+
+
+// create an axios instance
+const service = axios.create({
+  withCredentials: true, // send cookies when cross-domain requests
+  timeout: 50000 // request timeout
+});
+
+// request interceptor
+service.interceptors.request.use(
+  config => {
+    // do something before request is sent
+    return config;
+  },
+  error => {
+    // do something with request error
+    return Promise.reject(error);
+  }
+);
+
+// response interceptor
+service.interceptors.response.use(
+  /**
+   * If you want to get http information such as headers or status
+   * Please return  response => response
+   */
+
+  /**
+   * Determine the request status by custom code
+   * Here is just an example
+   * You can also judge the status by HTTP Status Code
+   */
+  response => {
+    const res = response.data;
+    const code = res.m;
+    const e = res.e ? res.e : res.Message;
+
+    if (code == 1) {
+      return res;
+    } else if (code == 12) {
+      const notAuthTips =
+        "小程序尚未授权url跳转小程序功能，请<a href='" +
+        process.env.VUE_APP_local +
+        "a/opapp/weixin/mini?mallID=" +
+        store.getters.mallId +
+        "&groupID=4' target='blank' class='goAuthBtn'>点击前往</a>授权 ，使用管理员微信扫码后，选择商场小程序—修改权限集—勾选获取URL Scheme—授权";
+
+      MessageBox({
+        title: "温馨提示",
+        message: notAuthTips,
+        dangerouslyUseHTMLString: true
+      }).catch(() => { });
+    } else {
+      Message({
+        message: e,
+        type: "error",
+        duration: 5 * 1000
+      });
+    }
+
+    return res;
+  },
+  error => {
+    Message({
+      message: error,
+      type: "error",
+      duration: 5 * 1000
+    });
+    return Promise.reject("");
+  }
+);
+
+function request (opts) {
+  const opts_mixin = { method: "post", ...opts };
+  if (opts.data.MallId && opts_mixin.method == "post") {
+    opts_mixin.data.MallID = opts.data.MallId;
+  }
+
+  return new Promise(function (resolve, reject) {
+    return service(opts_mixin)
+      .then(data => {
+        resolve(data);
+      })
+      .catch(e => reject(e));
+  });
+}
+
+export default request;

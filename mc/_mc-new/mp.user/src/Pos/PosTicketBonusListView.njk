@@ -1,0 +1,146 @@
+<script type="text/template" id="listview-template">
+{% raw %}
+<div class="tableinner fixed_table">
+    <table class="table table-striped table-bordered table-hover" id="posticketbonustable">
+        {% if list and list.length > 0 %}
+            <thead>
+                <tr>
+                    <th><input type="checkbox" name="all" onclick="checkAll(this);" /></th>
+                    <th>会员卡号</th>
+                    <th>手机</th>
+                    <th>提交时间</th>
+                    <th>消费时间</th>
+                    <th>支付方式</th>
+                    <th>获得积分</th>
+                    <th>处理时间</th>
+                    {% if isMcOutSource == 1 %}
+                    <th>指派介入</th>
+                    {% endif %}
+                    <th>审核状态</th>
+                    <th>审批人帐号</th>
+                    <th>审批时间</th>
+                    <th>失败原因</th>
+                    <th>驳回理由</th>
+                    <th>审核方式</th>
+                    {% if isReceiptSampleReVerify == 1 %}
+                    <th>抽样复审</th>
+                    {% endif %}
+                    <th>备注</th>
+                    <th>操作备注</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for sc in list %}
+                    <tr id="tr{{ sc.Id }}">
+                        <td>
+                            {% if sc.Status == -2 %}
+                                <input type="checkbox" data-selcode="{{ 1 if sc.VerifyErrCode == 7 else -1 }}" name="item" value="{{ sc.Id }}" onclick="initCheckBoxAction(this);" />
+                            {% endif %}
+                        </td>
+                        <td>{{ sc.CardNo }}</td>
+                        <td>{{ sc.Mobile }}</td>
+                        <td>{{ sc.CreateTime }}</td>
+                        <td>{{ sc.TradeTime if sc.TradeTime else '' }}</td>
+                        <td>{{ sc.PayTypeText }}</td>
+                        <td>{{ sc.Bonus if sc.Status == 1 else '' }}</td>
+                        <td>{{ sc.VerifyTime if sc.VerifyTime else '' }}</td>
+                        {% if isMcOutSource == 1 %}
+                        <td>{{ sc.RVApprovedActionRoleText if sc.RVApprovedActionRole > 0 else '--' }}</td>
+                        {% endif %}
+                        <td>
+                            {% if sc.Status == 0 %}
+                                <span class="label label-sm label-info" style="cursor:pointer">待审核</span>
+                            {% elif sc.Status == -1 %}
+                                <span class="label label-sm label-default" style="cursor:pointer">已驳回</span>
+                            {% elif sc.Status == 2 %}
+                                <span class="label label-sm label-warning" style="cursor:pointer">审核中</span>
+                            {% elif sc.Status == 1 %}
+                                <span class="label label-sm label-success" style="cursor:pointer">已通过</span>
+                            {% elif sc.Status == -2 %}
+                                <span class="label label-sm label-danger" style="cursor:pointer;background-color:red;">审核失败</span>
+                            {% endif %}
+                        </td>
+                        <td>{{ sc.Approver }}</td>
+                        <td>{{ sc.ApprovedTime if sc.ApprovedTime else '' }}</td>
+                        <td class="esip-200" title="{{ sc.VerifyMsg }}">{{ sc.VerifyMsg }}</td>
+                        <td class="esip-200" title="{{ sc.Reason }}">{{ sc.Reason }}</td>
+                        <td>{{ '自动审核' if sc.IsInvoiceAutomaticPass else '人工审核' }}</td>
+                        {% if isReceiptSampleReVerify == 1 %}
+                        <td>{{ sc.SampleReVerifyText if sc.SampleReVerifyText else '--' }}</td>
+                        {% endif %}
+                        <td class="esip-150" title="{{ sc.Desc }}">{{ sc.Desc }}</td>
+                        <td class="esip-150" title="{{ sc.OpDesc }}">{{ sc.OpDesc }}</td>
+                        <td id="op-{{ sc.Id }}">
+                            {% if isMcOutSource == 1 and sc.IsMcOutSource %}
+                                {% if (sc.Status == -2 or sc.Status == 2) %}
+                                    {% if sc.RVApprovedActionRole == 0 and isHasIntervene %}
+                                        <a href="javascript:void(0);" onclick="submitIntervene(this,{{ sc.Id }})" class="btn default btn-xs black"><i class="icon-arrow-right"></i>介入 </a>
+                                    {% elif sc.RVApprovedActionRole == 1 %}
+                                        <a href="/AiReceiptSaaS/PosTicketBonusEdit?id={{ sc.Id }}&mallID={{ sc.MallId }}&groupID={{ groupID }}" target="_blank" class="btn default btn-xs black"><i class="icon-edit"></i>审核 </a>
+                                        {% if isHasResetRV %}
+                                            <a href="javascript:void(0);" onclick="submitReceiptVerifyReset(this,{{ sc.Id }})" class="btn default btn-xs black"><i class="icon-arrow-right"></i>猫酷 </a>
+                                        {% endif %}
+                                    {% elif sc.RVApprovedActionRole == 2 %}
+                                        <a href="/AiReceiptSaaS/PosTicketBonusEdit?id={{ sc.Id }}&mallID={{ sc.MallId }}&groupID={{ groupID }}" target="_blank" class="btn default btn-xs black"><i class="icon-edit"></i>审核 </a>
+                                        {% if isHasResetRV %}
+                                            <a href="javascript:void(0);" onclick="submitReceiptVerifyReset(this,{{ sc.Id }})" class="btn default btn-xs black"><i class="icon-arrow-right"></i>猫酷 </a>
+                                        {% endif %}
+                                    {% endif %}
+                                {% endif %}
+                                <a href="/Pos/PosTicketBonusDetail?id={{ sc.Id }}&mallID={{ sc.MallId }}&groupID={{ groupID }}" target="_blank" class="btn default btn-xs black"><i class="icon-ok"></i>查看</a>
+                            {% else %}
+                                {% if sc.Status == 0 %}
+                                    {% if isHas %}
+                                        <a href="/Pos/PosTicketBonusEdit?id={{ sc.Id }}&mallID={{ sc.MallId }}&groupID={{ groupID }}" target="_blank" class="btn default btn-xs black"><i class="icon-edit"></i>审核 </a>
+                                    {% endif %}
+                                {% elif sc.Status == -2 %}
+                                    {% if isHas %}
+                                        {% if sc.VerifyErrCode == 7 %}
+                                            <a href="javascript:void(0);" onclick="reSubmit(this,{{ sc.Id }})" class="btn default btn-xs black"><i class="icon-refresh"></i>重试 </a>
+                                            <a href="/Pos/PosTicketBonusEdit?id={{ sc.Id }}&mallID={{ sc.MallId }}&groupID={{ groupID }}" target="_blank" class="btn default btn-xs black"><i class="icon-edit"></i>审核 </a>
+                                        {% else %}
+                                            <a href="/Pos/PosTicketBonusEdit?id={{ sc.Id }}&mallID={{ sc.MallId }}&groupID={{ groupID }}" target="_blank" class="btn default btn-xs black"><i class="icon-edit"></i>审核 </a>
+                                        {% endif %}
+                                    {% endif %}
+                                {% else %}
+                                    {% if isHas %}
+                                        <a href="/Pos/PosTicketBonusEdit?id={{ sc.Id }}&mallID={{ sc.MallId }}&groupID={{ groupID }}" target="_blank" class="btn default btn-xs black"><i class="icon-ok"></i>查看 </a>
+                                    {% endif %}
+                                {% endif %}
+                            {% endif %}
+                        </td>
+                    </tr>
+                {% endfor %}
+                <tr>
+                    <td colspan="20">
+                        <label class="label-sm margin-right-10">批量操作</label>
+                        <span id="batch-ops">
+                            <label>已选中<span id="reSubmitSize">0</span>条</label>
+                            <button id="btnBatchReSubmit" type="button" class="btn green btn-sm margin-right-10" style="background-color:#3598dc !important; color:#fff !important;">重试选中</button>
+                            <button id="btnBatchReject" type="button" class="btn green btn-sm margin-right-10" style="background-color:#3598dc !important; color:#fff !important;">驳回选中</button>
+                        </span>
+                    </td>
+                </tr>
+            </tbody>
+        {% else %}
+            <tbody>
+                <tr>
+                    <td style="text-align: center">暂无数据....</td>
+                </tr>
+            </tbody>
+        {% endif %}
+    </table>
+            <div id="pager">
+            </div>
+</div>
+{% endraw %}
+            <script type="text/javascript">
+                if (isMcOutSource != 1) {
+                    checkPermission(['PosTicketBonusEdit'], document.getElementById('batch-ops'));
+                } else {
+                    document.getElementById('batch-ops').style.display = 'none';
+                }
+            </script>
+</script>
+

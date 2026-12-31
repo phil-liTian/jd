@@ -1,0 +1,435 @@
+﻿@using System.Diagnostics
+@using ShoppingMall.CMS.WebSite.Core.APIClient;
+@using ShoppingMall.CMS.BusinessModel;
+@using ShoppingMall.CMS.WebSite.Core;
+@using System.Xml.Linq;
+@using ShoppingMall.CMS.WebSite.Util;
+@using ShoppingMall.Entity.Agreement;
+
+@{
+    var currentUser = CheckLoginUtil.GetLoginUser();
+    //通过用户得到权限列表
+    var permissionList = CheckLoginUtil.GetUserPermission();
+    var permissionNames = new List<string>();
+    if (permissionList != null && permissionList.Count > 0)
+    {
+        permissionList.ForEach(t =>
+        {
+            permissionNames.Add(t.Name);
+        });
+    }
+    var agreement = new MallAgreement();
+    int isAgreed = 0;
+    if (ViewBag.MallAgreement != null)
+    {
+        agreement = ViewBag.MallAgreement as MallAgreement;
+    }
+    else
+    {
+        isAgreed = -1;
+    }
+
+    if (ViewBag.IsAgreed != null)
+    {
+        isAgreed = ViewBag.IsAgreed;
+    }
+}
+
+<!DOCTYPE html>
+<!--[if IE 8]> <html lang="en" class="ie8 no-js"> <![endif]-->
+<!--[if IE 9]> <html lang="en" class="ie9 no-js"> <![endif]-->
+<!--[if !IE]><!-->
+<html lang="en">
+<!--<![endif]-->
+<!-- BEGIN HEAD -->
+<head>
+    <meta charset="utf-8" />
+    <title>- 互动商场管理系统</title>
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <meta content="width=device-width, initial-scale=1.0" name="viewport" />
+    <meta http-equiv="Content-type" content="text/html; charset=utf-8">
+    <meta content="" name="description" />
+    <meta content="" name="author" />
+    @RenderSection("metas", required: false)
+    <link href="~/assets/plugins/font-awesome/css/font-awesome.min.css" rel="stylesheet" type="text/css" />
+    <link href="~/assets/plugins/simple-line-icons/simple-line-icons.min.css" rel="stylesheet" type="text/css" />
+    <link href="~/assets/plugins/bootstrap/css/bootstrap.min.css" rel="stylesheet" type="text/css" />
+    <link href="~/assets/plugins/uniform/css/uniform.default.css" rel="stylesheet" type="text/css" />
+    <link href="~/assets/plugins/bootstrap-switch/css/bootstrap-switch.min.css" rel="stylesheet" type="text/css" />
+    <link href="~/assets/plugins/bootstrap-datetimepicker/css/bootstrap-datetimepicker.min.css" rel="stylesheet" />
+    <link href="~/assets/plugins/bootstrap-datepicker/css/datepicker.css" rel="stylesheet" />
+    <link href="~/assets/plugins/bootstrap-fileinput/bootstrap-fileinput.css" rel="stylesheet" />
+    <link href="~/assets/plugins/bootstrap-fileupload/bootstrap-fileupload.css" rel="stylesheet" />
+    <link href="~/assets/css/components.css" id="style_components" rel="stylesheet" type="text/css" />
+    <link href="~/assets/css/plugins.css" rel="stylesheet" type="text/css" />
+    <link href="~/assets/css/layout.css" rel="stylesheet" type="text/css" />
+    <link href="~/assets/css/themes/@(ViewBag.theme).css?v=1.0" rel="stylesheet" type="text/css" id="style_color" />
+    <link href="~/assets/css/custom.css" rel="stylesheet" type="text/css" />
+    <link href="//i0.mallcoo.net/public/cms/mp/css/style-metronic.css" rel="stylesheet" type="text/css" />
+    <!-- 树形 -->
+    <link href="/assets/plugins/ztree-v3.5.16/zTreeStyle/zTreeStyle.css" rel="stylesheet" />
+    @*<link rel="shortcut icon" href="favicon.ico" />*@
+
+    @RenderSection("styles", required: false)
+</head>
+<body class="page-header-fixed page-quick-sidebar-over-content ">
+    <div class="page-header navbar navbar-fixed-top">
+        <div class="page-header-inner">
+            <div class="page-logo">
+                <a href="javascript:;">
+                    <span class="headername">电商管理系统</span>
+                </a>
+            </div>
+            <div class="top-menu">
+                <a href="javascript:;" class="navbar-toggle" data-toggle="collapse" data-target=".navbar-collapse">
+                    <img src="/assets/img/menu-toggler.png" alt="" />
+                </a>
+                <ul class="nav navbar-nav pull-right">
+                    @if (false && (ViewBag.mallID != null && Convert.ToInt64(ViewBag.mallID) < 0) || (ViewBag.shopID != null && Convert.ToInt64(ViewBag.shopID) < 0))
+                    {
+                        <li class="dropdown dropdown-extended dropdown-notification" id="header_notification_bar">
+                            <a href="#" class="dropdown-toggle" data-toggle="dropdown" data-hover="dropdown" data-close-others="true">
+                                <i class="icon-bell"></i>
+                                <span class="badge badge-default">@((ViewBag.commentCount == null || ViewBag.commentCount == 0) ? "" : ViewBag.commentCount)</span>
+                            </a>
+                            <ul class="dropdown-menu">
+                                <li class="external">
+                                    <h3><span class="bold">@(ViewBag.commentCount)条</span> 新反馈意见</h3>
+                                </li>
+                                <li>
+                                    <ul class="dropdown-menu-list scroller" style="height: 60px;" data-handle-color="#637283">
+                                        <li>
+                                            <a href="javascript:;">
+                                                <span class="details">
+                                                    <span class="label label-sm label-icon label-success">
+                                                        <i class="fa fa-plus"></i>
+                                                    </span>
+                                                    @* New user registered. *@
+                                                </span>
+                                            </a>
+                                        </li>
+                                    </ul>
+                                </li>
+                            </ul>
+                        </li>
+                    }
+                    <li class="dropdown dropdown-user">
+                        <a href="#" class="dropdown-toggle" data-toggle="dropdown" data-hover="dropdown" data-close-others="true">
+
+                            <img id="mainAvatar" alt="" width="29" height="29" src="~/assets/img/avatar3_small.jpg" />
+                            <span class="username">@(currentUser.Name)</span>
+                            <i class="icon-angle-down"></i>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-default">
+                            <li>
+                                <a href="@(WebConfig.SiteDomain_PMSN)Account/Info"><i class="icon-user"></i>个人信息</a>
+                            </li>
+                            <li>
+                                <a href="@(WebConfig.SiteDomain_PMSN)Account/Password"><i class="icon-key"></i>修改密码</a>
+                            </li>
+                            <li>
+                                <a href="@(WebConfig.SiteDomain_CMSAuthWebSite)LoginOut?callbackUrl=@(HttpUtility.UrlEncode("http://"+Request.Url.Host + "/" + Request.RawUrl))"><i class="icon-logout"></i>退出</a>
+                            </li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </div>
+
+    <div class="clearfix">
+    </div>
+
+    <div class="page-container">
+        <div class="page-sidebar-wrapper">
+            <div class="page-sidebar navbar-collapse collapse">
+                <ul class="page-sidebar-menu" data-keep-expanded="false" data-auto-scroll="true" data-slide-speed="200">
+                    <li class="sidebar-toggler-wrapper">
+                        @*<div class="sidebar-toggler margin-bottom-15">
+                            </div>*@
+                    </li>
+                    <li class="sidebar-search-wrapper">
+                    </li>
+
+                    @{
+                        IEnumerable<XElement> allElements = CommonBLL.GetMenuXElement(ViewBag.mallID, ViewBag.shopID, ViewBag.IsPCL);
+                        //查找根节点
+                        long mallid = 0, shopid = 0;
+                        if (ViewBag.shopID != null)
+                        {
+                            shopid = ViewBag.shopID;
+                        }
+                        if (ViewBag.mallID != null)
+                        {
+                            mallid = ViewBag.mallID;
+                        }
+
+
+                        var menuBoxs = CommonBLL.GetXElement(permissionNames, allElements, "menuBox", currentUser, mallid, shopid);
+                        if (menuBoxs.Count() > 0)
+                        {
+                            for (int i = 0; i < menuBoxs.Count(); i++)
+                            {
+                                var menuBox = menuBoxs.ElementAt(i);
+                                <li class="@(CommonBLL.CheckChooseMenu(menuBox, ViewBag.url) ? "active" : "")">
+                                    @if (menuBox.Attribute("mallID") != null && ViewBag.mallID != null)//判断是否显示该菜单
+                                    {
+                                        if (CommonBLL.MenuIsDisplay(menuBox.Attribute("mallID").Value, ViewBag.mallID.ToString()))
+                                        {
+                                            continue;
+                                        }
+                                    }
+                                    <a href="@((menuBox.Attribute("url") == null) ? "javascript:;" : CommonBLL.ReplaceUrl(menuBox.Attribute("url").Value, ViewBag.mallID, ViewBag.shopID, i))">
+                                        <i class="icon-file-text"></i>
+                                        <span class="title">@(menuBox.Attribute("title").Value)</span>
+                                        <span class="selected"></span>
+                                        <span class="@(CommonBLL.CheckChooseMenu(menuBox, ViewBag.url) ? "open" : "") @((menuBox.HasElements) ? "arrow" : "")"></span>
+                                    </a>
+                                    @if (menuBox.HasElements)
+                                    {
+                                        <ul class="sub-menu">
+                                            @{
+                                                var navs = CommonBLL.GetXElement(permissionNames, menuBox.Elements(), "menuNav", currentUser, mallid, shopid);//.IdentityType == CMSUserType.InnerUser
+
+
+                                                for (int j = 0; j < navs.Count(); j++)
+                                                {
+                                                    var nav = navs.ElementAt(j);
+                                                    if (nav.Attribute("mallID") != null && ViewBag.mallID != null)//判断是否显示该菜单下的功能页面
+                                                    {
+                                                        if (CommonBLL.MenuIsDisplay(nav.Attribute("mallID").Value, ViewBag.mallID.ToString()))
+                                                        {
+                                                            continue;
+                                                        }
+                                                    }
+                                                    <li class="@(CommonBLL.CheckChooseMenu(nav, ViewBag.url) ? "active" : "")">
+                                                        <a href="@((nav.Attribute("url") == null) ? "javascript:;" : CommonBLL.ReplaceUrl(nav.Attribute("url").Value, ViewBag.mallID, ViewBag.shopID, i, j))">
+                                                            @(nav.Attribute("title").Value)
+                                                            <span class="@(CommonBLL.CheckChooseMenu(nav, ViewBag.url) ? "open" : "") @((nav.HasElements) ? "arrow" : "")"></span>
+                                                        </a>
+                                                        @if (nav.HasElements)
+                                                        {
+                                                            var subNavs = CommonBLL.GetXElement(permissionNames, nav.Elements(), "subMenuNav", currentUser, mallid, shopid);//.IdentityType == CMSUserType.InnerUser
+                                                            <ul class="sub-menu">
+                                                                @for (int k = 0; k < subNavs.Count(); k++)
+                                                                {
+                                                                    var subnav = subNavs.ElementAt(k);
+                                                                    if (subnav.Attribute("mallID") != null && ViewBag.mallID != null)//判断是否显示该菜单下的功能页面
+                                                                    {
+                                                                        if (CommonBLL.MenuIsDisplay(subnav.Attribute("mallID").Value, ViewBag.mallID.ToString()))
+                                                                        {
+                                                                            continue;
+                                                                        }
+                                                                    }
+
+                                                                    <li class="@(CommonBLL.CheckChooseMenu(subnav, ViewBag.url) ? "active" : "")">
+                                                                        <a href="@(CommonBLL.ReplaceUrl(subnav.Attribute("url").Value, ViewBag.mallID, ViewBag.shopID, i, j, k))">@(subnav.Attribute("title").Value)</a>
+                                                                    </li>
+                                                                }
+                                                            </ul>
+                                                        }
+                                                    </li>
+                                                }
+                                            }
+                                        </ul>
+                                    }
+                                </li>
+                            }
+                        }
+                    }
+                </ul>
+                <!-- END SIDEBAR MENU -->
+            </div>
+        </div>
+        <!-- END SIDEBAR -->
+        <!-- BEGIN CONTENT -->
+        <div class="page-content-wrapper">
+            <div class="page-content">
+
+                <!-- BEGIN PAGE HEADER-->
+                <!-- END PAGE HEADER-->
+                <!-- BEGIN PAGE CONTENT-->
+                @RenderBody()
+                <!-- END PAGE CONTENT-->
+                <!-- BEGIN 弹出框（注：不能直接在这里写好html，不然在重复弹窗的时候会有问题） -->
+                <div id="div_Model_Show"></div>
+                @*<div class="modal fade" id="modal_tip" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true">
+                        <div class="modal-dialog" style="margin:0 auto!important">
+                            <div class="modal-content">
+                                <div class="modal-header">
+                                    <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                                    <h4 class="modal-title">提示</h4>
+                                </div>
+                                <div class="modal-body">
+                                    <p id="modal_tip_body"></p>
+                                </div>
+                                <div id="modal-footer" class="modal-footer" style="display:none;">
+                                    <button type="button" id="modal_btn_save" class="btn blue" style="display:none;">保存</button>
+                                    <button type="button" id="modal_btn_cancel" class="btn default" style="display:none;" data-dismiss="modal">关闭</button>
+                                </div>
+                            </div>
+                            <!-- /.modal-content -->
+                        </div>
+                        <!-- /.modal-dialog -->
+                    </div>*@
+                <!-- END 弹出框 -->
+            </div>
+        </div>
+        <!-- END CONTENT -->
+        <!-- BEGIN QUICK SIDEBAR -->
+        <!-- END QUICK SIDEBAR -->
+
+    </div>
+    <!-- END CONTAINER -->
+    <!-- BEGIN FOOTER -->
+    <div class="page-footer">
+        <div class="page-footer-inner">
+
+        </div>
+        <div class="scroll-to-top">
+            <i class="icon-arrow-up"></i>
+        </div>
+    </div>
+    <!-- END FOOTER -->
+    <!-- BEGIN JAVASCRIPTS(Load javascripts at bottom, this will reduce page load time) -->
+    <!-- BEGIN CORE PLUGINS -->
+    <!--[if lt IE 9]>
+    <script src="~/assets/plugins/respond.min.js"></script>
+    <script src="~/assets/plugins/excanvas.min.js"></script>
+    <![endif]-->
+    <!--BEGIN 商场协议-->
+    <div id="divAgreenmentModal" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+        <div class="modal-dialog modal-lg">
+            <div class="modal-content" style="padding: 20px;">
+                <div class="modal-body">
+                    <h4 class="modal-title" style="margin-bottom:10px">
+                        @agreement.Title :
+                    </h4>
+                    <div style="border: 1px solid #999; padding: 20px;max-height:500px;overflow:auto;">
+                        @Html.Raw(agreement.Content)
+                    </div>
+
+                </div>
+                <div class="modal-footer" style="text-align: center;  border-top: 0px;">
+                    <button type="button" data-dismiss="modal" class="btn blue" id="divAgreenmentModalClick">同意协议</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!--END 商场协议-->
+
+    <script src="~/assets/plugins/jquery.min.js"></script>
+    <script src="~/assets/plugins/jquery-migrate.min.js" type="text/javascript"></script>
+    <!-- IMPORTANT! Load jquery-ui-1.10.3.custom.min.js before bootstrap.min.js to fix bootstrap tooltip conflict with jquery ui tooltip -->
+    <script src="~/assets/plugins/jquery-ui/jquery-ui-1.10.3.custom.min.js" type="text/javascript"></script>
+    <script src="~/assets/plugins/bootstrap/js/bootstrap.js" type="text/javascript"></script>
+    <script src="~/assets/plugins/bootstrap-hover-dropdown/bootstrap-hover-dropdown.min.js" type="text/javascript"></script>
+    <script src="~/assets/plugins/jquery-slimscroll/jquery.slimscroll.min.js" type="text/javascript"></script>
+    <script src="~/assets/plugins/jquery.blockui.min.js" type="text/javascript"></script>
+    <script src="~/assets/plugins/jquery.cokie.min.js" type="text/javascript"></script>
+    <script src="~/assets/plugins/uniform/jquery.uniform.min.js" type="text/javascript"></script>
+    <script src="~/assets/plugins/bootstrap-switch/js/bootstrap-switch.min.js" type="text/javascript"></script>
+    <script src="~/assets/plugins/bootstrap-datepicker/js/bootstrap-datepicker.js"></script>
+    <!-- END CORE PLUGINS -->
+    <!-- BEGIN PAGE LEVEL PLUGINS -->
+    <script type="text/javascript" src="~/assets/plugins/jquery-validation/js/jquery.validate.min.js"></script>
+    <script src="~/assets/plugins/bootstrap-fileinput/bootstrap-fileinput.js"></script>
+
+    <script src="~/assets/plugins/jquery-uploadify/swfobject.js"></script>
+    @*<script src="~/assets/plugins/jquery-uploadify/jquery.uploadify.v2.1.4.min.js"></script>*@
+    @*<script src="~/assets/plugins/uploadifive-v1.1.2/jquery.uploadifive.min.js"></script>*@
+    <script src="https://i0.mallcoo.net/public/cms/mp/plugins/uploadifive-v1.1.2/jquery.uploadifive.min.js?v=1.0"></script>
+    @*<script src="~/assets/plugins/bootstrap-fileupload/bootstrap-fileupload.js"></script>*@
+
+    @*<script src="~/assets/plugins/charts-flotcharts.js"></script>*@
+    <script src="~/assets/scripts/app.js"></script>
+    <script src="~/assets/plugins/portfolio.js"></script>
+    <script src="~/assets/plugins/jquery.fancybox.pack.js"></script>
+
+    <script src="~/assets/plugins/json2.min.js"></script>
+
+    <!-- END PAGE LEVEL PLUGINS -->
+    <!-- BEGIN PAGE LEVEL SCRIPTS -->
+    <script src="~/assets/plugins/metronic.js" type="text/javascript"></script>
+    <script src="~/assets/plugins/layout.js" type="text/javascript"></script>
+    <script src="~/assets/plugins/bootstrap-datetimepicker/bootstrap-datetimepicker.min.js"></script>
+    <script src="~/assets/plugins/bootstrap-datetimepicker/locales/bootstrap-datetimepicker.zh-CN.js"></script>
+    <script src="~/assets/scripts/common.js?v=20230518"></script>
+    <script src="~/assets/scripts/bipoint.js" type="text/javascript"></script>
+    <script type="text/javascript">
+        var pclMiddleUrl = "@ViewBag.pclMiddleUrl";
+        var isPcl = "@ViewBag.IsPCL";
+        var isMallUser = "@ViewBag.IsMallUser" == 0 ? false:true;
+        var isShopUser = "@ViewBag.isShopUser" == 0 ? false : true;
+        var MPUID = @currentUser.ID;
+
+        var userlyData = {
+            mallName:'@ViewBag.mallName',
+            identityType: @ViewBag.identityType,
+            userID:@ViewBag.userID,
+            userName: '@ViewBag.userName'
+        };
+
+        var Menu = {
+            mallID:@mallid,
+            siteUrl_MP:'@WebConfig.Site_MP',
+            siteUrl_PayCenterMP: '@WebConfig.SiteUrl_PayCenterMP',
+            site_MP_PMSN: '@WebConfig.SiteDomain_PMSN'
+        }
+
+        jQuery(document).ready(function () {
+
+
+            App.domain = '@ShoppingMall.CMS.WebSite.Core.WebConfig.SiteDomain';
+            //图片上传地址整合
+            App.UploadBaseURL = "@(ShoppingMall.CMS.WebSite.Core.WebConfig.UploadBasePath)";
+            App.ImgBaseURL = "@(ShoppingMall.CMS.WebSite.Core.WebConfig.DynamicImagePath)";
+            App.VideoUploadBaseUrl = "@ShoppingMall.CMS.WebSite.Core.WebConfig.VideoUploadBasePath";
+            App.VideoBaseUrl = "@ShoppingMall.CMS.WebSite.Core.WebConfig.DynamicVideoPath";
+            Metronic.init(); // init metronic core components
+            Layout.init(); // init current layout
+        });
+
+        //url地址处理
+        var urlChange = function (url) {
+            if (isPcl == "1") {   //公共商品库
+                url = pclMiddleUrl + url;
+            }
+            return url;
+        }
+
+        //var downLoadHtml = "<a href=\"" + Menu.siteUrl_MP + "Export/ExportExcelList?mallId=" + Menu.mallID + "\">下载中心</a>";
+        var downLoadHtml = "<a href=\"/DownLoadCenter/Index?mallID=" + Menu.mallID + "\">下载中心</a>";
+        var downLoadPCLHtml = "<a href=\"/PCL/DownLoadCenter/Index" + "\">下载中心</a>";
+    </script>
+    <script>
+        var shopid =@shopid;
+        var isAgreed=@isAgreed;
+        if (shopid > 0 && isAgreed==0) {
+            $("#divAgreenmentModal").modal("show")
+        }
+        $("#divAgreenmentModalClick").click(function () {
+            $.ajax({
+                type: "post",
+                url: "/MallAgreement/SetRecord?mallID=" + @mallid+"&shopId=" + @shopid,
+                data: {  },
+                dataType: "JSON",
+                success: function (res) {
+                    if (res.Code) {
+                        $("#divAgreenmentModal").modal("hide")
+                    } else {
+                        App.showTips(res.Message);
+                    }
+                },
+                error: function () {
+
+                }
+            })
+        })
+
+    </script>
+    <script src="~/assets/scripts/mcuserly.js" type="text/javascript"></script>
+    @RenderSection("scripts", false)
+</body>
+<!-- END BODY -->
+</html>

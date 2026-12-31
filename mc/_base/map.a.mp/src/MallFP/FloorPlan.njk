@@ -1,0 +1,327 @@
+{% extends "base/layout.njk" %}
+{% block title %}项目楼层平面图{% endblock %}
+{% block css %}
+{% endblock %}
+
+{% block content %}
+<input type="hidden" id="SPDomain" value="" />
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green" id="floorplan-box">
+            <script type="text/template" id="floorplan-box-template">
+                {% raw %}
+                <div class="portlet-title">
+                    <div class="caption"><i class="icon-reorder"></i>{{ mallName }}{{ title }}{% if blockName %}【{{ blockName }}】{% endif %} <span class="tooltips" data-placement="bottom" data-original-title="·商户落位编辑模式：在地图上选择商户对应的商铺位置<br />·商户主入口编辑模式：在地图上标注商铺主入口位置，用于导航及距离测算"><img src="{{ SiteDomain_Current }}/assets/img/help.png" alt="" /></span></div>
+                    <div class="actions">
+                    </div>
+                </div>
+                <div class="portlet-body">
+                    <input type="hidden" id="mallID" value="{{ mallID }}" />
+                    <input type="hidden" id="blockID" value="{{ blockID }}" />
+                    <div class="tabbable boxless">
+                        <ul id="mode" class="nav nav-tabs">
+                            <li data-mode="1" class="active"><a data-toggle="tab" href="#tab_a"><b>商户落位编辑模式</b></a></li>
+                            <li data-mode="2" class=""><a data-toggle="tab" href="#tab_b"><b>商铺主入口编辑模式</b></a></li>
+                            <li data-mode="3" class=""><a data-toggle="tab" href="#tab_c"><b>铺位号/车位编号编辑模式</b></a></li>
+                            <li data-mode="4" class=""><a data-toggle="tab" href="#tab_c"><b style="color:red;">标注中心点编辑模式</b></a></li>
+                        </ul>
+
+                        <div class="tab-content" style="position: relative;">
+                            <div class="tabbable tabs-left">
+                                <ul id="floor" class="nav nav-tabs" style="max-width:74px;">
+                                    {% if floorList and floorList.length > 0 %}
+                                        {% for floor in floorList %}
+                                            <li data-id="{{ floor.ID }}" data-text="{{ floor.Name }}" class="{% if floor.ID == floorID %}active{% endif %}"><a href="#tab_{{ floor.ID }}" data-toggle="tab"><b>{{ floor.Name }} 层</b></a></li>
+                                        {% endfor %}
+                                    {% endif %}
+                                </ul>
+                                <div class="tab-content">
+                                    <div class="" id="divSVG" style="padding-left: 100px; height: 650px">
+                                        <iframe id="iframeSVG" class="form-group col-md-12" style="height: 600px; border: dashed 1px grey" src=""></iframe>
+                                        <span class="help-block">请使用鼠标进行缩放、平移操作，退出页面时点击保存按钮以同步数据</span>
+                                        <div class="act_zoom">
+                                            <div class="act_zoom_1">+</div>
+                                            <div class="act_zoom_0">-</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-actions fluid hide">
+                            <div class="col-md-offset-3 col-md-9">
+                                <button class="btn red" type="button" id="btnSave"><i class="icon-save"></i>保存并同步数据</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endraw %}
+            </script>
+        </div>
+    </div>
+
+    <div id="shopModal" class="modal fade" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                    <h4 class="modal-title">入驻商户信息</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="col-md-12">
+                        <form role="form" class="form-horizontal">
+                            <div class="form-body">
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <label class="control-label col-md-5">铺位号</label>
+                                        <div class="col-md-7">
+                                            <input type="hidden" id="shopID" value="0" />
+                                            <p id="doorNo" class="form-control-static"></p>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="control-label col-md-5">商户名称</label>
+                                        <div class="col-md-7">
+                                            <p id="shopName" class="form-control-static"></p>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <label class="control-label col-md-5">营业状态</label>
+                                        <div class="col-md-7">
+                                            <p id="opStatus" class="form-control-static"></p>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-6">
+                                        <label class="control-label col-md-5">商户状态</label>
+                                        <div class="col-md-7">
+                                            <p id="status" class="form-control-static"></p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" data-dismiss="modal" class="btn default">关闭</button>
+                    <button type="button" data-dismiss="modal" class="btn blue" id="btnShopDetails">查看详情</button>
+                    <button type="button" data-dismiss="modal" class="btn red" id="btnDelShop">移除商户</button>
+                    <button type="button" data-dismiss="modal" class="btn green" id="btnEditShop">变更商户</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="shopModal1" class="modal fade" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                    <h4 class="modal-title">变更/重新入驻商户</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <form role="form" class="form-horizontal">
+                                <div class="form-body">
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">商户名称</label>
+                                                <div class="col-md-8">
+                                                    <input type="hidden" id="shopID1" class="form-control select2">
+                                                    <input type="hidden" id="shopName1" value="" />
+                                                    <input type="hidden" id="shopExist" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3"></label>
+                                                <div class="col-md-8 checkbox-list">
+                                                    <label class="checkbox-inline">
+                                                        <input type="checkbox" id="ckbRemove" checked="checked" value="1">移除入驻商户其他落位数据
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" data-dismiss="modal" class="btn default">关闭</button>
+                    <button type="button" data-dismiss="modal" class="btn green" id="btnSaveShop">保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="shopModal2" class="modal fade" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                    <h4 class="modal-title">铺位号修改</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <form role="form" class="form-horizontal">
+                                <div class="form-body">
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">铺位号</label>
+                                                <div class="col-md-8">
+                                                    <input type="text" id="doorNo1" class="form-control">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" data-dismiss="modal" class="btn default">关闭</button>
+                    <button type="button" data-dismiss="modal" class="btn green" id="btnSaveDoorNo">保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="shopModal3" class="modal fade" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                    <h4 class="modal-title">车位编号修改</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <form role="form" class="form-horizontal">
+                                <div class="form-body">
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">车位编号</label>
+                                                <div class="col-md-8">
+                                                    <select id="area" class="form-control input-small inline">
+                                                        <option value="A">A区</option>
+                                                        <option value="B">B区</option>
+                                                        <option value="C">C区</option>
+                                                        <option value="D">D区</option>
+                                                        <option value="E">E区</option>
+                                                        <option value="F">F区</option>
+                                                        <option value="G">G区</option>
+                                                        <option value="H">H区</option>
+                                                        <option value="I">I区</option>
+                                                        <option value="J">J区</option>
+                                                        <option value="K">K区</option>
+                                                        <option value="L">L区</option>
+                                                        <option value="M">M区</option>
+                                                        <option value="N">N区</option>
+                                                    </select>
+                                                    <input type="text" id="parkingNo" class="form-control input-small inline">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" data-dismiss="modal" class="btn default">关闭</button>
+                    <button type="button" data-dismiss="modal" class="btn green" id="btnSaveParkingNo">保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block scripts %}
+    <script type="text/javascript">
+        Window.appInit = function() {
+            const mockData = {
+                // 用户信息
+                user: {
+                    ID: 'user001',
+                    Name: '测试用户'
+                },
+                
+                // 楼层列表
+                floorList: [
+                    { ID: 2, Name: 'F2' },
+                    { ID: 1, Name: 'F1' },
+                    { ID: 0, Name: 'F0' },
+                    { ID: -1, Name: 'B1' }
+                ],
+                
+                // 当前楼层ID
+                floorID: 0,
+                
+                // 项目信息
+                mallID: 'M001',
+                mallName: '测试项目',
+                blockID: '',
+                blockName: '',
+                
+                // 配置信息
+                SiteDomain_Current: '',
+                SPDomain: ''
+            };
+            
+            // 动态渲染 box 区域
+            (function() {
+                var container = document.getElementById('floorplan-box');
+                var template = document.getElementById('floorplan-box-template').innerHTML;
+                
+                // 渲染初始模板
+                var data = {
+                    mallName: mockData.mallName,
+                    title: '项目楼层平面图',
+                    blockName: mockData.blockName,
+                    SiteDomain_Current: mockData.SiteDomain_Current,
+                    mallID: mockData.mallID,
+                    blockID: mockData.blockID,
+                    floorID: mockData.floorID,
+                    floorList: mockData.floorList
+                };
+                $.ajax({
+                    type: "GET",
+                    data: { mallID: Tools.GetParam('mallID'), blockID: Tools.GetParam('blockID'),floorID: Tools.GetParam('floorID') },
+                    url: '/api/map/MallFP/FloorPlan',
+                    contentType: "application/x-www-form-urlencoded",
+                    success: function (res) {
+                        console.log('API返回数据:', res);
+                        if (res != null && res != "") {
+                            var currentMall = res.d.Mall
+                            data.floorList = res.d.floorList;
+                            data.blockID = res.d.blockID;
+                            data.blockName = res.d.blockName;
+                            data.mallID=  Tools.GetParam('mallID');
+                            container.innerHTML = nunjucks.renderString(template, data);
+                            Tools.CreateJs('/assets/scripts/MallFP/floorplan.js?v=1.1', function () {});
+                        } else {
+                            console.error('API返回数据为空');
+                        }
+
+                    },
+                    error: function (xhr, status, error) {
+                        console.error('获取权限数据失败:', error);
+                    }
+                }); 
+            })();
+            
+           
+        };
+    </script>
+{% endblock %}

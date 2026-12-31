@@ -1,0 +1,290 @@
+﻿@using Mc.ClientUser.API.ContractModel;
+@using Mc.Mall.Entity;
+@using Mc.Mall.Enum;
+@using Mc.Web.Util;
+
+@{
+    var isThirdIndexUrl = ViewBag.IsThirdIndexUrl;
+    ViewBag.Title = "个人中心";
+    string loading = "读取中...";
+    ViewBag.BodyClass = "bodyClass";
+
+    Mc.Mall.ClientApp.Service.ContractModel.HomeModel model = ViewBag.PageData;
+    string ucBGImg = "";
+    if (model != null && model.IndexPage != null)
+    {
+        ucBGImg = (model.IndexPage.GlobalSetting != null && !string.IsNullOrWhiteSpace(model.IndexPage.GlobalSetting.BgPhoto)) ? "background-image: url(" + Mc.Web.Util.ImageUtility.FormatImgUrl(model.IndexPage.GlobalSetting.BgPhoto, 750, 0, Mc.Web.Util.PhotoResizeTypeEnum.WidthBase) + ") !important; -moz-background-size : cover;background-size: cover; background-position:center 0;" : "";
+        if (string.IsNullOrWhiteSpace(ucBGImg))
+        {
+            ucBGImg = (model.IndexPage.GlobalSetting != null && !string.IsNullOrWhiteSpace(model.IndexPage.GlobalSetting.BgColor)) ? "background-color:" + model.IndexPage.GlobalSetting.BgColor + " !important" : "";
+        }
+    }
+    ViewBag.UserCenterBG = ucBGImg;
+}
+
+@section styles{
+    <link rel="stylesheet" type="text/css" href="@(BasicWebConfig.SiteDomain_Res)libs/swiper/3.3.1/swiper.min.css">
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)mobile/css/1.0.0/templeteEdit.css" type="text/css">
+}
+
+@section scripts
+{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/swiper/3.3.1/swiper.min.js"></script>
+    <script type="text/javascript" src="@ScriptUrl("~/assets/js/user/center.js")"></script>
+    <script type="text/javascript" src="@ScriptUrl("~/assets/js/ui_global.js")"></script>
+
+    <script type="text/javascript">
+        var isThirdIndexUrl =  @(isThirdIndexUrl?"true":"false");//是否是第三方链接
+        var barCodeUrl = '@(BasicWebConfig.SiteDomain_Home)@(MallID)/service/CreateBarCode';//条形码
+        var qrCodeUrl = '@(BasicWebConfig.SiteDomain_Home)@(MallID)/service/CreateQrCode';//二维码
+        var openCardUrl = '@SiteCommon.RelativeAction(Url, "register", "user", Request)?_ops_id=16&_ops_data=&redirectUrl=' + encodeURIComponent(window.location.href);//注册即开卡
+        var obcUrl = '@SiteCommon.RelativeAction(Url,"obc","user", Request)?_ops_id=16&_ops_data=&redirectUrl=' + encodeURIComponent(window.location.href);
+        var ccUrl = '@SiteCommon.RelativeAction(Url,"changecard","user",Request)?_ops_id=16&_ops_data=&redirectUrl=' + encodeURIComponent(window.location.href);
+        var loginUrl = '@SiteCommon.RelativeAction(Url,"login","user",Request)?_ops_id=16&_ops_data=&redirectUrl=' + encodeURIComponent(window.location.href);
+        var pointListUrl = '@Url.RelativeAction("List","Point", Request)';
+        var userRightUrl = '@SiteCommon.RelativeAction(Url, "Privilege", "Right", Request)';
+        var checkInUrl = '@SiteCommon.RelativeAction(Url, "Detail", "Checkin", Request)';
+        var raidersUrl = '@Url.RelativeAction("Raiders", "Right", Request)';
+        var notOpenCheckTipUrl = '@SiteCommon.RelativeAction(Url, "NotOpenCheckTip", "Checkin", Request)';
+        var siteRes = '@BasicWebConfig.SiteDomain_Res';
+
+        var cardNo = '';
+        var isOpenCheckIn = false;
+
+        //初始化单页
+        var spa = new bbSPA();
+        spa.init();
+
+        app.onAction(function () {
+            var data = @(ViewBag.UserCenter != null ? Html.Raw(ViewBag.UserCenter) :"");
+            console.log(data)
+            //.replace(/<(\/)?js>/g, '<$1script>') 处理script标签
+            userCenter.init(JSON.stringify(data).replace(/<(\/)?js>/g, '<$1script>'));
+        })
+    </script>
+}
+<div class="ytg-bg"></div>
+<div class="wrap" id="myCard">
+    <header class="hd_nav">
+        <a href="javascript:void(0);" class="icon-back_previous" data-back=""></a>
+        <h3 class="tit font18">@ViewBag.Title</h3>
+    </header>
+    <div class="all-scroll" style="" id="div_center">
+
+    </div>
+</div>
+
+<script type="text/x-dot-template" id="centerHtml">
+    <!--组件模板Html start-->
+    {{if(it!=null){}}
+    {{=it}}
+    {{} }}
+    <!--组件模板Html end-->
+</script>
+
+<script type="text/x-dot-template" id="cardplus_temp">
+    <!--付费会员状态，1:从未；2:生效中；3:已过期；4:已冻结-->
+    {{if(it.MemberPlusStatus==1){}}
+    @*<div class="mart10">
+            <div class="payvip dis_flex">
+                {{if(!util.isNullOrEmpty(it.Icon)){}}
+                <img src="{{=util.formatImgUrl(it.Icon, 40, 40)}}" id="mpIcon">
+                {{} }}
+                <div class="con box_flex">
+                    <div class="tit">{{=it.Desc}}</div>
+                </div>
+                <button class="fullbtn" data-href="{{=$SiteDomain_Vip}}{{=$mid}}">立即开通</button>
+            </div>
+        </div>*@
+    <div class="mart10" data-href="{{=it.DescUrl }}">
+        <div class="payvipbtn">
+            <button class="vipfree">{{=it.Desc}}<i class="arrow-r fr"></i></button>
+        </div>
+    </div>
+    {{}else{}}
+    <div class="mart10">
+        <div class="payvip dis_flex">
+            {{if(!util.isNullOrEmpty(it.Icon)){}}
+            <img src="{{=util.formatImgUrl(it.Icon, 40, 40)}}" id="mpIcon">
+            {{} }}
+            @*获取当前时间*@
+            {{var currentDate = util.dateFormat(new Date(),'yyyy-MM-dd');}}
+            <div class="con box_flex">
+                <div class="tit">
+                    {{if(it.MemberPlusStatus==4){ }}
+                    您的{{=it.Title}}已被冻结
+                    {{ } else if(it.MemberPlusStatus==3 || currentDate > it.ExpiryTime){ }}
+                    您的{{=it.Title}}已过期
+                    {{ } else{ }}
+                    尊敬的{{=it.Title}}
+                    {{ } }}
+
+                </div>
+
+                {{if(it.MemberPlusStatus!=4){ }}
+                <div class="time font10">
+                    {{if(it.MemberPlusStatus==3 || currentDate > it.ExpiryTime){}}
+                    过期时间：
+                    {{} else{}}
+                    到期时间：
+                    {{} }}
+                    {{=it.ExpiryTime}}
+                    <a class="f-blue" data-href="{{=$SiteDomain_Vip}}{{=$mid}}/order/confirm">
+                        {{if(it.MemberPlusStatus==3 || currentDate > it.ExpiryTime){}}
+                        去激活
+                        {{} else if(it.MemberPlusStatus==2 && it.RebuyDayBeforeExpired>0){}}
+                        {{  var exitDate = util.dateFormat(new Date((new Date()/1000+86400*it.RebuyDayBeforeExpired)*1000),'yyyy-MM-dd');}}
+                        {{  if(exitDate>it.ExpiryTime){}}
+                        去续费
+                        {{  } }}
+                        {{} }}
+                    </a>
+                </div>
+                {{} }}
+            </div>
+            {{if(it.MemberPlusStatus==4){ }}
+            <button class="fullbtn" data-href="{{=$SiteDomain_Vip}}{{=$mid}}">立即查看</button>
+            {{} else {}}
+            <button class="hollowbtn" data-href="{{=$SiteDomain_Vip}}{{=$mid}}">查看权益</button>
+            {{} }}
+        </div>
+    </div>
+    {{} }}
+</script>
+
+<!-- 遮罩层 -->
+<div class="mask" style="display: none"></div>
+<div class="card-QRCode" style="display: none;">
+    <div class="card-QRCode-con font16">
+        <span class="user-close"></span>
+        <p class="text"><span id="cardNoD"></span><span class="ckind" id="cardtitle"></span></p>
+        <div id="codeBox">
+            <div class="barbox" id="barCodeBox" style="position:relative;">
+                <img src="" alt="" class="two-QRCode" id="barCode">
+                <div style="position: absolute;top: 10px;left: 52px;right: 52px;bottom: 0px;padding: 20px;background-color: rgb(255 255 255 / 85%); z-index: 11; display:none;" id="maskTwoQRCodeBig">
+                    <img src="https://i1.mallcoo.cn/sp_mall/69n5p037-a3ad-43e2-8b6a-9b0867bb9a7d.gif" style="width:32px; height:32px;" />
+                </div>
+            </div>
+            <div style="color:#999;font-size:12px; margin:25px auto 10px;">
+                <div id="refreshMallCard" style="display:none;">
+                    <i class="Sicon-refresh2"></i>
+                    <span>每<span id="refQrCodeTimeSpan"></span>s自动刷新</span>
+                </div>
+            </div>
+            <div style="position:relative;">
+                <img src="" alt="" class="thr-QRCode" id="qrCode">
+                <div style="position: absolute;top: 0px;left: 100px;right: 100px;bottom: 0px;padding: 50px;background-color: rgb(255 255 255 / 85%); z-index: 11;display:none;" id="maskQrCodeBig">
+                    <img src="https://i1.mallcoo.cn/sp_mall/69n5p037-a3ad-43e2-8b6a-9b0867bb9a7d.gif" style="width:32px; height:32px;" />
+                </div>
+            </div>
+        </div>
+        <div class="la-ball-pulse la-2x">
+            <div></div>
+            <div></div>
+            <div></div>
+        </div>
+        @*<p style="font-size:18px;color:#000; padding-top:28px;">验证码：3284</p>*@
+        <p class="taC" id="card_YZM" style="color:#fff;"></p>
+        <p class="text" id="codeTip">使用时请将此页面出示给工作人员</p>
+    </div>
+</div>
+
+<div class="wrap" id="myCardSmall" style="display:none;">
+    <header class="hd_nav">
+        <a href="javascript:void(0);" class="icon-back_previous" id="myCardSmallColse"></a>
+        <h3 class="tit font18">我的会员卡</h3>
+    </header>
+
+    <div class="all-scroll">
+        <div class="cardalone">
+            <div style="overflow: hidden; height: 0px;" id="newerAward">
+                <div class="giftentry taL font14">
+                    <i class="Sicon-gift marr10"></i><span id="gotoAward">您有一个新人大礼包，请点击领取！</span><span class="delbtn" id="delBtn">×</span>
+                </div>
+            </div>
+            @{
+                string bgColor = "";
+                string fontColor = "";
+                if (model != null && model.IndexPage.UserCard != null)
+                {
+                    var userCard = model.IndexPage.UserCard;
+                    bgColor = userCard.BgColor;
+                    fontColor = userCard.FontColor;
+                }
+            }
+            <!-- 用户信息卡（未开通0） -->
+            <div id="div_notexis" class="card-index" style="background-color:@(bgColor) !important; display: none;">
+                <div class="pic">
+                    <p class="pic-title font20">未开通会员卡</p>
+                    <p class="pic-des font14 cor-99">开通会员卡可享受商场折扣与积分特权</p>
+                    <div class="op-card-btns">
+                        <button class="font16" id="op-card">开通会员卡</button>
+                    </div>
+                </div>
+            </div>
+            <!-- 用户信息卡（开通中1） -->
+            <div id="div_progressing" class="card-index" style="background-color:@(bgColor) !important; display: none;">
+                <div class="pic">
+                    <p class="pic-title font20">会员卡开通中</p>
+                    <p class="pic-des font14 cor-99">会员系统正在为您开卡，预计10分钟内开卡完成，请耐心等待</p>
+                    <div class="op-card-btns">
+                        <button class="font16" id="refres">刷新</button>
+                    </div>
+                </div>
+            </div>
+            <!-- 用户信息卡（已开通开通2） -->
+            <div id="div_success" class="op-card-index font16" style="background-color:@(bgColor) !important;display: none;">
+                @if (Request.IsFromAli())
+                {
+                    <div class="publicarea" style="overflow: hidden;height: 0px;">
+                        <a href="javascript:void(0);" id="link_aliCard"><img src="@(RootFolder)/assets/images/koubei.png" width="100%"></a>
+                        <span class="delbtn" id='link_aliCard_delbtn'>关闭</span>
+                    </div>
+                }
+                <div class="pic">
+                    <div id="cardPhotoD" style="background: url(@(RootFolder)/assets/images/bt_loading.gif) no-repeat 50% 50% / 80px;padding:32%;"></div>
+                    <img id="cardPhoto" src="" alt="" width="100%">
+                </div>
+                <p class="op-card-tit font16" style="color:@(fontColor)" id="cardNo"></p>
+                <div class="op-card-btns" id="div_success_use">
+                    <button class="font16" id="use_card">使用会员卡</button>
+                    <button class="font16" id="unbind_card" style="display:none">换卡</button>
+                </div>
+                <p class="op-card-des font16 cor-66" id="cardusedesc">凭此会员卡可在猫酷商场店铺或服务台积分</p>
+            </div>
+            <!-- 用户信息卡(会员卡开通失败3) -->
+            <div id="div_fail" class="card-index" style="background-color:@(bgColor) !important;display: none;">
+                <div class="pic">
+                    <p class="pic-title font20">会员卡开通失败</p>
+                    <p class="pic-des font14 cor-99" id="div_fail_msg">会员卡开通失败,请联系商场服务人员进行处理</p>
+                    <div class="op-card-btns">
+                        <button class="font16" id="reopen_card">重新开卡</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="card-QRCode-con font16" id="myCardSmall_QRCode" style="background-color:@(bgColor) !important;display:none;">
+                <div style="position: relative;">
+                    <img id="barCodeSmall" src="" alt="" class="two-QRCode mart30">
+                    <div style="position: absolute;top: 30px;left: 52px;right: 52px;bottom: 38px;padding: 20px;background-color: rgb(255 255 255 / 85%); z-index: 11; display:none;" id="maskTwoQRCodeSmall">
+                        <img src="https://i1.mallcoo.cn/sp_mall/69n5p037-a3ad-43e2-8b6a-9b0867bb9a7d.gif" style="width:32px; height:32px;" />
+                    </div>
+                </div>
+                <div style="position: relative;">
+                    <img id="qrCodeSmall" src="" alt="" class="thr-QRCode mart10">
+                    <div style="position: absolute;top: 5px;left: 40px;right: 40px;bottom: 5px;padding: 100px;background-color: rgb(255 255 255 / 85%); z-index: 11;display:none;" id="maskQrCodeSmall">
+                        <img src="https://i1.mallcoo.cn/sp_mall/69n5p037-a3ad-43e2-8b6a-9b0867bb9a7d.gif" style="width:32px; height:32px;" />
+                    </div>
+                </div>
+                <div class="la-ball-pulse la-2x">
+                    <div></div>
+                    <div></div>
+                    <div></div>
+                </div>
+                <p class="taC marb10 font18 f_color666" id="myCardSmall_YZM"></p>
+                <p class="taC font14 f_color666" style="color:@(fontColor) !important">使用时请将此页面出示给工作人员</p>
+            </div>
+        </div>
+    </div>
+</div>
+

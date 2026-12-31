@@ -1,0 +1,155 @@
+﻿
+@{
+    ViewBag.BodyClass = "bodyClass";
+}
+@section styles{
+    <link href="../../assets/HL/css/hlcenter.css" rel="stylesheet" />
+}
+
+<div class="wrap">
+    <div class="all-scroll">
+        <div class="intgr-des" id="tag">
+        </div>
+    </div>
+</div>
+<script type="text/x-dot-template" id="tag_temp">
+    {{?it!=null}}
+    <div class="intgr-img">
+        @*<img src="http://api.li/placeholder/750x448/ffc62d/000?" alt="" width="100%">*@
+
+        @*{{?it.RewardImages!=null&&it.RewardImages.length>0}}
+            {{~it.RewardImages:img:i}}
+            {{?img.ImageApplyto===100000001&&img.ImageType===100000001}}
+            <img src="{{=img.ImageUrl}}" alt="" width="100%">
+            {{break;}}
+            {{?}}
+            {{~ }}*@
+        {{?it.Image===undefined||it.Image.length===0}}
+        <img src="../../assets/HL/images/noimg.jpg" width="100%" />
+        {{??}}
+        <img src="{{=it.Image}}" alt="" width="100%">
+        {{?}}
+
+        <div class="backbtn" onclick="history.go(-1);"></div>
+    </div>
+    <div class="intgr-box font16">
+        <div class="tit">
+            <div class="name">{{=it.RewardName}}</div>
+        </div>
+        <div class="price"><span class="fc_default1">{{=it.RequestPointsAmount}}</span>积分</div>
+    </div>
+    <div class="flm-con mart10">
+        <div class="flm-list flm-pay-type">
+            <ul>
+                <li class="dis_flex">
+                    <label>兑换数量<span></span></label>
+                    <div class="box_flex taR">
+                        <div class="mc_count clearfixed">
+                            <span class="minus" disabled></span>
+                            <input id="s-inpu" type="number" class="num" value="0" data-maxcount="{{=it.LimitedRedeemTimes}}">
+                            <span class="plus"></span>
+                        </div>
+                    </div>
+                </li>
+            </ul>
+        </div>
+    </div>
+    <div class="intgr-det">
+        <h4 class="font16">商品详情</h4>
+        <div class="f_color999 font14">
+            {{?it.RedempDesc === undefined || it.RedempDesc.length === 0}}
+            暂无描述
+            {{??}}
+            {{=it.RedempDesc}}
+            {{?}}
+        </div>
+    </div>
+    <div class="intgr-info mart10">
+        <h4 class="font16">商品兑换领取规则</h4>
+        <div class="f_color999 font14">
+            {{=it.RedempClause}}
+        </div>
+    </div>
+    <!--立即兑换-->
+    <button id="confim" class="btn_send font16 disabled" disabled onclick="gotoConfim();">立即兑换</button>
+    {{?}}
+</script>
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script src="@(BasicWebConfig.SiteDomain_Res)libs/mc-count/mc-count.js"></script>
+    <script src="../../assets/HL/js/PointCommon.js"></script>
+    <script type="text/javascript">
+        var id;
+        var confimData = {};
+        $(".stabs span").click(function () {
+            $(this).addClass("cur").siblings().removeClass("cur");
+        })
+        function load() {
+            id = util.getQueryString("id");
+        }
+        function gotoConfim() {
+            confimData.SelectNum = Number($('#s-inpu').val());
+            if (confimData.SelectNum > 0) {
+                try {
+                    sessionStorage.setItem('HL_PointRewardConfim', JSON.stringify(confimData));
+                } catch (e) {
+                    console.log('save to sessionStorage fail');
+                }
+                app.gotoPage($SiteDomain + $mid + '/hl/PointRewardOrderConfim?id=' + id);
+            }
+        }
+        app.onReady(function () {
+            hl_common.init();
+        })
+        app.onAction(function () {
+            load();
+            invokeAPI($SiteDomain_API + "hl/GetRewardItem", { MallID: $mid, RewardCode: id }, {
+                successCallback: function (res) {
+                    var data = res.d.RewardItem;
+                    confimData = {
+                        InventoryQuantity: data.InventoryQuantity,
+                        LimitedRedeemTimes: data.LimitedRedeemTimes,
+                        RewardName: data.RewardName,
+                        RewardCode: data.RewardCode,
+                        RequestPointsAmount: data.RequestPointsAmount,
+                        RedempClause: data.RedempClause
+                    };
+                    $.each(data.RewardImages, function () {
+                        if (this.ImageApplyto === 100000001 && this.ImageType === 100000001) {
+                            data.Image = confimData.Image = this.ImageUrl;
+                        };
+                    });
+                    var str = doT.template($('#tag_temp').html())(data);
+                    $('#tag').html(str);
+                    $s_ipt = $('#s-inpu');
+                    $('.mc_count').mcCount({
+                        grade: 1,
+                        max: Number($s_ipt.data('maxcount')),
+                        min: 0,
+                        v: 0,
+                        callback: function (v) {
+                            if (v > 0) {
+                                $('#confim').removeAttr('disabled').removeClass('disabled');
+                            } else {
+                                $('#confim').attr('disabled', 'disabled').addClass('disabled');
+                            }
+                        }
+                    });
+
+
+                },
+                errorCallback: function (res) {
+                    if (res.m == 320) { app.gotoPage($login_url); return false; }
+                    lib.showError(typeof (res.e) == 'undefined' ? "访问异常,请重试" : res.e);
+                },
+                showLoadingFun: function () {
+                    lib.showLoading();
+                },
+                hideLoadingFun: function () {
+                    lib.hideLoading();
+                }
+            }, 1);
+        })
+    </script>
+}

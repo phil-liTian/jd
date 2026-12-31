@@ -1,0 +1,1 @@
+- [mc-paas-custom 构建环境](build_environment.md) — 本项目无独立 mvn/JDK，需用 IDEA 内置 Maven + temurin-11 + 公司本地仓库编译的完整命令

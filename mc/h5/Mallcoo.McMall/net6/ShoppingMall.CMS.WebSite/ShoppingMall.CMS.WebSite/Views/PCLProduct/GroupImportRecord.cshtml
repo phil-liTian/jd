@@ -1,0 +1,220 @@
+﻿@using Mc.Mall.Service.ContractModel
+@using ShoppingMall.CMS.BusinessModel
+@using ShoppingMall.Enum
+@model ShoppingMall.CMS.WebSite.Models.ShopProducIndexModel
+@{
+    var mallID = ViewBag.mallID == null ? "0" : ViewBag.mallID;
+
+    List<ProductChannelModel> JDChannels = Model.ProductChannels.Where(x => x.SourceType == ShoppingMall.Enum.ProductSource3TP.JD || x.SourceType == ShoppingMall.Enum.ProductSource3TP.JDCPT || x.SourceType == ShoppingMall.Enum.ProductSource3TP.JDWorldwide || x.SourceType == ShoppingMall.Enum.ProductSource3TP.XKCUN || x.SourceType == ProductSource3TP.JDVOP || x.SourceType == ProductSource3TP.Fulu).OrderByDescending(x => x.ID).ToList();
+
+    List<ProductChannelModel> ThridPartyChannels = Model.ProductChannels.Where(x => x.SourceType != ShoppingMall.Enum.ProductSource3TP.None && x.SourceType != ShoppingMall.Enum.ProductSource3TP.MallCoo).ToList();
+    long selectedJDChannelId = JDChannels.Count == 0 ? 0 : JDChannels[0].ID;
+    List<MallInfoModel> malls = ViewBag.Malls == null ? new List<MallInfoModel>() : ViewBag.Malls as List<MallInfoModel>;
+
+    ViewBag.Title = "商品导入记录";
+    ViewBag.ParentMenuName = "商品管理";
+    var groupId = ViewBag.groupID;
+}
+
+<style>
+    #table_head {
+        display: flex;
+        border: 1px solid #ddd;
+    }
+
+        #table_head div {
+            padding: 8px;
+            font-weight: 600;
+        }
+
+            #table_head div:not(:first-child), .table-tr div:not(:first-child) {
+                border-left: 1px solid #ddd;
+            }
+
+    .table-tr {
+        min-height: 96px;
+        display: flex;
+        border-left: 1px solid #ddd;
+        border-right: 1px solid #ddd;
+        border-bottom: 1px solid #ddd;
+    }
+
+        .table-tr div {
+            padding: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+</style>
+
+@Html.Partial("BreadCrumb")
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>查询
+                </div>
+                <div class="tools">
+                    <a class="collapse" href="javascript:;"></a>
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" class="form-horizontal" id="form1">
+                    <div class="form-body">
+                        <input id="GroupID" name="GroupID" type="hidden" value="@ViewBag.groupID" />
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">来源商场：</label>
+                            <div class="col-md-6">
+                                <select id="MallID" name="MallID" data-placeholder="请选择" autocomplete="off" class="form-control select2me">
+                                    <option value="">请选择</option>
+                                    @foreach (var mall in malls)
+                                    {
+                                        <option value="@mall.MallID" mallname="@mall.MallName">[@mall.MallID]@mall.MallName</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">所属渠道：</label>
+                            <div class="col-md-6">
+                                <select id="ChannelID" name="ChannelID" class="form-control select2me">
+                                    <option value="">请选择</option>
+                                    @foreach (var item in Model.ProductChannels)
+                                    {
+                                        <option value="@item.ID">@item.Name</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">导入状态：</label>
+                            <div class="col-md-6">
+                                <select id="Status" name="Status" class="form-control" data-placeholder="全部">
+                                    <option value="">请选择</option>
+                                    <option value="1">待导入</option>
+                                    <option value="3">导入中</option>
+                                    <option value="10">导入成功</option>
+                                    <option value="20">导入失败</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">导入时间：</label>
+                            <div class="col-md-3">
+                                <div class="input-group date form_datetime">
+                                    <input id="ImportTimeStart" name="SBDTimeStart" type="text" size="16" readonly="" class="form-control" placeholder="开始时间" autocomplete="off" data-date-format="yyyy-mm-dd hh:ii">
+                                    <span class="input-group-btn">
+                                        <button type="button" class="btn default date-reset" onclick="ClearSBDTimeStart()"><i class="fa fa-times"></i></button>
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="input-group date form_datetime">
+                                    <input id="ImportTimeEnd" name="SBDTimeEnd" type="text" size="16" readonly="" class="form-control" placeholder="结束时间" autocomplete="off" data-date-format="yyyy-mm-dd hh:ii">
+                                    <span class="input-group-btn">
+                                        <button type="button" class="btn default date-reset" onclick="ClearSBDTimeEnd()"><i class="fa fa-times"></i></button>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-3 col-md-9">
+                            <button id="btnSearch" onclick="getList(1)" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>商品列表</div>
+                <div class="actions">
+                    <a href="javascript:void(0);" class="btn green btn-sm" onclick="getList(1)"><i class="icon-refresh"></i>刷新</a>
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="div_MallProductModal" style="z-index: 1000 !important;" class="modal fade bs-modal-lg" tabindex="-1" data-backdrop="static" data-keyboard="false" aria-hidden="true">
+    <div class="modal-dialog" style="width:1300px; max-height:;margin: 0px !important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 id="lblSelTitle" class="modal-title">已导入商品</h4>
+            </div>
+            <div class="modal-body">
+                <form id="itemSelectFormInfoForGroup" action="#" class="horizontal-form">
+                    <div class="form-body" data-always-visible="1" data-rail-visible1="1" style="min-height: 500px; overflow-y: auto; overflow-x: hidden;">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div id="table_head">
+                                    <div style="text-align: center;width:140px;">商品图片</div>
+                                    <div style="text-align: center;width:110px;">商品编码</div>
+                                    <div style="text-align: center;width:200px;">商户名</div>
+                                    <div style="text-align: center;width:200px;">商品名称</div>
+                                    <div style="text-align: center;width:80px;">库存</div>
+                                    <div style="text-align: center;width:120px;">销售价(元)</div>
+                                    <div style="text-align: center;width:120px;">上下架状态</div>
+                                    <div style="text-align: center;width:120px;">一级分类</div>
+                                    <div style="text-align: center;width:120px;">二级分类</div>
+                                </div>
+                                <div class="table-responsive" style=" height: 350px;">
+                                    <div class="table-data">
+                                    </div>
+
+                                </div>
+                                @*分页*@
+                                @*  <div id="pageDiv-modal">
+                                </div> *@
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <div style="display: flex ; text-align: right; justify-content: right;">
+                    <button type="button" data-dismiss="modal" class="btn default">关闭</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="text/template" id="trData-template">
+    <div class="table-tr">
+        <div style="text-align: center;width:140px;"> <img style="width:80px;" src="$img" alt="" /></div>
+        <div style="text-align: center;width:110px;">$productCode</div>
+        <div style="text-align: center;width:200px;">$shopName</div>
+        <div style="text-align: center;width:200px;">$productName</div>
+        <div style="text-align: center;width:80px;">$storeCount</div>
+        <div style="text-align: center;width:120px;">$sumPrice</div>
+        <div style="text-align: center;width:120px;">$onSaleStatus</div>
+        <div style="text-align: center;width:120px;">$category1Name</div>
+        <div style="text-align: center;width:120px;">$category2Name</div>
+    </div>
+</script>
+
+<script type="text/template" id="trNoData-template">
+    <div class="table-tr">
+        <div style="text-align: center;width:100%;text-align:center;">
+            暂无数据
+        </div>
+    </div>
+</script>
+
+@section scripts
+{
+    <script src="~/assets/scripts/pcl/groupimportrecord.js?v=@ShoppingMall.CMS.WebSite.Core.WebConfig.JS_VERSION"></script>
+}

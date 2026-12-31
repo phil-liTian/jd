@@ -1,0 +1,431 @@
+﻿@using Mc.Mall.Enum;
+@using Mc.Mall.Service.ContractModel
+@using ShoppingMall.CMS.WebSite.Core.Util;
+@using ShoppingMall.CMS.BusinessModel;
+@using ShoppingMall.Enum;
+@model ShoppingMall.CMS.WebSite.Models.ShopProducIndexModel
+@{
+    var mallID = ViewBag.mallID == null ? "0" : ViewBag.mallID;
+
+    List<ProductChannelModel> JDChannels = Model.ProductChannels.Where(x => x.SourceType == ShoppingMall.Enum.ProductSource3TP.JD || x.SourceType == ShoppingMall.Enum.ProductSource3TP.JDCPT || x.SourceType == ShoppingMall.Enum.ProductSource3TP.JDWorldwide || x.SourceType == ShoppingMall.Enum.ProductSource3TP.XKCUN || x.SourceType == ProductSource3TP.JDVOP || x.SourceType == ProductSource3TP.Fulu).OrderByDescending(x => x.ID).ToList();
+
+    List<ProductChannelModel> ThridPartyChannels = Model.ProductChannels.Where(x => x.SourceType != ShoppingMall.Enum.ProductSource3TP.None && x.SourceType != ShoppingMall.Enum.ProductSource3TP.MallCoo).ToList();
+    long selectedJDChannelId = JDChannels.Count == 0 ? 0 : JDChannels[0].ID;
+
+    ViewBag.Title = "商品列表";
+    ViewBag.ParentMenuName = "商品管理";
+    var groupId = ViewBag.groupID;
+}
+
+<style>
+    .searchDiv {
+        display: none;
+    }
+</style>
+
+@Html.Partial("BreadCrumb")
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>查询
+                </div>
+                <div class="tools">
+                    <a class="collapse" href="javascript:;"></a>
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" class="form-horizontal" id="form1">
+                    <div class="form-body">
+                        <input id="PageIndex" name="PageIndex" type="hidden" value="1" />
+                        <input id="GroupID" name="GroupID" type="hidden" value="@ViewBag.groupID" />
+                        <input id="IsPCL" name="IsPCL" type="hidden" value="@ViewBag.IsPCL" autocomplete="off">
+                        <input id="ProductSource" name="ProductSource" type="hidden" value="4" />
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">是否上架：</label>
+                            <div class="col-md-2">
+                                <select id="OnSaleStatus" name="OnSaleStatus" class="form-control">
+                                    <option value="0">全部</option>
+                                    <option value="1">已上架</option>
+                                    <option value="3">下架</option>
+                                </select>
+                            </div>
+                            <label class="col-md-1 control-label">所属渠道：</label>
+                            <div class="col-md-2">
+                                <select id="ChannelID" name="ChannelID" class="form-control select2me">
+                                    <option value="-2">全部</option>
+                                    @foreach (var item in Model.ProductChannels)
+                                    {
+                                        <option value="@item.ID">@item.Name</option>
+                                    }
+                                </select>
+                            </div>
+                            <label class="col-md-1 control-label">状态：</label>
+                            <div class="col-md-2">
+                                <select id="Status" name="Status" class="form-control" data-placeholder="全部">
+                                    @{
+                                        var statusDict = ShoppingMall_DataDict.StatusDict;
+                                        if (statusDict != null)
+                                        {
+                                            foreach (var dict in statusDict)
+                                            {
+                                                if (dict.Key == Status.Deleted)
+                                                {
+                                                    continue;
+                                                }
+                                                <option value="@((int)dict.Key)">@dict.Value</option>
+                                            }
+                                        }
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">商品标题：</label>
+                            <div class="col-md-2">
+                                <input id="Name" name="Name" type="text" placeholder="" class="form-control">
+                            </div>
+                            <label class="col-md-1 control-label">商品编码：</label>
+                            <div class="col-md-2">
+                                <input id="Code" name="Code" type="text" placeholder="" class="form-control">
+                            </div>
+                            <label class="col-md-1 control-label">商品Sku编码：</label>
+                            <div class="col-md-2">
+                                <input id="SkuCode" name="SkuCode" type="text" placeholder="" class="form-control">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-3 col-md-9">
+                            <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>商品列表</div>
+                <div class="actions">
+                    <a href="javascript:void(0);" class="btn green btn-sm" onclick="getProductList();"><i class="icon-refresh"></i>刷新</a>
+                    @if (groupId > 0)
+                    {
+                        <a href="/PCL/ShopProduct/AddForGroup?mgroupID=@groupId" class="btn green btn-sm"><i class="icon-plus"></i>新增</a>
+                        <a href="javascript:;" onclick="groupImportProduct.showSelectModel()" class="btn green btn-sm"><i class="icon-arrow-up"></i>导入项目商品</a>
+                    }
+                    else
+                    {
+                        <a href="/PCL/ShopProduct/Add" class="btn green btn-sm"><i class="icon-plus"></i>新增</a>
+                        <a href="#div_JDProductModal" class="btn green btn-sm" data-toggle="modal" onclick="ProductSelectModalshow();"><i class="icon-arrow-up"></i>导入渠道商品</a>
+                        <a onclick="Update3tpPriceShow();" class="btn green btn-sm"><i class="icon-settings"></i>调整渠道价</a>
+                        <a onclick="btnImportTaxClick()" class="btn green btn-sm"><i class="icon-arrow-up"></i>导入商品税率</a>
+                    }
+                    <a onclick="excelData();" id="outPut" class="btn green btn-sm"><i class="icon-arrow-down"></i>导出Excel</a>
+                    @*<a href="@Url.Action("Index", "PCL/PCLChannel/Index", new {})" target="_blank" class="btn green btn-sm">查看渠道</a>*@
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@Html.Partial("ProductPageShared")
+
+
+
+<!-- 调整渠道价弹窗 -->
+<div id="div_show3tpPriceChange"></div>
+
+@*导入JD商品的选择模块Start*@
+<div id="div_JDProductModal" class="modal fade bs-modal-lg" tabindex="-1" data-backdrop="static" data-keyboard="false" aria-hidden="true">
+    <div class="modal-dialog" style="width:80%; height:100%;position: absolute;left: 15%;margin: 0px !important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 id="lblSelTitle" class="modal-title">选择渠道商品</h4>
+            </div>
+            <div class="modal-body">
+                <form id="itemSelectFormInfo" action="#" class="horizontal-form">
+                    <div class="form-body" data-always-visible="1" data-rail-visible1="1">
+                        <div class="row">
+                            <div class="form-group col-md-12">
+                                <label class="control-label" style="float: left;margin-top: 8px">选择渠道：</label>
+                                <div class="col-md-2">
+                                    <select id="selectedChannel" name="selectedChannel" class="form-control">
+                                        @foreach (var item in JDChannels)
+                                        {
+                                            <option value="@item.ID" data-sourcetype="@((int)item.SourceType)">@item.Name</option>
+                                        }
+                                    </select>
+                                </div>
+                                <label class="control-label" style="float: left;margin-top: 8px">商品组：</label>
+                                <div class="col-md-2">
+                                    <select id="jdGroups" name="jdGroups" class="form-control"></select>
+                                </div>
+                                <label class="control-label searchDiv" style="float: left;margin-top: 8px">商品名称：</label>
+                                <div class="col-md-2 searchDiv">
+                                    <input id="txtName" name="txtName" type="text" placeholder="" class="form-control">
+                                </div>
+                                <div id="txtSkuDiv">
+                                    <label class="control-label searchDiv" style="float: left;margin-top: 8px">规格编码：</label>
+                                    <div class="col-md-2 searchDiv">
+                                        <input id="txtSku" name="txtSku" type="text" placeholder="" class="form-control">
+                                    </div>
+                                </div>
+                                <button id="btnSearchItem" class="btn blue" type="button" style="float:left"><i class="icon-search"></i>搜索</button>
+                                <div style="float:left;margin:12px 12px 0px 12px;display:none;">
+                                    分组商品全选<input type="checkbox" onclick="importType(this)" />
+                                </div>
+                                <a href="/PCL/JDImportProductTask/Index" class="btn green btn-sm" style="float: right;margin: 15px 15px 0px;" target="_blank">查看商品导入记录</a>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="table-responsive" id="list"></div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn blue" id="seller_Choose" onclick="selectCategroies()" style="">关联商品分类,已选择<span class="has-Business-Select-Num">0</span>个分类</button>
+                <button type="button" class="btn blue" onclick="ImportJDProduct()" style="background-color: maroon;">导入</button>
+                <button type="button" data-dismiss="modal" class="btn default">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 商品分类弹窗 -->
+<div id="seller_Modal" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialogShop">
+        <div class="modal-content" id="seller_Content" style="z-index:2000;">
+        </div>
+    </div>
+</div>
+
+<!--公共商品库复制 -->
+<form role="form" class="form-horizontal">
+    <div id="copyPCLProduct_Modal" class="modal fade" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-wide" style="width:35% !important">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                    <input type="hidden" name="copyPID" id="copyPID" />
+                    <h4 class="modal-title"><span style="color:red;">请选择需要复制商品的商户</span></h4>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="form-group">
+                            <label class="col-md-2 control-label"></label>
+                            <div class="col-md-10">
+                                <div class="radio-list">
+                                    <label class="radio-inline">
+                                        <input type="radio" checked name="CopyPPType" onclick="selectPCLCopyMode(1)" value="1">
+                                        复制到公共商品库
+                                    </label>
+                                    <label class="radio-inline">
+                                        <input type="radio" name="CopyPPType" onclick="selectPCLCopyMode(2)" value="2">
+                                        复制到其他商场商户
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group" id="copyPPMallsGroup" style="display:none">
+                            <label class="col-md-2 control-label"></label>
+                            <div class="col-md-6">
+                                <select id="CopyPPMallIDs" name="CopyPPMallIDs" data-placeholder="全部" autocomplete="off" class="form-control select2me">
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group" id="copyPPShopsGroup" style="display:none">
+                            <label class="col-md-2 control-label"></label>
+                            <div class="col-md-6">
+                                <select id="CopyPPShopIDs" name="CopyPPShopIDs" disabled="disabled" data-placeholder="全部" autocomplete="off" class="form-control select2me">
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button id="btnCopy" class="btn blue" type="button" onclick="return copyPCLProduct()">确定</button>
+                        <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">关闭</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+@*修改税率*@
+<div id="taxConfig_Modal" class="modal fade bs-modal-lg" tabindex="-1" data-backdrop="static" data-keyboard="false" aria-hidden="true">
+    <div class="modal-dialog" style="width:40%; height:100%;position: absolute;left: 30%;margin: 0px !important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <input id="txtProductId" name="ProductId" type="text" placeholder="" class="form-control" style="display:none;">
+                <input id="txtShopId" name="ShopId" type="text" placeholder="" value="@ViewBag.ShopID" class="form-control" style="display:none;">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 id="lblSelTitle" class="modal-title">税率配置</h4>
+            </div>
+            <div class="modal-body">
+                <form id="itemSelectFormInfo" action="#" class="horizontal-form">
+                    <div class="form-body" data-always-visible="1" data-rail-visible1="1">
+                        <div class="row">
+                            <div class="form-group col-md-10 col-md-offset-2">
+                                <label class="control-label" style="float: left; margin-top: 8px; width: 100px; text-align: right;">商品分类编码：</label>
+                                <div class="col-md-8 ">
+                                    <input id="txtTaxCategoryCode" name="TaxCategoryCode" type="text" placeholder="" class="form-control">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group col-md-10 col-md-offset-2">
+                                <label class="control-label" style="float: left; margin-top: 8px; width: 100px; text-align: right; ">税率：</label>
+                                <div class="col-md-8 ">
+                                    <div class="input-group">
+                                        <input type="text" id="txtTax" name="Tax" class="form-control" placeholder="">
+                                        <span class="input-group-addon" id="basic-addon2">%</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group col-md-10 col-md-offset-2">
+                                <label class="control-label" style="float: left; margin-top: 8px; width: 100px; text-align: right; ">增值税税率：</label>
+                                <div class="col-md-8 ">
+                                    <div class="input-group">
+                                        <input type="text" id="txtVAT" name="VATTax" class="form-control" placeholder="">
+                                        <span class="input-group-addon" id="basic-addon2">%</span>
+
+                                    </div>
+                                    <div style="color: #888; font-size: 12px;">线上增值税开票目前仅支持诺诺平台，其他平台仅支持线下开票</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group col-md-10 col-md-offset-2">
+                                <label class="control-label" style="float: left; margin-top: 8px; width: 100px; text-align: right; ">&nbsp;</label>
+                                <div class="col-md-8 ">
+                                    <input type="checkbox" id="txtBanTax" name="BanTax" class="form-control" placeholder="">本产品暂不支持开票
+                                    <div style="color: #888; font-size: 12px;">
+                                        （遇特殊原因无法开票时请勾选）
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn blue" onclick="saveTax()">保存</button>
+                <button type="button" data-dismiss="modal" class="btn default">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* 导入税率 *@
+<div id="importForm" class="modal fade" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog ">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">批量导入商品税率</h4>
+                <span style="color: #888; font-size: 12px;">以导出商品excel为模板，在指定列上填写税率相关信息，导入即可</span>
+            </div>
+            <div class="modal-body">
+                <form enctype="multipart/form-data" id="file-form">
+                    <p style="margin:10px 10px 50px 10px;">
+                        <input type="file" name="filed" id="filed" accept="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, application/vnd.ms-excel" />
+                    </p>
+                </form>
+
+                <div class="modal-footer">
+                    <button type="button" class="btn blue" id="btnPCLImportData"><i class="fa fa-upload"></i>&nbsp;导入Excel</button>
+                    <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">关闭</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+@section scripts {
+    <script>
+        var isDouYin = "False";
+    </script>
+    <link href="~/assets/css/select2/select2.css" rel="stylesheet" />
+    <script src="~/assets/scripts/select2/select2.min.js"></script>
+    <script src="~/assets/scripts/product/productlist.js?v=@ShoppingMall.CMS.WebSite.Core.WebConfig.JS_VERSION"></script>
+    <script src="~/assets/scripts/PCL/pclProduct.js?v=@ShoppingMall.CMS.WebSite.Core.WebConfig.JS_VERSION"></script>
+    <script src="~/assets/scripts/PCL/group-import-product.js?v=@ShoppingMall.CMS.WebSite.Core.WebConfig.JS_VERSION"></script>
+    <script type="text/javascript">
+
+        var selectedJDChannel = @Html.Raw(selectedJDChannelId);//默认选择第一个渠道
+        var selectedJDGroup = 0;
+        var isAllImport = false;//默认全部导入，此时skuIDList会push进去所有未选中的skuID; 如果为false,则skuIDList会push所有选中的skuID
+        var selectedSkuIDList = new Array();//选中SkuID集合
+        var unSelectedSkuIDList = new Array();//未选中的SkuID集合
+
+        var seller_CategoryIdList = [];
+
+
+        var excelData = function () {
+            var rqData = $("#form1").serializeObject();
+            url = "/product/ShopExport";
+            var pageContent = $('#divList').closest('.portlet');
+            rqData.IsPCL = rqData.IsPCL == 1 ? true : false;
+            if (rqData.IsPCL) {
+                url = "/product/PCLShopExport"
+            }
+            if(isGroup){
+                url = "/PCL/product/GroupShopExport"
+            }
+            App.blockUI(pageContent, false);
+            $.ajax({
+                type: "POST",
+                timeout: 2000,
+                data: rqData,
+                url: url,
+                success: function (res) {
+
+                },
+                error: function (res) {
+                    App.showTips("操作失败");
+                },
+                complete: function (xhr, ts) {
+                    handling = false;
+                    App.unblockUI(pageContent);
+                    if(isGroup){
+                        App.showTips("任务已创建，请稍后前往" + downLoadGroupHtml + "进行下载", 5000);
+                    }else{
+                        App.showTips("任务已创建，请稍后前往" + downLoadPCLHtml + "进行下载", 5000);
+                    }
+                }
+            });
+        };
+
+        function Offlinecheck(id, status, title, type) {
+            $("#productId").val(id);
+            $("#status").val(status);
+            $("#cofirmTitle").text(title);
+            $("#type").val(type); @* 0表示删除，禁用操作，1表示下架操作 *@
+        }
+
+        jQuery(document).ready(function () {
+            List.init();
+            JDProduct.init();
+            groupImportProduct.init();
+        });
+    </script>
+}
+

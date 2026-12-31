@@ -1,0 +1,626 @@
+{#
+  消费积分录入和查询页面
+  转换自: Views/Consume/UserConsumeAdd.cshtml
+  包含: 消费积分录入表单、消费记录查询表单、导出功能
+  Mock数据说明:
+  - isHas: 是否有编辑权限
+  - cmsUser: CMS用户信息
+  - mccList: 会员卡配置列表
+  - userid: 操作人账号
+  - mallID: 商场ID
+  - mallName: 商场名称
+  枚举说明（直接写死）:
+  - 积分渠道: OriginActionDict
+  - 支付方式: ConsPayType
+  - 积分状态: BonusVerifyStatusDict
+#}
+
+{% extends "base/layout.njk" %}
+
+{% block head %}
+<!--日期控件css Start-->
+<link rel="stylesheet" href="/mp/css/jquery-ui.css">
+<link rel="stylesheet" href="/mp/css/jquery-ui-timepicker.css" />
+<link rel="stylesheet" href="/mp/css/jquery-ui-custom.css" />
+<!--日期控件css End-->
+{% endblock %}
+
+{% block content %}
+{# 消费积分录入表单 #}
+<div class="row" style="display:none">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-user"></i>消费积分</div>
+            </div>
+            <div class="portlet-body form">
+                <form id="formConsumeRule" class="form-horizontal" action="#">
+                    <input id="ID" name="ID" type="hidden" value="0" />
+                    <input id="MallID" name="MallID" type="hidden" value="" />
+                    <input id="MallName" name="MallName" type="hidden" value="" />
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-8">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span>会员卡号/手机：</label>
+                                    <div class="col-md-8">
+                                        <input id="CardNoMobile" name="CardNoMobile" type="text" placeholder="会员卡号/手机" class="form-control">
+                                        <input id="MallCardID" name="MallCardID" type="hidden" value="0" />
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-3"><div class="form-group"></div></div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-8">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span>消费时间：</label>
+                                    <div class="col-md-4">
+                                        <div class="input-group date form_datetime">
+                                            <div style="vertical-align:top;display:table-cell;width:100%;">
+                                                <input id="TradeTime" name="TradeTime" type="text" readonly class="form-control" placeholder="" value="{{ now }}">
+                                            </div>
+                                            <div style="vertical-align:top;display:table-cell;">
+                                                <span class="input-group-btn">
+                                                    <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4"><input id="TradeTime_HH" name="TradeTime_HH" type="text" class="form-control" tabindex="104" data-inputmask="'alias': 'time'" /></div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-8">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span>消费金额：</label>
+                                    <div class="col-md-8">
+                                        <input id="Amount" maxlength="9" name="Amount" type="text" placeholder="小票上的消费金额" class="form-control" data-inputmask="'rightAlign': false">
+                                    </div>
+                                </div>
+                                <input id="Bonus" name="Bonus" type="hidden" value="0" />
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-8">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span>商户：</label>
+                                    <div class="col-md-8" id="divSpan">
+                                        <input type="hidden" id="ShopID" name="ShopID" value="" class="form-control select2">
+                                        <input id="ShopName" name="ShopName" class="form-control" type="hidden" value="" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-8">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">交易流水号：</label>
+                                    <div class="col-md-8">
+                                        <input id="TradeSerialNo" name="TradeSerialNo" type="text" placeholder="小票上的流水号" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-8">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">Pos机号：</label>
+                                    <div class="col-md-8">
+                                        <input id="DeviceID" name="DeviceID" type="text" placeholder="Pos机号" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-8">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">备注：</label>
+                                    <div class="col-md-8">
+                                        <textarea id="Desc" name="Desc" class="form-control" rows="4" placeholder="三十个汉字以内"></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-8">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">操作人帐号：</label>
+                                    <div class="col-md-8">
+                                        <label class="control-label" id="lblUserID"></label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="form-actions fluid" id="divSaveButton" style="display:none;">
+                            <div class="row">
+                                <div class="col-md-8">
+                                    <div class="col-md-offset-3 col-md-9">
+                                        <button id="btnSave" class="btn green" type="button">添加</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# 消费记录查询表单 #}
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-user"></i>消费记录</div>
+            </div>
+
+            <div class="portlet-body form">
+                <form id="formInfo" action="#" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-4">会员卡号</label>
+                                    <div class="col-md-8">
+                                        <input type="text" placeholder="会员卡号" class="form-control" id="CardNo" name="CardNo">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-4">手机</label>
+                                    <div class="col-md-8">
+                                        <input id="Mobile" name="Mobile" type="text" placeholder="手机号码" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">消费金额</label>
+                                    <div class="input-group col-md-9">
+                                        <div>
+                                            <input type="text" id="AmountStart" name="AmountStart" class="form-control" value="" data-inputmask=" 'rightAlign':false" placeholder="请输入">
+                                        </div>
+                                        <span class="input-group-addon" style="width:40px;height:34px;">元</span>
+                                        <span style="width:40px;height:34px;padding:6px 12px;text-align:center;font-weight:normal;line-height:1;display:table-cell;">—</span>
+                                        <div>
+                                            <input type="text" id="AmountEnd" name="AmountEnd" class="form-control" value="" data-inputmask=" 'rightAlign':false" placeholder="请输入">
+                                        </div>
+                                        <span class="input-group-addon" style="width:40px;height:34px;">元</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-4">交易流水号</label>
+                                    <div class="col-md-8">
+                                        <input type="text" placeholder="交易流水号" class="form-control" id="SearchTradeSerialNo" name="SearchTradeSerialNo">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-4">商户</label>
+                                    <div class="col-md-8">
+                                        <input id="SearchShopName" name="SearchShopName" type="text" placeholder="商户名称" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">积分渠道</label>
+                                    <div class="col-md-9">
+                                        <select id="ConsBonusOrigin" name="ConsBonusOrigin" class="form-control">
+                                            <option value="-1">请选择</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-4">支付方式</label>
+                                    <div class="col-md-8">
+                                        <select id="PayType" name="PayType" class="form-control">
+                                            <option value="">请选择</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-4">消费时间</label>
+                                    <div class="input-group col-md-8">
+                                        <div style="display:table">
+                                            <input id="ApplyTimeStart" autocomplete="off" class="form-control" />
+                                            <span class="input-group-addon" style="width:40px;height:34px;">至</span>
+                                            <input id="ApplyTimeEnd" autocomplete="off" class="form-control" />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">创建时间</label>
+                                    <div class="input-group col-md-8">
+                                        <div style="display:table">
+                                            <input id="CreateTimeStart" autocomplete="off" class="form-control" />
+                                            <span class="input-group-addon" style="width:40px;height:34px;">至</span>
+                                            <input id="CreateTimeEnd" autocomplete="off" class="form-control" />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-4 control-label">积分状态</label>
+                                    <div class="col-md-8">
+                                        <select id="BonusVerifyStatus" name="BonusVerifyStatus" class="form-control" data-placeholder="全部">
+                                            <option value="">全部</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-4">会员等级</label>
+                                    <div class="col-md-8">
+                                        <select id="cardTypeID" class="form-control">
+                                            <option value="">请选择</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-1 col-md-11">
+                            <button class="btn green" type="button" id="btnSearch"><i class="icon-search"></i>搜索</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+
+            <div class="portlet-title">
+                <div class="caption">
+                    消费记录
+                </div>
+                <div class="actions" id="divExportButton" style="display:none;">
+                    <a id="exporExcel" class="btn green btn-sm"><i class="icon-arrow-down"></i>Excel导出消费记录</a>
+                </div>
+                <label class="control-label" id="lblDataControl" style="float:right !important;display:none;">
+                    <i class=" icon-exclamation-sign"></i>仅支持<span id="spanDataControlMonth"></span>个月数据查看
+                </label>
+            </div>
+
+            <div class="portlet-body" id="list">
+
+            </div>
+        </div>
+    </div>
+</div>
+
+{# 引入消费历史列表模板 #}
+{% include "Consume/UserHistoryListView.njk" %}
+
+{# 确认对话框 #}
+<div id="divConfirm" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div id="divMsg" class="modal-body">
+
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn green" id="btnConfirm">确定</button>
+                <button type="button" data-dismiss="modal" class="btn default">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# 导出提示信息对话框 #}
+<div id="divExportTipsForm" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">用户导出列表</h4>
+            </div>
+            <div id="divMsg" class="modal-body">
+                <div class="row">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">文件格式：</label>
+                        <div class="radio-list col-md-9">
+                            .xlsx
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">单个表格条数：</label>
+                        <div class="radio-list col-md-9">
+                            <label class="radio-inline">
+                                <input type="radio" name="exportCount" checked value="200000">
+                                20w条
+                            </label>
+                            <label class="radio-inline">
+                                <input type="radio" name="exportCount" value="500000">
+                                50w条
+                            </label>
+                            <label class="radio-inline">
+                                <input type="radio" name="exportCount" value="1000000">
+                                100w条
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn green" id="btnExportOK">确定</button>
+                <button type="button" data-dismiss="modal" class="btn default" id="btnExportCancel">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{# 导出层对话框 #}
+<div id="divexporExcel" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div id="divMsg2" class="modal-body">
+
+            </div>
+            <div class="modal-footer">
+                <a id="aDownloadCenter" href="javascript:void(0);">下载中心</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!--日期控件js Start-->
+<script src="{{ SiteDomain_MPRes }}mp/js/jquery-ui.min.js?v=202108112121"></script>
+<script src="{{ SiteDomain_MPRes }}mp/js/jquery-ui-timepicker.js?v=202108112121"></script>
+<script src="{{ SiteDomain_MPRes }}mp/js/jquery-ui-timepicker-i18n.js?v=202108112121"></script>
+<script src="{{ SiteDomain_MPRes }}mp/js/jquery-ui-slideraccess.js?v=202108112121"></script>
+<!--日期控件js End-->
+<script type="text/javascript">
+    // 页面数据 - 从 URL 参数获取（规范化）
+    var mallID = Menu.mallID || '';
+    var groupID = Tools.GetParam('groupID') || '6';
+    
+    // 页面配置数据（从 API 加载）
+    var pageConfig = {
+        isHas: false,
+        hasExportPermission: false,
+        userid: '',
+        mallName: '',
+        mccList: [],
+        cmsUser: null
+    };
+   
+    
+    // 加载页面配置
+    function loadPageConfig() {
+        MpService.Consume.getUserConsumeAdd({
+            mallID: mallID
+        }).then(function(res) {
+            if (res.Code == 1 && res.Data) {
+                var data = res.Data;
+                
+                // 保存配置数据
+                pageConfig.isHas = checkPermission(['ConsBonusHistoryEdit']);
+                pageConfig.hasExportPermission = checkPermission(['ConsBonusHistoryExcel']);
+                pageConfig.userid = data.UserId || '';
+                pageConfig.mallName = data.mallName || '';
+                pageConfig.mccList = data.MccList || [];
+                pageConfig.cmsUser = data.CmsUser || null;
+                
+                // 更新页面显示
+                updatePageDisplay();
+                
+                // 填充下拉列表
+                fillSelectOptions();
+                
+                console.log('[Consume] 页面配置加载成功');
+            }
+        }).catch(function(err) {
+            handleApiError(err, '加载页面配置失败');
+        });
+    }
+    
+    // 更新页面显示
+    function updatePageDisplay() {
+        // 设置商场名称
+        $('#MallName').val(pageConfig.mallName);
+        
+        // 设置操作人账号
+        $('#lblUserID').text(pageConfig.userid);
+        
+        // 显示/隐藏保存按钮
+        if (pageConfig.isHas) {
+            $('#divSaveButton').show();
+        }
+        
+        // 显示/隐藏导出按钮
+        if (pageConfig.hasExportPermission) {
+            $('#divExportButton').show();
+        }
+        
+        // 数据权限控制提示
+        if (pageConfig.cmsUser && 
+            pageConfig.cmsUser.ID > 0 && 
+            pageConfig.cmsUser.DataPermission && 
+            pageConfig.cmsUser.DataPermission.DataControlList && 
+            pageConfig.cmsUser.DataPermission.DataControlList.includes(101) && 
+            pageConfig.cmsUser.DataPermission.IsControlQuery && 
+            pageConfig.cmsUser.DataPermission.DataControlByMonth) {
+            $('#spanDataControlMonth').text(pageConfig.cmsUser.DataPermission.DataControlByMonth);
+            $('#lblDataControl').show();
+        }
+    }
+    
+    // 填充下拉列表（枚举值直接写死，不从接口获取）
+    function fillSelectOptions() {
+        // 积分渠道枚举（来源：Mc.ClientUser.Enum.ConsBonusOrigin）
+        var originActionDict = {
+            1: 'posbox',
+            2: '扫码积分',
+            3: '客服台积分',
+            4: '拍照积分',
+            5: 'pos机',
+            6: '线下CRM',
+            7: '口碑',
+            8: '平安付',
+            9: '点评',
+            10: '天猫云Mall',
+            11: '微信商圈',
+            12: '积分商城',
+            13: '买单',
+            14: '云闪付商圈',
+            15: 'AI识别拍照积分',
+            16: '美团支付即积分',
+            17: '点评支付即积分',
+            18: '美团支付即积分(团单)',
+            19: '点评支付即积分(团单)'
+        };
+        
+        // 支付方式枚举（来源：Mc.ClientUser.Enum.PayType）
+        var consPayType = {
+            1: '现金',
+            2: '支付宝',
+            3: '微信',
+            4: '银行卡',
+            5: '平安付',
+            6: '点评',
+            7: '其他',
+            8: 'QQ钱包',
+            9: '银联云支付',
+            10: '支票',
+            11: '储值卡',
+            12: '优惠券',
+            13: '白条',
+            14: '云闪付支付',
+            15: '数字人民币',
+            16: 'Visa卡',
+            17: '万事达卡',
+            18: '运通卡'
+        };
+        
+        // 积分状态枚举（来源：DataDict.BonusVerifyStatusDict）
+        var bonusVerifyStatusDict = {
+            1: '正常',
+            2: '已审核',
+            3: '待审核',
+            4: '已关闭',
+            100: '已作废'
+        };
+        
+        // 积分渠道
+        var $consBonusOrigin = $('#ConsBonusOrigin');
+        $consBonusOrigin.find('option:not(:first)').remove();
+        Object.keys(originActionDict).forEach(function(key) {
+            $consBonusOrigin.append('<option value="' + key + '">' + originActionDict[key] + '</option>');
+        });
+        
+        // 支付方式
+        var $payType = $('#PayType');
+        $payType.find('option:not(:first)').remove();
+        Object.keys(consPayType).forEach(function(key) {
+            $payType.append('<option value="' + key + '">' + consPayType[key] + '</option>');
+        });
+        
+        // 积分状态
+        var $bonusVerifyStatus = $('#BonusVerifyStatus');
+        $bonusVerifyStatus.find('option:not(:first)').remove();
+        Object.keys(bonusVerifyStatusDict).forEach(function(key) {
+            $bonusVerifyStatus.append('<option value="' + key + '">' + bonusVerifyStatusDict[key] + '</option>');
+        });
+        
+        // 会员等级
+        var $cardTypeID = $('#cardTypeID');
+        $cardTypeID.find('option:not(:first)').remove();
+        if (pageConfig.mccList && pageConfig.mccList.length > 0) {
+            pageConfig.mccList.forEach(function(mcc) {
+                $cardTypeID.append('<option value="' + mcc.ID + '">' + mcc.Title + '</option>');
+            });
+        }
+    }
+    
+    Window.appInit = function () {
+         
+    $(function () {
+        $.datepicker.setDefaults($.datepicker.regional["zh-CN"]);
+        $.timepicker.setDefaults($.timepicker.regional["zh-CN"]);
+
+        $.timepicker.datetimeRange(
+            $("#ApplyTimeStart"),
+            $("#ApplyTimeEnd"),
+            {
+                showOtherMonths: true, changeMonth: true,
+                changeYear: true,
+                start: {},
+                end: {}
+            }
+        );
+
+        $.timepicker.datetimeRange(
+            $("#CreateTimeStart"),
+            $("#CreateTimeEnd"),
+            {
+                showOtherMonths: true, changeMonth: true,
+                changeYear: true,
+                start: {},
+                end: {}
+            }
+        );
+        
+        // 页面初始化
+        if (!mallID) {
+            console.error('[Consume] 缺少必要参数: mallID');
+            return;
+        }
+        
+        // 设置隐藏字段
+        $('#MallID').val(mallID);
+        
+        // 初始化下载中心链接
+        $('#aDownloadCenter').attr('href', '/Export/ExportExcelList?mallId=' + mallID + '&groupID=6');
+        
+        // 加载页面配置
+        loadPageConfig();
+    });
+        Tools.CreateJs('/assets/scripts/consume/userconsumeadd.js?v=1.0.1', function () {
+            Edit.init();
+        });
+    }
+</script>
+{% endblock %}

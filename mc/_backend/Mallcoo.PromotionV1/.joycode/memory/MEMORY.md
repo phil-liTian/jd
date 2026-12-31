@@ -1,0 +1,1 @@
+- [消息中心1.0弃用迁移](project_msgcenter_migration.md) — 项目已弃用 Service_MessageCenter（1.0），消息推送统一改用 MessageCenter2（2.0）

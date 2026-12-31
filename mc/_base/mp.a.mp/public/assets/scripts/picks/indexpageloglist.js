@@ -1,0 +1,66 @@
+﻿var List = function () {
+    var _PlatForm = $("#platForm").val()
+    var _PageType = $("#pageType").val()
+    /*排序相关*/
+    var sortField = "";
+    var sortDirection = "";
+
+    //获取分页列表
+    var getList = function (pageIndex) {
+
+        var pageContent = $('#divList');
+        App.blockUI(pageContent, false);
+
+        var postData = {
+            MallId: $("#MallID").val(),
+            platForm: _PlatForm,
+            pageType: _PageType,
+            sf: sortField,
+            sd: sortDirection,
+            jsFunc: "List.getList",
+            pageIndex: (pageIndex == null) ? 1 : pageIndex,
+            pageSize: App.PageSize
+        };
+
+        $.ajax({
+            type: "POST",
+            data: postData,
+            url: "/Picks/IndexPageLogListView?groupID=" + App.getQueryStringByName('groupID'),
+            success: function (res) {
+                App.unblockUI(pageContent);
+
+                if (res != null && res != "") {
+                    $('#divList').html(res);
+                } else {
+                    $('#divList').html("暂无数据");
+                }
+                fixedTableColumn();
+            },
+            error: function (res) {
+                $('#modal_tip_body').html("获取列表异常，" + res.responseText);
+                $('#modal_tip').modal('show');
+            }
+        });
+    }
+
+    var showOne = function (updateTime, updator, remark) {
+        $("#UpdateTime").text("修改时间：" + updateTime);
+        $("#Updator").text("最后修改人：" + updator);
+        $("#Remark").text(remark);
+        $("#divConfirm").modal("show");
+    }
+
+    var handle = function () {
+    }
+
+    return {
+        //main function to initiate the module
+        init: function () {
+            handle();
+            getList();
+        },
+        getList: getList,
+        showOne: showOne,
+    };
+
+}();

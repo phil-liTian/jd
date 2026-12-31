@@ -1,0 +1,724 @@
+{%- set title = "活动报名列表" -%}
+{% extends "layout.njk" %}
+
+{# 页面变量定义 #}
+{% set promotion = promotion or {} %}
+{% set AuditYesCount = AuditYesCount or 0 %}
+{% set AuditNoCount = AuditNoCount or 0 %}
+{% set effectiveCount = effectiveCount or 0 %}
+{% set isPromotionSign = isPromotionSign or false %}
+{% set hasPromotionSignListExport = hasPromotionSignListExport or false %}
+
+{# 根据支付类型设置驳回消息 #}
+{% set rejectMsg = "确认要驳回这些报名？" %}
+{% if promotion.PayType == 1 %}
+    {% set rejectMsg = "审核驳回后，将立即返还用户已支付的积分" %}
+{% elif promotion.PayType == 2 %}
+    {% set rejectMsg = "审核驳回后，将立即返还用户已支付的金额" %}
+{% elif promotion.PayType == 3 %}
+    {% set rejectMsg = "审核驳回后，将立即返还用户已支付的积分和金额" %}
+{% endif %}
+
+{% block content %}
+<link href="//i0.mallcoo.net/public/cms/mp/plugins/swiper/3.4.1/css/swiper.css" rel="stylesheet" type="text/css">    
+<link href="//i0.mallcoo.net/public/cms/mp/plugins/bootstrap-daterangepicker/2.1.25/daterangepicker.min.css" rel="stylesheet" type="text/css" />
+<link href="//i0.mallcoo.net/public/cms/mp/css/app.css?v=1.1" rel="stylesheet" type="text/css" />
+
+<style>
+    body{min-width:1400px;}
+    @media (max-width: 1700px){
+        .cenetm{
+                position: relative;
+                left: -2%;
+        }
+    }
+    @media (max-width: 1600px){
+        .cenetm{
+                position: relative;
+                left: -4%;
+        }
+    }
+     @media (max-width: 1500px){
+        .cenetm{
+                position: relative;
+                left: -6%;
+        }
+    }
+
+        /* 基础样式 */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }        
+        
+        /* 左右分栏 */
+        .left-panel {
+            width: 60%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .right-panel {
+            width: 40%;
+            height: 100%;
+            padding: 20px;
+            overflow-y: auto;
+            border-left: 1px solid #eee;
+        }
+        
+        /* Tab 切换 */
+        .tabs {
+            display: flex;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        .tab {
+            padding: 12px 20px;
+            cursor: pointer;
+            background-color: #f1f1f1;
+            border: none;
+            outline: none;
+            transition: 0.3s;
+        }
+        
+        .tab.active {
+            background-color: #4CAF50;
+            color: white;
+        }
+        
+        .tab-content {
+            flex: 1;
+            padding: 20px;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        /* 图片展示区 */
+        .image-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            height: 100%;
+        }
+        
+        .image-viewer {
+            flex: 1;
+            text-align: center;
+            position: relative;
+            height: 100%;
+        }
+        
+        .media-item {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+            cursor: pointer;
+            transition: transform 0.3s;
+        }
+        
+        .media-item:hover {
+            transform: scale(1.02);
+        }
+        
+        .nav-btn {
+            padding: 10px 15px;
+            background-color: rgba(0, 0, 0, 0.5);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 18px;
+            z-index: 10;
+        }
+        
+        /* 放大预览 */
+        .enlarged-view {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-color: rgba(0, 0, 0, 0.9);
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .enlarged-content {
+            max-width: 90%;
+            max-height: 90%;
+        }
+        
+        .close-enlarged {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            color: white;
+            font-size: 30px;
+            cursor: pointer;
+        }
+        
+        /* 右侧数据展示 */
+        .data-row {
+            margin-bottom: 15px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .data-row:last-child {
+            border-bottom: none;
+        }
+        
+        .data-label {
+            font-weight: bold;
+            color: #555;
+            margin-bottom: 5px;
+        }
+        
+        .data-value {
+            color: #333;
+        }
+</style>
+<style>
+    .tooltip-inner {word-break: break-all;}
+    .taC{text-align:center;}
+    .sinner{display:flex;just-content:center;align-items:center;overflow:hidden;}
+    .picbox{width:200px;margin-left:50px;margin-right:10px;border:1px #f2f2f2 solid;}
+    .picbox img{display:block;max-width:100%;margin:0 auto;}
+    .picbox .name{text-align:center;line-height:24px;}
+    .sinner .swiper-container{margin-left:0;width:300px;height:300px;}
+    .sinner .swiper-slide{display:flex;align-items:center;}
+    .sinner .word{flex:1;line-height:24px;margin-left:5px;height:300px;overflow-y:auto;}
+    .swiper-scrollbar{opacity:0!important;}
+</style>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>活动基本信息
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <div class="form-body" id='act-info'>
+                    <script type="text/template" id="act-info-template">
+                        {% raw %}
+                        <div class="row">
+                        {% if promotion.ShopID > 0 %}
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label class="col-md-4 control-label" style="white-space: nowrap;padding-right: 0;font-weight: bold;">&nbsp所属商户：</label>
+                                    <div class="col-md-8" style="padding-left: 0;line-height: 25px;">{{ promotion.ShopName }}</div>
+                                </div>
+                            </div>
+                        {% else %}
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label class="col-md-4 control-label" style="white-space: nowrap;padding-right: 0;font-weight: bold;">&nbsp活动名称：</label>
+                                    <div class="col-md-8" style="padding-left: 0;line-height: 25px;">{{ promotion.Name }}</div>
+                                </div>
+                            </div>
+                        {% endif %}
+                        <div class="col-md-4">
+                            <div class="form-group">
+                                <label class="col-md-4 control-label" style="white-space: nowrap;padding-right: 0;font-weight: bold;">活动时间：</label>
+                                <div class="col-md-8" style="padding-left: 0;line-height: 25px;">{{ promotion.StartTime + "至" + promotion.EndTime }}</div>
+                            </div>
+                        </div>
+                        <div class="col-md-5">
+                            <div class="form-group">
+                                <label class="col-md-4 control-label" style="white-space: nowrap;padding-right: 0;font-weight: bold;">报名费用：</label>
+                                <div class="col-md-8" style="padding-left: 0;line-height: 25px;">
+                                    {% set fee = '12312' %}
+                                    {% if promotion.Version >= 2 and promotion.IsNeedFee %}
+                                        {% set fee = ['免费', '全积分', '全金额', '混合支付'][promotion.PayType] %}
+                                    {% elif promotion.Version == 1 and promotion.IsDeductionBonus %}
+                                        {% set fee = '全积分' %}
+                                    {% else %}
+                                        {% set fee = '免费' %}
+                                    {% endif %}
+                                    {{ fee }}
+                                </div>
+                            </div>
+                        </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label class="col-md-4 control-label" style="white-space: nowrap;padding-right: 0;font-weight: bold;"> 报名阶段：</label>
+                                    <div class="col-md-8" style="padding-left: 0;line-height: 25px;">
+                                        {% set jieduan = '' %}
+                                        {% if promotion.SignStartTime.HasValue and promotion.SignStartTime.Value > DateTime.Now %}
+                                            {% set jieduan = '未开始报名' %}
+                                        {% elif promotion.SignEndTime.HasValue and promotion.SignEndTime.Value < DateTime.Now %}
+                                            {% set jieduan = '报名结束' %}
+                                        {% else %}
+                                            {% set jieduan = '已开始报名' %}
+                                        {% endif %}
+                                        {{ jieduan }}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-4 control-label" style="white-space: nowrap;padding-right: 0;font-weight: bold;">报名时间：</label>
+                                    <div class="col-md-8" style="padding-left: 0;line-height: 25px;">
+                                        {% if promotion.SignStartTime and promotion.SignEndTime %}
+                                            {{ promotion.SignStartTime + "至" + promotion.SignEndTime }}
+                                        {% else %}
+                                            {{ '' }}
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-5">
+                                <div class="form-group">
+                                    <label class="col-md-4 control-label" style="white-space: nowrap;padding-right: 0;font-weight: bold;">是否需要审核：</label>
+                                    <div class="col-md-8" style="padding-left: 0;line-height: 25px;">
+                                        {% if promotion.IsAudit %}
+                                            是
+                                        {% else %}
+                                            否
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-3">
+                                <div class="form-group">
+                                    <label class="col-md-4 control-label" style="white-space: nowrap;padding-right: 0;font-weight: bold;"> 活动名额
+                                        <span class="tooltips" data-placement="bottom" data-original-title="说明：<br/>1、剩余名额=总名额-已报名名额（不包含报名审核中的）<br />2、有效名额=总名额-[已报名名额（包含报名审核中的）+已过期的场次名额]<br/>"><img src="/a/hui/assets/img/help.png" alt="" /></span>
+                                        ：
+                                    </label>
+                                    {% set c = AuditYesCount if promotion.IsAudit else Count %}
+                                    {% set ac = '' %}
+                                    {% if promotion.IsNeedSign and not promotion.TotalCountLimit and promotion.RewardPlanList and promotion.RewardPlanList.length == 1 %}
+                                        {% set ac = ActRemark %}
+                                    {% elif promotion.IsNeedSign and not promotion.TotalCountLimit and not promotion.RewardPlanList %}
+                                        {% set ac = '不限' %}
+                                    {% elif promotion.IsNeedSign and promotion.TotalCountLimit and not promotion.RewardPlanList %}
+                                        {% set remaining = (promotion.TotalCountLimit.Value - c) if (promotion.TotalCountLimit.Value - c) > 0 else 0 %}
+                                        {% set ac = promotion.TotalCountLimit.Value + '人，剩余名额' + remaining|string + '人' %}
+                                    {% endif %}
+                                    <div class="col-md-8" style="padding-left: 0;line-height: 25px;">{{ ac }}</div>
+                                </div>
+                            </div>
+                            {% if promotion.IsAudit %}
+                                <div class="col-md-4">
+                                    <div class="form-group">
+                                        <label class="col-md-4 control-label" style="white-space: nowrap;padding-right: 0;font-weight: bold;">已报名人数：</label>
+                                        <div class="col-md-8" style="padding-left: 0;line-height: 25px;">
+                                            {{ Count + '人，其中，已通过' + AuditYesCount + '人，未通过' + AuditNoCount + '人，待审核' + (Count - AuditYesCount - AuditNoCount) + '人' }}
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-5">
+                                    <div class="form-group">
+                                        <label class="col-md-4 control-label" style="white-space: nowrap;padding-right: 0;font-weight: bold;">
+                                            自动不通过时间
+                                            <span class="tooltips" data-placement="bottom" data-original-title="说明：<br/>1.对于未审核的报名，会于“自动<br />不通过时间”将其设置为“不通过”。<br/>2.若需要修改，请前往“活动编辑页<br/>——报名设置——报名需要审核”"><img src="/a/hui/assets/img/help.png" alt="" /></span>
+                                            ：
+                                        </label>
+                                        <div class="col-md-8" style="padding-left: 0;line-height: 25px;">
+                                            {% if promotion.NoPassTime %}
+                                                {{ promotion.NoPassTime }}
+                                            {% else %}
+                                                {{ '' }}
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endif %}
+                        </div>
+                         {% endraw %}
+                    </script>
+                    
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="search-form-container"></div>
+<input id="MallID" name="MallID" type="hidden" value="" />
+
+
+<script type="text/template" id="search-form-template">
+{% raw %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>查询
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" class="form-horizontal">
+                    <div class="form-body">
+                        <input id="promotionID" name="promotionID" type="hidden" value="{{ promotion.ID }}" />
+                        <input id="IsAudit" name="IsAudit" type="hidden" value="{{ promotion.IsAudit }}" />
+                        <input type="hidden" id="selID" />
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">报名时间:</label>
+                                    <div class="col-md-9">
+                                        <input class="form-control daterangepicker-biglarge" id="txtSignTime" readonly="readonly" type="text">
+                                    </div>
+                                </div>
+                            </div>
+                            {% if promotion.IsAudit %}
+                                <div class="col-md-4">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">
+                                            审核状态
+                                        </label>
+                                        <div class="col-md-9">
+                                            <select id="AuditStatus" name="AuditStatus" class="form-control" style="width:90px;">
+                                                <option value="">全部</option>
+                                                <option value="1">待审核</option>
+                                                <option value="2">已通过</option>
+                                                <option value="3">未通过</option>
+                                                <option value="5">已取消</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            {% endif %}
+
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">
+                                        是否签到
+                                    </label>
+                                    <div class="col-md-9">
+                                        <select id="IsConsumed" class="form-control" style="width:90px;">
+                                            <option value="">全部</option>
+                                            <option value="true">是</option>
+                                            <option value="false">否</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">场次时间</label>
+                                    <div class="col-md-9">
+                                        <input class="form-control daterangepicker-biglarge" id="txtSessionTime" readonly="readonly" type="text">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3"></label>
+                                    <div class="col-md-9">
+                                        <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+
+        <div class="topbreadcrumb clearfix">
+            <div class="sub">{{ title }}</div>
+        </div>
+
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>{{ title }}</div>
+                <div class="actions">
+                    {% if hasPromotionSignListExport %}
+                        <a href="javascript:void(0)" class="btn green btn-sm" role="button" onclick="List.Export();"><i class="icon-arrow-down"></i>导出报名数据</a>
+                    {% endif %}
+                    {% if promotion.IsAudit %}
+                        <a href="javascript:void(0)" class="btn green btn-sm" role="button" onclick="changeStatusByBatch(1);">批量通过</a>
+                        <a href="javascript:void(0)" class="btn green btn-sm" role="button" onclick="changeStatusByBatch(0);">批量驳回</a>
+                    {% endif %}
+                    {% if isPromotionSign and promotion.Version==1 %}
+                        <a href="/Promotion/PromotionSignAdd?mallID={{ promotion.MallID }}&activityId={{ promotion.ID }}&groupID=1" class="btn green btn-sm"  role="button"><i class="icon-plus"></i>新增线下报名</a>
+                    {% endif %}
+                    <a href="javascript:void(0)" class="btn green btn-sm" role="button" onclick="List.getList();"><i class="icon-refresh"></i>刷新</a>
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList">
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endraw %}
+</script>
+
+<!-- 通过-->
+<div id="divEnabled" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div class="modal-body">
+                <p>确认要通过这些报名吗？</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">取消</button>
+                <button type="button" data-dismiss="modal" class="btn green" id="btnEnabled">确认</button>
+              
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 不通过-->
+<div id="divDisabled" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div class="modal-body">
+                <p>{{ rejectMsg }}</p>
+                <span>请填写驳回理由<span style="color: #666666;margin-left: 5px;">(限30个字)</span></span>
+                <textarea id="txtRefundRemarks" placeholder="您的报名申请已被驳回，详情请咨询项目客服" class="form-control" rows="3" maxlength="30" autocomplete="off"></textarea>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">取消</button>
+                <button type="button" data-dismiss="modal" class="btn green" id="btnDisabled">确认</button>
+               
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 未勾选数据提示-->
+<div id="divNoDataTip" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div class="modal-body">
+                <p>请勾选要操作的数据</p>
+            </div>
+            <div class="modal-footer">
+
+                <button type="button" data-dismiss="modal" class="btn green" id="btnCancel">确认</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 显示图片类-->
+<div id="divPhotosSwiper" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content" style="width:700px;">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <input type="hidden" id="hidTipSignID" value="0" />
+                <h4 class="modal-title">预览</h4>
+            </div>
+            <div class="modal-body">
+                <div class="sinner">
+                    <div class="swiper-container">
+                        <div class="swiper-wrapper">
+                            <div class="swiper-slide"><img src="https://i1.mallcoo.cn/sp_mall/6bqff322-bfe3-4729-8006-ef0a9495dcf3.png" width="100%" alt="default"></div>
+                            <div class="swiper-slide"><img src="https://i1.mallcoo.cn/sp_mall/6bqff322-bfe3-4729-8006-ef0a9495dcf3.png" width="100%" alt="default"></div>
+                            <div class="swiper-slide"><img src="https://i1.mallcoo.cn/sp_mall/6bqff322-bfe3-4729-8006-ef0a9495dcf3.png" width="100%" alt="default"></div>
+                        </div>
+                        <!-- 如果需要分页器 -->
+                        <div class="swiper-pagination"></div>
+
+                        <!-- 如果需要导航按钮 -->
+                        <div class="swiper-button-prev"></div>
+                        <div class="swiper-button-next"></div>
+
+                        <!-- 如果需要滚动条 -->
+                        <div class="swiper-scrollbar"></div>
+                    </div>
+                    <div class="word"></div>
+                </div>
+                <div id="sinnerImg">
+
+                </div>
+            </div>
+            {% if promotion.IsNeedSign and promotion.IsAudit %}
+            <div id="divPhotosSwiperTips" class="modal-footer">
+                <button type="button" class="btn green" id="btnTipsPass">审核通过</button>
+                <button type="button" class="btn" id="btnTipsRefund" style="margin-right: 5%; background-color: #f56b6c;color:white;">审核驳回</button>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+</div>
+
+<!-- 提示信息 BEGIN CONFIRM-->
+<div id="divMpConfirm" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div id="divMPMsg" class="modal-body">
+
+            </div>
+            <div class="modal-footer" id="downLoadUrlDiv">
+                <a style="cursor:pointer;" id="downloadLink" href="javascript:void(0);">下载列表</a>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- END CONFIRM-->
+
+<div id="divShowSignRecordModal" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+        <div class="modal-dialog">
+             <div class="modal-content" style="width:800px;margin-left:-25%;">
+                  <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <input type="hidden" id="hidSignTipSignID" value="0" />
+                    <h4 class="modal-title">预览</h4>
+                  </div>
+            <div style="display:flex;">
+            <!-- 左侧面板 -->
+            <div class="left-panel">
+                <!-- Tab 导航 -->
+                <div class="tabs">
+                    <button id="btnImgDiv" class="tab active" data-tab="images">图片</button>
+                    <button id="btnVedioDiv" class="tab" data-tab="video">视频</button>
+                </div>
+                
+                <!-- Tab 内容 -->
+                <div class="tab-content">
+                    <!-- 图片 Tab -->
+                    <div id="images" class="tab-pane active">
+                        <div class="image-container" id="imgPicDiv">
+                            <button class="nav-btn prev-btn"><</button>
+                            <div class="image-viewer">
+                                <img src="" alt="图片" style="width:500px;height:335px;" class="media-item" data-index="0">
+                            </div>
+                            <button class="nav-btn next-btn">></button>
+                        </div>
+                    </div>
+                    
+                    <!-- 视频 Tab -->
+                   {# <div id="video" class="tab-pane">
+                        <div class="image-viewer" style="height: 100%; display: flex; justify-content: center; align-items: center;">
+                            <video controls class="media-item" style="max-height: 80%;">
+                                <source id="sourceVedio" src="" type="video/mp4">
+                                您的浏览器不支持视频播放
+                            </video>
+                        </div>
+                    </div> #}
+                     <div id="video" class="tab-pane">
+                        <div class="image-viewer" style="height: 100%; display: flex; justify-content: center; align-items: center;">
+                            <video controls class="media-item" style="max-height: 80%;">
+                                <source id="sourceVedio" src="" type="video/mp4">
+                                您的浏览器不支持视频播放
+                            </video>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 右侧面板 -->
+            <div class="right-panel">
+                <div class="data-row" id="signDetailDiv">
+                    <div class="data-label">产品名称</div>
+                    <div class="data-value">高级智能设备 Pro Max</div>
+                </div>
+            </div>
+            </div>
+            {% if promotion.IsNeedSign and promotion.IsAudit %}
+            <div id="divSignPhotosSwiperTips" class="modal-footer">
+                <button type="button" class="btn green" id="btnSignTipsPass">审核通过</button>
+                <button type="button" class="btn" id="btnSignTipsRefund" style="margin-right: 5%; background-color: #f56b6c;color:white;">审核驳回</button>
+            </div>
+            {% endif %}
+            </div>
+        </div>
+ </div>
+    
+    <!-- 放大预览 -->
+    <div class="enlarged-view">
+        <span class="close-enlarged">&times;</span>
+        <img src="" alt="放大图片" class="enlarged-content" />
+    </div>
+{% endblock %}
+
+{% block scripts %}
+<script type="text/javascript" src="//i0.mallcoo.net/public/cms/mp/plugins/swiper/3.4.1/js/swiper.js"></script>
+<script src="//i0.mallcoo.net/public/cms/mp/plugins/bootstrap-daterangepicker/2.1.25/moment.min.js" type="text/javascript"></script>
+<script src="//i0.mallcoo.net/public/cms/mp/plugins/bootstrap-daterangepicker/2.1.25/daterangepicker.min.js" type="text/javascript"></script>
+<script src="//i0.mallcoo.net/public/cms/mp/plugins/moment.js/2.17.1/locale/zh-cn.js"></script>
+<script src="/a/hui/assets/scripts/js/activity/renderSignListTable.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+     // 从URL参数中获取mallID并设置到隐藏输入框
+    var mallID = Tools.GetParam('mallID');
+    const id = Tools.GetParam('activityId');
+    if (mallID) {
+        document.getElementById('MallID').value = mallID;
+        // 设置下载链接的 mallID
+        var downloadLink = document.getElementById('downloadLink');
+        if (downloadLink) {
+            downloadLink.href = '/a/home/export/mlist?mallId=' + mallID + '&groupID=6';
+        }
+    }
+    if (id) {
+        {# document.getElementById('promotionID').value = id; #}
+    }
+
+    fetch('/api/hui/Activity/SignList?activityId=' + id, {
+                method: 'GET',
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.m === 1 && data.d) {
+                    console.log('data.d', data.d);
+                    $('#activityName').text(data.d.name);
+                    const template = $('#act-info-template').html()
+                    const result = nunjucks.renderString(template, { ...data.d, promotion: data.d.Promotion });
+                    $('#act-info').html(result)
+
+                    const searchFormTemplate = $('#search-form-template').html()
+                    const searchFormResult = nunjucks.renderString(searchFormTemplate, { title: '报名列表', promotion: data.d.Promotion });
+                    $('#search-form-container').html(searchFormResult)
+
+                    
+                } else {
+                    alert('未查询到活动信息')
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+            });
+    window.appInit = function () {
+        console.log("Window.appInit:");
+        Tools.CreateJs('/a/hui/assets/scripts/activity/signlist.js?v=1', function () {
+            List.init();
+        });
+    }
+</script>
+{% endblock %}

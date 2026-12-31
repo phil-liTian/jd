@@ -1,0 +1,1 @@
+- [projectSetting 数据丢失修复](project_projectSetting_data_loss.md) — projectSetting.vue 权限保存静默丢失数据的根因、两层兜底方案、nodeExists 漏查集团树的隐患修复

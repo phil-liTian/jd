@@ -1,0 +1,754 @@
+﻿@using Mc.Mall.Entity;
+@using Mc.Mall.Enum;
+@using Mc.Promotion.MP.WebSite.Util;
+@{
+    Layout = "~/Views/Shared/_ActivityCategoryLayout.cshtml";
+    //活动还是优惠
+    PromotionUsedForType usedForType = (PromotionUsedForType)ViewBag.usedForType;
+    string typeString = usedForType == PromotionUsedForType.Activity ? "活动" : "优惠";
+    string __its = usedForType == PromotionUsedForType.Activity ? "1" : "2";
+
+    ViewBag.Title = typeString + "分类列表";
+    ViewBag.ParentMenuName = typeString + "分类管理";
+
+    ViewBag.ParentMenuUrl = $"{Url.Content("~/a/hui/Promotion/PromotionCategoryList")}?mallID={ViewBag.mallID}& __its={__its}";
+    var user = ViewBag.user as Mc.MPUserIdentity.ContractModel.CMSUserSModel;
+
+    //var ParentCategoryList = ViewBag.ParentCategoryList as List<PromotionCategory>;
+    var menuIts = ViewBag.MenuIts;
+    bool isHas = CheckLoginUtil.IsHasPermission(PermissionList.PromotionCategoryEdit);
+    var categoryTitlel = usedForType == PromotionUsedForType.Activity ? "首页标题" : "分类名称";
+    // 是否有修改图片尺寸权限
+    bool isHasModifyPower =CheckLoginUtil.IsHasPermission(PermissionList.PromotionImageSizeEdit);
+    // 活动商户创建
+    bool isHasActivityMerchantCreation = CheckLoginUtil.IsHasPermission(PermissionList.ActivityMerchantCreation);
+    // 商户活动审核
+    bool isHasMerchantReview = CheckLoginUtil.IsHasPermission(PermissionList.MerchantReview);
+
+}
+@section css
+{
+    @*<link rel="stylesheet" type="text/css" href="/assets/plugins/jstree/dist/themes/default/style.min.css" />*@
+    <link rel="stylesheet" type="text/css" href="//i0.mallcoo.net/public/cms/mp/plugins/jstree/dist/themes/default/style.min.css" />
+    <style>
+        .selectImg {
+            position: relative;
+        }
+
+        .mask {
+            display: none;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 320px;
+            height: 100%;
+            filter: alpha(opacity = 75);
+            -moz-opacity: .75;
+            -khtml-opacity: .75;
+            opacity: .75;
+            background-color: #000;
+            z-index: 9998;
+        }
+
+        .selectedRight {
+            display: none;
+            position: absolute;
+            top: 50%;
+            left: 25%;
+            z-index: 9999;
+            width: 100px;
+            height: 100px;
+            margin: -50px 0 0 -50px;
+            background: url(/assets/img/selectedRight.png) no-repeat;
+            cursor: pointer;
+        }
+
+        .actived .mask, .hover .mask {
+            display: block !important;
+        }
+
+        .actived .selectedRight, .hover .selectedRight {
+            display: block !important;
+        }
+
+        .jstree-anchor .jstree-icon {
+            float: right;
+        }
+
+        .picks_container {
+            border: none;
+        }
+
+        .editList {
+            border: none;
+        }
+
+            .editList li {
+                border: none;
+            }
+    </style>
+}
+<div class="row">
+    <div class="col-md-12">
+        <div class="topbreadcrumb clearfix">
+            <div class="sub">@(ViewBag.Title)</div>
+            <div class="actions">
+                @if (isHas)
+                {
+                    <a href="javascript:void(0);" class="btn green btn-sm" id="addCategory"><i class="icon-plus"></i>新增分类</a>
+                }
+                <a href="javascript:void(0);" class="btn green btn-sm" onclick="window.location.reload();"><i class="icon-refresh"></i>刷新</a>
+            </div>
+
+        </div>
+
+        <div class="col-md-4">
+            <div class="portlet yellow-lemon box">
+                @*<div class="portlet-title">
+                        <div class="caption">
+                            <i class="fa fa-cogs"></i>Contextual Menu with Drag & Drop
+                        </div>
+                        <div class="tools" style="height:22px;">
+                            <a href="javascript:;" class="collapse">
+                            </a>
+                            <a href="#portlet-config" data-toggle="modal" class="config">
+                            </a>
+                            <a href="javascript:;" class="reload">
+                            </a>
+                            <a href="javascript:;" class="remove">
+                            </a>
+                        </div>
+                    </div>*@
+                <div class="portlet-body">
+                    <div id="tree_category" class="tree-demo">
+                    </div>
+                    @*<div class="alert alert-success no-margin margin-top-10">
+                            Note! Opened and selected nodes will be saved in the user's browser, so when returning to the same tree the previous state will be restored.
+                        </div>*@
+                </div>
+            </div>
+        </div>
+        <div class="col-md-8">
+            <div class="portlet red-pink box">
+                <!-- BEGIN FORM-->
+                <form id="form" class="form-horizontal" action="#">
+                    <input id="hid_its" type="hidden" value="@__its" />
+                    <input id="ID" name="ID" type="hidden" value="0" />
+                    <input id="ParentID" name="ParentID" type="hidden" value="0" />
+                    <input id="MallID" name="MallID" type="hidden" value="@ViewBag.mallID" />
+                    <input id="MallName" name="MallName" type="hidden" value="@ViewBag.mallName" />
+                    <input id="usedForType" name="usedForType" type="hidden" value="@usedForType" />
+                    <input id="Level" name="Level" type="hidden" value="" />
+                    <input id="Rank" name="Rank" type="hidden" value="" />
+                    <div class="form-body">
+                        <!--/row-->
+                        <div class="row">
+                            <div class="col-md-10">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span><span id="spName">@categoryTitlel</span>：</label>
+                                    <div class="col-md-9">
+                                        <input id="Name" name="Name" type="text" placeholder="15个字以内" class="form-control" value="">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!--/row-->
+                        <div class="row">
+                            <div class="col-md-10">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"></label>
+                                    <div class="col-md-9">
+                                        <div class="checkbox-list">
+                                            <label class="checkbox-inline">
+                                                <input type="checkbox" name="NotShowInList" id="cb_NotShowInList" />不在@(typeString)分类列表中展示
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!--/row-->
+                        <div class="row">
+                            <div class="col-md-10">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span>内容展现方式：</label>
+                                    <div class="col-md-9">
+                                        <div class="radio-list">
+                                            <label class="radio-inline">
+                                                <input type="radio" name="bonusRadio" id="minusBonusRadio1" onclick="selectModule(1)"> 模式1
+                                            </label>
+                                            <label class="radio-inline">
+                                                <input type="radio" name="bonusRadio" id="minusBonusRadio2" onclick="selectModule(2)"> 模式2
+                                            </label>
+                                            <label class="radio-inline">
+                                                <input type="radio" name="bonusRadio" id="minusBonusRadio3" onclick="selectModule(3)"> 模式3
+                                            </label>
+                                            <label class="radio-inline">
+                                                <input type="radio" name="bonusRadio" id="minusBonusRadio4" onclick="selectModule(4)"> 模式4
+                                            </label>
+                                            <label class="radio-inline">
+                                                <input type="radio" name="bonusRadio" id="minusBonusRadio5" onclick="selectModule(5)"> 模式5
+                                            </label>
+                                            <label class="radio-inline">
+                                                <input type="radio" name="bonusRadio" id="minusBonusRadio6" onclick="selectModule(6)"> 模式6
+                                            </label>
+                                        </div>
+
+
+
+                                        <div class="selectImg" id="div_1">
+                                            <div class="picks_container" style="width:400px;">
+                                                <ul class="editList">
+                                                    <li>
+                                                        <div class="first">
+                                                            <div>
+                                                                <img src="/assets/img/promotioncategory1.png">
+                                                            </div>
+                                                            <input type="hidden" name="hidWebImg" value="" autocomplete="off">
+                                                        </div>
+                                                    </li>
+
+                                                </ul>
+                                            </div>
+                                            <div class="mask"></div>
+                                            <span class="selectedRight"></span>
+                                        </div>
+                                        <div class="selectImg" id="div_2">
+                                            <div class="picks_container" style="width:400px;">
+                                                <ul class="editList">
+                                                    <li>
+                                                        <div class="first">
+                                                            <div>
+                                                                <img src="/assets/img/promotioncategory2.png">
+                                                            </div>
+                                                            <input type="hidden" name="hidWebImg" value="" autocomplete="off">
+                                                        </div>
+                                                    </li>
+
+                                                </ul>
+                                            </div>
+                                            <div class="mask"></div>
+                                            <span class="selectedRight"></span>
+                                        </div>
+                                        <div class="selectImg" id="div_3">
+                                            <div class="picks_container" style="width:400px;">
+                                                <ul class="editList">
+                                                    <li>
+                                                        <div class="first">
+                                                            <div>
+                                                                <img src="/assets/img/promotioncategory3.png">
+                                                            </div>
+                                                            <input type="hidden" name="hidWebImg" value="" autocomplete="off">
+                                                        </div>
+                                                    </li>
+
+                                                </ul>
+                                            </div>
+                                            <div class="mask"></div>
+                                            <span class="selectedRight"></span>
+                                        </div>
+                                        <div class="selectImg" id="div_4">
+                                            <div class="picks_container" style="width:400px;">
+                                                <ul class="editList">
+                                                    <li>
+                                                        <div class="first">
+                                                            <div>
+                                                                <img src="/assets/img/promotioncategory4.png">
+                                                            </div>
+                                                            <input type="hidden" name="hidWebImg" value="" autocomplete="off">
+                                                        </div>
+                                                    </li>
+
+                                                </ul>
+                                            </div>
+                                            <div class="mask"></div>
+                                            <span class="selectedRight"></span>
+                                        </div>
+                                        <div class="selectImg" id="div_5">
+                                            <div class="picks_container" style="width:400px;">
+                                                <ul class="editList">
+                                                    <li>
+                                                        <div class="first">
+                                                            <div>
+                                                                <img src="/assets/img/promotioncategory5.png">
+                                                            </div>
+                                                            <input type="hidden" name="hidWebImg" value="" autocomplete="off">
+                                                        </div>
+                                                    </li>
+
+                                                </ul>
+                                            </div>
+                                            <div class="mask"></div>
+                                            <span class="selectedRight"></span>
+                                        </div>
+
+                                        <div class="selectImg" id="div_6">
+                                            <div class="picks_container" style="width:400px;">
+                                                <ul class="editList">
+                                                    <li>
+                                                        <div class="first">
+                                                            <div>
+                                                                <img src="/assets/img/promotioncategory6.png">
+                                                            </div>
+                                                            <input type="hidden" name="hidWebImg" value="" autocomplete="off">
+                                                        </div>
+                                                    </li>
+
+                                                </ul>
+                                            </div>
+                                            <div class="mask"></div>
+                                            <span class="selectedRight"></span>
+                                        </div>
+
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-10">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"></label>
+                                    <div class="col-md-9">
+                                        <span id="m1" style="display:none">切换模式后若相关@(typeString)未上传列表小图，则将从主图片中截取同尺寸图片代替，若不满意，请及时上传小图。</span>
+                                        <span id="m5" style="display:none">切换模式后若相关@(typeString)未上传列表中图，则将从主图片中截取同尺寸图片代替，若不满意，请及时上传中图。</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!--/row-->
+                        <div class="row">
+                            <div class="col-md-10">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">分类图标：</label>
+                                    <div class="col-md-9">
+                                        <div class="clearfixed">
+                                            <div class="fileupload fileupload-new" data-provides="fileupload" style="float:left">
+                                                <div class="fileupload-new thumbnail" style="width: 100px;">
+                                                    <img id="img_TypeIcon" style="width:80px;height:80px;" defaultsrc="" src="" alt="" />
+                                                </div>
+                                                <div>
+                                                    <input id="up_TypeIcon" class="up_TypeIconUploadifyRef" key="up_TypeIconUploadifyRef" type="file" style="width: 100px; display: none;" />
+                                                    <button id="btn_RemoveTypeIcon" type="button" class="btn" style="width: 56px; height: 25px; margin: 5px 0 0 2px;">删除 </button>
+                                                    <input id="hi_TypeIcon" name="TypeIcon" type="hidden" class="m-wrap" value="">
+                                                </div>
+                                                <div id="div_QueueForUploadify_TypeIcon" style="margin-top: 5px;"></div>
+                                            </div>
+                                            <div class="input-inline" style="margin-left: 20px; border-left: 1px solid #ccc; padding: 0 10px;">
+                                                <a href="#" class="sepic">
+                                                    <span class="sample-lable" style="vertical-align:top">示例：</span>
+                                                    @if (usedForType == PromotionUsedForType.Activity)
+                                                    {
+                                                        <img src="/assets/img/activity.png" width="88" height="88">
+                                                    }
+                                                    else
+                                                    {
+                                                        <img src="/assets/img/promotion.png" width="88" height="88">
+                                                    }
+                                                </a>
+                                            </div>
+                                        </div>
+                                        <div style="margin-top:40px">
+                                            <span class="label label-danger">注意!</span>
+                                            <span style="margin: 10px auto;" id="spanTips_TypeIcon"></span>
+                                        </div>
+
+                                    </div>
+
+                                </div>
+                            </div>
+                        </div>
+                        <!--/row-->
+                        <div class="row">
+                            <div class="col-md-10">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span>头图：</label>
+                                    <div class="col-md-9">
+                                        <div class="fileupload fileupload-new" data-provides="fileupload">
+                                            <div class="fileupload-new thumbnail" style="width: 300px;">
+                                                <img id="img_Photo" style="width: 300px;" defaultsrc="" src="" alt="" />
+                                            </div>
+                                            <div>
+                                                <input id="up_Photo" class="up_PhotoUploadifyRef" key="up_PhotoUploadifyRef" type="file" style="width: 100px; display: none;" />
+                                                <button id="btn_RemovePhoto" type="button" class="btn" style="width: 56px; height: 25px; margin: 5px 0 0 2px;">删除 </button>
+                                                <input id="hi_Photo" name="Photo" type="hidden" class="m-wrap" value="">
+                                            </div>
+                                            <div id="div_QueueForUploadify_Photo" style="margin-top: 5px;"></div>
+                                        </div>
+                                        <span class="label label-danger">注意!</span>
+                                        <span style="margin: 10px auto;" id="spanTips_Photo"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- 日历背景图片 -->
+                        <div class="row">
+                            <div class="col-md-10">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">日历背景图(小程序)：</label>
+                                    <div class="col-md-9">
+                                        <div class="fileupload fileupload-new" data-provides="fileupload">
+                                            <div class="fileupload-new thumbnail" style="width: 300px;height:95px;">
+                                                <img id="img_CalendarBGImg" style="width: 300px;height:85px;" defaultsrc="" src="" alt="" />
+                                            </div>
+                                            <div>
+                                                <input id="up_CalendarBGImg" class="up_CalendarBGImgUploadifyRef" key="up_CalendarBGImgUploadifyRef" type="file" style="width: 100px; display: none;" />
+                                                <button id="btn_RemoveCalendarBGImg" type="button" class="btn" style="width: 56px; height: 25px; margin: 5px 0 0 2px;">删除 </button>
+                                                <input id="hi_CalendarBGImg" name="CalendarBGImg" type="hidden" class="m-wrap" value="">
+                                            </div>
+                                            <div id="div_QueueForUploadify_CalendarBGImg" style="margin-top: 5px;"></div>
+                                        </div>
+                                        <span class="label label-danger">注意!</span>
+                                        <span style="margin: 10px auto;" id="spanTips_CalendarBGImg"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        @if (usedForType == PromotionUsedForType.Activity)
+                        {
+                            if (isHasActivityMerchantCreation)
+                            {
+                                <div class="row">
+                                    <div class="col-md-10">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">商户活动创建：</label>
+                                            <div class="col-md-9">
+                                                <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                    <input name="IsSupportMerchantCreation" id="IsSupportMerchantCreation" type="checkbox" class="toggle" />
+                                                </div>
+                                                <div><small>开启后支持商户猫管家端自主创建活动</small></div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                if (isHasMerchantReview)
+                                {
+                                    <div class="row" id="divIsOpenMerchantReview">
+                                        <div class="col-md-10">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">商户活动审核：</label>
+                                                <div class="col-md-9">
+                                                    <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                        <input name="IsOpenMerchantReview" id="IsOpenMerchantReview" type="checkbox" class="toggle" />
+                                                    </div>
+                                                    <div><small>开启商户猫管家端创建的活动由商场审核通过后方可上线，建议开启</small></div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                            }
+                            <div class="row">
+                                <div class="col-md-10">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">防刷验证：</label>
+                                        <div class="col-md-9">
+                                            <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                <input name="IsAntiBrushing" id="IsAntiBrushing" type="checkbox" class="toggle" />
+                                            </div>
+                                            <div><small>开启后用户输入防刷验证码方参与活动报名</small></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row" id="divSliderVerification" style="display:none;">
+                                <div class="col-md-10">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">滑块验证：</label>
+                                        <div class="col-md-9">
+                                            <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                <input name="IsEnableSliderVerification" id="IsEnableSliderVerification" type="checkbox" class="toggle" />
+                                            </div>
+                                            <div><small>开启后用户进行滑块验证方可参与活动报名</small></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+
+                        <!--/row-->
+                        <div class="row">
+                            <div class="col-md-10">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span>展示往期回顾：</label>
+                                    <div class="col-md-9">
+                                        <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                            <input name="IsLookBackShow" id="IsLookBackShow" type="checkbox" class="toggle" />
+                                        </div>
+                                        <div><small>开启后将在首页和列表页展示往期回顾内容</small></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        @if (usedForType == PromotionUsedForType.Activity)
+                        {
+                        <div class="row">
+                            <div class="col-md-10">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span>活动筛选标签：</label>
+                                    <div class="col-md-9">
+                                        <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                            <input name="IsOpenActFilterTag" id="IsOpenActFilterTag" type="checkbox" class="toggle" />
+                                        </div>
+                                        <div><small>开启后，活动[基本设置]编辑页面将显示[活动筛选标签]配置项，适用于部分指定项目</small></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        }
+                        <div style="display:@(isHasModifyPower?"":"none")">
+                            <div class="row photoCustomized">
+                                <div class="col-md-10">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>图片定制尺寸管理：</label>
+                                        <div class="col-md-9">
+                                            <span style="color:red;">以下图片尺寸配置，主要针对C端定制样式场景，标准样式请勿调整此配置，否则可能导致图片显示异常</span>
+                                            <br /><br />
+                                            <span style="font-size:14px;">@(typeString)头图尺寸:</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row photoCustomized">
+                                <div class="col-md-10">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"></label>
+                                        <div class="col-md-9">
+                                            <input type="text" class="form-control inline" id="txtPhotoWidth" name="PhotoWidth" style="width:120px" onkeyup="value = value.replace(/[^\d]/g, '');value=value.length>5?value.substr(0,5):value;" /><span style="margin-left:10px;margin-right:10px;" class="inline">X</span><input type="text" id="txtPhotoHeight" name="PhotoHeight" class="form-control inline" style="width:120px" /><span class="inline" style="margin-left:10px" onkeyup="value = value.replace(/[^\d]/g, '');value=value.length>5?value.substr(0,5):value;">px</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row photoCustomized">
+                                <div class="col-md-10">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"></label>
+                                        <div class="col-md-9">
+                                            <span style="font-size:14px;">列表中图尺寸:</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row photoCustomized">
+                                <div class="col-md-10">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"></label>
+                                        <div class="col-md-9">
+                                            <input type="text" id="txtMidPhotoForListWidth" name="MidPhotoForListWidth" class="form-control inline" style="width:120px" onkeyup="value = value.replace(/[^\d]/g, '');value=value.length>5?value.substr(0,5):value;" /><span style="margin-left:10px;margin-right:10px;" class="inline">X</span><input type="text" id="txtMidPhotoForListHeight" name="MidPhotoForListHeight" class="form-control inline" style="width:120px" onkeyup="value = value.replace(/[^\d]/g, '');value=value.length>5?value.substr(0,5):value;" /><span class="inline" style="margin-left:10px">px</span>
+                                            <br /><br />
+                                            <a id="btnResetPhotoSize" style="cursor:pointer;color:blue;" href="javascript:void(0)">重置为默认尺寸</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        @if (usedForType == PromotionUsedForType.Activity)
+                        {
+                            <div class="row">
+                                <div class="col-md-10">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>隐藏首页分类按钮：</label>
+                                        <div class="col-md-9">
+                                            <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                <input name="IsNotShowInHome" id="IsNotShowInHome" type="checkbox" class="toggle" />
+                                            </div>
+                                            <div><small>开启后将隐藏首页分类按钮的展示，但不影响活动展示</small></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-10">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">链接地址</label>
+                                        <div class="col-md-9">
+                                            <input id="txtCategoryUrl" readonly type="text" style="cursor:pointer;" class="form-control col-md-9"  autocomplete="off">
+                                            <input type="button" id="btnCopyCategoryUrl" class="btn" style="margin-left:5px;" value="复制" autocomplete="off">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        <!-- 活动通知设置 开始 -->
+                        @if (__its == "1")
+                        {
+                            <div class="row" id="noticeDiv">
+                                <div class="col-md-10">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>消息通知推送时间：</label>
+                                        <div class="col-md-9 radio-wrapper">
+                                            <div class="radio-list">
+                                                <div>
+                                                    <label>
+                                                        <input type="radio" name="SendTimeType" value="1">
+                                                    </label>
+                                                    <label class="control-label">提前：</label>
+                                                    <input type="text" id="PreDays" class="form-control inline" name="PreDays" onkeyup="value = value.replace(/[^\d]/g, '');value=value.length>2?value.substr(0,2):value;" style="width: 50px;cursor: pointer;">
+                                                    <label class="control-label">天，于</label>
+                                                    <input id="advTime" name="PreTime" class="form-control inline" type="text" style="width: 88px;cursor:pointer;">
+                                                    <label class="control-label">开始推送</label>
+                                                </div>
+                                                <div>
+                                                    <p class="help-block">注：未避免对用户的打扰引起投诉，推送时间请选择在10:00-22:00之间</p>
+                                                </div>
+                                                <div>
+                                                    <label>
+                                                        <input type="radio" name="SendTimeType" value="0" checked="">
+                                                    </label>
+                                                    <label class="control-label">活动/报名开始前</label>
+                                                    <input type="text" name="PreHours" class="form-control inline" style="width: 50px;cursor: pointer;" value="24" id="advHours" onkeyup="value = value.replace(/[^\d]/g, '');value=value.length>3?value.substr(0,3):value;">
+                                                    <label class="control-label">小时开始推送</label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        <!-- 活动通知设置 结束 -->
+                        @if (usedForType == PromotionUsedForType.Activity)
+                        {
+                            <div class="row">
+                                <div class="col-md-10">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">是否支持开票：</label>
+                                        <div class="col-md-9">
+                                            <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                <input name="IsSupportBilling" id="IsSupportBilling" type="checkbox" class="toggle" />
+                                            </div>
+                                            <div><small>用户报名后即可提交开票申请，支持退款得订单退款时效结束后即可申请开票</small></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="billingDiv" style="display:none;">
+                                <div class="row">
+                                    <div class="col-md-10">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">商品分类编码：</label>
+                                            <div class="col-md-9">
+                                                <input id="GoodsClassifyNo" name="GoodsClassifyNo" type="text" maxlength="50" class="form-control" value="">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-10">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">商品编码：</label>
+                                            <div class="col-md-9">
+                                                <input id="GoodsNo" name="GoodsNo" type="text" maxlength="50" class="form-control" value="0" onkeyup="value = value.replace(/[^\d]/g, '');value=value.length>50?value.substr(0,50):value;">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-10">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">商品名称：</label>
+                                            <div class="col-md-9">
+                                                <input id="GoodsName" name="GoodsName" type="text" maxlength="50" class="form-control" value="">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-10">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">税率：</label>
+                                            <div class="col-md-9">
+                                                <input id="GoodsRate" name="GoodsRate" type="text" style="width:50px;" maxlength="3" class="form-control" value="" onkeyup="value = value.replace(/[^\d]/g, '');value=value.length>2?value.substr(0,2):value;">
+                                                <span style="position:absolute;margin-top:-26px;margin-left:55px;">%</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-10">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">规格名称：</label>
+                                            <div class="col-md-9">
+                                                <input id="NormsName" name="NormsName" type="text" maxlength="50" class="form-control" value="">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-10">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">单位：</label>
+                                            <div class="col-md-9">
+                                                <input id="Unit" name="Unit" type="text" maxlength="10" class="form-control" value="">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="row">
+                            <div class="col-md-10">
+                                <div class="col-md-offset-3 col-md-9">
+                                    @if (isHas)
+                                    {
+                                        <button id="btnSave" class="btn green" type="button">保存</button>
+                                        <button id="btnDel" class="btn green" type="button">删除</button>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+                <!-- END FORM-->
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- BEGIN DELETE CONFIRM-->
+<div id="divConfirm" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">确认删除</h4>
+            </div>
+            <div class="modal-body">
+                <p class="normal">确认要删除此分类？</p>
+                <div class="list">
+                    <p>当前的分类下已经存在@(typeString)内容，分类删除后，</p><p>对应的@(typeString)内容需要重新选择分类才能正常显示，</p><p>请确认！</p>
+                    <div class="row">
+                        <label class="control-label col-md-4 col-md-offset-2">会解除分类的@(typeString)：</label>
+                        @*<div class="col-md-4">
+                                <a href="javascript:void(0)" class="xheBtnCopy" id="btnCopy">复制名单</a>
+                            </div>*@
+                    </div>
+                    <div class="row col-md-offset-3" id="promIDList">
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">取消</button>
+                <button type="button" data-dismiss="modal" class="btn green" id="btnConfirm">确认</button>
+
+            </div>
+        </div>
+    </div>
+</div>
+<!-- END DELETE CONFIRM-->
+@section scripts
+{
+    @*<script src="/assets/plugins/jstree/dist/jstree.min.js"></script>*@
+    <script src="//i0.mallcoo.net/public/cms/mp/plugins/jstree/dist/jstree.min.js"></script>
+    <script src="//mpres@(WebConfig.EnvironmentDomainFlag).mallcoo.net/mp/js/cropper.js"></script>
+    <script type="text/javascript">
+        Window.appInit = function () {
+            Tools.CreateJs(Menu.siteUrl + 'assets/scripts/promotion/promotioncategorylist.js', function () {
+                PromotionCategoryList.init();
+            });
+        }
+    </script>
+
+}

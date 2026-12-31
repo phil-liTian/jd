@@ -1,0 +1,139 @@
+{% extends "base/layout.njk" %}
+
+{% block title %}支付宝开卡配置{% endblock %}
+
+{% block css %}
+<style type="text/css">
+    .mc-sysfunction-modal.modal {
+        z-index: 1150 !important;
+        outline: none !important;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="tabbable-line">
+            <ul class="nav nav-tabs ">
+                <li class="active">
+                    <a data-toggle="tab" id="tab1">
+                        <b>开卡配置</b>
+                    </a>
+                </li>
+                <li>
+                    <a data-toggle="tab" id="tab2" data-href="/a/user/AliPay/AliPayMemberCardConfig" href="javascript:void(0)">
+                        <b>卡详情页配置</b>
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<!-- BEGIN FORM-->
+<form role="form" id="formInfo" class="form-horizontal">
+    <!-- 列表模板 -->
+    {% include "AliPay/_AliPayOpenCardConfigContent.njk" %}
+    <!-- 列表容器 -->
+    <div id="divList"></div>
+</form>
+
+<div class="row" style="padding-top:50px;">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption">
+                    支付宝卡模板ID配置
+                </div>
+                <div class="actions">
+                    <a id="aEditAlipayTemplate" class="btn green btn-sm"><i class="icon-edit"></i>编辑</a>
+                    <a id="aSaveAlipayTemplate" style="display:none;" class="btn green btn-sm"><i class="icon-edit"></i>保存</a>
+                </div>
+            </div>
+            <div class="portlet-body">
+                <form id="formAliPayTemplateID" class="form-horizontal" action="#">
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <!-- 模板ID列表模板 -->
+                                {% include "AliPay/_AliPayTemplateIdContent.njk" %}
+                                <!-- 模板ID列表容器 -->
+                                <div id="templateIdContainer" class="form-group"></div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- End FORM-->
+{% endblock %}
+
+{% block scripts %}
+<script type="text/javascript">
+    // 页面数据
+    var mallID = Menu.mallID || '';
+    var aliPayConfig = null;
+    var mallConfig = null;
+    var memberCardConfigList = null;
+    var memberCardConfigSNSList = null;
+    var isHasEdit = true;
+
+    // 页面初始化：加载支付宝配置数据
+    $(document).ready(function() {
+        if (!mallID) {
+            console.error('[AliPay] 缺少必要参数: mallID');
+            $('#divList').html('<div class="alert alert-danger">缺少必要参数: mallID</div>');
+            return;
+        }
+
+        // 加载开卡配置接口
+        MpService.AliPay.getOpenCardConfig({
+            mallID: mallID
+        }).then(function(res) {
+            if (res.success && res.data) {
+                // 解构数据
+                aliPayConfig = res.data.AliPayConfig || {};
+                mallConfig = res.data.MallConfig || {};
+                memberCardConfigList = res.data.MemberConfigList || [];
+                memberCardConfigSNSList = res.data.MemberCardConfigSNSList || [];
+
+                // 渲染开卡配置
+                var template = document.getElementById('aliPayOpenCard-template').innerHTML;
+                var html = nunjucks.renderString(template, {
+                    mallID: mallID,
+                    aliPayConfig: aliPayConfig
+                });
+                $('#divList').html(html);
+
+                // 渲染模板ID配置
+                var templateIdTemplate = document.getElementById('aliPayTemplateId-template').innerHTML;
+                var templateIdHtml = nunjucks.renderString(templateIdTemplate, {
+                    memberCardConfigList: memberCardConfigList,
+                    memberCardConfigSNSList: memberCardConfigSNSList
+                });
+                $('#templateIdContainer').html(templateIdHtml);
+
+                console.log('[AliPay] 开卡配置数据加载成功');
+            } else {
+                console.error('[AliPay] 接口返回失败:', res.message);
+                $('#divList').html('<div class="alert alert-danger">加载配置失败: ' + (res.message || '未知错误') + '</div>');
+            }
+        }).catch(function(err) {
+            console.error('[AliPay] 加载配置失败:', err);
+            $('#divList').html('<div class="alert alert-danger">加载配置失败: ' + err.message + '</div>');
+        });
+    });
+
+    Window.appInit = function () {
+        // 动态设置 tab 链接
+        $('#tab2').attr('data-href', '/a/user/aliPay/aliPayMemberCardConfig?mallId=' + Menu.mallID);
+
+        Tools.CreateJs(Menu.siteUrl + 'assets/scripts/alipay/alipayopencardconfig.js', function () {
+            Edit.init();
+        });
+    }
+</script>
+{% endblock %}

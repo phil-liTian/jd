@@ -1,0 +1,160 @@
+﻿@{
+    ViewBag.Title = "申请开票";
+    ViewBag.BodyClass = "bodyClass";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+@section styles{
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)libs/keyboard-plate/keyboard.css">
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)libs/mobiscroll/2.1.7/mobiscroll.min.css">
+    <link rel="stylesheet" href="@StyleUrl("~/assets/yjhj/css/yjhj.min.css")" type="text/css">
+}
+<div class="wrap">
+    <div class="yjhj-inner">
+        <div class="yjhj-inner-item">
+            <h3 class="yjhj-title">选择日期</h3>
+            <div class="yjhj-input-group dis_flex">
+                <div class="yjhj-input box_flex" id="startTime"></div>
+                <span class="yjhj-input-join">到</span>
+                <div class="yjhj-input box_flex" id="endTime"></div>
+            </div>
+        </div>
+        <div class="yjhj-inner-item">
+            <h3 class="yjhj-title">输入车牌</h3>
+            <div class="carparking">
+                <div class="carPlate-search">
+                    <div class="com_parking">
+                        <div class="weui-flex car-plate plate-input">
+                            <div id="defaultplate" class="weui-flex__item"></div>
+                            <div class="weui-flex__item"></div>
+                            <div class="weui-flex__item"></div>
+                            <div class="weui-flex__item"></div>
+                            <div class="weui-flex__item"></div>
+                            <div class="weui-flex__item"></div>
+                            <div class="weui-flex__item"></div>
+                            <div class="weui-flex__item"></div>
+                        </div>
+                    </div>
+                    <button id="confirm" class="yjhj-confirm-btn">开票</button>
+                    <div class="keyboard" tabindex="0"></div>
+                </div>
+            </div>
+            <div class="yjhj-inner-note">
+                <div class="tit">
+                    <h3>本平台提供 <em>30天内</em></h3>
+                    <p>荟聚智能车场缴费订单的电子发票申请</p>
+                </div>
+                <div class="steps">
+                    <p>请您填写有效手机号码</p>
+                    <p>请注意查收航天财税平台的【<em>诺诺网</em>】<br>短信通知</p>
+                    <p>祝您购物愉快</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@section scripts{
+    <script src="@(BasicWebConfig.SiteDomain_Res)libs/jquery/2.2.4/jquery.min.js"></script>
+    <script src="@(BasicWebConfig.SiteDomain_Res)libs/mobiscroll/2.1.7/mobiscroll.min.js"></script>
+    <script src="@(BasicWebConfig.SiteDomain_Res)libs/keyboard-plate/keyboard.js"></script>
+    <script src="@(BasicWebConfig.SiteDomain_Res)libs/keyboard-plate/plate.js"></script>
+    <script>
+        var basicPage = {
+            init: function () {
+                $("#startTime").html(util.dateFormat(new Date().DateAdd("d", -30), "yyyy-MM-dd"));
+                $("#endTime").html(util.dateFormat(new Date(), "yyyy-MM-dd"));
+                this.eventInit();
+
+                var postData = {
+                    MallID: $mid,
+                    ConfigKey: "default_plate"
+                }
+                invokeAPI($SiteDomain_API + "MallExtentionConfig/GetMallExtentionConfig", postData, {
+                    successCallback: function (res) {
+                        var ConfigValue = res.d.ConfigValue;
+                        $("#defaultplate").html(ConfigValue);
+                    },
+                    errorCallback: function (res) {
+                        $("#defaultplate").html();
+                    }
+                });
+            },
+            validateTime(s, e) {
+                if (s == '' || e == '') {
+                    lib.showError('选择的日期不能为空');
+                    return;
+                }
+
+                var getS = new Date(s.split('-').join('/')).getTime(),
+                    getE = new Date(e.split('-').join('/')).getTime(),
+                    getT = new Date(util.dateFormat(new Date(), "yyyy-MM-dd").split('-').join('/')).getTime();
+
+                if (getS > getE) {
+                    lib.showError('选择的开始日期不能大于结束日期');
+                    return false;
+                }
+
+                if (getS > getT || getE > getT) {
+                    lib.showError('选择的日期不能大于今天');
+                    return false;
+                }
+
+                return true;
+            },
+            eventInit: function () {
+                var that = this;
+
+                $("#startTime").mobiscroll().date({
+                    display: "bottom",
+                    lang: "zh",
+                    dateFormat: 'yyyy-mm-dd',
+                    showInput: false,
+                    defaultValue: new Date(util.dateFormat(new Date().DateAdd("d", -30), "yyyy-MM-dd").split('-').join('/')),
+                    onMarkupReady: function () {
+                        $("#startTime").addClass('active');
+                    },
+                    onSelect: function (valueText, obj) {
+                        $("#startTime").html(obj._value);
+                        $("#startTime").removeClass('active');
+                    },
+                    onCancel: function () {
+                        $("#startTime").removeClass('active');
+                    }
+                });
+
+                $("#endTime").mobiscroll().date({
+                    display: "bottom",
+                    lang: "zh",
+                    dateFormat: 'yyyy-mm-dd',
+                    showInput: false,
+                    defaultValue: new Date(),
+                    onMarkupReady: function () {
+                        $("#endTime").addClass('active');
+                    },
+                    onSelect: function (valueText, obj) {
+                        $("#endTime").html(obj._value);
+                        $("#endTime").removeClass('active');
+                    },
+                    onCancel: function () {
+                        $("#endTime").removeClass('active');
+                    }
+                });
+
+                $('#confirm').click(function () {
+                    var sT = $('#startTime').html(),
+                        eT = $('#endTime').html();
+                    if (!$(this).hasClass('active')) {
+                        lib.showError('请输入完整的车牌号');
+                        return;
+                    }
+                    if (!that.validateTime(sT, eT)) return;
+                    app.gotoPage($SiteDomain + $mid + "/yjhj/invoiceList?pN=" + encodeURIComponent($.form.plate)
+                        + "&sT=" + $.trim(sT)
+                        + "&eT=" + $.trim(eT));
+                });
+            }
+        };
+        app.onReady(function () {
+            basicPage.init();
+        });
+    </script>
+}

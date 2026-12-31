@@ -1,0 +1,61 @@
+@using Mc.ClientUser.Entity
+@model List<MemberReimplementationTask>
+@{
+    var now = DateTime.UtcNow;
+    string StateName(MemberReimplementationTask task) => task.State switch
+    {
+        MemberReimplementationState.Completed => "已完成",
+        MemberReimplementationState.CompletedWithErrors => "已完成（退出登录有失败）",
+        MemberReimplementationState.Cancelled => "已取消（不恢复已执行数据）",
+        MemberReimplementationState.Failed => "执行失败，待排查后继续",
+        _ => task.State == MemberReimplementationState.Pending ? "等待后台执行"
+            : task.State == MemberReimplementationState.Running && task.LeaseUntilUtc <= now ? "执行中断，待确认继续" : "执行中"
+    };
+}
+<div class="table-responsive"><table class="table table-striped table-bordered">
+    <thead><tr><th>任务 / 操作</th><th>状态与进度</th><th>退出登录</th><th>操作记录</th><th>处理</th></tr></thead>
+    <tbody>
+    @foreach (var task in Model)
+    {
+        <tr>
+            <td><strong>@MemberReimplementationRules.Name(task.Operation)</strong><br />@task.MallName（@task.MallID）<br />
+                <small style="word-break:break-all">@task.ID</small></td>
+            <td>@StateName(task)<br />
+                @(task.Phase < 2 ? "清理配置中" : "处理用户退出登录")<br />
+                第一项清理 @task.CleanedCounts[0] 条
+                @if (task.Operation != MemberReimplementationOperation.WechatConfig) { <br /><span>第二项清理 @task.CleanedCounts[1] 条</span> }
+                <br /><small>更新：@task.UpdateTimeUtc.AddHours(8).ToString("yyyy-MM-dd HH:mm:ss")（北京）</small>
+                @if (!string.IsNullOrEmpty(task.LastError)) { <p class="text-danger">@task.LastError</p> }
+            </td>
+            <td>已遍历 @task.UsersProcessed / 预计 @task.EstimatedCounts[2] 人<br />
+                成功 @task.LogoutSucceeded 人<br />无登录Token @task.EmptyTokens 人<br />
+                <span class="@(task.LogoutFailed > 0 ? "text-danger" : "")">失败 @task.LogoutFailed 人</span>
+                @if (task.FailedUserSamples.Count > 0) { <p>失败用户ID（最多20个）：@string.Join("、", task.FailedUserSamples)</p> }
+            </td>
+            <td><details><summary>@task.Operator · @task.CreateTimeUtc.AddHours(8).ToString("MM-dd HH:mm")</summary>
+                @foreach (var action in task.Actions)
+                {
+                    <p>@action.TimeUtc.AddHours(8).ToString("yyyy-MM-dd HH:mm:ss") @action.Operator（@action.OperatorID）@action.Action：@action.Reason</p>
+                }
+            </details></td>
+            <td>
+                @if (task.Active && task.LeaseUntilUtc <= now)
+                {
+                    @if (task.State == MemberReimplementationState.Failed || task.State == MemberReimplementationState.Running)
+                    {
+                        <button class="btn btn-warning btn-sm reimplementation-control" data-action="Resume" data-id="@task.ID"
+                            data-confirmation="@MemberReimplementationRules.Confirmation(task)" data-operation="@MemberReimplementationRules.Name(task.Operation)">确认继续</button>
+                    }
+                    <button class="btn btn-default btn-sm reimplementation-control" data-action="Cancel" data-id="@task.ID"
+                        data-confirmation="@MemberReimplementationRules.Confirmation(task)" data-operation="@MemberReimplementationRules.Name(task.Operation)">取消剩余任务</button>
+                }
+            </td>
+        </tr>
+    }
+    @if (Model.Count == 0) { <tr><td colspan="5">该项目暂无执行记录。</td></tr> }
+    </tbody>
+</table></div>
+<p>第 @ViewBag.PageIndex 页
+    @if (ViewBag.PageIndex > 1) { <button class="btn btn-default reimplementation-page" data-page="@(ViewBag.PageIndex - 1)">上一页</button> }
+    @if (ViewBag.HasNext == true) { <button class="btn btn-default reimplementation-page" data-page="@(ViewBag.PageIndex + 1)">下一页</button> }
+</p>

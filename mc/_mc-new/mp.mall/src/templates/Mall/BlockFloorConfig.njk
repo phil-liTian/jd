@@ -1,0 +1,181 @@
+{% extends "layout.njk" %}
+
+{%- set title = "街区楼层配置" -%}
+
+{% block content %}
+
+<!-- 模板内容 -->
+<script type="text/template" id="blockFloorConfigTemplate">
+{% raw %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                {# <div class="caption"><i class="icon-reorder"></i>街区楼层配置 <span class="tooltips" data-placement="bottom" data-original-title="楼层基本配置，如需添加，删除楼层请联系艾逛工作人员"><img src="/a/mp/assets/img/help.png" alt="" /></span></div> #}
+                <div class="caption"><i class="icon-reorder"></i>街区楼层配置 <span class="tooltips" data-placement="bottom" data-original-title="楼层基本配置，如需添加，删除楼层请联系工作人员"><img src="/a/mp/assets/img/help.png" alt="" /></span></div>
+            </div>
+            <div class="portlet-body form">
+                <!-- BEGIN FORM-->
+                <form role="form" id="formBlockFloorConfig" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-8">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">街区：</label>
+                                    <div class="col-md-4">
+                                        <select id="blockID" name="BlockID" class="form-control">
+                                            {% if mall.BlockList and mall.BlockList.length > 0 %}
+                                                {% for block in mall.BlockList %}
+                                                    <option value="{{ block.ID }}">{{ block.Name }}</option>
+                                                {% endfor %}
+                                            {% endif %}
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <div class="">
+                                    <div id="divFloor">
+                                        <table id="tblBlockFloor" class="table table-striped table-bordered table-hover">
+                                            <thead>
+                                                <tr>
+                                                    <th>楼层名称</th>
+                                                    <th>是否有停车场</th>
+                                                    <th>是否有商户</th>
+                                                    <th data-permission-cell data-permission="BlockFloorConfigEdit"><a class="btn btn-success" onclick="addBlockFloor()"><i class="icon-plus icon-white"></i>添加楼层</a></th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {% if blockFloorList and blockFloorList.length > 0 %}
+                                                    {% for floor in blockFloorList %}
+                                                    <tr>
+                                                        <td data-name="Name">
+                                                            <select class="form-control">
+                                                                {% if mall.FloorList and mall.FloorList.length > 0 %}
+                                                                    {% for f in mall.FloorList %}
+                                                                        <option value="{{ f.ID }}" {% if floor.ID == f.ID %}selected{% endif %}>{{ f.Name }}</option>
+                                                                    {% endfor %}
+                                                                {% endif %}
+                                                            </select>
+                                                        </td>
+                                                        <td data-name="IsHavePark">
+                                                            <select class="form-control input-small">
+                                                                <option value="false" {% if not floor.IsHavePark %}selected{% endif %}>否</option>
+                                                                <option value="true" {% if floor.IsHavePark %}selected{% endif %}>是</option>
+                                                            </select>
+                                                        </td>
+                                                        <td data-name="IsHaveShop">
+                                                            <select class="form-control input-xsmall">
+                                                                <option value="false" {% if not floor.IsHaveShop %}selected{% endif %}>否</option>
+                                                                <option value="true" {% if floor.IsHaveShop %}selected{% endif %}>是</option>
+                                                            </select>
+                                                        </td>
+                                                        <td data-permission-cell data-permission="BlockFloorConfigEdit">
+                                                            <a class="btn btn-danger" onclick="delBlockFloor(this)"><i class="icon-minus icon-white"></i>删除楼层</a>
+                                                        </td>
+                                                    </tr>
+                                                    {% endfor %}
+                                                {% endif %}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <span class="help-inline">楼层编号，一楼为零，地下用负数，因楼层ID和楼层名称与App地图、导航相关，请不要随意修改</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="col-md-9">
+                                    <span data-permission-cell data-permission="BlockFloorConfigEdit">
+                                        <button type="button" class="btn green" id="btnSave">保存</button>
+                                        <button type="reset" class="btn default" id="btnClear">取消</button>
+                                    </span>
+                                    <input type="hidden" id="mallID" value="{{ mall.ID }}" />
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                            </div>
+                        </div>
+                    </div>
+                </form>
+                <!-- END FORM-->
+            </div>
+        </div>
+    </div>
+</div>
+{% endraw %}
+</script>
+
+<!-- 渲染容器 -->
+<div id="blockFloorConfigContainer"></div>
+
+{% endblock %}
+
+{% block scripts %}
+<script type="text/javascript">
+    var mallID = Tools.GetParam('mallID');
+    var _floorlist = [];
+
+    window.appInit = function () {
+        // 加载初始化数据
+        $.ajax({
+            type: "GET",
+            url: "/api/mp/Mall/BlockFloorConfig?mallID=" + mallID,
+            contentType: "application/json",
+            success: function (res) {
+                if (res && res.m === 1 && res.d) {
+                    // 准备楼层列表数据
+                    if (res.d.Mall && res.d.Mall.FloorList) {
+                        for (var i = 0; i < res.d.Mall.FloorList.length; i++) {
+                            _floorlist.push({
+                                "ID": res.d.Mall.FloorList[i].ID,
+                                "Name": res.d.Mall.FloorList[i].Name
+                            });
+                        }
+                    }
+
+                    // 准备第一个街区的楼层数据
+                    var templateData = {
+                        mall: res.d.Mall,
+                        blockFloorList: []
+                    };
+                    if (res.d.Mall.BlockList && res.d.Mall.BlockList.length > 0 && res.d.Mall.BlockList[0].FloorList) {
+                        templateData.blockFloorList = res.d.Mall.BlockList[0].FloorList;
+                    }
+
+                    // 使用Nunjucks模板渲染
+                    var template = $('#blockFloorConfigTemplate').html();
+                    var result = nunjucks.renderString(template, templateData);
+                    $('#blockFloorConfigContainer').html(result);
+                    App.handleTooltips()
+                    // 处理权限控制
+                    $('[data-permission-cell]').each(function() {
+                        var $element = $(this);
+                        var permission = $element.data('permission');
+                        if (permission) {
+                            checkPermission([permission], $element[0]);
+                        }
+                    });
+                }
+
+                // 初始化业务JS
+                initBlockFloorConfig();
+            },
+            error: function () {
+                console.error('加载街区楼层配置数据失败');
+                initBlockFloorConfig();
+            }
+        });
+    }
+
+    function initBlockFloorConfig() {
+        Tools.CreateJs('/a/mp/assets/scripts/mall/blockFloorConfig.js', function () {
+            Config.init(_floorlist);
+        });
+    }
+</script>
+{% endblock %}

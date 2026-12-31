@@ -1,0 +1,174 @@
+{% extends "base/layout.njk" %}
+{% block title %}会员停车优惠Pro-车牌限制{% endblock %}
+
+{% block css %}
+    <style>
+        #formEdit .radio-inline > input {
+            width: 90px;
+            margin-right: 8px;
+            text-indent: 8px;
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+<div class="row" id="a-container">
+    <script type="text/template" id="a-template">
+        {% raw %}
+        <div class="col-md-12">
+            <div class="portlet box green">
+                <div class="portlet-title">
+                    <div class="caption"><i class="icon-user"></i>会员停车优惠Pro-车牌限制</div>
+                </div>
+                <div class="portlet-body form">
+                    <!-- BEGIN FORM-->
+                    <form id="formEdit" class="form-horizontal" action="#" novalidate="novalidate">
+                        <input id="mallID" name="MallID" type="hidden" value="{{ mallID }}" />
+                        <input id="parkID" name="ParkID" type="hidden" value="{{ parkID }}" />
+                        <input id="id" name="ID" type="hidden" value="{{ memberRight.ID }}" />
+                        <div class="form-body">
+                            <ul class="nav nav-tabs custom_nav" id="nav-tabs-container">
+                                <li><a href="{{ url1 }}">权益配置</a></li>
+                                {% for setItem in parkDiscountSetting %}
+                                    {% set url = setItem.BackUrl %}
+                                    {% if setItem.BackUrl.indexOf('?') > -1 %}
+                                        {% set url = setItem.BackUrl + '&ParkID=' + parkID + '&groupID='+ groupID + '&MallID=' + mallID %}
+                                    {% else %}
+                                        {% set url = setItem.BackUrl + '?ParkID=' + parkID + '&groupID='+ groupID + '&MallID=' + mallID %}
+                                    {% endif %}
+                                    {% if url.toUpperCase().indexOf('/DISCOUNTCORE/MEMBERPRORIGHTSSETWITHPLATENO') > -1 %}
+                                        <li class="active"><a href="javascript:void(0);" data-href="{{ url }}">{{ setItem.DiscountName }}</a></li>
+                                    {% else %}
+                                        <li><a href="javascript:void(0);" data-href="{{ url }}">{{ setItem.DiscountName }}</a></li>
+                                    {% endif %}
+                                {% endfor %}
+                            </ul>
+                            <div class="form-group">
+                                <label class="control-label col-md-2">车辆使用次数</label>
+                                <div class="col-md-10  allowances-pl">
+                                    <div class="from-group radio-list">
+                                        <label class="radio-inline">
+                                            <input type="radio" name="IsLimitPlate" value="1" {% if not memberRight.IsLimitPlate %}checked{% endif %}> 不限使用
+                                        </label>
+                                        <label class="radio-inline">
+                                            <input type="radio" name="IsLimitPlate" value="0" {% if memberRight.IsLimitPlate %}checked{% endif %}> 每日最多使用
+                                        </label>
+                                        <label class="radio-inline">
+                                            <input id="LimitPlateCount" name="LimitPlateCount" type="text" placeholder="" value="{{ memberRight.LimitPlateCount }}">次
+                                            <span for="LimitPlateCount" class="help-block"></span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-actions fluid">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="col-md-offset-3 col-md-9">
+                                            <button id="btnSave" class="btn green" type="button">保存</button>
+                                            <button id="btnClear" class="btn default" type="reset">重置</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                    <!-- END FORM-->
+                </div>
+            </div>
+        </div>
+        {% endraw %}
+    </script>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="text/javascript">
+    var mallID = Tools.GetParam('MallID');
+    var parkID = Tools.GetParam('ParkID');
+    var groupID = Tools.GetParam('GroupID');
+
+    var mockData = {
+        mallID: mallID,
+        parkID: parkID,
+        groupID: groupID,
+        memberRight: {
+            ID: '',
+            IsLimitPlate: false,
+            LimitPlateCount: ''
+        },
+        url1: '/ParkExtend/ParkFeeEdit?ids=' + parkID + '&mallID=' + mallID + '&groupID=' + groupID,
+        parkDiscountSetting: []
+    };
+
+    function loadData(callback) {
+        function getDiscountCoreDiscountCoreConfig() {
+            var deferred = $.Deferred();
+            $.ajax({
+                type: "POST",
+                url: mpGlobalUtils.createRequestPath("/DiscountCore/GetDiscountCoreConfig"),
+                data: {
+                    parkID: parkID,
+                    mallID: mallID
+                },
+                success: function(res) {
+                    mockData.parkDiscountSetting = res.d || [];
+                    deferred.resolve(res);
+                },
+                error: function(xhr, status, error) {
+                    deferred.reject(error);
+                }
+            });
+            return deferred.promise();
+        }
+
+        function getDiscountCoreMemberProRightsSetWithPlateNo() {
+            var deferred = $.Deferred();
+            $.ajax({
+                type: "POST",
+                url: mpGlobalUtils.createRequestPath("/DiscountCore/MemberProRightsSetWithPlateNo?mallID=" + mallID + "&parkID=" + parkID),
+                data: JSON.stringify({}),
+                success: function(res) {
+                    deferred.resolve(res);
+                },
+                error: function(xhr, status, error) {
+                    deferred.reject(error);
+                }
+            });
+            return deferred.promise();
+        }
+
+        $.when(getDiscountCoreDiscountCoreConfig(), getDiscountCoreMemberProRightsSetWithPlateNo()).done(function(res1, res) {
+            if(res.e == 'success'){
+                mockData.memberRight = res.d;
+
+                if(res.d?.ParkDiscountSetting){
+                    mockData.parkDiscountSetting = res.d?.ParkDiscountSetting;
+                }
+
+                // 渲染搜索表单区域
+                mpGlobalUtils.renderNjkTemplate({
+                    containerId: 'a-container',
+                    templateId: 'a-template',
+                    data: mockData
+                });
+
+                callback();
+            }
+
+        }).fail(function(error) {
+            console.error('请求失败:', error);
+        });
+    }
+
+    
+
+    window.appInit = function () {
+        loadData(function(){
+            Tools.CreateJs('/assets/scripts/discountcore/memberprorightssetwithplateno.js', function () {
+                Edit.init();
+            });
+        })
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,396 @@
+<template>
+  <div class="mg-con-box">
+    <div class="mg-edit-box wd-1000">
+      <el-form ref="form" :model="form" :rules="rules" label-width="230px" size="large">
+        <el-form-item prop="isApply" label="是否开通产品">
+          <el-switch
+            v-model="form.isApply"
+            active-color="#13ce66"
+            inactive-color="#dcdfe6"
+            @click="changeApply"
+          >
+          </el-switch>
+        </el-form-item>
+        <div v-show="form.isApply">
+          <el-form-item prop="orderType" label="使用方式">
+            <el-radio-group v-model="form.orderType" @change="onOrderTypeChange">
+              <el-radio :label="2">付费</el-radio>
+              <el-radio :label="1">试用</el-radio>
+            </el-radio-group>
+          </el-form-item>
+          <el-form-item label="应用产品" prop="mallProdIdList">
+            <div class="check-group" v-for="(item, index) in mallProdGroupList" :key="index">
+              <el-tag>{{ item.prodName }}</el-tag>
+              <div>
+                <el-checkbox
+                  v-model="form.mallProdIdList"
+                  v-for="childItem in item.childProd"
+                  :label="childItem.id"
+                  :key="childItem.id"
+                >
+                  {{ childItem.prodName }}
+                </el-checkbox>
+              </div>
+            </div>
+          </el-form-item>
+          <el-form-item label="数据产品" prop="projectProdIdList">
+            <div class="check-group" v-for="(item, index) in projectProdGroupList" :key="index">
+              <el-tag>{{ item.prodName }}</el-tag>
+              <div>
+                <el-checkbox
+                  v-model="form.projectProdIdList"
+                  v-for="childItem in item.childProd"
+                  :label="childItem.id"
+                  :key="childItem.id"
+                >
+                  {{ childItem.prodName }}
+                </el-checkbox>
+              </div>
+            </div>
+          </el-form-item>
+          <el-form-item v-if="form.orderType == 1" label="试用开始时间" prop="startTime">
+            <el-date-picker
+              type="date"
+              v-model="form.startTime"
+              value-format="yyyy-MM-dd HH:mm:ss"
+              placeholder="选择日期"
+            />
+          </el-form-item>
+          <el-form-item v-if="form.orderType == 2" prop="signType" label="签约类型">
+            <el-radio-group v-model="form.signType">
+              <el-radio :label="1">双签</el-radio>
+              <el-radio :label="2">无合同</el-radio>
+              <el-radio :label="3">无收入</el-radio>
+            </el-radio-group>
+          </el-form-item>
+          <el-form-item v-if="form.orderType == 2" prop="contractDays" label="签约时长">
+            <el-input class="wd-400" v-model="form.contractDays" clearable maxlength="5"></el-input>
+            <span class="mg-l-10">天</span>
+          </el-form-item>
+          <el-form-item v-if="form.orderType == 2" prop="fileList" label="附件">
+            <el-upload
+              action="#"
+              :multiple="false"
+              :file-list="form.fileList"
+              :limit="1"
+              :on-change="changeHandle"
+              :on-remove="removeHandle"
+            >
+              <el-button size="small" type="primary">点击上传</el-button>
+              <el-tooltip style="margin-left: 30px" effect="dark" placement="right">
+                <div slot="content">
+                  请按提示上传附件!<br />无合同：邮件截图<br />双签：合同<br />无收入：邮件截图
+                </div>
+                <i class="el-icon-question"></i>
+              </el-tooltip>
+            </el-upload>
+          </el-form-item>
+          <el-form-item
+            v-if="form.orderType == 2 && form.signType == 1"
+            prop="contractNo"
+            label="合同编号"
+          >
+            <el-input class="wd-400" v-model="form.contractNo" clearable maxlength="32"></el-input>
+          </el-form-item>
+        </div>
+        <el-form-item>
+          <el-button @click="goBack">取消</el-button>
+          <el-button @click.prevent="onSubmit(2)">保存草稿</el-button>
+          <el-button type="primary" @click.prevent="onSubmit(1)">提交工单</el-button>
+        </el-form-item>
+      </el-form>
+    </div>
+  </div>
+</template>
+
+<script>
+import { getProductSimList } from "@/api/product";
+import { addMallProdApply, getMallProdApply } from "@/api/mallapply";
+import { uploadImg } from "@/utils/img";
+export default {
+  props: {
+    applyId: {
+      type: Number,
+      default: 0
+    }
+  },
+  data() {
+    return {
+      form: {
+        isApply: true,
+        orderType: 2,
+        mallProdIdList: [],
+        projectProdIdList: [],
+        signType: 1,
+        contractDays: null,
+        contractNo: "",
+        fileList: []
+      },
+      rules: {
+        startTime: [{ required: true, message: "请选择开始日期", trigger: "blur" }],
+        signType: [{ required: true, message: "请选择签约类型", trigger: "blur" }],
+        contractDays: [
+          { required: true, message: "请输入签约时长", trigger: "blur" },
+          { pattern: /^[1-9]\d*$/, message: "请输入数字" }
+        ],
+        fileList: [{ required: true, message: "请上传附件", trigger: "blur" }],
+        contractNo: [{ required: true, message: "请输入合同编号", trigger: "blur" }]
+      },
+      prodSimList: [],
+      prodProbationSimList: [],
+      mallProdGroupList: [],
+      groupProdGroupList: [],
+      projectProdGroupList: []
+    };
+  },
+  mounted() {
+    this.getDetail();
+    this.getProduct();
+  },
+  methods: {
+    infoHandle() {
+      this.$emit("infoHandle", "info");
+    },
+    changeApply() {
+      this.form.isApply = !this.form.isApply;
+    },
+
+    getDetail() {
+      if (this.applyId > 0) {
+        getMallProdApply({ id: this.applyId }).then(res => {
+          //this.form.isApply = false;
+          if (res.m == 1 && res.d.bizCode == 1 && res.d.data) {
+            this.form.isApply = res.d.data.isEnable == 1;
+            this.form.orderType = res.d.data.orderType;
+            this.form.startTime = res.d.data.startTime;
+            this.form.signType = res.d.data.signType;
+            this.form.contractDays = res.d.data.contractDays;
+            this.form.contractNo = res.d.data.contractNo;
+            if (res.d.data.orderType == 2) {
+              this.form.fileUrl = res.d.data.fileUrl;
+              this.form.fileName = res.d.data.fileName;
+              this.form.fileList = [{ url: res.d.data.fileUrl, name: res.d.data.fileName }];
+            }
+            if (res.d.data.mallProdList != null) {
+              this.form.mallProdIdList = res.d.data.mallProdList.map(function (x) {
+                return x.id;
+              });
+            }
+            if (res.d.data.projectProdList != null) {
+              this.form.projectProdIdList = res.d.data.projectProdList.map(function (x) {
+                return x.id;
+              });
+            }
+          }
+        });
+      }
+    },
+
+    //加载产品
+    getProduct() {
+      getProductSimList({}).then(res => {
+        if (res.m == 1 && res.d.bizCode == 1) {
+          this.prodSimList = res.d.data;
+          this.prodProbationSimList = res.d.data.filter(obj => {
+            return obj.isProbation == 1;
+          });
+          this.onOrderTypeChange(this.form.orderType);
+        }
+      });
+    },
+
+    //切换试用付费
+    onOrderTypeChange(orderType) {
+      var prodList = [];
+      if (orderType == 1) {
+        prodList = this.prodProbationSimList;
+      } else {
+        prodList = this.prodSimList;
+      }
+      this.mallProdGroupList = [];
+      this.projectProdGroupList = [];
+      for (let lable = 1; lable <= 3; lable++) {
+        var prodFilter = prodList.filter(obj => {
+          return obj.prodLabel == lable;
+        });
+        this.prodToGroup(prodFilter, lable);
+      }
+    },
+
+    //  为产品分组
+    prodToGroup(prodList, prodLabel) {
+      if (!prodList || prodList.lengrh == 0) {
+        return;
+      }
+      var parentProds = prodList.filter(obj => {
+        return obj.belongId == 0;
+      });
+      for (var index in parentProds) {
+        var prod = parentProds[index];
+        var prodCopy = {
+          belongId: prod.belongId,
+          id: prod.id,
+          isProbation: prod.isProbation,
+          prodCode: prod.prodCode,
+          prodLabel: prod.prodLabel,
+          prodName: prod.prodName,
+          relationIds: prod.relationIds
+        };
+
+        var childProd = prodList.filter(obj => {
+          return obj.belongId == prod.id;
+        });
+        prod.childProd = [prodCopy, ...childProd];
+        if (prodLabel == 1) {
+          this.mallProdGroupList.push(prod);
+        }
+        if (prodLabel == 2) {
+          this.groupProdGroupList.push(prod);
+        }
+        if (prodLabel == 3) {
+          this.projectProdGroupList.push(prod);
+        }
+      }
+    },
+
+    onSubmit(val) {
+      if (!this.applyId) {
+        this.$message.error("请先保存商场开通，在保存产品开通");
+        return;
+      }
+      debugger;
+      var req = this.form;
+      req.tempStorage = val;
+      req.mallApplyId = this.applyId;
+      if (this.form.isApply) {
+        this.$refs.form.validate(async val => {
+          if (val != true) return;
+          if (req.mallProdIdList && req.mallProdIdList.length > 0) {
+            req.mallProdList = this.prodSimList.filter(obj => {
+              return req.mallProdIdList.indexOf(obj.id) >= 0;
+            });
+            if (req.mallProdList != null && req.mallProdList.length > 0) {
+              req.mallProdList.forEach(element => {
+                element.code = element.prodCode;
+                element.name = element.prodName;
+              });
+            }
+          } else {
+            req.mallProdList = [];
+          }
+          if (req.projectProdIdList && req.projectProdIdList.length > 0) {
+            req.projectProdList = this.prodSimList.filter(obj => {
+              return req.projectProdIdList.indexOf(obj.id) >= 0;
+            });
+            if (req.projectProdList != null && req.projectProdList.length > 0) {
+              req.projectProdList.forEach(element => {
+                element.code = element.prodCode;
+                element.name = element.prodName;
+              });
+            }
+          } else {
+            req.projectProdList = [];
+          }
+          if (req.mallProdIdList.length == 0 && req.projectProdIdList.length == 0) {
+            this.$message.error("请选择应用产品或数据产品");
+            return;
+          }
+        });
+      }
+      if (req.tempStorage == 1) {
+        this.$confirm("确认提交吗?", "提示", {
+          confirmButtonText: "确定",
+          cancelButtonText: "取消",
+          type: "warning",
+          center: true
+        })
+          .then(async () => {
+            await this.conmit(req);
+          })
+          .catch(e => {
+            console.log(e);
+          });
+      } else {
+        this.conmit(req);
+      }
+    },
+
+    async conmit(req) {
+      var res = await addMallProdApply(req);
+      var success = res.m == 1 && res.d.bizCode == 1;
+      var message = res.m != 1 ? res.e : res.d.msg;
+      var that = this;
+      debugger;
+      if (success) {
+        that.$message({
+          type: "success",
+          message: req.tempStorage == 1 ? "提交成功!" : "保存成功！"
+        });
+        that.$router.push({
+          name: "mallApplyList",
+          query: { a: "1" }
+        });
+      } else {
+        this.$message({
+          type: "error",
+          message: message
+        });
+        console.log(message);
+      }
+    },
+
+    async changeHandle(data, fileList) {
+      if (data.status == "ready") return;
+      await uploadImg(data.raw).then(res => {
+        if (res.err) {
+          this.$message({
+            type: "error",
+            message: "不支持的文件类型!"
+          });
+          this.fileList = [];
+          return;
+        }
+        this.form.fileName = res.fileName + "." + res.fileType;
+        this.form.fileUrl = res.fullPath;
+        this.form.fileList = [{ name: res.fileName + "." + res.fileType, url: res.fullPath }];
+      });
+    },
+    removeHandle() {
+      this.form.fileName = "";
+      this.form.fileUrl = "";
+      this.form.fileList = [];
+    },
+    goBack() {
+      this.$router.push({
+        name: "mallApplyList",
+        query: { a: "1" }
+      });
+    }
+  }
+};
+</script>
+<style>
+.avatar-uploader .el-upload {
+  border: 1px dashed #d9d9d9;
+  border-radius: 6px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+.avatar-uploader .el-upload:hover {
+  border-color: #409eff;
+}
+.avatar-uploader-icon {
+  font-size: 28px;
+  color: #8c939d;
+  width: 120px;
+  height: 120px;
+  line-height: 120px;
+  text-align: center;
+}
+.avatar {
+  width: 120px;
+  height: 120px;
+  display: block;
+}
+</style>

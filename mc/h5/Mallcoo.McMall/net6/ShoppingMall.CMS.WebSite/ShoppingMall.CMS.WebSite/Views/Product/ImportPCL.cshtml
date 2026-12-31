@@ -1,0 +1,87 @@
+﻿@model ShoppingMall.CMS.BusinessModel.ProductDomain
+@using ShoppingMall.CMS.WebSite.Core;
+@using ShoppingMall.Entity;
+@using ShoppingMall.CMS.BusinessModel;
+@using ShoppingMall.Web.Util;
+@{
+    Layout = null;
+
+    bool IsEdit = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.ProductEdit);
+    bool IsProductPublish = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.ProductPublish);
+}
+<table class="table table-striped table-bordered table-hover">
+    <thead>
+        <tr>
+            <th style="text-align: center">图片</th>
+            <th style="text-align: center;">商品编码</th>
+            <th style="text-align: center;">商品名称</th>
+            <th style="text-align: center;">所属渠道</th>
+            <th style="text-align: center">价格</th>
+            <th style="text-align: center">积分</th>
+            <th style="text-align: center">创建时间</th>
+            <th style="text-align: center">操作</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        @if (Model != null && Model.Products.Count > 0)
+        {
+            foreach (var item in Model.Products)
+            {
+                var photo = Model.PhotoUrls.FirstOrDefault(r => r.RID == item.ID);
+                var photourl = photo == null ? "" : ShoppingMall.Web.Util.ImageUtility.GetPhotoByUrl(photo.Url, 200, 1, ShoppingMall.Web.Util.PhotoResizeTypeEnum.WidthBase);
+                var specs = Model.ProductSaleDescs.Where(r => r.ProductID == item.ID).ToList();
+
+                //用默认sku的价格来当做售价
+                string priceDesc = ProductHelperCore.GetPriceDesc(item, specs, Model.ProductSpecExpenses);
+
+                var spec = specs.FirstOrDefault();
+        <tr>
+            <td style="vertical-align: middle; text-align: center;">
+                <img style="width:80px;height:80px;" src="@photourl" alt="" />
+            </td>
+            <td style="vertical-align:middle;max-width:260px;">@item.Code</td>
+            <td style="vertical-align:middle;max-width:260px;">@item.Name</td>
+
+            @if (Model.ProductChannelMapList.Where(r => r.ProductID == item.ID).FirstOrDefault().ProductChannel!=null)
+            {
+                <td style="vertical-align: middle;max-width:260px;text-align: center;">@Model.ProductChannelMapList.Where(r => r.ProductID == item.ID).FirstOrDefault().ProductChannel.Name</td>
+            }
+            else
+            {
+                <td style="vertical-align: middle;max-width:260px;text-align: center;">异常数据</td>
+            }
+            @{
+                var productSpec = Model.ProductSaleDescs.FirstOrDefault(x => x.ProductID == item.ID && x.IsDefault);
+                if (productSpec == null)
+                {
+                    productSpec = Model.ProductSaleDescs
+                        .FirstOrDefault(x => x.ProductID == item.ID);
+                }
+                var pse = Model.ProductSpecExpenses.FirstOrDefault(x => x.ProductID == item.ID && x.ProductSpecID == productSpec.ID);
+                var price = pse.Price.ToString("N2");
+                var point = pse.Points.ToString("N0");
+                var marketPrice = item.MarketPrice.ToString("N2");
+            }
+            <td style="vertical-align:middle;">@price</td>
+            <td style="vertical-align:middle;">@point</td>
+            <td style="vertical-align:middle;">@(item.CreateTime.ToString("yyyy-MM-dd HH:mm:ss"))</td>
+
+            <td style="vertical-align: middle; text-align: center;">
+                <a href="@Url.Action("Update", "ShopProduct", new {IsImport=1, id = item.ID , shopID = @ViewBag.ShopID})" class="btn default btn-xs green"><i class="icon-hand-right"></i>选择</a>
+                @*<a href="@Html.ActionLink("导入公共产品库","Update", "ShopProduct", new { id = item.ID , shopID = @ViewBag.ShopID}, new{ target = "_blank" })" class="btn default btn-xs green"><i class="icon-hand-right"></i>选择</a>*@
+
+            </td>
+        </tr>
+            }
+        }
+        else
+        {
+            <tr>
+                <td colspan="99" style="text-align: center;">暂无数据</td>
+            </tr>
+        }
+    </tbody>
+</table>
+@*分页*@
+@Html.Raw(ViewBag.Page)

@@ -1,0 +1,156 @@
+﻿
+@{
+    ViewBag.BodyClass = "bodyClass";
+
+    ViewData["headName"] = "确认领取";
+    ViewBag.Title = ViewData["headName"];
+}
+@section styles{
+    <style type="text/css">
+        .loadnew {
+            margin-bottom: 50px;
+        }
+    </style>
+}
+
+<div class="wrap">
+    @Html.Partial("Header", ViewData["headName"])
+    <div class="presentdetail">
+        <!--活动规则-->
+        <div class="presentin bggray">
+            <!-- 活动规则基本信息展示 -->
+            <div id="div_RuleInfo"></div>
+            <!-- 活动领取数量展示 -->
+            <div class="item" id="div_GetCount"></div>
+            <p class="padlr10 font14 f_color666 padb80" id="p_prompt">友情提示：该活动中使用的消费记录，不可再次参与本活动中的其他规则</p>
+        </div>
+        <button class="btn_send font16" id="btn_submit">确认参与</button>
+    </div>
+    <h3 class="sec_tit font14 minuslong" id="h_pSelect">请选择消费记录</h3>
+    <!-- 小票列表 -->
+    <div class="expendlist" id="div_smtList"></div>
+    <!-- “选好了” 固底展示 -->
+    <div class="fix-bottom-box" id="div_selectOK"></div>
+</div>
+
+<!-- 满赠详细规则基本信息 -->
+<script type="text/x-dot-template" id="ruleInfo">
+    {{ if(!it){return;} }}
+    {{ var data = it; }}
+    <div class="item item1">
+        <div class="tit font16">@(ViewBag.ruleName)</div>
+        <!--配置内容-->
+    @{ Html.RenderPartial("~/Views/Template/RuleBaseInfo.cshtml");}
+        <!-- 赠品内容 -->
+    @{ Html.RenderPartial("~/Views/Template/GiftInfo.cshtml");}
+        </div>
+</script>
+
+<!-- 满赠领取数量展示 -->
+<script type="text/x-dot-template" id="smtGetCount">
+    {{ if(!it){return;} }}
+    <div class="tit font16" id="btn_selectSMT">
+        消费记录<span class="fr marr10 font14">
+            {{ if(it.idArray && it.idArray.length > 0){ }}
+            已选择
+            {{ if(confirm.ruleInfo && confirm.ruleInfo.IsConsumeQuota){ }}
+            {{ if(confirm.ruleInfo.IsConsumeMoney){ }}
+            <em class="fc_default">{{=it.sumAmount}}</em>元
+            {{ } else { }}
+            <em class="fc_default">{{=it.sumBonus}}</em>积分
+            {{ } } }}
+            <em class="fc_default">{{=it.curnum}}</em>条记录
+            {{ } else{ }}
+            <em class="fc_default">请选择</em>
+            {{ } }}
+        </span>
+    </div>
+    <div class="pad10 taC">
+        <p>领取数量</p>
+        <div class="mc_count clearfixed">
+            <span class="minus minus_disabled"></span>
+            <input id="s-inpu" class="num">
+            <span class="plus"></span>
+        </div>
+        <!-- 小于1时，最多可领取数量变为1 -->
+        {{ var maxCount = 1; }}
+        {{if(it.maxcount > 1){ maxCount = it.maxcount } }}
+        <p class="mart10">（最多可领取{{=maxCount}}份）</p>
+    </div>
+</script>
+
+<!-- 消费小票列表 -->
+<script type="text/x-dot-template" id="smtList">
+    {{ if(!it){return;} }}
+    {{ for(var i =0;i < it.length; i ++){ }}
+    {{ var data = it[i]; }}
+    {{ var disClass = ""; }}
+    <!-- 非正常可用的小票都置灰（比如：已参加、不满足） -->
+    {{ if(data.CBHState != 1){ disClass = "disabled";} }}
+    <!-- 1. 若计算规则是每日累计消费，则选择某一天的小票后，将其它天都置灰 -->
+    <!-- 2. 若计算规则是单笔消费，则选择某一张小票后，将其它所有小票都置灰 -->
+    {{ if(confirm.ruleInfo && (confirm.ruleInfo.IsEverydayHeapConsume || confirm.ruleInfo.IsSingleConsume) && !util.isNullOrEmpty(confirm.smtTotal.dayString)){ }}
+    {{ if(it.DayString != confirm.smtTotal.dayString){ disClass = "disabled"; } }}
+    {{ } }}
+    <!-- 若是单笔消费，则显示单选框样式，否则显示复选框样式 -->
+    {{ var crClass = "checkbar"; }}
+    {{ if(confirm.ruleInfo && confirm.ruleInfo.IsSingleConsume){ crClass = "radiobar"; } }}
+    <div class="item font16 dis_box {{=disClass}}" data-id="{{=data.ID}}" data-amount="{{=data.RealAmount}}"
+         data-bonus="{{=data.RealBonus}}" data-cbhstate="{{=data.CBHState}}" data-daystring="{{=data.DayString}}">
+        <span class="{{=crClass}} marr10"></span>
+        <div class="infor box_flex">
+            <p class="marb10">{{=data.CommercialTypeName}}  {{=data.ShopName}}</p>
+            <p class="font14">{{=util.dateFormat(data.TradeTime,'yyyy.MM.dd HH:mm:ss')}}</p>
+        </div>
+        <div class="exprices dis_box">
+            <div class="state font14">{{=data.CBHStateDesc ? data.CBHStateDesc : ""}}</div>
+            <div class="box_flex">
+                <!-- 金额 -->
+                <div class="fc_default font16"><em class="price">{{=data.RealAmount}}</em>元</div>
+                <!-- 积分（如果消费额度按积分计算的话就显示，否则不展示） -->
+                {{ if(confirm.ruleInfo && confirm.ruleInfo.IsConsumeQuota && confirm.ruleInfo.IsConsumeScore){ }}
+                <div class="font14">{{=data.RealBonus}}积分</div>
+                {{ } }}
+            </div>
+        </div>
+    </div>
+    {{ } }}
+</script>
+
+<!-- 消费小票汇总展示 -->
+<script type="text/x-dot-template" id="smtSumInfo">
+    <div class="fix-bottom-box">
+        <div class="inner">
+            <span class="con font14 box_flex">
+                已选择消费记录<em class="fc_default" id="barnum">0</em>条
+                {{ if(confirm.ruleInfo && confirm.ruleInfo.IsConsumeQuota){ }}
+                {{ if(confirm.ruleInfo.IsConsumeMoney){ }}
+                ，消费金额<em class="fc_default" id="totalprice">0</em>元
+                {{ } else { }}
+                ，消费积分<em class="fc_default" id="totalbonus">0</em>
+                {{ } } }}
+            </span>
+        </div>
+        <button class="bgbtn font16" id="btn_SelectOK">选好了</button>
+    </div>
+</script>
+
+@section scripts{
+    <script type="text/javascript" src="@ScriptUrl("~/assets/js/common/IncentiveDesc.js")"></script>
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/mc-count/mc-count.js"></script>
+    <script type="text/javascript" src="@ScriptUrl("~/assets/js/order/confirm.js")"></script>
+    <script type="text/javascript" src="@ScriptUrl("~/assets/js/IncentiveInfo/ruleBaseInfo.js")"></script>
+    <script type="text/javascript" src="@ScriptUrl("~/assets/js/calc.js")"></script>
+    <script type="text/javascript">
+
+        var ibrID = @ViewBag.ibrID;
+        var iarID = @ViewBag.iarID;
+        var userBonus = @ViewBag.userBonus;
+
+        app.onReady(function () {
+            confirm.initData();
+            confirm.initEvent();
+        });
+    </script>
+}
+

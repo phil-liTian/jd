@@ -1,0 +1,448 @@
+﻿@using Mc.Mall.Code;
+@using Mc.Mall.GeneralEntity;
+@using Mc.Custom.MP.WebSite.Util;
+@{
+    ViewBag.Title = "停车订单列表";
+    //var HasPMS_ConfigEdit = CheckLoginUtil.IsHasPermission(Mc.Custom.MP.WebSite.Util.PermissionList.LeaseOrderList);
+}
+
+@section css{
+    <style type="text/css">
+        .modal-dialog .modal-body {
+            font-size: 16px;
+        }
+        /* 按钮样式 */
+        .table .btn.green {
+            color: white !important;
+            text-shadow: none;
+            background-color: #35aa47 !important;
+        }
+
+            .table .btn.green:hover, .table .btn.green:focus, .table .btn.green:active, .table .btn.green[disabled] {
+                background-color: #1d943b !important;
+                color: #fff !important;
+                outline: none !important;
+            }
+    </style>
+}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>@ViewBag.Title
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formSearch" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">订单时间：</label>
+                            <div class="col-md-3">
+                                <input type="text" id="demo4" class="form-control daterangepicker-biglarge" readonly>
+                                <input id="StartTime" name="startTime" type="hidden" size="16" value="" readonly class="form-control" placeholder="开始时间">
+                                <input id="EndTime" name="endTime" type="hidden" size="16" readonly value="" class="form-control" placeholder="结束时间">
+                            </div>
+                            <div class="col-md-1">
+                                <input type="hidden" name="MallID" id="MallID" value="@ViewBag.mallID" />
+                                <button id="btnExport" type="button" class="btn btn-primary" disabled data-loading-text="导出中...">导出</button>
+                            </div>
+                        </div>
+                    </div>
+                    <!--<div class="form-actions fluid">
+                        <div class="col-md-offset-2 col-md-9 btnDiv">
+                                    <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                            <button id="btnExport" class="btn green" type="button"><i class="icon-search"></i>导出</button>
+                        </div>
+                    </div>-->
+                </form>
+            </div>
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>最近导出记录
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <table id="recordTable" class="table col-md-5 col-md-offset-1">
+                    <thead>
+                        <tr>
+                            <th width="350">文件名</th>
+                            <th width="80">操作时间</th>
+                            <th width="10"></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+@section scripts
+{
+    <script src="~/assets/scripts/datetimeformat.js"></script>
+    <script type="text/javascript">
+        var mallId = '@ViewBag.MallID';
+        //var uploadFileInit = ;
+        var List = function () {
+            var data = {};
+            function btnLoading(obj) {
+                $('.btnDiv>button').attr('disabled', 'disabled');
+                $(obj).button('loading');
+            }
+            function btnReset(obj) {
+                $('.btnDiv>button').removeAttr('disabled');
+                $(obj).button('reset');
+            }
+            function exportA(obj) {
+                var rqData = "";
+                var formJson = $('#formSearch').serializeObject();
+                //if (!valid(formJson)) {
+                //    return false;
+                //}
+                btnLoading(obj);
+                $.each(formJson, function (i, v) {
+                    rqData += i + "=" + v + "&";
+                });
+                rqData += Math.random();
+
+                //ajax
+                $.ajax(App.currentDomainUrl + "Report/XYTGHParkingOrderListExport", {
+                    data: rqData,
+                    method: "post",
+                    success: function (res) {
+                        if (res.Code == 1) {
+                            //createDownload(res, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+                            //createDownload(res, 'application/zip');
+                            data.ID = res.Data.ID;
+                            data.loadingBtn = obj;
+                            //开启自动更新状态
+                            var $tbody = $('#recordTable>tbody');
+                            var $tr = $('<tr class="new">').data('id', res.Data.ID);
+                            $tr.append($('<td>'));
+                            $tr.append($('<td>'));
+                            $tr.append($('<td>').html('导出中'));
+                            $tbody.find('tr').first().before($tr);
+                        } else {
+                            App.showTips(res.Message);
+                            btnReset(obj);
+                        }
+                    },
+                    error: function (res) {
+                        console.log(res);
+                        App.showTips("导出出错");
+                        btnReset(obj);
+                    },
+                    complete: function () {
+                        //btnReset(obj);
+                    }
+                })
+            }
+            function loadDownloadRecordList() {
+                var rqData = 'mallid=' + mallId + '&' + 'type=@ViewBag.DownloadBusinessType' + '&';
+
+                rqData += Math.random();
+                //ajax
+                $.ajax(App.currentDomainUrl + "Download/GetNewRecordList", {
+                    data: rqData,
+                    method: "post",
+                    success: function (res) {
+                        if (res.Code == 1) {
+                            //createDownload(res, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+                            //createDownload(res, 'application/zip');
+                            data.ID = res.Data.ID;
+                            var $tbody = $('#recordTable>tbody').html('');
+                            res.Data.forEach(function (value, index) {
+                                var $tr = $('<tr>').data('id', value.ID);
+                                $tr.append($('<td>').html(value.FileName));
+                                $tr.append($('<td>').html(new Date(value.CreateTime).format('yyyy-MM-dd hh:mm:ss')));
+                                var $tdDown = $('<td>');
+                                //if (value.Status === 1) {
+                                //    $tdDown.append($('<button type="button" class="btn btn-xs btn-primary download-btn">').html('下载').data('url', value.FilePath).data('name', value.FileName));
+                                //} else {
+                                //    $tdDown.html(value.StatusName);
+                                //}
+                                switch (value.Status) {
+                                    case 0:
+                                        $tdDown.html(value.StatusName);
+                                        $tr.addClass('new');
+                                        data.ID = value.ID;
+                                        break;
+                                    case 1:
+                                        $tdDown.append($('<button type="button" class="btn btn-xs btn-primary download-btn">').html('下载').data('url', value.FilePath).data('name', value.FileName).data('id', value.ID));
+                                        break;
+                                    default:
+                                        $tdDown.html(value.StatusName);
+                                        break;
+                                }
+                                $tr.append($tdDown);
+                                $tbody.append($tr);
+                            })
+                            //if (data.ID > 0) {
+                            //    $('#btnExport').button('loading');
+                            //} else {
+                                $('#btnExport').removeAttr('disabled');
+                            //}
+                            //开启自动更新状态
+                        } else {
+                            App.showTips(res.Message);
+                        }
+                    },
+                    error: function (res) {
+                        console.log(res);
+                    },
+                    complete: function () {
+                    }
+                })
+            };
+            function loadNewRecord() {
+                if (!data.ID ||data.ID === 0) {
+                    return;
+                }
+                var rqData = 'mallid=' + mallId + '&' + 'id=' + data.ID + '&';
+                rqData += Math.random();
+                //ajax
+                $.ajax(App.currentDomainUrl + "Download/GetById", {
+                    data: rqData,
+                    method: "post",
+                    success: function (res) {
+                        if (res.Code == 1) {
+                            //createDownload(res, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+                            //createDownload(res, 'application/zip');
+                            //data.ID = res.Data.ID;
+                            var $tr = $('#recordTable>tbody>tr.new');
+                            var $tds = $tr.find('td');
+                            if ($tds.length > 0) {
+                                $tds[0].innerHTML = res.Data.FileName;
+                                $tds[1].innerHTML = new Date(res.Data.CreateTime).format('yyyy-MM-dd hh:mm:ss');
+
+                                var $tdDown = $($tds[2]);
+                                switch (res.Data.Status) {
+                                    case 0:
+                                        $tdDown.html(res.Data.StatusName);
+                                        break;
+                                    case 1:
+                                        $tdDown.html($('<button type="button" class="btn btn-xs btn-primary download-btn">').html('下载').data('url', res.Data.FilePath).data('name', res.Data.FileName).data('id',res.Data.ID));
+                                        btnReset(data.loadingBtn);
+                                        data.ID = 0;
+                                        $tr.removeClass('new');
+                                        $('#btnExport').button('reset');
+                                        break;
+                                    default:
+                                        $tdDown.html(res.Data.StatusName);
+                                        btnReset(data.loadingBtn);
+                                        data.ID = 0;
+                                        $tr.removeClass('new');
+                                        break;
+                                }
+                            }
+                            //开启自动更新状态
+                        } else {
+                            //App.showTips(res.Message);
+                        }
+                    },
+                    error: function (res) {
+                        console.log(res);
+                    },
+                    complete: function () {
+                    }
+                })
+            };
+            function downloadFile(url, name, obj, id) {
+                $(obj).data('loading-text', '下载中...').button('loading');
+                var xhr = new XMLHttpRequest();
+                xhr.open('GET', url +'?AuthType=2', true);    // 也可以使用POST方式，根据接口
+                xhr.responseType = "blob";  // 返回类型blob
+                xhr.setRequestHeader('SSOCookie', document.cookie);
+                // 定义请求完成的处理函数，请求前也可以增加加载框/禁用下载按钮逻辑
+                xhr.onload = function () {
+                    $(obj).button('reset');
+                    // 请求完成
+                    if (this.status === 200) {
+                        // 返回200
+                        var blob = this.response;
+                        var reader = new FileReader();
+                        if (this.response.type === "application/json") {
+                            reader.readAsText(blob);
+                            reader.onload = function (e) {
+                                var err = JSON.parse(e.target.result);
+                                App.showTips('下载失败，'+err.err);
+                            }
+                        } else {
+                            reader.readAsDataURL(blob);
+                            reader.onload = function (e) {
+
+                                // 转换完成，创建一个a标签用于下载
+                                var a = document.createElement('a');
+                                a.download = name;
+                                a.href = e.target.result;
+                                //console.log(e.target.result);
+                                $("body").append(a);  // 修复firefox中无法触发click
+                                a.click();
+                                $(a).remove();
+                            }
+                        }
+                    } else { console.log(this); }
+                };
+                xhr.onreadystatechange = function () {
+                    if (xhr.readyState === 4) {
+                        if (xhr.status != 200) {
+
+                            console.log("使用备用下载");
+                            //尝试使用备用下载
+                            var a = document.createElement('a');
+                            a.download = name;
+                            a.href = App.currentDomainUrl + "Report/XYTGHParkingOrderListExportDownload?mallid=" + mallId + "&id=" + id;
+                            $("body").append(a);  // 修复firefox中无法触发click
+                            a.click();
+                            $(a).remove();
+
+                            //console.log("Error", xhr.statusText);
+                            //App.showTips('下载失败！');
+                            $(obj).button('reset');
+                        }
+                    }
+                }
+                // 发送ajax请求
+                xhr.send()
+            }
+
+            function downloadFile1(url, name, obj) {
+                $(obj).data('loading-text', '下载中...').button('loading');
+                var srcUrl = url + '?AuthType=2';
+                $.ajax({
+                    url: srcUrl,
+                    type: "GET",
+                    headers: {
+                        SSOCookie: document.cookie
+                    },
+                    //dataFilter: function (res, type) {
+                    //    stringToBytes(res);
+                    //    //console.log(res);
+                    //},
+                    success: function (res, textStatus, jqXHR) {
+                        if (jqXHR.responseJSON === undefined) {
+                            var reader = new FileReader();
+                            var blob = new Blob([res], { type:jqXHR.getResponseHeader("content-Type") });
+                            //var blob = res.blob();
+                            reader.readAsDataURL(blob);
+                            reader.onload = function (e) {
+
+                                // 转换完成，创建一个a标签用于下载
+                                var a = document.createElement('a');
+                                a.download = name;
+                                a.href = e.target.result;
+                                console.log(e.target.result);
+                                $("body").append(a);  // 修复firefox中无法触发click
+                                a.click();
+                                $(a).remove();
+                            }
+                        } else {
+                            App.showTips('下载失败，' + res.err);
+                        }
+                    },
+                    complete: function (xhr, code) {
+                        console.log(code);
+                        $(obj).button('reset');
+                    }
+                })
+            }
+            function createFile(str,type) {
+                var bytes = window.atob(str),
+                    n = bytes.length,
+                    u8arr = new Uint8Array(n);
+                while (n--) {
+                    u8arr[n] = bytes.charCodeAt(n);
+                }
+                return new Blob([u8arr], { type: type });
+            }
+            function createDownload(res,type) {
+                var a = document.createElement("a");
+                a.href = window.URL.createObjectURL(createFile(res.Data,type)); //下载路径指向这个文件对象
+                a.download = res.Name;
+                document.body.appendChild(a);
+                a.click();    //指定页面自动下载文件
+            }
+            var form = $("#formList");
+            var handleForm = function () {
+
+                //当前日期
+                var endTime = (new Date(new Date().format('yyyy-MM'))).addDate(-1);
+                var startTime = (new Date(endTime)).addMonth(-1);
+                //var startTime = new Date("2019-01-01 00:00");
+                $('.daterangepicker-biglarge').daterangepicker({
+                    "startDate": startTime,
+                    "endDate": endTime,
+                    "dateLimit": { year: 1 },
+                    "timePicker": false,
+                    "timePicker24Hour": true,
+                    "timePickerSeconds": true,
+                    "autoUpdateInput": false,
+                    "locale": {
+                        "separator": "~",
+                        "applyLabel": "确认",
+                        "cancelLabel": "删除",
+                        "format": "YYYY-MM-DD"
+                    },
+                }
+                    //, function(start, end, label) {
+                    //alert('开始时间: ' + start.format('YYYY-MM-DD HH:mm:ss') + ' 至 ' + end.format('YYYY-MM-DD HH:mm:ss'));
+                    //}
+                );
+                $('.daterangepicker-biglarge').on('apply.daterangepicker', function (ev, picker) {
+                    $(this).next().val(picker.startDate.format('YYYY-MM-DD'));
+                    $(this).next().next().val(picker.endDate.format('YYYY-MM-DD'));
+                    $(this).val(picker.startDate.format('YYYY-MM-DD') + ' ~ ' + picker.endDate.format('YYYY-MM-DD'));
+                });
+
+                $('.daterangepicker-biglarge').on('apply.daterangepicker', function (ev, picker) {
+                    $(this).next().val(picker.startDate.format('YYYY-MM-DD'));
+                    $(this).next().next().val(picker.endDate.format('YYYY-MM-DD'));
+                    $(this).val(picker.startDate.format('YYYY-MM-DD') + ' ~ ' + picker.endDate.format('YYYY-MM-DD'));
+                });
+
+                $('.daterangepicker-biglarge').on('cancel.daterangepicker', function (ev, picker) {
+                    $(this).val('');
+                });
+                $('.daterangepicker-biglarge').each(function () {
+                    $this = $(this);
+                    $this.val(startTime.format('yyyy-MM-dd') + ' ~ ' + endTime.format('yyyy-MM-dd'));
+                    $this.next().val(startTime.format('yyyy-MM-dd'));
+                    $this.next().next().val(endTime.format('yyyy-MM-dd'));
+                })
+
+            }
+            return {
+                init: function () {
+                    handleForm();
+                    $('#btnExport').click(function () {
+                        exportA(this);
+                    });
+                    loadDownloadRecordList();
+                    setInterval(function () {
+                        loadNewRecord();
+                    }, 3000);
+                    $('#recordTable').on('click', '.download-btn', function () {
+                        var $this = $(this);
+                        var url = $this.data('url');
+                        var name = $(this).data('name');
+                        var id = $(this).data('id');
+                        downloadFile(url,name,this,id);
+                    })
+                    //getList();
+                },
+                setData: function (id) {
+                    data.ID = id;
+                }
+            };
+        }();
+
+        Window.appInit = function () {
+            List.init();
+        };
+
+    </script>
+}

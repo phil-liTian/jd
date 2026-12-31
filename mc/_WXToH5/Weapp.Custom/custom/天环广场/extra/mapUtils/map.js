@@ -1,0 +1,2 @@
+const locator = require('./locator');
+

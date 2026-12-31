@@ -1,0 +1,8 @@
+package com.jd.mallcoo.auto.repository;
+
+import org.springframework.data.mongodb.core.query.Query;
+
+@FunctionalInterface
+public interface ISortFunction {
+    Query result(Query request);
+}

@@ -1,0 +1,205 @@
+﻿
+@{
+    ViewBag.Title = "信息收集-查看数据";
+}
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>搜索
+                </div>
+                <div class="tools">
+                    <a class="collapse" href="javascript:;"></a>
+                </div>
+            </div>  
+            <div class="portlet-body form">
+                <form role="form" id="formSearch" class="form-horizontal">
+                    <div class="form-body">
+                        <input id="sid" name="sid" type="hidden" value="@ViewBag.sID" />
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">用户ID</label>
+                                    <div class="col-md-8">
+                                        <input id="UID" name="UID" type="text" placeholder="用户ID" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">手机号</label>
+                                    <div class="col-md-8">
+                                        <input id="Mobile" name="Mobile" type="text" placeholder="手机号" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">提交时间</label>
+                                    <div class="col-md-8">
+                                        <input type="text" id="TimeArea" readonly name="TimeArea" placeholder="请选择活动时间" class="form-control daterangepicker-biglarge" value="">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-actions fluid">
+                                <div class="col-md-offset-1 col-md-11">
+                                    <button id="btnSearch" class="btn green" type="button" onclick="List.getList()"><i class="icon-search"></i>搜索</button>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>数据列表</div>
+                <div class="actions">
+                    <button  class="btn green btn-sm" onclick="List.exportInfo()"><i class="icon-download"></i>导出</button>
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList" style="overflow: hidden !important">
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+
+@section scripts
+{
+    <script type="text/javascript">
+        Window.appInit = function () {
+           List.init();
+        }
+        var List = function () {
+
+            var pageContent = $('#divList');
+
+            var getList = function (pageIndex) {
+
+                var postData = $('#formSearch').serializeObject();
+                if (postData.TimeArea) {
+                    // 活动时间
+                    var timeArea = postData.TimeArea.split('~');
+                    postData.StartTime = timeArea[0];
+                    postData.EndTime = timeArea[1];
+                }
+                postData.pageIndex = pageIndex || 1;
+                postData.pageSize = 10;
+                postData.jsFunc = "List.getList";
+                postData.mallid = Menu.mallID
+                App.blockUI(pageContent, false);
+
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    url: "/XTD/AncillaryInfoListView?groupID=" + App.getQueryStringByName('groupID'),
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+
+                        if (res != null && res != "") {
+                            $("#divList").html(res);
+                        }
+                        //fixedTableColumn();
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            };
+            var handleForm = function () {
+                $("#btnSearch").click(function () {
+                    getList();
+                });
+            }
+            var copyUrl = function (obj) {
+                var url = $(obj).data("url")
+                var oInput = document.createElement('input');
+                oInput.value = url;
+                $(oInput).css({ opacity: '0' })
+                $(oInput).attr({ name: "copy_content" })
+                document.body.appendChild(oInput);
+                oInput.select(); // 选择对象
+                document.execCommand("Copy"); // 执行浏览器复制命令
+                $("input[name='copy_content']").remove()
+                App.showTips("复制成功");
+            }
+            var exportInfo = function () {//导出
+                var rqData = "";
+                var formJson = $('#formSearch').serializeObject();
+                if (formJson.TimeArea) {
+                    // 活动时间
+                    var timeArea = formJson.TimeArea.split('~');
+                    formJson.StartTime = timeArea[0];
+                    formJson.EndTime = timeArea[1];
+                } else {
+                    formJson.StartTime ="";
+                    formJson.EndTime = "";
+                }
+                formJson.mallid = Menu.mallID
+                $.each(formJson, function (i, v) {
+                    rqData += i + "=" + v + "&";
+                });
+                rqData +="v="+Math.random();
+                window.open("/XTD/ExportAncillaryInfoList?" + rqData);
+            }
+            return {
+                init: function () {
+                    $('#TimeArea').daterangepicker({
+                        "ranges": {
+                            '今天': [moment().format('YYYY-MM-DD HH:mm:ss'), moment().add(1, 'days').format('YYYY-MM-DD HH:mm:ss')],
+                            '昨天': [moment().add(-1, 'days').format('YYYY-MM-DD HH:mm:ss'), moment().format('YYYY-MM-DD HH:mm:ss')],
+                            '后7天': [moment().format('YYYY-MM-DD HH:mm:ss'), moment().add(7, 'days').format('YYYY-MM-DD HH:mm:ss')],
+                            '后30天': [moment().format('YYYY-MM-DD HH:mm:ss'), moment().add(30, 'days').format('YYYY-MM-DD HH:mm:ss')],
+                            '这个月': [moment().format('YYYY-MM') + '-01 00:00:00', moment().format('YYYY-MM') + '-' + moment().daysInMonth() + " 00:00:00"],
+                            '下个月': [moment().add(1, 'months').format('YYYY-MM') + '-01' + " 00:00:00", moment().add(1, 'months').format('YYYY-MM') + '-' + moment().add(1, 'months').daysInMonth() + " 00:00:00"],
+                        },
+                        "autoUpdateInput": false,
+                        "timePicker": true,
+                        "timePicker24Hour": true,
+                        "timePickerSeconds": true,
+                        "locale": {
+                            "direction": "ltr timeBtnRight",
+                            "customRangeLabel": "自定义",
+                            "separator": "~",
+                            "applyLabel": "确认",
+                            "cancelLabel": "删除",
+                            "format": "YYYY-MM-DD HH:mm:ss"
+                        },
+                    });
+                    $('#TimeArea').on('apply.daterangepicker', function (ev, picker) {
+                        $(this).val(picker.startDate.format('YYYY-MM-DD HH:mm:ss') + '~' + picker.endDate.format('YYYY-MM-DD HH:mm:ss'));
+                    });
+
+                    $('#TimeArea').on('cancel.daterangepicker', function (ev, picker) {
+                        $(this).val('');
+                    });
+
+                    handleForm()
+                    getList();
+                },
+                getList: getList,
+                copyUrl: copyUrl,
+                exportInfo: exportInfo
+            };
+        }();
+
+    </script>
+}

@@ -1,0 +1,33 @@
+package com.jd.mallcoo.crm.message.mq;
+
+/**
+ * @author yuanchengman
+ * @date 2022-12-12
+ */
+public class BonusExDeadLineChangeMqEvent extends BaseMqMsg {
+    /**
+     * 积分池Id
+     */
+    private Long bonusPoolId;
+
+    /**
+     * 消费兑换积分有效期
+     */
+    private Integer bonusExDeadline;
+
+    public Long getBonusPoolId() {
+        return bonusPoolId;
+    }
+
+    public void setBonusPoolId(Long bonusPoolId) {
+        this.bonusPoolId = bonusPoolId;
+    }
+
+    public Integer getBonusExDeadline() {
+        return bonusExDeadline;
+    }
+
+    public void setBonusExDeadline(Integer bonusExDeadline) {
+        this.bonusExDeadline = bonusExDeadline;
+    }
+}

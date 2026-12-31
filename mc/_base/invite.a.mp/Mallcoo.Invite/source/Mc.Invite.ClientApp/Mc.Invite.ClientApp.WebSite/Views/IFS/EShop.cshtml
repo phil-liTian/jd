@@ -1,0 +1,267 @@
+﻿
+@{
+    ViewBag.Title = "iSHOP";
+    ViewBag.BodyClass = "bodyClass";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+
+@section styles
+{
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)mobile/theme/custom/10248/css/theme.css">
+}
+
+<div class="wrap wrap-integrate">
+    <header class="hd_nav">
+        <a data-back class="icon-back_previous"></a>
+        <h3 class="tit font18">iSHOP</h3>
+    </header>
+    <!--头图-->
+    <div class="wrap_groupon_bg"></div>
+    <!--筛选菜单-->
+    <header class="hd_nav doub-hd">
+        <div class="nav-sear">
+            @*<div class="section font14 cur" data-type="0">   style="display:none"
+                    <span>
+                        <i class="Sicon-sort"></i>
+                        <span class="over-espli">
+                            全部显示
+                        </span>
+                    </span>
+                </div>*@
+            <div class="section font14 cur" data-type="1">
+                <span>
+                    <i class="Sicon-timelm"></i>
+                    <span class="over-espli">
+                        限时抢购
+                    </span>
+                </span>
+            </div>
+            <div class="section font14" data-type="2">
+                <span>
+                    <i class="Sicon-jfgift"></i>
+                    <span class="over-espli">
+                        积分换礼
+                    </span>
+                </span>
+            </div>
+        </div>
+    </header>
+    <!--列表-->
+    <div class="sequelist padlr10" style="display:flex;">
+        <div class="bar" id="tuanList"></div>
+        <div class="bar" id="giftList"></div>
+    </div>
+    <div class="sequelist padlr10 seqall" id="eList">
+
+    </div>
+    <div class="loadnew" id="loadmsg" style="display:none">以上为全部</div>
+</div>
+
+<!--无数据-->
+<div class="nodatas" style="display:none">
+    <img src="../../assets/yl/images/nodata.png" width="100%" />
+    <p class="tip font14">哎呀，暂时还没有商品上架哦！</p>
+</div>
+
+<script type="text/x-handlebars-template" id="tuansList">
+    {{?it!=null}}
+    {{?it.TuanList!=null}}
+    {{for(var i=0;i<it.TuanList.length;i++){}}
+    <div class="item" data-href="@(WebConfig.SiteDomain_Tuan){{=$mid}}/tuan/detail?tid={{=it.TuanList[i].ID}}">
+        <div class="pic">
+            <img src="{{=util.formatImgUrl(it.TuanList[i].BImage, 340, 220, 1, false, 100, '', 2)}}" width="100%">
+            @*<em class="new">NEW</em>*@
+        </div>
+        <div class="con">
+            <div class="title font14 padtb10 ellipsis">{{=it.TuanList[i].Name}}</div>
+            <div class="font14 color-purple padtb5">
+                <span class="kind">限时抢购</span><i class="Sicon-timelm marl5"></i>
+                {{?!it.TuanList[i].IsRemind}}
+                <strong class="fr font14">￥{{=it.TuanList[i].Price.toFixed(2)}}</strong>
+                {{?}}
+            </div>
+            <p class="font10 f_color666">{{=it.TuanList[i].StartTime}}-{{=it.TuanList[i].EndTime}}</p>
+            {{?it.TuanList[i].IsRemind}}
+            <button class="salewarn">开售提醒</button>
+            {{?}}
+        </div>
+    </div>
+    {{}}}
+    {{?}}
+    {{?}}
+</script>
+
+<script type="text/x-handlebars-template" id="giftsList">
+    {{?it!=null}}
+    {{?it.GiftList!=null}}
+    {{for(var j=0;j<it.GiftList.length;j++){}}
+    <!--积分-->
+    <div class="item" data-href="@(WebConfig.SiteDomain_Gift){{=$mid}}/detail?gid={{=it.GiftList[j].ID}}">
+        <div class="pic">
+            <img src="{{=util.formatImgUrl(it.GiftList[j].BImage, 340, 220, 1, false, 100, '', 2)}}" width="100%">
+            @*<em class="new">NEW</em>*@
+        </div>
+        <div class="con">
+            <div class="title font14 padtb10 ellipsis">{{=it.GiftList[j].Name}}</div>
+            <div class="font14 color-purple padtb5"><span class="kind">积分换礼</span><i class="Sicon-jfgift marl5"></i><strong class="fr font14">{{=number_format(it.GiftList[j].Price, 0, ".", ",")}} 分</strong></div>
+            <p class="font10 f_color666">{{=it.GiftList[j].StartTime}}-{{=it.GiftList[j].EndTime}}</p>
+        </div>
+    </div>
+    {{}}}
+    {{?}}
+    {{?}}
+</script>
+
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script>
+        var pageIndex = 1, pageSize = 10;
+        var over = false; //所有数据
+        var loading = false; //加载状态
+
+        var page = {
+            selectType: util.getQueryString('ct'),
+            getList: function (isAppend) {
+                var _this = this;
+                if (over) {
+                    return false;
+                }
+                if (loading) {
+                    return false;
+                }
+                //var selectType = $(".nav-sear div[class*='cur']").data("type");
+
+                loading = true;
+                var postData = {
+                    MallID: $mid,//商场ID
+                    CategoryID: null,
+                    Type: page.selectType,
+                    PageIndex: pageIndex,
+                    PageSize: pageSize
+                };
+
+                invokeAPI($SiteDomain_API + "Internal/GetEShopGoodsList", postData, {
+                    successCallback: function (res) {
+                        var Data = res.d;
+                        // 加载结束
+                        loading = false;
+                        // 最后一页
+                        if (Data != null) {
+                            if (Data.Count < pageSize) {
+                                over = true;
+                                if (pageIndex != 1 && Data.Count == 0) {
+                                    $("#loadmsg").show();
+                                    return;
+                                }
+                            }
+                        }
+                        else {
+                            over = true;
+                            $("#loadmsg").show();
+                            return;
+                        }
+
+                        var tuan_str = '';
+                        var gift_str = '';
+
+                        if (Data != null && Data.Count > 0) {
+                            $(".nodatas").hide();
+                            var tuan_list = doT.template($('#tuansList').html());
+                            var gift_list = doT.template($('#giftsList').html());
+                            tuan_str = tuan_list(Data);
+                            gift_str = gift_list(Data);
+                        }
+                        else {
+                            $(".nodatas").show();
+                        }
+                        if (pageIndex == 1) {
+                            if (page.selectType == 0) {
+                                $('#tuanList').html(tuan_str);
+                                $('#giftList').html(gift_str);
+                            }
+                            else if (page.selectType == 1) {
+                                $("#eList").html(tuan_str);
+                            }
+                            else {
+                                $("#eList").html(gift_str);
+                            }
+                        } else {
+                            if (page.selectType == 0) {
+                                $('#tuanList').append(tuan_str);
+                                $('#giftList').append(gift_str);
+                            }
+                            else if (page.selectType == 1) {
+                                $("#eList").append(tuan_str);
+                            }
+                            else {
+                                $("#eList").append(gift_str);
+                            }
+                        }
+
+                        pageIndex += 1;
+
+
+                        // 加载结束
+                        loading = false;
+                        if (over && $(".nodatas").css("display") == "none") {
+                            $("#loadmsg").show();
+                        }
+                    },
+                    errorCallback: function (err) {
+                        if (err.m == 320) { app.gotoPage($login_url); return false; }
+                        // 加载结束
+                        loading = false;
+                        $(".nodatas").show();
+                        if (page.selectType == 0) {
+                            $('#tuanList').html("");
+                            $('#giftList').html("");
+                        }
+                        else {
+                            $("#eList").html("");
+                        }
+                    }
+                });
+            }
+        }
+
+        app.onReady(function () {
+            // 继续加载
+            window.addEventListener('scroll', loadNewList, false);
+            //
+            if (page.selectType) {
+                $(".nav-sear .section").removeClass("cur");
+                $(".nav-sear .section[data-type='" + page.selectType + "']").addClass("cur");
+            }
+            else {
+                page.selectType = $(".nav-sear div[class*='cur']").data("type");
+            }
+            $(".nav-sear .section").click(function (e) {
+                $(".nav-sear .section").removeClass("cur");
+                $(this).addClass("cur");
+                pageIndex = 1;
+                over = false; //所有数据
+                //loading = false; //加载状态
+                $('#tuanList').html("");
+                $('#giftList').html("");
+                $("#eList").html("");
+                page.selectType = $(".nav-sear div[class*='cur']").data("type");
+                page.getList();
+            });
+        })
+        app.onAction(function () {
+            page.getList();
+        })
+
+        var loadNewList = function () {
+            var h = document.documentElement.clientHeight;
+            var h1 = document.documentElement.scrollHeight;
+            var h2 = document.body.scrollTop || document.documentElement.scrollTop;
+            // 离底部100px && 非加载中状态
+            if (h2 >= h1 - h - 400 && !loading && !over) {
+                page.getList(true);
+            }
+        }
+    </script>
+}
+

@@ -1,0 +1,219 @@
+﻿using Mc.MPUserIdentity.AuthService.Client.Auth;
+using Mc.MPUserIdentity.Code;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net.Http;
+using System.Text;
+using System.Threading.Tasks;
+using System.Web.Http.Controllers;
+using System.Web.Http.Filters;
+
+namespace Mc.MPUserIdentity.AuthService.Client.WebApi
+{
+    public class CheckTokenAttribute : ActionFilterAttribute
+    {
+        public bool EnableAuthorization { get; set; }
+        /// <summary>
+        /// 构造函数
+        /// </summary>
+        public CheckTokenAttribute(bool enableAuthorization = false)
+        {
+            this.EnableAuthorization = enableAuthorization;
+        }
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <param name="actionContext"></param>
+        public override void OnActionExecuting(HttpActionContext actionContext)
+        {
+            //验证用户登录状态
+            bool isLogin = WebSiteAuth.IsLogin();
+            if (!isLogin)
+            {
+                UserTokenErrorResponse(actionContext);
+            }
+            else if (EnableAuthorization)
+            {
+                var authorize = actionContext.ControllerContext.Controller as IAuthorize;
+                if (authorize != null)
+                {
+                    var request = actionContext.ControllerContext.Request;
+                    var query = QueryString(request.RequestUri.Query);
+                    string querymgroupid = GetValue(query, "mgroupid");
+                    string querymallid = GetValue(query, "mallid");
+                    string queryshopid = GetValue(query, "shopid");
+
+                    long mallId = 0;
+                    if (!string.IsNullOrEmpty(querymallid))
+                    {
+                        long.TryParse(querymallid, out mallId);
+                    }
+                    var controllerName = request.GetRouteData().Values["controller"];
+                    var actionName = request.GetRouteData().Values["action"];
+
+                    //Init参数  是否验证维保   是否验证商场平台
+                    bool isjudge = true, isjudgeMall = true;
+
+                    if (!string.IsNullOrEmpty(controllerName.ToString()) && !string.IsNullOrEmpty(actionName.ToString()) &&
+                        (
+                         (controllerName.ToString().ToLower() == "mall" && (actionName.ToString().ToLower() == "malltips" || actionName.ToString().ToLower() == "updatemallstatus")) ||
+                         (controllerName.ToString().ToLower() == "mallregapply" && actionName.ToString().ToLower() == "saveauditinfo") ||
+                         (controllerName.ToString().ToLower() == "maintenance" && (actionName.ToString().ToLower() == "list" || actionName.ToString().ToLower() == "listview")) ||
+                         (controllerName.ToString().ToLower() == "shop" && (actionName.ToString().ToLower() == "updateshopstatus" || actionName.ToString().ToLower() == "editv2")) ||
+                         (controllerName.ToString().ToLower() == "authconfig" && actionName.ToString().ToLower() == "postedit")
+                        )
+                      )
+                    {
+                        //特殊controller和action不验证商场权限
+                        isjudge = false;
+                        isjudgeMall = false;
+                    }
+                    if (!string.IsNullOrWhiteSpace(querymgroupid))
+                    {
+                        //判定为集团层，不验证商场权限
+                        long mgroupID = 0;
+                        long.TryParse(querymgroupid, out mgroupID);
+                        if (mgroupID > 0)
+                        {
+                            isjudge = false;
+                            isjudgeMall = false;
+                        }
+                    }
+                    Auth.Authorizer.Init(authorize, querymgroupid, querymallid, queryshopid, ErrorResponse, actionContext, MallErrorResponse, ShopErrorResponse, MallMaintenanceResponse, isjudge, isjudgeMall, PasswordEffectResponse);
+                }
+            }
+
+            base.OnActionExecuting(actionContext);
+        }
+
+        /// <summary>
+        /// 用户异常
+        /// </summary>
+        /// <param name="actionContext"></param>
+        /// <returns></returns>
+        private void ErrorResponse(object actionContext)
+        {
+            ((HttpActionContext)actionContext).Response = ((HttpActionContext)actionContext).Request.CreateResponse(System.Net.HttpStatusCode.BadRequest, new
+            {
+                Code = (int)CodeEnum.PermissionDenied,
+                Message = "没有权限"
+            });
+        }
+
+        /// <summary>
+        /// Token过期
+        /// </summary>
+        /// <param name="actionContext"></param>
+        /// <returns></returns>
+        private void UserTokenErrorResponse(object actionContext)
+        {
+            ((HttpActionContext)actionContext).Response = ((HttpActionContext)actionContext).Request.CreateResponse(System.Net.HttpStatusCode.BadRequest, new
+            {
+                Code = (int)CodeEnum.UserTokenError,
+                Message = "请先登录MP后台"
+            });
+        }
+
+        /// <summary>
+        /// 商场无效
+        /// </summary>
+        /// <param name="actionContext"></param>
+        /// <returns></returns>
+        private void MallErrorResponse(object actionContext)
+        {
+            ((HttpActionContext)actionContext).Response = ((HttpActionContext)actionContext).Request.CreateResponse(System.Net.HttpStatusCode.BadRequest, new
+            {
+                Code = (int)CodeEnum.PermissionDenied,
+                Message = "商场无效"
+            });
+        }
+
+        /// <summary>
+        /// 商场无效
+        /// </summary>
+        /// <param name="actionContext"></param>
+        /// <returns></returns>
+        private void ShopErrorResponse(object actionContext)
+        {
+            ((HttpActionContext)actionContext).Response = ((HttpActionContext)actionContext).Request.CreateResponse(System.Net.HttpStatusCode.BadRequest, new
+            {
+                Code = (int)CodeEnum.PermissionDenied,
+                Message = "商家无效"
+            });
+        }
+
+        /// <summary>
+        /// 商场无效
+        /// </summary>
+        /// <param name="actionContext"></param>
+        /// <returns></returns>
+        private void MallMaintenanceResponse(object actionContext)
+        {
+            ((HttpActionContext)actionContext).Response = ((HttpActionContext)actionContext).Request.CreateResponse(System.Net.HttpStatusCode.BadRequest, new 
+            {
+                Code = (int)CodeEnum.PermissionDenied,
+                Message = "商场维保过期"
+            });
+        }
+
+        /// <summary>
+        /// 密码过期
+        /// </summary>
+        /// <param name="actionContext"></param>
+        /// <returns></returns>
+        private void PasswordEffectResponse(object actionContext)
+        {
+            ((HttpActionContext)actionContext).Response = ((HttpActionContext)actionContext).Request.CreateResponse(System.Net.HttpStatusCode.BadRequest, new
+            {
+                Code = (int)CodeEnum.PermissionDenied,
+                Message = "用户密码过期"
+            });
+        }
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <typeparam name="T"></typeparam>
+        /// <param name="dict"></param>
+        /// <param name="key"></param>
+        /// <returns></returns>
+        private T GetValue<T>(Dictionary<string, T> dict, string key)
+        {
+            if (dict.ContainsKey(key))
+            {
+                return dict[key];
+            }
+            else
+            {
+                return default(T);
+            }
+        }
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <param name="query"></param>
+        /// <returns></returns>
+        private Dictionary<string, string> QueryString(string query)
+        {
+            var res = new Dictionary<string, string>();
+            if (!string.IsNullOrWhiteSpace(query))
+            {
+                var temp = query.Split('&');
+                foreach (var kv in temp)
+                {
+                    var temp2 = kv.Split('=');
+                    if (temp2.Length > 1)
+                    {
+                        res.Add(temp2[0].ToLower(), temp2[1]);
+                    }
+                }
+            }
+
+            return res;
+        }
+
+    }
+}

@@ -1,0 +1,196 @@
+{% extends "base/layout.njk" %}
+{% block title %}更换手机号{% endblock %}
+
+{% block css %}{% endblock %}
+
+{% block content %}
+<div id="a-container">
+<script type="text/template" id="a-template">
+    {% raw %}
+    {% if mobile %}
+    <div class="row" >
+        <div class="col-md-12">
+            <div class="portlet box green">
+                <div class="portlet-title">
+                    <div class="caption">
+                        <i class="icon-reorder"></i>更换手机号
+                    </div>
+                </div>
+                <div class="portlet-body form">
+                    <!-- BEGIN FORM-->
+                    <form id="formEdit" role="form" class="form-horizontal">
+                        <div class="form-body">
+                            <div class="row">
+                                <input id="MallID" name="MallID" type="hidden" value="{{ mallID }}" />
+                                <input id="UserID" name="UserID" type="hidden" value="{{ userid }}" />
+                                <input id="Layout" name="Layout" type="hidden" value="{{ layout }}" />
+                                <input type="hidden" name="IsInternationalMobileNumber" id="IsInternationalMobileNumber" value="{{ isInternationalMobileNumber }}" />
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">原手机号：</label>
+                                        <div class="col-md-9 input-group">
+                                            <p class="form-control-static">{{ mobile }}</p>
+                                        </div>
+
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required red">*</span> 新手机号：</label>
+                                        {% if isInternationalMobileNumber == 1 %}
+                                            <div class="col-md-3">
+                                                <select id="MobileCode" name="MobileCode" class="form-control">
+                                                    {% for codeId in mallConfig.InternationalMobileIdList %}
+                                                        {% for code in internationalMobileCodeList %}
+                                                            {% if code.ID == codeId %}
+                                                                <option value="{{ code.Code }}">+({{ code.Code }})({{ code.Name }})</option>
+                                                            {% endif %}
+                                                        {% endfor %}
+                                                    {% endfor %}
+                                                </select>
+                                            </div>
+                                        {% endif %}
+                                        <div class="col-md-4">
+                                            <input id="NewMobile" name="NewMobile" type="text" placeholder="" class="form-control input-medium" value="">
+                                        </div>
+                                        <div class="col-md-2">
+                                            <button id="btnCode" class="btn green" type="button">获取验证码</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <!--/span-->
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required red">*</span>验证码：</label>
+                                        <div class="col-md-9 input-group">
+                                            <input id="VCode" name="VCode" type="text" placeholder="" class="form-control input-medium" value="">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!--/row-->
+                        </div>
+
+                        <div class="form-actions fluid">
+                            <div class="row">
+                                <div class="col-md-8">
+                                    <div class="col-md-offset-3 col-md-9">
+                                        <button id="btnSave" class="btn green" type="button">保存</button>
+                                    </div>
+                                </div>
+                                <div class="col-md-6">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- END FORM-->
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {% if isHasCMList %}
+    <div class="row">
+        <div class="col-md-12">
+            <div class="portlet box green">
+                <div id="list">
+
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+    {% else %}
+    <div class="row">
+        <div class="col-md-12">
+            <h2 >无法更换手机号</h2>
+        </div>
+    </div>
+    {% endif %}
+    {% endraw %}
+</script>
+</div>
+
+{% include "Member/ChangeMobileHistoryListView2.njk" %}
+
+{% endblock %}
+
+{% block scripts %}
+<script type="text/javascript">
+    const mallID = Tools.GetParam('mallID')
+    const userid = Tools.GetParam('userid')
+    const layout = Tools.GetParam('layout') || '1'
+
+    function loadData(callback) {
+
+        function getChangeMobileHistory() {
+            return new Promise(function(resolve, reject) {
+                if (!userid) {
+                    resolve(null);
+                    return;
+                }
+                
+                $.ajax({
+                    type: "POST",
+                    url: mpGlobalUtils.createRequestPath("/MemberBatch/ChangeMobileHistory?userid=" + userid + "&mallID=" + mallID+ "&layout=" + layout),
+                    success: function(res) {
+                        resolve(res);
+                    },
+                    error: function(xhr, status, error) {
+                        reject(error);
+                    }
+                });
+            });
+        }
+
+        getChangeMobileHistory().then(function (res) {
+            if (res && res.success) {
+                const { MallConfig, Mobile, Userid, Layout, InternationalMobileCodeList } = res.Data
+                const mockData = {
+                    // 从 ViewBag 提取的变量
+                    mobile: Mobile,
+                    mallID,
+                    userid: Userid,
+                    layout: Layout,
+                    
+                    // 配置数据
+                    mallConfig: MallConfig,
+                    
+                    // 国际手机号代码列表
+                    internationalMobileCodeList: InternationalMobileCodeList,
+                    
+                    // 布尔变量
+                    isInternationalMobileNumber: MallConfig.isInternationalMobileNumber,
+                    isHasCMList: window.checkPermission && window.checkPermission(['ChangeMobileHistoryList'])
+                };
+
+                // 渲染搜索表单区域
+                mpGlobalUtils.renderNjkTemplate({
+                    containerId: 'a-container',
+                    templateId: 'a-template',
+                    data: mockData
+                });
+
+                callback();
+            }
+        })
+        
+    }
+    
+    window.appInit = function () {
+        loadData(()=>{
+            Tools.CreateJs('/assets/scripts/member/changemobilehistory.js', function () {
+                List.init();
+            });
+        })
+    }
+</script>
+{% endblock %}

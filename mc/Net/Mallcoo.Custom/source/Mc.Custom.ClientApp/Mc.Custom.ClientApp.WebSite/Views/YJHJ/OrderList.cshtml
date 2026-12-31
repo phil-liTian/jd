@@ -1,0 +1,159 @@
+﻿@{
+    ViewBag.Title = "申请开票";
+    ViewBag.BodyClass = "bodyClass";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+
+}
+@section styles{
+    <link rel="stylesheet" href="@StyleUrl("~/assets/yjhj/css/yjhj.min.css")" type="text/css">
+}
+<div class="wrap padb60">
+    <ul class="yjhj-ticket-list">
+    </ul>
+    <div class="loadnew" id="loadmsg" style="display:none">以上为全部</div>
+    <button id="sendBtn" class="btn_send font18 disabled">确认开票<span class="yjhj-sel-price"></span></button>
+</div>
+<script type="text/x-dot-template" id="list">
+    {{if(it!=null && it.length>0){}}
+    {{for(var i=0; i<it.length; i++){}}
+    <li class="yjhj-ticket-item {{=parseFloat(it[i].pay_value)==0?'display':''}}">
+        <div class="yjhj-ticket-hd dis_flex">
+            <span class="yjhj-plate">{{=it[i].car_no}}</span>
+            <p class="yjhj-park-name box_flex ellipsis">北京荟聚中心停车场</p>
+            <em class="yjhj-price"><b>{{=it[i].pay_value}}</b><i>&nbsp;元</i></em>
+        </div>
+        <div class="yjhj-ticket-body">
+            <div class="yjhj-park-time">
+                <p class="ellipsis">入场时间：<span>{{=it[i].enter_time}}</span></p>
+                <p class="ellipsis">离场时间：<span>{{=it[i].leave_time}}</span></p>
+            </div>
+            <span class="yjhj-sel-btn"></span>
+        </div>
+        <div class="yjhj-ticket-ft">
+            订单号：<span>{{=it[i].bill_code}}</span>
+        </div>
+    </li>
+
+
+    {{}}}
+    {{}}}
+</script>
+@section scripts{
+    <script src="@(BasicWebConfig.SiteDomain_Res)libs/jquery/2.2.4/jquery.min.js"></script>
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script type="text/javascript" src="@ScriptUrl("~/assets/js/md5.min.js")"></script>
+    <script type="text/javascript" src="@ScriptUrl("~/assets/js/base64.min.js")"></script>
+    <script>
+        window.$mcMoveIcon = { hasHome: false, hasRefresh: false };
+        var pageIndex = 2, pageSize = 100;
+        var over = false; //所有数据
+        var loading = false; //加载状态
+        var basicPage = {
+            init: function () {
+                $(document).on('click', '.yjhj-ticket-item', function () {
+                    if ($(this).hasClass('active')) {
+                        $(this).removeClass('active');
+                        $(".btn_send").addClass('disabled');
+                        $('.yjhj-sel-price').html('');
+                    } else {
+                        var price = $(this).find('.yjhj-price b').html();
+                        if (parseFloat(price) != 0 && !$(this).hasClass('display'))
+                        {
+                            $(this).addClass('active').siblings().removeClass('active');
+                            $(".btn_send").removeClass('disabled');
+                            $('.yjhj-sel-price').html(' ' + price + '元');
+                        }
+                    }
+                });
+                $('#sendBtn').click(function () {
+                    var mobile = '@ViewBag.Mobile';
+                    if ($(this).hasClass('disabled')) return;
+                    var Price = $(".yjhj-ticket-item.active").find('.yjhj-price b').html();
+                    var CarNo = $(".yjhj-ticket-item.active").find('.yjhj-plate').html();
+                    var OrderNo = $(".yjhj-ticket-item.active").find('.yjhj-ticket-ft span').html();
+                    var param = Base64.encode("ddh=" + OrderNo + "&cph=" + CarNo + "&sjh=" + mobile + "&kpje=" + Price + "&encrypt=" + md5(OrderNo + "#" + CarNo + "#" + mobile + "#" + Price));
+                    app.gotoPage("http://ikea.bj51fapiao.com:10006/eisp-ygk/inv.do?method=upload&param=" + param)
+                });
+            },                                 
+            getList: function (isAppend) {//获取列表
+                var _this = this;
+
+                if (over) {//所有数据加载完成不在往后执行
+                    return false;
+                }
+                loading = true;
+                var postData = {
+                    MallID: $mid,//商场ID
+                    pageIndex: pageIndex,
+                    pageSize: pageSize,
+                    StartTime: decodeURIComponent(util.getQueryString("sT")+" 00:00:00"),
+                    EndTime: decodeURIComponent(util.getQueryString("eT")+" 23:59:59"),
+                    PlateNo: decodeURIComponent(util.getQueryString("pN"))//车牌号
+                };
+                $("#loadmsg").text("加载中. . .").show();
+                invokeAPI($SiteDomain_API + "yjhj/GetInvoiceList", postData, {
+                    successCallback: function (res) {
+                        var Data = res.d;
+                        // 最后一页
+                        if (Data != null) {
+                            if (Data.length < pageSize) {
+                                over = true;
+                                if (pageIndex != 0 && Data.length == 0) {
+                                    $("#loadmsg").text("以上为全部").show();
+                                    return;
+                                }
+                            }
+                        }
+                        else {
+                            over = true;
+                            return;
+                        }
+                        pageIndex += 1;
+                        var str = '';
+
+                        if (Data != null && Data.length > 0) {
+                            var list = doT.template($('#list').html());
+                            str = list(Data);
+                        }
+                        else {
+                            str = "<div class=\"nodata\">暂无数据</div>";
+                        }
+                        $('.yjhj-ticket-list').append(str);
+                        // 加载结束
+                        loading = false;
+                        if (over && $(".nodata").length == 0) {
+                            $("#loadmsg").text("以上为全部").show();
+                        }
+                        else {
+                            $("#loadmsg").hide();
+                        }
+                    },
+                    errorCallback: function (err) {
+                        // 加载结束
+                        loading = false;
+                        var str = "<div class=\"nodata\">暂无数据</div>";
+                        $('.yjhj-ticket-list').html(str);
+                        $("#loadmsg").hide();
+                    }
+                });
+            }
+        }
+        app.onReady(function () {
+            basicPage.init();
+            // 继续加载
+            window.addEventListener('scroll', loadNewList, false);
+        });
+        app.onAction(function () {
+            basicPage.getList();
+        })
+        var loadNewList = function () {
+            var h = document.documentElement.clientHeight;
+            var h1 = document.documentElement.scrollHeight;
+            var h2 = document.body.scrollTop || document.documentElement.scrollTop;
+            // 离底部100px && 非加载中状态
+            if (h2 >= h1 - h - 400 && !loading && !over) {
+                basicPage.getList(true);
+            }
+        }
+    </script>
+}

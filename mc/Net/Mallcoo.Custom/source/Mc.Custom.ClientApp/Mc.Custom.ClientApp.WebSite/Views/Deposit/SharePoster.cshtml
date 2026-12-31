@@ -1,0 +1,197 @@
+﻿@{
+    ViewBag.Title = "分享";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+@section styles{
+    <link rel="stylesheet" href="https://res.mallcoo.net/mobile/css/1.0.0/reset.css" />
+    <link rel="stylesheet" href="@StyleUrl("~/assets/Deposit/css/index.css?v=1")" />
+}
+
+<head>
+    <meta charset="utf-8">
+    <meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=0" name="viewport">
+    <meta http-equiv="X-UA-Compatible" content="ie=edge">
+</head>
+<body>
+    <!--canvas生成实际内容-->
+    <div class="posterpg" id="screenshotBody">
+        <img src="" id="ssGoodsPic" class="invitebg" />
+        <div class="forwardcon">
+            <div class="box_flex">
+                <div class="name"></div>
+                <div class="xheditorReset">
+                </div>
+            </div>
+            <div class="codebox">
+                <img src="" id="ssGoodsCode" />
+            </div>
+        </div>
+    </div>
+    <img src="" id="screenImg" class="invitepic" />
+
+    <!--箭头弹框-->
+    <div class="friendsbox" style="display: block;">
+        <div class="mask"></div>
+        <img src="https://i1.mallcoo.cn/sp_mall/60jb554a-cc21-4bcc-94ae-ca01debffb27.png" class="tip">
+    </div>
+
+    @section scripts{
+        <script src="https://res.mallcoo.net/libs/jquery/2.2.4/jquery.min.js"></script>
+        <script src="https://res.mallcoo.net/libs/html2canvas/v1.0.0-rc.4/html2canvas.min.js"></script>
+
+        <script>
+        var $SiteDomain_Home_WebSite = '@BasicWebConfig.SiteDomain_Home';
+
+        //关闭弹框
+        $(".friendsbox .mask").click(function () {
+            $(".friendsbox").hide();
+        })
+
+        //长按保存海报
+        var getPixelRatio = function (context) {
+            var backingStore = context.backingStorePixelRatio ||
+                context.webkitBackingStorePixelRatio ||
+                context.mozBackingStorePixelRatio ||
+                context.msBackingStorePixelRatio ||
+                context.oBackingStorePixelRatio ||
+                context.backingStorePixelRatio || 1;
+            return (window.devicePixelRatio || 1) / backingStore;
+        }
+
+        function getBase64Image(img, width, height) {
+            var canvas = document.createElement("canvas");
+            canvas.width = width ? width : img.width;
+            canvas.height = height ? height : img.height;
+            var ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+            var dataURL = canvas.toDataURL();
+            return dataURL;
+        };
+
+            function getCanvasBase64(img) {
+                var image = new Image();
+                image.crossOrigin = '';
+                image.src = img;
+                var deferred = $.Deferred();
+                if (img) {
+                    image.onload = function () {
+                        deferred.resolve(getBase64Image(image));
+                    }
+                    return deferred.promise();
+                }
+            };
+
+
+        function screenShow() {
+            var canvas = document.createElement("canvas");
+            var width = $ele.width();
+            var height = $ele.height();
+                var context = canvas.getContext("2d");
+                var scaleBy = getPixelRatio(context);
+
+                canvas.width = width * scaleBy;
+                canvas.height = height * scaleBy;
+
+                var opts = {
+                    canvas: canvas,
+                    width: width,
+                    height: height,
+                    tainttest: true,
+                    scale: scaleBy,
+                    imageTimeout: 0,
+                    backgroundColor: null,
+                    allowTaint: true,
+                };
+
+                html2canvas($ele[0], opts).then(function (canvas) {
+                    console.log(canvas)
+                    // debugger
+                    var url = canvas.toDataURL("image/png", 1.0);
+                    $('#screenImg').attr('src', url)
+                });
+        }
+        var $ele = $("#screenshotBody");
+        let pageInfo = {
+            getUserAndMallCard: function () {
+                var postData = {
+                    MallID: $mid
+                }
+                invokeAPI($SiteDomain_Custom_API + 'Common/GetUserAndMallCard', postData, {
+                    successCallback: function (res) {
+                        $(".name").text(res.d.NickName)
+
+                    }, errorCallback: function () {
+
+                    }
+                });
+            },
+            GetShareItConfig: function () {
+                _this = this;
+                var postData = {
+                    MallID: $mid,
+                }
+                invokeAPI($SiteDomain_Custom_API + 'ParkMall/GetShareItConfig', postData, {
+                    successCallback: function (res) {
+                        var imgurl = util.formatImgUrl(res.d.PosterImg, 750, 1624, 1, 100);
+                        $(".xheditorReset").html(res.d.PosterTitle)
+                        let Linkurl = $SiteDomain + $mid + "/Deposit/Recharge?ShareUID=" + util.getCookie("_uid");
+                        if (Linkurl.indexOf("//") == 0) {
+                            Linkurl = window.location.protocol + Linkurl;
+                        }
+
+                        var goodsCode = $SiteDomain_Home_WebSite + $mid + "/service/CreateQrCode?code=" + encodeURIComponent(Linkurl) + "&w=200&h=200";
+                        if (goodsCode.indexOf("//") == 0) {
+                            goodsCode = window.location.protocol + goodsCode;
+                        }
+                        $ele.show();
+
+                        //$('#ssGoodsPic').attr("src", imgurl);
+                        //$('#ssGoodsCode').attr("src", goodsCode);
+
+                        $.when(
+                            getCanvasBase64(imgurl),
+                            getCanvasBase64(goodsCode)
+                        ).then(function (resp1, resp2) {
+                            $('#ssGoodsPic').attr("src", resp1);
+                            $('#ssGoodsCode').attr("src", resp2);
+                        });
+                            
+                        let ImageUrl = util.formatImgUrl(res.d.ShareItImg, 300, 300, 1, 100)
+                        if (ImageUrl.indexOf("//") == 0) {
+                            ImageUrl = window.location.protocol + ImageUrl;
+                        }
+                        $mcShare.Title = res.d.ShareItTitle;
+                        $mcShare.Image = ImageUrl
+                        $mcShare.URL = Linkurl;
+                        $mcShare.Content = "";
+                        if ($IsFromMp) {
+                            wx.miniProgram.postMessage({
+                                data: {
+                                    title: res.d.ShareItTitle,
+                                    path: Linkurl,
+                                    imageUrl: ImageUrl,
+                                }
+                            })
+                        }
+
+                        setTimeout(function () { screenShow()},1000)
+                    }, errorCallback: function (err) {
+
+                    }
+                });
+            }
+        }
+        //禁止阴影滚动
+        document.querySelector('.mask') && document.querySelector('.mask').addEventListener('touchmove', function (e) { e.preventDefault(); }, false);
+        window.scrollTo(0, 0);
+        window.onload = function () {
+            pageInfo.GetShareItConfig();
+            pageInfo.getUserAndMallCard();
+            $(".mask").click(function () {
+                $(".mask").hide();
+                $(".invitepic").addClass("invitefixed");
+            })
+        }
+        </script>
+        }
+    </body>

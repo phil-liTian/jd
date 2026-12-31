@@ -1,0 +1,428 @@
+﻿@{
+    ViewBag.Title = "业主管理";
+}
+@section css{
+
+}
+<div class="row">
+    <div class="col-md-12">
+        <form role="form" id="formSearch" class="form-horizontal">
+            <div class="form-body">
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label class="col-md-3 control-label">手机号</label>
+                            <div class="col-md-8">
+                                <input id="Mobile" name="Mobile" type="text" placeholder="请输入手机号" class="form-control">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label class="col-md-3 control-label">姓名</label>
+                            <div class="col-md-8">
+                                <input id="FullName" name="FullName" type="text" placeholder="请输入姓名" class="form-control">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label class="col-md-3 control-label">公司名称</label>
+                            <div class="col-md-8">
+                                <input id="CompanyName" name="CompanyName" type="text" placeholder="请输入公司名称" class="form-control">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label class="col-md-3 control-label">导入时间</label>
+                            <div class="col-md-9">
+                                <input type="text" id="CreateTime" class="form-control daterangepicker-biglarge" readonly>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label class="col-md-3 control-label">标签</label>
+                            <div class="col-md-8">
+                                <input id="TagName" name="TagName" type="text" placeholder="请输入标签名称或者标签ID" class="form-control">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="form-group">
+                            <label class="col-md-3 control-label">CRM系统标签</label>
+                            <div class="col-md-8">
+                                <input id="CRMTagName" name="CRMTagName" type="text" placeholder="请输入CRM系统标签名称或者CRM系统标签ID" class="form-control">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-offset-1 col-md-11">
+                        <button class="btn green" type="button" onclick="list.getList()"><i class="icon-search"></i>查询</button>
+                        <a class="btn green btn-sm" onclick="list.contentExport()"><i class="fa fa-download"></i>列表导出</a>
+                    </div>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>业主会员明细</div>
+                <div class="actions" style="margin-top:0px;">
+                    <a href="https://oss.mallcoo.cn/public/64wdad45-bb51-4500-8dab-70f18cdff127.xlsx?alias=%e4%b8%9a%e4%b8%bb%e4%bc%9a%e5%91%98%e6%a8%a1%e6%9d%bf.xlsx" class="green" style="text-decoration: underline; font-size: 14px; margin-right: 20px;">下载模板</a>
+                    @*<a href="https://oss.mallcoo.cn/public/64wdad45-bb51-4500-8dab-70f18cdff127.xlsx?alias=%e4%b8%9a%e4%b8%bb%e4%bc%9a%e5%91%98%e6%a8%a1%e6%9d%bf.xlsx"
+                        class="green" style="text-decoration:underline;font-size:14px;">批量导入</a>*@
+                    <button class="green" type="button" onclick="list.confirmImport()" data-loading-text="导入设备中..." id="btnimport" style="text-decoration: underline; font-size: 14px; border: 0; color: #0d638f; ">批量导入</button>
+                    <input type="file" id="upload_device_xls" name="file" style="display:none">
+                </div>
+            </div>
+            <div class="portlet-body" id="divList">
+
+            </div>
+        </div>
+    </div>
+</div>
+<!-- 日志Modal -->
+<div class="modal fade" id="logModal" tabindex="-1" role="dialog" aria-labelledby="logModalTitle">
+    <div class="modal-dialog modal-wide" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true"></span></button>
+                <h4 class="modal-title" id="logModalTitle">操作日志</h4>
+            </div>
+            <div class="modal-body form-horizontal">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>序号</th>
+                            <th>操作时间</th>
+                            <th>操作人</th>
+                            <th>操作说明</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logModalContent"></tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+@section scripts
+{
+    <script type="text/javascript">
+        var currentPageIndex = 1;
+        var list = function () {
+            var init = function () {
+                $("#upload_device_xls").change(function () {
+                    list.uploadExcelFile();
+                })
+                getList()
+                initDate()
+            }
+            var initDate = function () {
+                $('#CreateTime').daterangepicker({
+                    "ranges": {
+                        '今天': [moment().format('YYYY-MM-DD'), moment().add(1, 'days').format('YYYY-MM-DD')],
+                        '昨天': [moment().add(-1, 'days').format('YYYY-MM-DD'), moment().format('YYYY-MM-DD')],
+                        '后7天': [moment().format('YYYY-MM-DD'), moment().add(7, 'days').format('YYYY-MM-DD')],
+                        '后30天': [moment().format('YYYY-MM-DD'), moment().add(30, 'days').format('YYYY-MM-DD')],
+                        '这个月': [moment().format('YYYY-MM') + '-01', moment().format('YYYY-MM') + '-' + moment().daysInMonth()],
+                        '下个月': [moment().add(1, 'months').format('YYYY-MM') + '-01', moment().add(1, 'months').format('YYYY-MM') + '-' + moment().add(1, 'months').daysInMonth()],
+                    },
+                    "locale": {
+                        "direction": "ltr timeBtnRight",
+                        "customRangeLabel": "自定义",
+                        "separator": "~",
+                        "applyLabel": "确认",
+                        "cancelLabel": "删除",
+                        "format": "YYYY-MM-DD"
+                    },
+                });
+
+                $('#CreateTime').on('apply.daterangepicker', function (ev, picker) {
+                    $(this).val(picker.startDate.format('YYYY-MM-DD') + '~' + picker.endDate.format('YYYY-MM-DD'));
+                });
+
+                $('#CreateTime').on('cancel.daterangepicker', function (ev, picker) {
+                    $(this).val('');
+                });
+                $('#CreateTime').val('');
+            }
+            var getList = function (pageIndex) {
+                currentPageIndex = (pageIndex === null) ? 1 : pageIndex;
+                var pageContent = $('#divList');
+                var postData = $('#formSearch').serializeObject();
+
+                var createTime = $('#CreateTime').val()
+                if (createTime) {
+                    var times = createTime.split("~")
+                    postData.StartTime = $.trim(times[0]) + " 00:00:00"
+                    postData.EndTime = $.trim(times[1]) + " 00:00:00"
+                }
+                App.blockUI(pageContent, false);
+
+                postData.jsFunc = "list.getList";
+                postData.pageIndex = (pageIndex === null) ? 1 : pageIndex;
+                postData.pageSize = App.PageSize;
+                postData.mallid = Menu.mallID
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    url: "/YXC/OwnerMemberListView?groupID=" + App.getQueryStringByName('groupID'),
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+
+                        if (res != null && res != "") {
+                            $('#divList').html(res);
+
+
+                        } else {
+                            $('#divList').html("暂无数据");
+                        }
+                        fixedTableColumn();
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+
+                    }
+                });
+            }
+            //导入
+            var confirmImport = function () {
+                document.getElementById("upload_device_xls").click();
+            }
+            var uploadExcelFile = function () {
+                if ($('#upload_device_xls').prop('files')[0] === undefined) {
+                    App.showTips("请选择excel");
+                    return;
+                }
+                var data = new FormData();
+                data.append('file', $('#upload_device_xls').prop('files')[0]);
+                data.append('mallid', Menu.mallID);
+                var pageContent = $('#divList');
+                App.blockUI(pageContent, false);
+                btnLoading()
+                $.ajax({
+                    type: 'POST',
+                    url: "/YXC/ImportOwnerMember",
+                    data: data,
+                    cache: false,
+                    processData: false,
+                    contentType: false,
+                    success: function (res) {
+                        if (res.success) {
+                            App.showTips("导入完成");
+                        } else if (res.message) {
+                            App.showTips(res.message);
+                        } else if (res.errData) {
+                            App.showTips(`Excel数据共${res.sumCount}条，导入失败${res.failCount}条，导入成功${res.successCount}条,错误信息存放在下载的表格中`);
+                            createDownload(res)
+                            return
+                        } else {
+                            App.showTips("未知的错误");
+                        }
+                        getList(currentPageIndex);
+                    },
+                    error: function (res) {
+                        App.showTips("导入出错");
+                    },
+                    complete: function () {
+                        $("#upload_device_xls").val("")
+                        btnReset()
+                        App.unblockUI(pageContent);
+                    }
+                });
+            }
+            //按钮loading
+            var btnLoading = function () {
+                $('#btnimport').attr('disabled', 'disabled');
+                $('#btnimport').button('loading');
+            }
+            ///按钮Reset
+            var btnReset = function (id) {
+                $('#btnimport').removeAttr('disabled');
+                $('#btnimport').button('reset');
+            }
+            //日志
+            var LogModal = function (id) {
+                console.log("logModal = " + id);
+                $logContent = $('#logModalContent');
+                $logContent.html('');
+                var pageContent = $('#divList');
+                App.blockUI(pageContent, false);
+
+                $.ajax({
+                    type: "POST",
+                    data: { mallId: Menu.mallID, Id: id },
+                    url: "/YXC/OperationLog",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+
+                        if (res != null && res != "") {
+                            console.log(res);
+                            $.each(res.data, function (i) {
+                                $_tr = $('<tr>');
+                                $_tr.append($('<td>').html(i + 1));
+                                $_tr.append($('<td>').html(this.OperateTime));
+                                $_tr.append($('<td>').html(this.Operator));
+                                $_tr.append($('<td>').html(this.Operation));
+                                $logContent.append($_tr);
+                            });
+                            $('#logModal').modal('show');
+                        }
+
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+
+                    }
+                });
+            };
+            //恢复标签
+            var changeTagState = function (id) {
+                var pageContent = $('#divList');
+                App.blockUI(pageContent, false);
+                $.ajax({
+                    type: "POST",
+                    data: { mallId: Menu.mallID, id: id },
+                    url: "/YXC/changeTagState",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res.success) {
+                            App.showTips("操作成功");
+                        } else if (res.err) {
+                            App.showTips(res.err);
+                        } else {
+                            App.showTips("未知的错误");
+                        }
+                        getList(currentPageIndex)
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+
+                    }
+                });
+            }
+            //删除标签
+            var deleteTagState = function (id) {
+                var pageContent = $('#divList');
+                App.blockUI(pageContent, false);
+                $.ajax({
+                    type: "POST",
+                    data: { mallId: Menu.mallID, id: id },
+                    url: "/YXC/deleteTagState",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res.success) {
+                            App.showTips("操作成功");
+                        } else if (res.err) {
+                            App.showTips(res.err);
+                        } else {
+                            App.showTips("未知的错误");
+                        }
+                        getList(currentPageIndex)
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+
+                    }
+                });
+
+            }
+            //创建会员
+            var createOwnerMember = function (id) {
+
+                var pageContent = $('#divList');
+                App.blockUI(pageContent, false);
+                $.ajax({
+                    type: "POST",
+                    data: { mallId: Menu.mallID, id: id },
+                    url: "/YXC/createOwnerMember",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res.success) {
+                            App.showTips("操作成功");
+                        } else if (res.err) {
+                            App.showTips(res.err);
+                        } else {
+                            App.showTips("未知的错误");
+                        }
+                        getList(currentPageIndex)
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+
+                    }
+                });
+            }
+            //下载文件
+            var createDownload = function (res) {
+                var a = document.createElement("a");
+                a.href = window.URL.createObjectURL(createFile(res.errData)); //下载路径指向这个文件对象
+                a.download = res.fileName;
+                document.body.appendChild(a);
+                a.click();    //指定页面自动下载文件
+            }
+            var createFile = function (str) {
+                var bytes = window.atob(str),
+                    n = bytes.length,
+                    u8arr = new Uint8Array(n);
+                while (n--) {
+                    u8arr[n] = bytes.charCodeAt(n);
+                }
+                return new Blob([u8arr], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            }
+            //导出
+            var contentExport = function () {
+                var pageContent = $('#divList');
+                var postData = $('#formSearch').serializeObject();
+                var createTime = $('#CreateTime').val()
+                if (createTime) {
+                    var times = createTime.split("~")
+                    postData.StartTime = $.trim(times[0]) + " 00:00:00"
+                    postData.EndTime = $.trim(times[1]) + " 00:00:00"
+                }
+                postData.mallId = Menu.mallID
+                var ulrParam = getParam(postData);
+                var url = '/YXC/exportOwnerMember?' + ulrParam
+                window.open(url,"_blank");
+            }
+            var getParam = function (data) {
+                let url = '';
+                for (var k in data) {
+                    let value = data[k] !== undefined ? data[k] : '';
+                    url += `&${k}=${encodeURIComponent(value)}`
+                }
+                return url ? url.substring(1) : ''
+            }
+            return {
+                init: init,
+                getList: getList,
+                confirmImport: confirmImport,
+                uploadExcelFile: uploadExcelFile,
+                LogModal: LogModal,
+                changeTagState: changeTagState,
+                deleteTagState: deleteTagState,
+                createOwnerMember: createOwnerMember,
+                contentExport: contentExport
+            }
+        }();
+        Window.appInit = function () {
+            debugger
+            list.init();
+        };
+    </script>
+}

@@ -1,0 +1,204 @@
+﻿var Edit = function () {
+
+    var form = $('#form');
+
+    var postData = function () {
+        if (form.validate().form()) {
+            var pageContent = $('.form');
+
+            // 表单数据
+            var formData = form.serializeObject();
+            formData.IGCCouponSet = {};
+
+            var parkCoupons = [];
+            $("div .parkCoupon").each(function (index, item) {
+                var parkCoupon = {};
+                $this = $(this);
+                var level = $this.find(".memberLevel").text().trim();
+                var cardTypeID = $this.find(".memberLevel").data("cardtypeid");
+
+                var workdayNum = $this.find("input[name='" + cardTypeID + "_WorkDay']").val();
+                var holidayNum = $this.find("input[name='" + cardTypeID + "_Holiday']").val();
+                var workdayNumNoLimit = $this.find("input[name='" + cardTypeID + "_WorkDayLimit']:checked").length > 0;
+                var holidayNumNoLimit = $this.find("input[name='" + cardTypeID + "_HolidayLimit']:checked").length > 0;
+                if (workdayNumNoLimit) {
+                    workdayNum = 0;
+                }
+                if (holidayNumNoLimit) {
+                    holidayNum = 0;
+                }
+                parkCoupon.CardTitle = level;
+                parkCoupon.CardID = cardTypeID;
+                parkCoupon.WorkDayNum = workdayNum;
+                parkCoupon.HoliDayNum = holidayNum;
+                parkCoupon.HoliDayNumNoLimit = holidayNumNoLimit;
+                parkCoupon.WorkDayNumNoLimit = workdayNumNoLimit;
+                parkCoupons.push(parkCoupon);
+            });
+            formData.IGCCouponSet.CardSetList = parkCoupons;
+
+            //智选
+            formData.IGCCouponSet.IsIntellegent = formData.IsIntellegent == 'on'
+            formData.IGCCouponSet.CouponCanExceed = formData.CouponCanExceed == 'on' && formData.IGCCouponSet.IsIntellegent
+
+            var postData = { formData: JSON.stringify(formData) };
+
+            App.blockUI(pageContent, false);
+            $.ajax({
+                type: "POST",
+                data: postData,
+                url: "/DiscountManage/IGCCouponSave",
+                success: function (res) {
+                    App.unblockUI(pageContent);
+                    if (res != null && res != "") {
+                        App.showTips(res.success ? "保存成功！" : res.err, 1500, function () {
+                            window.location.reload();
+                        });
+                    }
+                },
+                error: function (res) {
+                    App.unblockUI(pageContent);
+
+                    App.showTips('保存失败，请重试!');
+                }
+            });
+        }
+    }
+
+    //初始化数据
+    var handleEdit = function () {
+        //停车券智选按钮事件
+        $("#CouponIsIntellegent-switch").on("switch-change", function (e, data) {
+            if (data.value) {
+                $("#CouponCanExceed-wrap").show();
+            } else {
+                $("#CouponCanExceed-wrap").hide();
+            }
+        });
+        //保存数据
+        $('#btnSave').click(function () {
+            console.log('save');
+            postData();
+        });
+
+        var error = $('.alert-danger', form);
+        var success = $('.alert-success', form);
+
+        form.validate({
+            errorElement: 'span', //default input error message container
+            errorClass: 'help-block', // default input error message class
+            focusInvalid: true, // do not focus the last invalid input
+            ignore: "",
+            rules: {
+                AmountOffset: {
+                    //required: true,
+                    //digits: true,
+                    //min: 0,
+                    //number: true,
+                    // UseNumberCheck: true,
+                    validAmount: true,
+                },
+                TimeOffset: {
+                    //required: true,
+                    //digits: true,
+                    //min: 0,
+                    //number: true,
+                    validTime: true,
+                },
+            },
+            messages: {
+                AmountOffset: {
+                    //required: "请输入大于0的数字",
+                    //digits: "请输入大于0的整数",
+                    //min: "请输入大于0的整数",
+                    //number: "请输入大于0的数字",
+                    // UseNumberCheck: "请输入大于0的整数",
+                    validAmount: "请输入大于0的数字",
+                },
+                TimeOffset: {
+                    //required: "请输入大于0的数字",
+                    //digits: "请输入大于0的整数",
+                    //min: "请输入大于0的整数",
+                    //number: "请输入大于0的数字",
+                    validTime: "请输入大于0的整数",
+                },
+            },
+            invalidHandler: function (event, validator) { //display error alert on form submit
+                success.hide();
+                error.show();
+            },
+            highlight: function (element) { // hightlight error inputs
+                $(element)
+                    .closest('.form-group').addClass('has-error'); // set error class to the control group
+            },
+            unhighlight: function (element) { // revert the change done by hightlight
+                $(element)
+                    .closest('.form-group').removeClass('has-error'); // set error class to the control group
+            },
+            success: function (label) {
+                label
+                    .closest('.form-group').removeClass('has-error'); // set success class to the control group
+            },
+            submitHandler: function (form) {
+                success.show();
+                error.hide();
+            }
+        });
+
+        jQuery.validator.addMethod("validAmount", function (value, element) {
+            var type = $(element).parent().prev().find("input[type='radio']:checked").val();
+            var reg = /^(([0-9]+\.[0-9]+)|([1-9]+[0-9]*))$/;
+            if (type == "Cash")
+                return reg.test(value);
+            return true;
+        }, "请输入大于0的数字");
+        jQuery.validator.addMethod("validTime", function (value, element) {
+            var type = $(element).parent().prev().find("input[type='radio']:checked").val();
+            var reg = /^[1-9]+[0-9]*$/;
+            if (type == "Time")
+                return reg.test(value);
+            return true;
+        }, "请输入大于0的整数");
+
+        //  元
+        $(document).on("blur", ".form-control-input2", function () {
+            console.log($(this).val())
+            limitInput(this)
+        });
+
+        // 分钟
+        $(document).on("blur", ".form-control-input1", function () {
+            console.log($(this).val())
+            limitInputInt(this)
+        });
+    }
+
+    var limitInput = function (obj) {
+        var value = $(obj).val()
+        var replaceV =
+            ("" + value) // 第一步：转成字符串
+                .replace(/[^\d^\.]+/g, "") // 第二步：把不是数字，不是小数点的过滤掉
+                .replace(/^0+(\d)/, "$1") // 第三步：第一位0开头，0后面为数字，则过滤掉，取后面的数字
+                .replace(/^\./, "0.") // 第四步：如果输入的第一位为小数点，则替换成 0. 实现自动补全
+                .match(/^\d*(\.?\d{0,2})/g)[0] || ""; // 第五步：最终匹配得到结果 以数字开头，只有一个小数点，而且小数点后面只能有0到2位小数
+        $(obj).val(replaceV)
+    }
+
+    var limitInputInt = function (obj) {
+        var value = $(obj).val()
+        var replaceV =
+            ("" + value) // 第一步：转成字符串
+                .replace(/[^\d^\.]+/g, "") // 第二步：把不是数字，不是小数点的过滤掉
+                .replace(/^0+(\d)/, "$1") // 第三步：第一位0开头，0后面为数字，则过滤掉，取后面的数字
+                .replace(/^\./, "0.") // 第四步：如果输入的第一位为小数点，则替换成 0. 实现自动补全
+                .match(/^\d*/g)[0] || ""; // 第五步：最终匹配得到结果 以数字开头
+        $(obj).val(replaceV)
+    }
+
+    return {
+        init: function () {
+            handleEdit();
+
+        }
+    };
+}();

@@ -1,0 +1,116 @@
+﻿@using Mc.Mall.Entity;
+@using Mc.Mall.Enum;
+@using Mc.Mall.MP.WebSite.Util;
+@{
+    Layout = null;
+    List<SmallTicketQrCode> list = ViewBag.List ?? new List<SmallTicketQrCode>();
+    List<DeliveryPoint> pointlist = ViewBag.PointList ?? new List<DeliveryPoint>();
+    //List<SmallTicketQrCodeInfo> infoList = ViewBag.TicketInfoList ?? new List<SmallTicketQrCodeInfo>();
+    Dictionary<long, bool> dldic = ViewBag.IsDLInfo ?? new Dictionary<long, bool>();
+    //编辑   删除
+    bool isEdit = CheckLoginUtil.IsHasPermission(PermissionList.cv_QRCodeEdit);
+    bool isDel = CheckLoginUtil.IsHasPermission(PermissionList.cv_QRCodeDel);
+
+}
+
+<table id="table_PageData" class="table table-hover">
+    <thead>
+        <tr>
+            <th>场景名称</th>
+            <th>投放点类型</th>
+            <th>投放点</th>
+            <th>二维码失效时间</th>
+            <th>回复标题</th>
+            <th>状态</th>
+            <th>创建时间</th>
+            <th>操作</th>
+        </tr>
+    </thead>
+    <tbody>
+        @{
+            if (list.Count > 0)
+            {
+                foreach (var item in list)
+                {
+                    var pointName = "";
+                    var pointAlertName = "";
+                    var deliveryList = pointlist.FindAll(o => o.SmallTicketQrCodeID == item.ID);
+                    if (deliveryList.Count > 0)
+                    {
+                        pointName = string.Join("、", deliveryList.Select(o => o.ThirdPartyName).ToList());
+                        pointAlertName = string.Join("、", deliveryList.Select(o => o.ThirdPartyName).ToList());
+                    }
+                    if (pointName.Length > 100)
+                    {
+                        pointName = pointName.Substring(0, 90) + "...";
+                    }
+                    var strStatu = "";
+                    if (item.EndTime < DateTime.Now)
+                    {
+                        strStatu = "已过期";
+                    }
+                    else
+                    {
+                        if (dldic != null && dldic.Count > 0)
+                        {
+                            bool isDl = dldic[item.ID];
+                            if (isDl)
+                            {
+                                strStatu = "已下载";
+                            }
+                            else
+                            {
+                                strStatu = "待下载";
+                            }
+                        }
+
+                    }
+                    ///是否已经设置模板
+                    bool isSetTemp = false;
+                    if (item.TemplateContent != null && item.TemplateContent.TempWH != null)
+                    {
+                        isSetTemp = true;
+                    }
+                    <tr>
+                        <td style="max-width: 120px;min-width: 100px;white-space: normal;word-break: break-all;">@item.Name</td>
+                        <td>@(item.DPType.Description())</td>
+                        <td style="text-align:left;max-width: 255px;min-width: 100px;white-space: normal;word-break: break-all;"><a href="javascript:void(0)" onclick="List.alertTips('@System.Web.HttpUtility.HtmlEncode(pointAlertName)',@item.ID)">@pointName</a> </td>
+                        <td>@(item.EndTime.ToString("yyyy-MM-dd HH:mm:ss"))</td>
+                        <td style="max-width: 180px;min-width: 100px;white-space: normal;word-break: break-all;">@(item.ReplyTitle)</td>
+                        <td>@strStatu</td>
+                        <td>@item.CreateTime.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        <td>
+                            @if (isEdit)
+                            {
+                                if (isSetTemp)
+                                {
+                                    <a href="@Url.Action("SetTempContent", "PQRTCode", new { area = "PQR",id = item.ID, mallid = item.MallID, groupID = 1, __its = 1 })" class="btn default btn-xs purple "><i class="icon-edit"></i>重设模板</a>
+                                    <a href="@Url.Action("ModifyTempContent", "PQRTCode", new { area = "PQR",id = item.ID, mallid = item.MallID, groupID = 1, __its = 1 })" class="btn default btn-xs purple "><i class="icon-edit"></i>修改模板</a>
+                                    <a href="@Url.Action("DownLoadView", "PQRTCode", new { area = "PQR",ticketID = item.ID, mallid = item.MallID, groupID = 1, __its = 1 })" class="btn default btn-xs purple "><i class="icon-edit"></i>下载二维码</a>
+                                }
+                                else
+                                {
+                                    <a href="@Url.Action("SetTempContent", "PQRTCode", new {area = "PQR", id = item.ID, mallid = item.MallID, groupID = 1, __its = 1 })" class="btn default btn-xs purple "><i class="icon-edit"></i>设置模板</a>
+                                }
+                                <a href="@Url.Action("TicketModify", "PQRTCode"  ,new { area = "PQR",id = item.ID, __its = 1, groupID = 1, mallid = item.MallID })" class="btn default btn-xs purple "><i class="icon-edit"></i>编辑</a>
+                            }
+                            @if (isDel)
+                            {
+                                @*<a href="javascript:void(0)" onclick="List.delTicket('@item.ID')" class="btn default btn-xs purple "><i class="icon-edit"></i>删除</a>*@
+                            }
+                        </td>
+
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="999" style="text-align: center;">暂无数据</td>
+                </tr>
+            }
+        }
+    </tbody>
+</table>
+
+@Html.Raw(ViewBag.pager)

@@ -1,0 +1,319 @@
+﻿
+@{
+    Layout = "~/Views/Shared/_LayoutXCX.cshtml";
+    ViewBag.Title = "你好，大悦城";
+}
+
+@section styles{
+    <link href="@StyleUrl("~/assets/jadyc/css/joycss.css?v=3")" rel="stylesheet" />
+}
+
+<div class="wrapindex" style="display:none">
+    <!--滚屏-->
+    <div class="swiper-container siwper-bg js-swiper-bg">
+        <div class="swiper-wrapper">
+
+        </div>
+    </div>
+    <div class="inner">
+        <!--header-->
+        <div class="header">
+            <div class="searbox box_flex">
+                <i class="spicon search"></i>
+                <p class="search-placeholder">搜索更多…</p>
+                <span class="closebtn js-clear"><i class="spicon close"></i></span>
+            </div>
+            <div class="scanbox">
+                <div class="scan-icon">
+                    <span><i class="spicon scan"></i></span>
+                    <p>扫码积分</p>
+                </div>
+            </div>
+        </div>
+        <!--menu-->
+        <div class="menubars dis_flex">
+            
+        </div>
+        <!--footer-->
+        <div class="footermenu">
+            <ul class="dis_flex">
+                <li id="home" class="cur">
+                    <i class="spicon footeritem1"></i>
+                    <p class="name">首页</p>
+                </li>
+                <li id="joy">
+                    <i class="spicon footeritem2"></i>
+                    <p class="name">你好,大悦城</p>
+                </li>
+                <li id="mine">
+                    <i class="spicon footeritem3"></i>
+                    <p class="name">我的</p>
+                </li>
+            </ul>
+        </div>
+    </div>
+</div>
+<div class="wrap" id="grantDiv">
+    <!--等待中-->
+    <div class="nodatas" id="nodatas">
+        <div class="loads"><div class="loader"></div></div>
+        <p class="tip font18">请稍后...</p>
+    </div>
+</div>
+<script type="text/x-dot-template" id="focusPhotos">
+    {{for(var i=0;i<it.length;i++){}}
+        <div class="swiper-slide" onclick="openPage('{{=it[i].Url}}');" style="background-image:url({{=formatImgUrl(it[i].Photo, 750, 1250,4,100,'_raw')}})"></div>
+    {{}}}
+</script>
+
+<script type="text/x-dot-template" id="icons">
+    {{for(var i=0;i<it.length;i++){}}
+    <div class="item" onclick="openPage('{{=it[i].Url}}');">
+        <span>
+            <img src="{{=formatImgUrl(it[i].Icon, 80, 80,4,100,'png')}}" alt="icon" width="100%">
+        </span>
+        <p>{{=it[i].Name}}</p>
+    </div>
+    {{}}}
+</script>
+
+@section scripts{
+    <script>
+        window.$mcMoveIcon = { hasHome: false, hasRefresh: false, hasTop: true };
+        var checkInterval;
+        var formateUrl = function (openUrl) {
+            if (openUrl.indexOf("//") == 0) {
+                openUrl = "https:" + openUrl;
+            }
+            return openUrl;
+        }
+
+        var page = {
+            openID:"",
+            init: function () {
+                var mainUrl = formateUrl($SiteDomain + $mid + "/jadyc/main?islogin=" + ($IsLogin ? 1 : 0));
+
+                $('body').on('click', '.scanbox', function () {
+                    // 未登录 先登陆
+                    if (!$IsLogin) {
+                        app.gotoPage($login_url);
+                        return;
+                    }
+                    if (window.IsWXminiprogramEnv || $IsFromMp) {
+                        // 扫一扫
+                        mp.scanQRCode(0,0);
+                    }
+                    else {
+                        lib.showError("请在微信或者小程序中使用扫码!");
+                    }
+                });
+
+                // 默认是首页,此处不需要点击事件
+                //$('body').on('click', '#home', function () {
+                //    if (window.IsWXminiprogramEnv) {
+                //        wx.miniProgram.navigateTo(
+                //        {
+                //            url: '/pages/index/index?openUrl=' + encodeURIComponent(mainUrl)
+                //        });
+                //    }
+                //    else {
+                //        app.gotoPage(mainUrl);
+                //    }
+                //});
+
+                $('body').on('click', '#joy', function () {
+                    util.delCookie("_tabIndex", "", $CookieCommonDomain);
+                    var openUrl = formateUrl($SiteDomain + $mid + "/jadyc/joy");
+                    xcxMiniGotoPage("/pages/joy/joy", openUrl);
+                });
+
+                $('body').on('click', '#mine', function () {
+                    var openUrl = formateUrl($SiteDomain_UserCenter_WebSite + $mid + "/center");
+                    xcxMiniGotoPage("/pages/mine/mine", openUrl);
+                });
+
+                $('body').on('click', '.searbox', function () {
+                    var openUrl = formateUrl($SiteDomain + $mid + "/jadyc/search");
+                    xcxMiniGotoPage("/pages/search/search", openUrl);
+                });
+
+                //this.getFocusPhotos();
+                //this.getIcons();
+            },
+            getFocusPhotos: function () {
+                var postData = {
+                    MallID: $mid,
+                    Code: "JADYCXCXSY"//静安大悦城小程序
+                }
+                invokeAPI($SiteDomain_API + "YDYun/GetFocusPhotos", postData, {
+                    successCallback: function (res) {
+                        if (res.d.length > 0) {
+                            var str = doT.template($('#focusPhotos').html())(res.d);
+                            $(".swiper-wrapper").html(str);
+
+                            // 设置初始高度
+                            $('.js-swiper-bg').css('height', $(document).height());
+
+                            if ($('.swiper-wrapper .swiper-slide').length > 1) {
+                                new Swiper(".swiper-container", {
+                                    autoplay: 3000,
+                                    loop: true,
+                                    autoplayDisableOnInteraction: false
+                                });
+                            }
+                        }
+                    }
+                });
+            },
+            getIcons: function () {
+                var postData = {
+                    MallID: $mid,
+                    Code: "jaxcxsytb"//静安大悦城小程序
+                }
+                invokeAPI($SiteDomain_API + "Common/GetIconList", postData, {
+                    successCallback: function (res) {
+                        if (res.d.length > 0) {
+                            var str = doT.template($('#icons').html())(res.d);
+                            $(".menubars").html(str);
+                        }
+                    }
+                });
+            },
+            getMallcard: function () {
+                var _this = this;
+                $(".wrapindex").hide();
+                var uid = util.getCookie("_uid") || "";
+                invokeAPI($SiteDomain_API + "common/GetMallCard", { MallID: $mid }, {
+                //invokeAPI($SiteDomain_User_API + 'user/GetMallCard', { MallID: $mid, ISRealBonus: true, UserID: uid }, {
+                    successCallback: function (res) {
+                        $("#grantDiv").hide();
+                        if (res.m == 1) {
+                            $(".wrapindex").show();
+                            if (checkInterval != null) {
+                                clearInterval(checkInterval);
+                            }
+                            _this.getFocusPhotos();
+                            _this.getIcons();
+                        } else {
+                            //未登录
+                            wx.miniProgram.redirectTo({
+                                url: '/pages/oauth/oauth?openId=' + page.openID
+                            });
+                        }
+                    }, errorCallback: function (err) {
+                        $("#grantDiv").hide();
+                        wx.miniProgram.redirectTo({
+                            url: '/pages/oauth/oauth?openId=' + page.openID
+                        });
+                    }
+                });
+                //invokeAPI($SiteDomain_User_API + 'user/GetMallCard', { MallID: $mid, ISRealBonus: true, UserID: uid }, {
+                //    successCallback: function (res) {
+                //        $("#grantDiv").hide();
+                //        if (res.m == 1) {
+                //            $(".wrapindex").show();
+                //            if (checkInterval != null) {
+                //                clearInterval(checkInterval);
+                //            }
+                //            _this.getFocusPhotos();
+                //            _this.getIcons();
+                //        } else {
+                //            //未登录
+                //            wx.miniProgram.redirectTo({
+                //                url: '/pages/oauth/oauth'
+                //            });
+                //        }
+                //    }, errorCallback: function (err) {
+                //        $("#grantDiv").hide();
+                //        wx.miniProgram.redirectTo({
+                //             url: '/pages/oauth/oauth'
+                //        });
+                //     }
+                //});
+            }
+        };
+
+        app.onAction(function () {
+            util.delCookie("_tabIndex", "", $CookieCommonDomain);
+            var openid = util.getCookie("_wx_authid") || "";
+            if (util.isNullOrEmpty(openid)) {
+                openid = "@ViewBag.OpenID";
+            }
+            page.openID = openid;
+
+            page.getMallcard();
+            page.init();
+
+        })
+
+        function AcceptTokenFun() {
+            //未登录
+            $("#grantDiv").hide();
+
+            wx.miniProgram.redirectTo({
+                url: '/pages/oauth/oauth?openId=' + page.openID
+            });
+            return false;
+        }
+
+        var isOpening = false;
+        var openPage = function(url)
+        {
+            util.delCookie("_tabIndex", "", $CookieCommonDomain);
+            if (isOpening || url == null || url == "")
+            {
+                return;
+            }
+            isOpening = true;
+            // 2.5秒钟未打开新页面,可重复操作
+            setTimeout(function () {
+                isOpening = false;
+            }, 2500);
+            xcxGotoPage(url);
+        }
+
+        var formatImgUrl = function (value, width, height, type, quality, folder, shape) {
+            type = type || 0;
+            quality = quality || 80;
+            folder = folder || "jpg";
+            shape = shape || 1;
+
+            if (value == undefined || value == '') {
+                switch (shape) {
+                    case 1:
+                        return $SiteDomain_Res + "img/noimage1.png";
+                    case 2:
+                        return $SiteDomain_Res + "img/noimage2.png";
+                    case 3:
+                        return $SiteDomain_Res + "img/noimage3.png";
+                    case 4:
+                        return $SiteDomain_Res + "img/noimage4.png";
+                }
+            }
+
+            var _imgUrl = "";
+            var arr = value.toString().split("/");
+            var folders = arr[arr.length - 1].split(".");
+            var _folder = folder || folders[folders.length - 1];
+            if (folder == '_raw') {
+                _folder = folders[folders.length - 1];
+            }
+
+            folders.pop();
+            arr[arr.length - 1] = folders.join("");
+
+            for (var i = arr.length - 1; i >= 0; i--) {
+                if (i >= arr.length - 4) {
+                    _imgUrl = arr[i] + _imgUrl;
+                }
+                else {
+                    _imgUrl = arr[i] + "/" + _imgUrl;
+                }
+            }
+
+            _imgUrl = $DynamicImagePath + _imgUrl + "_" + width + "x" + height + "_" + type + "_0_" + quality + "." + _folder;
+            return _imgUrl;
+
+        }
+    </script>
+}

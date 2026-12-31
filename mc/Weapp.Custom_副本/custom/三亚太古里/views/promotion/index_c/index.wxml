@@ -1,0 +1,258 @@
+<!-- views/promotion/activity/index.wxml -->
+<import src="/template/global/global.wxml" />
+<template is="globalTpl" data="{{globalTplData: globalTplData}}" />
+<import src="/template/layout/layout.wxml" />
+<template is="globalLayout" data="{{layoutData:layoutData}}" />
+<block wx:if="{{type == 1}}">
+  <mc-head wx:if="{{activityHeaderFixed}}" title="{{pageTitle}}" backdelta="1" backgroundValue="url(https://i1.mallcoo.cn/sp_mall/8be5dc36-3c0e-4227-89f1-5eab619d6a55.png) no-repeat top left / 100% auto"></mc-head>
+  <mc-head wx:else title="{{pageTitle}}" backdelta="1" hideBg></mc-head>
+</block>
+<mc-head wx:else title="{{pageTitle}}" homeurl="123" backdelta="1"></mc-head>
+<view class="couponindex all-scroll wrap_coupon_bg {{type == 1 ? 'member-activity-page' : ''}}" style="{{type == 1 ? '' : wrapStyle}}">
+  <scroll-view scroll-y style="height:{{windowHeight}}px;" bindscrolltolower="loadMore" bindscroll="handleActivityScroll" refresher-enabled refresher-triggered="{{triggred}}" bindrefresherrefresh="onRefresh">
+    <!-- 头图 -->
+    <view class="coupon-banner">
+      <image wx:if="{{type == 1 || bannerUrl}}" class="banner-image" src="{{type == 1 ? 'https://i1.mallcoo.cn/sp_mall/8ce3j440-a6ba-4c61-a169-42ff5d58cfe5.png' : bannerUrl}}" mode="scaleToFill"></image>
+      <mc-ani-rain hasRain="{{false}}" hasWater="{{type != 1}}"></mc-ani-rain>
+      <view class="coupon-records" bindtap="gotoPage" data-url="{{couponRecordsURL}}" wx:if="{{type == 2}}">领取记录</view>
+    </view>
+    <!-- 选择日历 -->
+    <view class="viewcal {{!hasCustomCalendarBg ? 'member-calendar' : ''}}" wx:if="{{type==1}}">
+      <view class="inner" bindtap="openCalendar" style="{{hasCustomCalendarBg ? 'background-image: url(' + calendarBgImg + ')' : ''}}">
+        <view wx:if="{{!hasCustomCalendarBg}}" class="member-calendar__main">
+          <image class="member-calendar__icon" src="https://i1.mallcoo.cn/sp_mall/89ebf97d-34e7-4504-91f7-4a6ecfe0b281.png" mode="aspectFit"></image>
+          <text class="member-calendar__title">我的活动日历</text>
+        </view>
+        <view wx:if="{{!hasCustomCalendarBg}}" class="member-calendar__records" aria-label="打开活动日历">
+          <image class="member-calendar__arrow" src="https://i1.mallcoo.cn/sp_mall/8fe5f734-1d71-439b-b281-7bbe801d591f.png" mode="aspectFit"></image>
+        </view>
+      </view>
+    </view>
+    <!-- 分类 -->
+    <view wx:if="{{cateData.FirstCategoryList.length>0}}" class="index_grids {{cateData.cateType}} {{cateData.className}} ">
+      <block wx:for="{{cateData.FirstCategoryList}}" wx:key="index">
+        <block wx:if="{{item.moreEvent}}">
+          <view class="item {{type == 1 ? 'member-category-more-item' : ''}}" hidden="{{(index + 1)  >= cateData.maxLength}}" data-idx="{{index}}" bindtap="{{item.moreEvent}}">
+            <view wx:if="{{type == 1 && cateData.IsHasIcon}}" class="logopic member-category-more"><view></view><view></view><view></view></view>
+            <image wx:elif="{{cateData.IsHasIcon}}" class="logopic{{cateData.IsHasIcon?' '+item.animtetype:''}}" src="{{item.TypeIconUrl}}"></image>
+            <view class="{{type == 1 ? 'category-name' : 'font14'}} ellipsis">{{item.Name}}</view>
+          </view>
+        </block>
+        <block wx:else>
+          <view class="item" hidden="{{(index + 1)  >= cateData.maxLength}}" data-url="{{item.hrefUrl}}" data-tap="gotoPage" bindtap="tapProxy" data-eventarg="HuiClickHuiGroup" data-iconname="{{item.Name}}">
+            <image wx:if="{{cateData.IsHasIcon}}" class="logopic{{cateData.IsHasIcon?' '+item.animtetype:''}}" src="{{item.TypeIconUrl}}"></image>
+            <view class="{{type == 1 ? 'category-name' : 'font14'}} ellipsis">{{item.Name}}</view>
+          </view>
+        </block>
+      </block>
+    </view>
+    <!-- 推荐位 -->
+    <mc-featured recommendData="{{recommendData}}" linkUrl="{{recommendData.ResUrl}}" WechatAdType="{{recommendData.WechatAdType}}" wechatAdID="{{recommendData.WechatAdID}}" customStyle="{{'padding: 24rpx 32rpx;background: #fff;'}}" imgUrl="{{recommendData.Photo}}" imgName="{{recommendData.Title}}"></mc-featured>
+    <block wx:if="{{type == 1}}">
+      <view id="member-tabs" class="member-tabs">
+        <view class="member-tab {{activityTab == 'current' ? 'is-active' : ''}}" data-tab="current" bindtap="switchActivityTab">进行中</view>
+        <view wx:if="{{hasShowLastData}}" class="member-tab {{activityTab == 'history' ? 'is-active' : ''}}" data-tab="history" bindtap="switchActivityTab">往期回顾</view>
+      </view>
+      <view class="member-list">
+        <template wx:if="{{activityTab == 'current'}}" is="memberActivityCards" data="{{items: currentData, past: false, styleType: listStyleType}}" />
+        <template wx:else is="memberActivityCards" data="{{items: lastData, past: true, styleType: historyListStyleType || listStyleType}}" />
+        <view wx:if="{{activityTab == 'current' && !activityCurrentLoading && !currentData.length}}" class="nodata">暂无数据</view>
+        <view wx:if="{{activityTab == 'history' && !historyLoading && !lastData.length}}" class="nodata">暂无数据</view>
+        <view wx:if="{{activityTab == 'current' && (currentData.length || activityCurrentLoading)}}" class="loadnew">{{activityCurrentLoading ? '加载中...' : hasCurrentData ? '上拉加载更多' : '以上为全部'}}</view>
+        <view wx:if="{{activityTab == 'history' && (lastData.length || historyLoading)}}" class="loadnew">{{historyLoading ? '加载中...' : historyHasMore ? '上拉加载更多' : '以上为全部'}}</view>
+      </view>
+    </block>
+    <block wx:else>
+    <!-- 当前数据列表 -->
+    <block wx:if="currentData.length > 0">
+      <!-- 当前数据列表分类 -->
+      <block wx:if="{{listStyleType == 1}}">
+        <view class="shoplist" aclass="{{listStyleType}}">
+          <view class='s_item_wrap' wx:for="{{currentData}}" wx:key="index" data-url="{{item.hrefUrl}}" data-tap="gotoPage" bindtap='tapProxy' data-eventarg="{{type==1?'ActivityClickActivity':'HuiClickHui'}}" data-iconname="{{item.Name}}">
+            <view class="s_item dis_flex">
+              <view class="pic">
+                <image class="img" src="{{item.imgUrl}}"></image>
+                <text class="{{item.tagClassName}}">{{item.tagName}}</text>
+              </view>
+              <view class="caption box_flex">
+                <view class="tit">
+                  <text class="shopname font16">{{item.Name}}</text>
+                </view>
+                <view class="tags" wx:if="{{item.ActLabels.length}}">
+                  <view class="item" wx:for="{{item.ActLabels}}" wx:for-item="label" wx:for-index="idx">{{label}}</view>
+                </view>
+                <view class="infor">
+                  <text class='txt'>{{item.SubTitle}}</text>
+                </view>
+                <view class="state">
+                  <view class="state-time">{{item.Time}}</view>
+                  <view wx:if="{{type==2&&(item.Status==1||item.Status==2)}}" class="attenbtn">立即领取</view>
+                </view>
+              </view>
+            </view>
+          </view>
+        </view>
+      </block>
+      <block wx:elif="{{listStyleType==4&&type==1}}">
+        <view class="activityList activeList_type4" wx:for="{{currentData}}" wx:key="index" data-url="{{item.hrefUrl}}" data-tap="gotoPage" bindtap="tapProxy" data-eventarg="{{type==1?'ActivityClickActivity':'HuiClickHui'}}" data-iconname="{{item.Name}}">
+          <view class="actlist-item">
+            <view class="actlist-item-box">
+              <view class="actlist-item-pic {{item.tagClassName}}">
+                <image class="img" src="{{item.imgUrl}}"></image>
+                <view class="tags {{listStyleType==2?'top':''}}" wx:if="{{item.ActLabels.length}}">
+                  <view class="item" wx:for="{{item.ActLabels}}" wx:for-item="label" wx:for-index="idx">{{label}}</view>
+                </view>
+              </view>
+              <view class="actlist-item-caption">
+                <view class="actlist-item-tit ellipsis {{item.Status==1||item.Status==2?'hasrightBtn':''}}" wx:if="{{item.Name}}">{{item.Name}}</view>
+                <view class="actlist-item-time" wx:if="{{item.Time}}">{{item.Time}}</view>
+                <view class="exhibit_box">
+                  <view class="ebtn">{{item.CategoryName?item.CategoryName:""}}</view>
+                  <view class="fr" wx:if="{{(item.Status==1||item.Status==2)&&(!item.IsHideSignCount||item.RemainingCount<=0)}}">
+                    <block wx:if="{{item.IsNeedSignUp}}">
+                      <view class="imgs" wx:if="{{item.Avatars.length>0}}">
+                        <image wx:for="{{item.Avatars}}" data-idx="{{idx}}" wx:key="idx" src="{{item}}"></image>
+                      </view>
+                      <view class="lastnum">
+                        {{item.RemainingCount>0?'余':''}}
+                        <text class="fc_default">{{item.RemainingCount>0?item.RemainingCount:item.ExpireCount>0?'报名已截止':'已报满'}}</text>
+                        {{item.RemainingCount>0?'人':''}}
+                      </view>
+                    </block>
+                    <block wx:else>
+                      <text class="fc_default">名额不限</text>
+                    </block>
+                  </view>
+                </view>
+                <view class="attenbtn" wx:if="{{type==1&&(item.Status==1||item.Status==2)}}">立即参与</view>
+              </view>
+            </view>
+          </view>
+        </view>
+      </block>
+      <block wx:else>
+        <view class="imgtext_list {{listClassName}} mart10 {{listStyleType}}">
+          <view class="item" wx:for="{{currentData}}" wx:key="index" data-url="{{item.hrefUrl}}" data-tap="gotoPage" bindtap="tapProxy" data-eventarg="{{type==1?'ActivityClickActivity':'HuiClickHui'}}" data-iconname="{{item.Name}}">
+            <image class='img' src="{{item.imgUrl}}"></image>
+            <view class="tags {{listStyleType==2?'top':''}}" wx:if="{{item.ActLabels.length&&listStyleType!=5}}">
+              <view class="item" wx:for="{{item.ActLabels}}" wx:for-item="label" wx:for-index="idx">{{label}}</view>
+            </view>
+            <text class="{{item.tagClassName}}">{{item.tagName}}</text>
+            <view class="shadowbox" wx:if="{{listStyleType != 3}}">
+              <view class="tit font16">{{item.Name}}</view>
+              <view class="tags nor" wx:if="{{item.ActLabels.length&&listStyleType==5}}">
+                <view class="item" wx:for="{{item.ActLabels}}" wx:for-item="label" wx:for-index="idx" wx:if="{{idx<2}}">{{label}}</view>
+              </view>
+              <view wx:if="{{listStyleType == 6}}" class="infor"><text class='txt'>{{item.SubTitle}}</text></view>
+              <view wx:if="{{listStyleType != 6 && listStyleType != 2}}" class="f_color999 font14">
+                {{item.Time}}
+              </view>
+              <view wx:if="{{listStyleType == 2}}" class="f_colorfff font14">{{item.Time}}</view>
+            </view>
+          </view>
+        </view>
+      </block>
+    </block>
+    <!-- 往期数据列表 -->
+    <block wx:if="{{lastData.length > 0}}">
+      <!-- 往期回顾分割线 -->
+      <view class="pastreview font16">
+        <view class="Sicon-review"></view>
+        往期回顾
+      </view>
+      <!-- 往期数据列表分类 -->
+      <block wx:if="{{listStyleType == 1}}">
+        <view class="shoplist">
+          <view class='s_item_wrap' wx:for="{{lastData}}" wx:key="index" data-url="{{item.hrefUrl}}" data-tap="gotoPage" bindtap="tapProxy" data-eventarg="{{type==1?'ActivityClickActivity':'HuiClickHui'}}" data-iconname="{{item.Name}}">
+            <view class="s_item dis_flex">
+              <view class="pic">
+                <image class="img" src="{{item.imgUrl}}"></image>
+                <text class="{{item.tagClassName}}">{{item.tagName}}</text>
+              </view>
+              <view class="caption box_flex">
+                <view class="tit">
+                  <text class="shopname font16">{{item.Name}}</text>
+                </view>
+                <view class="tags" wx:if="{{item.ActLabels.length}}">
+                  <view class="item" wx:for="{{item.ActLabels}}" wx:for-item="label" wx:for-index="idx">{{label}}</view>
+                </view>
+                <view class="infor">
+                  <text class='txt'>{{item.SubTitle}}</text>
+                </view>
+                <view class="state">
+                  <view class="state-time">{{item.Time}}</view>
+                </view>
+              </view>
+            </view>
+          </view>
+        </view>
+      </block>
+      <block wx:else>
+        <view class="imgtext_list {{listClassName}} mart10">
+          <view class="item" wx:for="{{lastData}}" wx:key="index" data-url="{{item.hrefUrl}}" data-tap="gotoPage" bindtap="tapProxy" data-eventarg="{{type==1?'ActivityClickActivity':'HuiClickHui'}}" data-iconname="{{item.Name}}">
+            <image class='img' src="{{item.imgUrl}}"></image>
+            <view class="tags {{listStyleType==2?'top':''}}" wx:if="{{item.ActLabels.length&&listStyleType!=5}}">
+              <view class="item" wx:for="{{item.ActLabels}}" wx:for-item="label" wx:for-index="idx">{{label}}</view>
+            </view>
+            <text class="{{item.tagClassName}}">{{item.tagName}}</text>
+            <view class="shadowbox" wx:if="{{listStyleType != 3}}">
+              <view class="tit font16">{{item.Name}}</view>
+              <view class="tags nor" wx:if="{{item.ActLabels.length&&listStyleType==5}}">
+                <view class="item" wx:for="{{item.ActLabels}}" wx:for-item="label" wx:for-index="idx" wx:if="{{idx<2}}">{{label}}</view>
+              </view>
+              <view wx:if="{{listStyleType == 6}}" class="infor">
+                <text class='txt'>{{item.SubTitle}}</text>
+              </view>
+              <view wx:if="{{listStyleType != 6}}" class="f_color999 font14">{{item.Time}}</view>
+            </view>
+          </view>
+        </view>
+      </block>
+    </block>
+    <block wx:if="{{currentData.length <= 0 && lastData.length <= 0 && cateData.FirstCategoryList.length<=0}}">
+      <view class="tit font16 nodata">暂无数据</view>
+    </block>
+    <!-- 加载中，加载完毕，暂无数据 -->
+    <view wx:if="{{hasLoadingText}}" class="loadnew">{{loadText}}</view>
+    <view wx:if="{{hasNoDataText}}" class='nodata'>暂无数据</view>
+    </block>
+  </scroll-view>
+</view>
+<mc-statistics curentpage="{{mark}}" class="mc-statistics" />
+<mc-popad current-area="" current-control="promotion" current-action="index" wx:if="{{type==1}}" />
+<mc-calendar id="canlender" bindselect="getSelectData" bindcancel="resetBoxStatus" initActiveDays="true"></mc-calendar>
+<mc-floatnavi-global locateid="{{locateid}}"></mc-floatnavi-global>
+<template name="memberActivityCards">
+  <view class="member-card" wx:for="{{items}}" wx:key="ID" data-url="{{item.hrefUrl}}" data-tap="gotoPage" bindtap="tapProxy" data-eventarg="ActivityClickActivity" data-iconname="{{item.Name}}">
+    <view class="member-card__picture">
+      <image class="member-card__image" src="{{item.imgUrl}}" mode="aspectFill"></image>
+      <text wx:if="{{item.tagName}}" class="member-card__status {{item.tagClassName}}">{{item.tagName}}</text>
+      <view wx:if="{{item.ActLabels.length && styleType != 5}}" class="member-card__labels">
+        <view wx:for="{{item.ActLabels}}" wx:for-item="label" wx:key="*this" class="member-card__label">{{label}}</view>
+      </view>
+    </view>
+    <view class="member-card__caption">
+      <view class="member-card__copy">
+        <view wx:if="{{item.Name}}" class="member-card__title">{{item.Name}}</view>
+        <view wx:if="{{item.SubTitle && (styleType == 1 || styleType == 6)}}" class="member-card__subtitle">{{item.SubTitle}}</view>
+        <view wx:if="{{item.ActLabels.length && styleType == 5}}" class="member-card__labels member-card__labels--inline">
+          <view wx:for="{{item.ActLabels}}" wx:for-item="label" wx:for-index="idx" wx:key="idx" wx:if="{{idx < 2}}" class="member-card__label">{{label}}</view>
+        </view>
+        <view wx:if="{{item.Time}}" class="member-card__time">{{item.Time}}</view>
+      </view>
+      <view wx:if="{{!past && (item.Status == 1 || item.Status == 2)}}" class="member-card__signup">报名</view>
+    </view>
+    <view wx:if="{{!past && styleType == 4}}" class="exhibit_box member-card__extra">
+      <view class="ebtn">{{item.CategoryName ? item.CategoryName : ''}}</view>
+      <view class="fr" wx:if="{{(item.Status == 1 || item.Status == 2) && (!item.IsHideSignCount || item.RemainingCount <= 0)}}">
+        <block wx:if="{{item.IsNeedSignUp}}">
+          <view class="imgs" wx:if="{{item.Avatars.length > 0}}">
+            <image wx:for="{{item.Avatars}}" wx:for-item="avatar" wx:key="index" src="{{avatar}}"></image>
+          </view>
+          <view class="lastnum">{{item.RemainingCount > 0 ? '余' : ''}}<text class="fc_default">{{item.RemainingCount > 0 ? item.RemainingCount : item.ExpireCount > 0 ? '报名已截止' : '已报满'}}</text>{{item.RemainingCount > 0 ? '人' : ''}}</view>
+        </block>
+        <text wx:else class="fc_default">名额不限</text>
+      </view>
+    </view>
+  </view>
+</template>

@@ -1,0 +1,303 @@
+﻿@{
+    ViewBag.Title = "商户信息关联列表";
+}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>@ViewBag.Title
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formList" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-5">
+                                <div class="form-group">
+                                    <input id="MallID" name="MallID" type="hidden" value="@ViewBag.mallID" />
+                                    <label class="control-label col-md-3">商户：</label>
+                                    <div class="col-md-8">
+                                        <input id="ShopID" name="ShopID" type="text" placeholder="" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-5">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">店铺编号：</label>
+                                    <div class="col-md-8">
+                                        <input id="StoreCode" name="StoreCode" type="text" placeholder="店铺编号" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-2 col-md-9">
+                            <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>@ViewBag.Title</div>
+                <div class="actions">
+                    <a href="javascript:void(0);" class="btn green btn-sm" onclick="Page.getList();"><i class="icon-refresh"></i>刷新</a>
+                    <a id="exportexcel" class="btn green btn-sm" onclick="Page.exlImport();"><i class="icon-arrow-up"></i>导入</a>
+                    <a id="exportexcel" class="btn green btn-sm" onclick="Page.exlExport();"><i class="icon-arrow-down"></i>导出</a>
+                    <a href="https://oss.mallcoo.cn/public/707fc603-ddab-4484-a599-97dce6d2d162.xlsx?alias=%e5%95%86%e5%9c%ba%e5%95%86%e6%88%b7%e4%bf%a1%e6%81%af%e6%98%a0%e5%b0%84%e6%a8%a1%e6%9d%bf.xlsx"
+                       class="green" style="padding-left:30px;text-decoration:underline;font-size:14px;">点此处下载导入模板</a>
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList" style="overflow: hidden !important">
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!--导入弹框-->
+<div id="divconfirmImport" class="modal fade" role="dialog" aria-hidden="true" style="z-index:1039!important">
+    <div class="modal-dialog  modal-full" style="max-width:900px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">数据导入</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <h4 class="modal-title" id="tipsBody">
+                    请下载导入模板，按照模板写入数据后导入
+                </h4>
+                
+            </div>
+            <div class="modal-footer">
+                <button id="btnimport" class="btn blue" type="button" onclick="Page.selectFile();" data-loading-text="导入中...">立即导入</button>
+                <input type="file" id="upload_xls" name="file" style="display:none">
+                @*<button data-dismiss="modal" class="btn default" type="button" onclick="list.exportList()">导出组织关系</button>*@
+            </div>
+        </div>
+    </div>
+</div>
+
+
+@section scripts
+{
+    <script type="text/javascript">
+        var Page = function () {
+            var pageContent = $('#divList');
+            var getList = function (pageIndex) {
+                if (typeof pageIndex == "undefined") {
+                    pageIndex = 1;
+                }
+                var postData = $('#formList').serializeObject();
+                postData.pageIndex = pageIndex;
+                postData.pageSize = 10;
+                postData.jsFunc = "Page.getList";
+                App.blockUI(pageContent, false);
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    async: false,
+                    url: "/YYWL/ShopMappingListView",
+                    success: function (res) {
+                        if (res != null && res != "") {
+                            $("#divList").html(res);
+                        }
+                    },
+                    error: function (res) {
+                        App.showTips('操作失败，请重试！');
+                    },
+                    complete: function () {
+                        App.unblockUI(pageContent);
+                    }
+                });
+            };
+
+            var Initial = function () {
+                //初始化商户
+                initAutoComplete({
+                    input: $("#ShopID"),
+                    url: "/Common/GetShopList",
+                    data: function (params) {
+                        return {
+                            "Name": params,
+                            maxSelectSize: 10,
+                            mallID: Tools.GetParam('mallID')
+                        };
+                    },
+                    formatResult: function (repo) {
+                        console.log(repo)
+                        if (repo.id == "") {
+                            if (repo.name == "") {
+                                return "【清空】";
+                            }
+                            return "搜索：" + repo.name;
+                        }
+                        var markup = repo.name;
+                        return markup;
+                    },
+                    formatSelection: function (repo) {
+                        console.log(repo)
+                        if (repo.id == "") {
+                            $("#ShopID").val("");
+                        }
+                        return repo.name;
+                    }
+                });
+
+                $("#upload_xls").change(function () {
+                    Page.uploadExcelFile();
+                })
+            };
+
+            function initAutoComplete(complete) {
+                complete.input.select2({
+                    ajax: {
+                        url: complete.url,
+                        dataType: 'json',
+                        quietMillis: 250,
+                        delay: 250,
+                        type: "POST",
+                        data: function (params) {
+                            complete.textChanged && complete.textChanged(params);
+                            return complete.data(params);
+                        },
+                        results: function (data, page) { // parse the results into the format expected by Select2.
+                            // since we are using custom formatting functions we do not need to alter the remote JSON data
+                            //这边一个注意事项：data中必须含有id的字段
+                            return { results: data.data };
+                        },
+                        cache: true
+                    },
+                    //escapeMarkup: function (markup) { return markup; }, // let our custom formatter work
+                    minimumInputLength: 0,
+                    initSelection: function (element, callback) {
+                        // the input tag has a value attribute preloaded that points to a preselected repository's id
+                        // this function resolves that id attribute to an object that select2 can render
+                        // using its formatResult renderer - that way the repository name is shown preselected
+                        var id = $(element).val();
+                    },
+                    formatResult: complete.formatResult,
+                    formatSelection: complete.formatSelection,
+                    dropdownCssClass: "bigdrop", // apply css that makes the dropdown taller
+                    escapeMarkup: function (m) { return m; }, // we do not want to escape markup since we are displaying html in results
+                });
+            };
+
+            var exlExport = function () {
+                var rqData = "";
+                var formJson = $('#formList').serializeObject();
+                
+                $.each(formJson, function (i, v) {
+                    rqData += i + "=" + v + "&";
+                });
+                rqData += Math.random();
+                location.href = "/YYWL/ShopMappingExport?" + rqData;
+            };
+
+            var changeStatus = function (id, status) {
+                var msg = status == 1 ? "确定启用吗?" : (status == 0 ? "确定冻结吗?" : "确定删除吗?");
+                if (confirm(msg)) {
+                    $.ajax({
+                        url: "/YYWL/UpdateMappingStatus",
+                        type: "POST",
+                        data: { id: id, status: status },
+                        success: function (res) {
+                            if (res.success) {
+                                App.showTips('操作成功', 1500, function () {
+                                    getList();
+                                });
+                            }
+                            else {
+                                App.showTips(res.message || '操作失败');
+                            }
+                        },
+                        error: function () {
+                            App.showTips('操作失败，请重试！');
+                        }
+                    });
+                }
+            }
+
+            var exlImport = function () {
+                $("#divconfirmImport").modal("show")
+            }
+
+            var selectFile = function () {
+                document.getElementById("upload_xls").click();
+            }
+
+            var uploadExcelFile = function () {
+                if ($('#upload_xls').prop('files')[0] === undefined) {
+                    App.showTips("请选择excel");
+                    return;
+                }
+                var data = new FormData();
+                data.append('file', $('#upload_xls').prop('files')[0]);
+                data.append('mallid', $("#MallID").val());
+
+                $('#btnimport').attr('disabled', 'disabled');
+                $('#btnimport').button('loading');
+
+                $.ajax({
+                    type: 'POST',
+                    url: "/yywl/ImportShopMapping",
+                    data: data,
+                    cache: false,
+                    processData: false,
+                    contentType: false,
+                    success: function (res) {
+                        if (res.success) {
+                            App.showTips("导入完成");
+                            $("#divconfirmImport").modal("hide")
+                            Page.getList();
+                        } else if (res.message) {
+                            App.showTips(res.message);
+                        }  else {
+                            App.showTips("未知的错误");
+                        }
+                    },
+                    error: function (res) {
+                        App.showTips("导入出错");
+                    },
+                    complete: function () {
+                        $("#upload_xls").val("")
+                        $('#btnimport').removeAttr('disabled');
+                        $('#btnimport').button('reset');
+                    }
+                });
+            }
+
+            return {
+                init: function () {
+                    Initial();
+                    getList();
+                },
+                getList: getList,
+                exlExport: exlExport,
+                changeStatus: changeStatus,
+                exlImport: exlImport,
+                selectFile: selectFile,
+                uploadExcelFile: uploadExcelFile
+            };
+        }();
+
+        Window.appInit = function () {
+            Page.init();
+            $('#btnSearch').click(function () {
+                Page.getList();
+            });
+        };
+    </script>
+}

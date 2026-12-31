@@ -1,0 +1,163 @@
+﻿@{
+    ViewBag.Title = "兑换记录";
+    ViewBag.BodyClass = "bodyClass";
+}
+@section styles{
+    <link href="@StyleUrl("~/areas/gift/assets/css/smc_IntegralV2.css")" rel="stylesheet">
+}
+
+<script type="text/template" id="recordlist">
+    <%if(itemlist){
+    for(var i =0;i< itemlist.length;i++){%>
+    <div class="item" onclick="detail('<%=itemlist[i].ID%>')">
+        <div class="con">
+            <h3 class="font16 ellipsis"><%=itemlist[i].GiftName%></h3>
+            
+            <%if(itemlist[i].Status == 1){%>
+            <p class="date datecolor1">兑换成功</p>
+            <%}else if(itemlist[i].Status == 2){%>
+            <%if(itemlist[i].GiftPayType==0){%>
+            <p class="date datecolor3">兑换中</p>
+            <%}else{%>
+            <p class="date datecolor3">待支付</p>
+            <%}%>
+            
+            <%}else if(itemlist[i].PayStatus == -2){%>
+            <p class="date datecolor2">支付超时</p>
+            <%}else if(itemlist[i].Status == -3){%>
+            <p class="date datecolor2">已取消</p>
+            <%}else if(itemlist[i].Status == -1){%>
+                <%if(itemlist[i].ReduceFeeStatus == 4){%>
+                    <p class="date datecolor2">积分扣除失败</p>
+                <%}else if(itemlist[i].PayStatus == -2){%>
+                    <p class="date datecolor2">支付超时</p>
+                <%}else if(itemlist[i].ReduceFeeStatus == 0 &&itemlist[i].SendCouponStatus == 0){%>
+                    <p class="date datecolor2">积分扣除失败</p>
+                <%}else if(itemlist[i].ReduceFeeStatus == 1 &&itemlist[i].SendCouponStatus == 0){%>
+                    <p class="date datecolor2">发券失败</p>
+                <%}else{%>
+                    <p class="date datecolor2">用户取消</p>
+                <%}%>
+            <%}else{%>
+            <p class="date datecolor2">兑换失败</p>
+            <%}%>
+            <p class="date"><%=itemlist[i].CreateTime%></p>
+        </div>
+
+        <div class="point fr">
+        <%if(itemlist[i].Status ==1){%>
+            <em class="cor-red font16"><%=-util.milliFormat(itemlist[i].RealFee)%></em>
+            <%if(itemlist[i].PayStatus == 2){%>
+            <br>
+            支付 <em class="fc_default font16"><%=util.milliFormat(itemlist[i].PayMoney)%></em> 元
+        <%}}else{%>
+            <em class="font16">--</em>
+        <%}%>
+        </div>
+        <i class="arrow-r"></i>
+    </div>
+    <%}}%>
+</script>
+
+<div class="wrap">
+    @*<header class="hd_nav">
+        <div class="navbar_sear">
+            <a href="javascript:void(0);" class="icon-back_previous" data-back=""></a>
+            <h3 class="tit font18">兑换记录</h3>
+        </div>
+    </header>*@
+    <div class="exchangepg">
+        <div id="recordList"></div>
+        <div id="loadALl"></div>
+    </div>
+    <div class="all-mask" style="display: none"></div>
+</div>
+
+@section scripts{
+     <script>
+         document.querySelector(".all-mask,.acorn-null") && document.querySelector(".all-mask,.acorn-null").addEventListener("touchmove", function (n) {
+             n.preventDefault()
+         }, !1);
+         // scroll事件
+         window.addEventListener('scroll', loadonnew, false);
+         // 
+         function loadonnew() {
+             var h = document.documentElement.clientHeight,
+                 h1 = document.documentElement.scrollHeight,
+                 h2 = document.body.scrollTop || document.documentElement.scrollTop;
+             // 离底部100px && 非加载中状态
+             if (h2 >= h1 - h - 400 && !page.option.loading && !page.option.over) {
+                 page.getData(++page.option.step);
+             }
+         }
+         $login_url = $login_url + "&_ops_id=2";
+         var page = {
+             option: { step: 1, unit: 12, over: false, loading: false},
+             reset: function () {
+                 this.option = $.extend(this.option, { step: 1, unit: 12, over: false, loading: false });
+             },
+             addList: function () {
+                 //清空列表
+                 $('#recordList').empty();
+                 this.reset();
+                 this.getData(this.option.step);
+             },
+             getData: function () {
+                 if (this.option.over) {
+                     return false;
+                 }
+                 // 加载中
+                 this.option.loading = true;
+                 if (this.option.loading) {
+                     $('#loadALl').text("");
+                 }
+
+                 var _this = this;
+                 // 使用ajax替换
+                 var postData = { mid: $mid, pi: this.option.step, ps: this.option.unit, m: util.getCookie("_uid") };
+                 invokeAPI($SiteDomain_API + "giftmanager/GetGiftOrderList", postData, {
+                     successCallback: function (res) {
+                         _this.option.loading = false;
+                         var length = res.d.length;
+                         if (length > 0) {
+                             var templateId = "recordlist";
+                             var html = new EJS({ text: $('#' + templateId).html() }).render({ itemlist: res.d });
+                             $('#recordList').append(html);
+                             if (length < _this.option.unit) {
+                                 _this.option.over = true;
+                                 $('#loadALl').text("以上为全部");
+                             }
+                         }
+                         else {
+                             _this.option.over = true;
+                             if (_this.option.step == 1) {
+                                 $('#loadALl').text("暂无数据");
+                             }
+                             else {
+                                 $('#loadALl').text("以上为全部");
+                             }
+                         }
+                     },
+                     errorCallback: function (res) {
+                         if (res.Code == 320) { app.gotoPage($login_url); return false; }
+                         lib.showError(res.e);
+                     },
+                     showLoadingFun: function () {
+                         //lib.showLoading("加载中");
+                     },
+                     hideLoadingFun: function () {
+                         lib.hideLoading();
+                     }
+                 }, 1);
+             }
+         }
+         // 初始化
+         app.onReady(function () {
+             page.addList();
+         })
+
+         function detail(id) {
+             app.gotoPage($SiteDomain + $mid + '/recorddetail?rid=' + id);
+         }
+     </script>
+}

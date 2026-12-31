@@ -1,0 +1,778 @@
+<!DOCTYPE html>
+        <html>
+        <head>
+            <meta charset="UTF-8">
+            <title>&#x65e7;&#x7248; MQ &#x670d;&#x52a1;&#xff08;Mc&period;Custom&period;MQ&period;Service&#xff09;&#x5df2;&#x542f;&#x7528;&#x961f;&#x5217;&#x6e05;&#x5355;</title>
+            <style>
+/* From extension vscode.github */
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+.vscode-dark img[src$=\#gh-light-mode-only],
+.vscode-light img[src$=\#gh-dark-mode-only],
+.vscode-high-contrast:not(.vscode-high-contrast-light) img[src$=\#gh-light-mode-only],
+.vscode-high-contrast-light img[src$=\#gh-dark-mode-only] {
+	display: none;
+}
+
+</style>
+            
+        <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/Microsoft/vscode/extensions/markdown-language-features/media/markdown.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/Microsoft/vscode/extensions/markdown-language-features/media/highlight.css">
+<style>
+            body {
+                font-family: -apple-system, BlinkMacSystemFont, 'Segoe WPC', 'Segoe UI', system-ui, 'Ubuntu', 'Droid Sans', sans-serif;
+                font-size: 14px;
+                line-height: 1.6;
+            }
+        </style>
+        <style>
+.task-list-item {
+    list-style-type: none;
+}
+
+.task-list-item-checkbox {
+    margin-left: -20px;
+    vertical-align: middle;
+    pointer-events: none;
+}
+</style>
+<style>
+:root {
+  --color-note: #0969da;
+  --color-tip: #1a7f37;
+  --color-warning: #9a6700;
+  --color-severe: #bc4c00;
+  --color-caution: #d1242f;
+  --color-important: #8250df;
+}
+
+</style>
+<style>
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-note: #2f81f7;
+    --color-tip: #3fb950;
+    --color-warning: #d29922;
+    --color-severe: #db6d28;
+    --color-caution: #f85149;
+    --color-important: #a371f7;
+  }
+}
+
+</style>
+<style>
+.markdown-alert {
+  padding: 0.5rem 1rem;
+  margin-bottom: 16px;
+  color: inherit;
+  border-left: .25em solid #888;
+}
+
+.markdown-alert>:first-child {
+  margin-top: 0
+}
+
+.markdown-alert>:last-child {
+  margin-bottom: 0
+}
+
+.markdown-alert .markdown-alert-title {
+  display: flex;
+  font-weight: 500;
+  align-items: center;
+  line-height: 1
+}
+
+.markdown-alert .markdown-alert-title .octicon {
+  margin-right: 0.5rem;
+  display: inline-block;
+  overflow: visible !important;
+  vertical-align: text-bottom;
+  fill: currentColor;
+}
+
+.markdown-alert.markdown-alert-note {
+  border-left-color: var(--color-note);
+}
+
+.markdown-alert.markdown-alert-note .markdown-alert-title {
+  color: var(--color-note);
+}
+
+.markdown-alert.markdown-alert-important {
+  border-left-color: var(--color-important);
+}
+
+.markdown-alert.markdown-alert-important .markdown-alert-title {
+  color: var(--color-important);
+}
+
+.markdown-alert.markdown-alert-warning {
+  border-left-color: var(--color-warning);
+}
+
+.markdown-alert.markdown-alert-warning .markdown-alert-title {
+  color: var(--color-warning);
+}
+
+.markdown-alert.markdown-alert-tip {
+  border-left-color: var(--color-tip);
+}
+
+.markdown-alert.markdown-alert-tip .markdown-alert-title {
+  color: var(--color-tip);
+}
+
+.markdown-alert.markdown-alert-caution {
+  border-left-color: var(--color-caution);
+}
+
+.markdown-alert.markdown-alert-caution .markdown-alert-title {
+  color: var(--color-caution);
+}
+
+</style>
+        
+        </head>
+        <body class="vscode-body vscode-light">
+            <span id="markdown-mermaid" aria-hidden="true" data-config="{&quot;darkModeTheme&quot;:&quot;vscode&quot;,&quot;lightModeTheme&quot;:&quot;vscode&quot;,&quot;maxTextSize&quot;:50000,&quot;clickDrag&quot;:&quot;alt&quot;,&quot;showControls&quot;:&quot;onHoverOrFocus&quot;,&quot;resizable&quot;:true,&quot;maxHeight&quot;:&quot;&quot;}"></span>
+				<h1 id="旧版-mq-服务mccustommqservice已启用队列清单">旧版 MQ 服务（Mc.Custom.MQ.Service）已启用队列清单</h1>
+<blockquote>
+<p>仅统计 <code>MainService.cs</code> 生产运行分支（<code>EnvironmentType==&quot;1&quot;</code> 为预发布环境直接 return）中未被注释的 <code>AddJobAndRun</code>。
+已注释未启用（不含在本清单）：CouponSendNotifyJob、CouponExpireNotifyJob、MallCardBonusChangeJob、ItcMallCardBonusChangeJob、WeiXinUserViewCardJob。</p>
+<p><strong>ExchangeType 判定</strong>：继承 <code>BaseMQTopicSubscribeJob*</code> → <code>topic</code>；继承 <code>BaseMQSubscribeJob / UseMallType / WithChild / Multiple</code> → <code>direct</code>。
+<strong>连接串</strong>：<code>Master</code>=Config.MasterMQConnectionString；<code>OpService</code>=Config.OpServiceMQConnectionString。
+<strong>Topic 单队列通配</strong>：<code>BaseMQTopicSubscribeJobSingle</code> 会将 RoutingKey 中 <code>{mallid}</code> 替换为 <code>*</code>；BIEvent 系队列名中的 <code>{mallid}</code> 按订阅商场展开。</p>
+</blockquote>
+<hr>
+<h2 id="一direct-类型队列">一、Direct 类型队列</h2>
+<table>
+<thead>
+<tr>
+<th>Queue（队列名）</th>
+<th>Exchange</th>
+<th>RoutingKey</th>
+<th>MQConfigName</th>
+<th>MallExConfigKey</th>
+<th>连接串</th>
+<th>Job</th>
+<th>下游客户端.方法</th>
+<th>说明</th>
+<th>入参格式</th>
+<th>迁移状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>user.mallcard.openorbindingcard</td>
+<td>user</td>
+<td>user.mallcard</td>
+<td>OpenOrBindingMallCardJob</td>
+<td>Custom_MQ_OpenOrBindingMallCard</td>
+<td>Master</td>
+<td>OpenOrBindingMallCard</td>
+<td>Mc.Custom.Client.APIClient.MQOpenOrBindingMallCard → <code>MallCard/MQOpenOrBindingMallCard</code></td>
+<td>开卡/绑卡事件</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>MallCard/MQOpenOrBindingMallCardV2</code>）</td>
+</tr>
+<tr>
+<td>user.mallcard.opencard</td>
+<td>user</td>
+<td>user.mallcard</td>
+<td>OpenMallCardJob</td>
+<td>Custom_MQ_OpenMallCard</td>
+<td>Master</td>
+<td>OpenMallCardJob</td>
+<td>Mc.Custom.Client.APIClient.SendRewardAsync → <code>HGY/SendReward</code></td>
+<td>开卡事件</td>
+<td>❌ 不符合（字段平铺，无 Data）</td>
+<td>✅ 已迁移（<code>HGY/SendRewardV2</code>，第四类 IsSubscribed 判存；MQOpenOrBindingMallCardModel→SendRewardRequest；UID&gt;0 &amp;&amp; !IsBindCard）</td>
+</tr>
+<tr>
+<td>user.mallcard.openitccard</td>
+<td>user</td>
+<td>user.mallcard</td>
+<td>ItcOpenMallCardJob</td>
+<td>Custom_MQ_ItcClearBonusKey</td>
+<td>Master</td>
+<td>ItcOpenCardJob</td>
+<td>Mc.Custom.Client.APIClient.MQItcBingMallCard → <code>MallCard/MQItcBingMallCard</code></td>
+<td>ITC 开卡事件</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>MallCard/MQItcBingMallCardV2</code>）</td>
+</tr>
+<tr>
+<td>user.mallcard.gradechange.custom</td>
+<td>user</td>
+<td>user.gradechange</td>
+<td>MallCardGradeChangeJob</td>
+<td>Custom_MQ_MallCardGradeChange</td>
+<td>Master</td>
+<td>MallCardGradeChangeJob</td>
+<td>Mc.Custom.Client.APIClient.MQGradeChange → <code>MallCard/MQGradeChange</code></td>
+<td>会员卡等级变更</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>MallCard/MQGradeChangeV2</code>）</td>
+</tr>
+<tr>
+<td>user.userinfo.custom</td>
+<td>user</td>
+<td>user.userinfo</td>
+<td>PerfectUserInfoJob</td>
+<td>Custom_MQ_PerfectUserInfo</td>
+<td>Master</td>
+<td>PerfectUserInfoJob</td>
+<td>Mc.Custom.Client.APIClient.MQPerfectUserInfo → <code>MallCard/MQPerfectUserInfo</code></td>
+<td>完善用户信息</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>MallCard/MQPerfectUserInfoV2</code>）</td>
+</tr>
+<tr>
+<td>consumebonus_special_customer</td>
+<td>user</td>
+<td>user.consumebonus</td>
+<td>ConsumeBonusChangeJob</td>
+<td>Custom_MQ_ConsumeBonusChange_Special</td>
+<td>Master</td>
+<td>ConsumeBonusChangeJob</td>
+<td>Mc.Custom.Client.APIClient.ConsumeBonus → <code>Consume/ConsumeBonus</code></td>
+<td>消费积分变更</td>
+<td>❌ 不符合（入参 SubMQConsumeBonus 平铺，MallType 在 Data 内部）</td>
+<td>✅ 已迁移（<code>Consume/ConsumeBonusV2</code>，MallType 在 Data 内部逐个赋值）</td>
+</tr>
+<tr>
+<td>userconsume_cardupgrade_customer</td>
+<td>event_exchange</td>
+<td>userconsume</td>
+<td>ConsumeCardUpgradeJob</td>
+<td>Custom_MQ_UserConsumeNotify_CardUpgrade</td>
+<td>Master</td>
+<td>ConsumeCardUpgradeJob</td>
+<td>Mc.Custom.Client.APIClient.ConsumeCardUpgrade → <code>Consume/ConsumeCardUpgrade</code></td>
+<td>消费卡升级</td>
+<td>❌ 不符合（入参 MQConsumeModel 裸类平铺，无 MallType/Data）</td>
+<td>✅ 已迁移（<code>Consume/ConsumeCardUpgradeV2</code>，混合型：GetMallTypes 判存命中后单次调用，不循环 MallType；下游按 MallID 查 upgradeConfig 不吃 MallType）</td>
+</tr>
+<tr>
+<td>custom.paycenter.OfflineConsume</td>
+<td>paycenter</td>
+<td>paycenter.OfflineConsume</td>
+<td>OfflineConsumeJob</td>
+<td>Custom_MQ_OfflineConsumeJob</td>
+<td>OpService</td>
+<td>OfflineConsumeJob</td>
+<td>Mc.Custom.Client.APIClient.MQOfflineConsumeNotify → <code>PayCenter/MQOfflineConsumeNotify</code></td>
+<td>商圈消费积分通知（WithChild）</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>PayCenter/MQOfflineConsumeNotifyV2</code>）</td>
+</tr>
+<tr>
+<td>memberPro.memberPlus.ChangeStatus.CustomGZXLC</td>
+<td>memberPro</td>
+<td>memberPro.memberPlus.ChangeStatus</td>
+<td>MemberProMemberPlusChangeStatus</td>
+<td>Custom_MQ_MemberProMemberPlusChangeStatus</td>
+<td>Master</td>
+<td>MemberProMemberPlusChangeStatusJob</td>
+<td>Mc.Custom.Client.APIClient.MemberPlusChangeStatus → <code>MemberPlus/MemberPlusChangeStatus</code></td>
+<td>付费会员状态变更</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>MemberPlus/MemberPlusChangeStatusV2</code>）</td>
+</tr>
+<tr>
+<td>face.binduserface.custom</td>
+<td>face</td>
+<td>face.binduserface</td>
+<td>FaceBinduserFaceJob</td>
+<td>Custom_MQ_FaceBinduserFaceMallIDs</td>
+<td>Master</td>
+<td>FaceBinduserFaceJob</td>
+<td>Mc.Custom.Client.APIClient.MQFaceBinduserFace → <code>Face/MQFaceBinduserFace</code></td>
+<td>人脸绑定</td>
+<td>❌ 不符合（字段平铺，无 MallType/Data）</td>
+<td>✅ 已迁移（<code>Face/MQFaceBinduserFaceV2</code>，第四类 IsSubscribed 判存；Type==1 &amp;&amp; IsSuccess）</td>
+</tr>
+<tr>
+<td>HumanPresence_special_customer</td>
+<td>EX_SkylineFaceId</td>
+<td>RK_SkylineFaceId</td>
+<td>HumanPresenceChangeJob</td>
+<td>Custom_MQ_HumanPresenceChange</td>
+<td>Master</td>
+<td>HumanPresenceChangeJob</td>
+<td>Mc.Custom.Client.APIClient.SendMessageAsync → <code>HGY/SendMessageForVIPcustomerService</code></td>
+<td>人脸到场变更</td>
+<td>❌ 不符合（字段平铺，无 MallType/Data）</td>
+<td>✅ 已迁移（<code>HGY/SendMessageForVIPcustomerServiceV2</code>，第四类 IsSubscribed 判存；HumanPresenceModel→SendMessageRequest，UserID→UID）</td>
+</tr>
+<tr>
+<td>Coupon.UseStatus.Custom</td>
+<td>Coupon.Notify</td>
+<td>Coupon.UseStatus</td>
+<td>CouponUseNotifyJob</td>
+<td>Custom_MQ_CouponUseNotify</td>
+<td>Master</td>
+<td>CouponUseNotifyJob</td>
+<td>Mc.Mall.Client.APIClient.GetMallInfo → Mc.Custom.Client.APIClient.MQCouponUseNotify → <code>Coupon/MQCouponUseNotify</code></td>
+<td>券核销通知</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>Coupon/MQCouponUseNotifyV2</code>）</td>
+</tr>
+<tr>
+<td>Coupon.UseStatusInvalid.Custom</td>
+<td>Coupon.Notify</td>
+<td>Coupon.UseStatusInvalid</td>
+<td>CouponInvalidNotifyJob</td>
+<td>Custom_MQ_CouponInvalidNotifyJob</td>
+<td>Master</td>
+<td>CouponInvalidNotifyJob</td>
+<td>Mc.Custom.Client.APIClient.MQCouponInvalidNotify → <code>Coupon/MQCouponInvalidNotify</code></td>
+<td>券失效通知</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>Coupon/MQCouponInvalidNotifyV2</code>）</td>
+</tr>
+<tr>
+<td>Coupon.UseStatusUseCancel.Custom</td>
+<td>Coupon.Notify</td>
+<td>Coupon.UseStatusUseCancel</td>
+<td>CouponUseCancelNotifyJob</td>
+<td>Custom_MQ_CouponUseCancelNotify</td>
+<td>Master</td>
+<td>CouponUseCancelNotifyJob</td>
+<td>Mc.Mall.Client.APIClient.GetMallInfo → Mc.Custom.Client.APIClient.MQCouponCancelUseNotify → <code>Coupon/MQCouponCancelUseNotify</code></td>
+<td>券撤销核销通知</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>Coupon/MQCouponCancelUseNotifyV2</code>）</td>
+</tr>
+<tr>
+<td>couponSync.ErrorRetry.Custom</td>
+<td>custom</td>
+<td>couponSync.ErrorRetry</td>
+<td>CouponSyncErrorRetryJob</td>
+<td>Custom_MQ_CouponSyncErrorRetry</td>
+<td>Master</td>
+<td>CouponSyncErrorRetryJob</td>
+<td>Mc.Custom.Client.APIClient.MQCustomCouponSyncNotify → <code>Coupon/MQCustomCouponSyncNotify</code></td>
+<td>券同步失败重试</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>Coupon/MQCustomCouponSyncNotifyV2</code>）</td>
+</tr>
+<tr>
+<td>BIQ_MarketingForTask</td>
+<td>BIEX_MarketingTask</td>
+<td>task</td>
+<td>MarketingTaskJob</td>
+<td>Custom_MQ_MarketingTask</td>
+<td>Master</td>
+<td>MarketingTaskJob</td>
+<td>Mc.Custom.Client.APIClient.MQMarketingTask → <code>IMS/MQMarketingTask</code>（子任务 MarketingTaskChildJob 回调）</td>
+<td>营销任务</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>IMS/MQMarketingTaskV2</code>）</td>
+</tr>
+<tr>
+<td>Rules_Marketing_Custom</td>
+<td>RuleEngine</td>
+<td>RuleEngine.Sence</td>
+<td>MarketingRulesJob</td>
+<td>Custom_MQ_MarketingRule</td>
+<td>Master</td>
+<td>MarketingRulesJob</td>
+<td>Mc.Custom.Client.APIClient.MQMarketingRuleActive → <code>IMS/MQMarketingRuleActive</code>（子任务 MarketingRulesChildJob 回调）</td>
+<td>营销规则</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>IMS/MQMarketingRuleActiveV2</code>）</td>
+</tr>
+<tr>
+<td>tuan.grouponorder.custom</td>
+<td>tuan_taskexchange</td>
+<td>tuan_automatemarket</td>
+<td>GrouponOrderJob</td>
+<td>Custom_MQ_GrouponOrder</td>
+<td>Master</td>
+<td>GrouponOrderJob</td>
+<td>Mc.Custom.Client.APIClient.MQGrouponOrderAsync → <code>GrouponOrder/GrouponOrderSync</code></td>
+<td>团购订单</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>GrouponOrder/GrouponOrderSyncV2</code>）</td>
+</tr>
+<tr>
+<td>shoppingMall.UserAddressChange.custom</td>
+<td>shoppingMall</td>
+<td>shoppingMall.UserAddressChange</td>
+<td>ECommerceAddressChangeJob</td>
+<td>Custom_MQ_ECommerce_AddressChange</td>
+<td>Master</td>
+<td>ECommerceAddressChangeJob</td>
+<td>Mc.Custom.Client.APIClient.ECommerceAddressDataSync → <code>SalesOrder/ECommerceAddressChange</code></td>
+<td>电商收货地址变更</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>SalesOrder/ECommerceAddressChangeV2</code>）</td>
+</tr>
+<tr>
+<td>ShoppingMall.PayOrderSuccess.Custom</td>
+<td>shoppingMall</td>
+<td>shoppingMall.PostSale</td>
+<td>PayOrderSuccessNotifyJob</td>
+<td>Custom_MQ_PayOrderSuccessNotify</td>
+<td>Master</td>
+<td>PayOrderSuccessNotifyJob</td>
+<td>Mc.Custom.Client.APIClient.ECSalesDataSync → <code>SalesOrder/SalesOrderPaySuccessNotify</code></td>
+<td>电商订单支付成功</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>SalesOrder/SalesOrderPaySuccessNotifyV2</code>）</td>
+</tr>
+<tr>
+<td>ShoppingMall.PayOrderReturn.Custom</td>
+<td>shoppingMall</td>
+<td>shoppingMall.PostSaleReturn</td>
+<td>PayOrderReturnNotifyJob</td>
+<td>Custom_MQ_PayOrderRefundNotify</td>
+<td>Master</td>
+<td>PayOrderReturnNotifyJob</td>
+<td>Mc.Custom.Client.APIClient.ECSalesReturnDataSync → <code>SalesOrder/SalesOrderRefundSuccessNotify</code></td>
+<td>电商订单退款</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>SalesOrder/SalesOrderRefundSuccessNotifyV2</code>）</td>
+</tr>
+<tr>
+<td>park.payParkFee.Custom</td>
+<td>payParkFee</td>
+<td>park.payParkFee</td>
+<td>ParkPayParkFeeJob</td>
+<td>Custom_MQ_ParkPayParkFee</td>
+<td>Master</td>
+<td>ParkPayParkFeeJob</td>
+<td>Mc.Custom.Client.APIClient.MQPayParkFee → <code>MQ/MQPayParkFee</code></td>
+<td>停车缴费通知（WithChild）</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>MQ/MQPayParkFeeV2</code>）</td>
+</tr>
+<tr>
+<td>park.enterOrExitNotify.Custom</td>
+<td>enterOrExitNotify</td>
+<td>park.enterOrExitNotify</td>
+<td>ParkingEnterOrExitNotifyJob</td>
+<td>Custom_MQ_ParkingEnterOrExit</td>
+<td>Master</td>
+<td>ParkingEnterOrExitNotifyJob</td>
+<td>Mc.Custom.Client.APIClient.MQParkingEnterOrExitNotify → <code>MQ/MQParkingEnterOrExitNotify</code></td>
+<td>车辆出入场通知（WithChild）</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>MQ/MQParkingEnterOrExitNotifyV2</code>）</td>
+</tr>
+<tr>
+<td>PQR.Scan.Record.Custom</td>
+<td>PQR.Scan.Notify</td>
+<td>PQR.Scan.RouteKey</td>
+<td>JMJTMemberCheckJob</td>
+<td>Custom_MQ_JMJTMemberCheck_mallIds</td>
+<td>Master</td>
+<td>JMJTMemberCheckJob</td>
+<td>Mc.Custom.Client.APIClient.MQJMJTMemberCheck → <code>JMJT/MQJMJTMemberCheck</code></td>
+<td>金茂会员扫码签到</td>
+<td>❌ 不符合（JMJTMemberCheckRequest 平铺，无 MallType/Data）</td>
+<td>✅ 已迁移（<code>JMJT/MQJMJTMemberCheckV2</code>，第四类 IsSubscribed 判存，透传）</td>
+</tr>
+<tr>
+<td>wxevent.wxevent.user_view_card.allmall.custom</td>
+<td>wx.event</td>
+<td>wxevent.user_view_card.allmall</td>
+<td>WeiXinUserViewCardAllMallJob</td>
+<td>（空）</td>
+<td>OpService</td>
+<td>WeiXinUserViewCardAllMallJob</td>
+<td>Mc.Custom.Client.APIClient.WeiXinUserViewCardAsync → <code>WeiXin/UpdateWeiXinMemberCardInfo</code></td>
+<td>微信查看会员卡事件</td>
+<td>❌ 不符合（字段平铺，无 MallType/Data）</td>
+<td>✅ 已迁移（<code>WeiXin/UpdateWeiXinMemberCardInfoV2</code>，特例：订阅源 WeiXinBusiness.GetAllAsync 非 10000 配置，无判存直接透传）</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="二topic-类型队列usertopic-系routingkey-含--通配">二、Topic 类型队列（usertopic 系，RoutingKey 含 <code>*</code> 通配）</h2>
+<table>
+<thead>
+<tr>
+<th>Queue（队列名）</th>
+<th>Exchange</th>
+<th>RoutingKey</th>
+<th>MQConfigName</th>
+<th>MallExConfigKey</th>
+<th>连接串</th>
+<th>Job</th>
+<th>下游客户端.方法</th>
+<th>说明</th>
+<th>入参格式</th>
+<th>迁移状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>usertopic.useragreement.custom</td>
+<td>usertopic</td>
+<td>usertopic.useragreementconfirm.*</td>
+<td>—</td>
+<td>Custom_MQ_UserAgreement</td>
+<td>Master</td>
+<td>UserAgreementJob</td>
+<td>MallCoo.CustomApi.Service.Client.APIClient.CustomMQ_UserAgreement</td>
+<td>用户协议确认（内联）</td>
+<td>— 未核查（CustomApi 客户端，非本次范围）</td>
+<td>— 不适用（入参不合规/非本次范围）</td>
+</tr>
+<tr>
+<td>usertopic.returnbonushistory.custom</td>
+<td>usertopic</td>
+<td>usertopic.returnbonushistory.*</td>
+<td>—</td>
+<td>Custom_MQ_ReturnConsumeBonus</td>
+<td>Master</td>
+<td>ReturnConsumeBonusJob</td>
+<td>Mc.Custom.Client.APIClient.MQReturnConsumeBonusAsync → <code>MallCard/MQReturnConsumeBonus</code></td>
+<td>退货返积分（内联）</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>MallCard/MQReturnConsumeBonusV2</code>）</td>
+</tr>
+<tr>
+<td>usertopic.mallcardchangestatus.custom</td>
+<td>usertopic</td>
+<td>usertopic.mallcardchangestatus.*</td>
+<td>—</td>
+<td>Custom_MQ_MallCardChangeStatus</td>
+<td>Master</td>
+<td>MallCardChangeStatusJob</td>
+<td>Mc.Custom.Client.APIClient.MQMallCardChangeStatusAsync → <code>MallCard/MQMallCardChangeStatus</code></td>
+<td>会员卡状态变更（内联）</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>MallCard/MQMallCardChangeStatusV2</code>）</td>
+</tr>
+<tr>
+<td>usertopic.userchangestatus.custom</td>
+<td>usertopic</td>
+<td>usertopic.userchangestatus.*</td>
+<td>—</td>
+<td>Custom_MQ_UserChangeStatus</td>
+<td>Master</td>
+<td>UserChangeStatusJob</td>
+<td>Mc.Custom.Client.APIClient.MQUserChangeStatusAsync → <code>MallCard/MQUserChangeStatus</code></td>
+<td>用户状态变更（内联）</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>MallCard/MQUserChangeStatusV2</code>）</td>
+</tr>
+<tr>
+<td>user.userloginoff.custom</td>
+<td>usertopic</td>
+<td>usertopic.userloginoff.*</td>
+<td>—</td>
+<td>Custom_MQ_UserLoginOff</td>
+<td>Master</td>
+<td>UserLoginOffJob</td>
+<td>Mc.Custom.Client.APIClient.MQUserLoginOffAsync → <code>MallCard/MQUserLoginOff</code></td>
+<td>用户注销（内联）</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>MallCard/MQUserLoginOffV2</code>）</td>
+</tr>
+<tr>
+<td>PQR.Usertopic.Custom</td>
+<td>usertopic</td>
+<td>usertopic.bonuslimit.*</td>
+<td>—</td>
+<td>Custom_MQ_Usertopic_mallIds</td>
+<td>Master</td>
+<td>ConsumeUsertopicJob</td>
+<td>Mc.Custom.Client.APIClient.MQXMJZFreezeMembers → <code>XMJZFreezeMembers/MQFreezeMembers</code></td>
+<td>积分上限（内联）</td>
+<td>❌ 不符合（有 MallType 但业务字段平铺，无 Data 包裹）</td>
+<td>✅ 已迁移（<code>XMJZFreezeMembers/MQFreezeMembersV2</code>，族 C：MallType 内嵌 Data，逐个赋值分发）</td>
+</tr>
+<tr>
+<td>usertopic.usermobilechange.custom</td>
+<td>usertopic</td>
+<td>usertopic.usermobilechange.*</td>
+<td>ChangeUserMobileJob</td>
+<td>Custom_MQ_ChangeUserMobile</td>
+<td>Master</td>
+<td>ChangeUserMobileJob</td>
+<td>Mc.Custom.Client.APIClient.MQUserMobileChange → <code>MallCard/MQUserMobileChange</code></td>
+<td>手机号变更（Single 通配）</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>MallCard/MQUserMobileChangeV2</code>）</td>
+</tr>
+<tr>
+<td>usertopic.graderetain.custom</td>
+<td>usertopic</td>
+<td>usertopic.graderetain.*</td>
+<td>UsertopicGraderetainAllJob</td>
+<td>Custom_MQ_UsertopicGraderetainAll</td>
+<td>Master</td>
+<td>MallCardGradeRetainJob</td>
+<td>Mc.Custom.Client.APIClient.MQGradeRetainNotify → <code>MQ/MQGradeRetainNotify</code></td>
+<td>会员保级成功（Single 通配）</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>MQ/MQGradeRetainNotifyV2</code>）</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="三topic-类型队列bievent-系队列名routingkey-含-mallid-按商场展开">三、Topic 类型队列（BIEvent 系，队列名/RoutingKey 含 <code>{mallid}</code> 按商场展开）</h2>
+<table>
+<thead>
+<tr>
+<th>Queue（队列名）</th>
+<th>Exchange</th>
+<th>RoutingKey</th>
+<th>MQConfigName</th>
+<th>MallExConfigKey</th>
+<th>连接串</th>
+<th>Job</th>
+<th>下游客户端.方法</th>
+<th>说明</th>
+<th>入参格式</th>
+<th>迁移状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>bi.events.{mallid}.401001.Custom</td>
+<td>bi.events</td>
+<td>{mallid}.401001</td>
+<td>BIEvent401001</td>
+<td>Custom_MQ_BIEvent401001</td>
+<td>Master</td>
+<td>BIEvent401001Job</td>
+<td>Mc.Custom.Client.APIClient.MQBIEvent401001 → <code>MQ/MQBIEvent401001</code></td>
+<td>BI 事件-商家销售</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>MQ/MQBIEvent401001V2</code>）</td>
+</tr>
+<tr>
+<td>bi.events.{mallid}.504002.Custom</td>
+<td>bi.events</td>
+<td>{mallid}.504002</td>
+<td>BIEvent504002</td>
+<td>Custom_MQ_BIEvent504002</td>
+<td>Master</td>
+<td>BIEvent504002Job</td>
+<td>Mc.Custom.Client.APIClient.MQBIEvent504002 → <code>MQ/MQBIEvent504002</code></td>
+<td>BI 事件-CRM 消费积分</td>
+<td>✅ 符合（MallType+Data）</td>
+<td>✅ 已迁移（<code>MQ/MQBIEvent504002V2</code>）</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="四静态类--动态订阅无标准-init-签名">四、静态类 / 动态订阅（无标准 Init 签名）</h2>
+<table>
+<thead>
+<tr>
+<th>Queue（队列名）</th>
+<th>Exchange</th>
+<th>RoutingKey</th>
+<th>ClientName</th>
+<th>MallExConfigKey</th>
+<th>连接串</th>
+<th>Job</th>
+<th>下游客户端.方法</th>
+<th>说明</th>
+<th>入参格式</th>
+<th>迁移状态</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>wxevent.user_authorize_invoice.allmall.invoice</td>
+<td>wx.event</td>
+<td>wxevent.user_authorize_invoice.allmall</td>
+<td>WeiXinUserInvoiceAuthJob</td>
+<td>（无）</td>
+<td>OpService</td>
+<td>WeiXinUserInvoiceAuthJob</td>
+<td>Mc.InvoiceCenter.Client.APIClient.WxInvoiceAuth</td>
+<td>静态类，直接 ClientFactory.Subscribe</td>
+<td>— 未核查（InvoiceCenter 客户端，非本次范围）</td>
+<td>— 不适用（入参不合规/非本次范围）</td>
+</tr>
+<tr>
+<td>（动态）</td>
+<td>（动态）</td>
+<td>（动态）</td>
+<td>—</td>
+<td>（空）</td>
+<td>—</td>
+<td>AddMQEvent</td>
+<td>动态转发（异常记 Mc.Custom.Client.APIClient.AddExceptionLog → <code>Common/AddExLog</code>）</td>
+<td>根据配置动态自动订阅，无固定队列</td>
+<td>— 未核查（动态转发，无固定契约）</td>
+<td>— 不适用（入参不合规/非本次范围）</td>
+</tr>
+</tbody>
+</table>
+<hr>
+<h2 id="备注">备注</h2>
+<ul>
+<li><code>MallExConfigKey</code>：商场订阅配置键，从 10000 商场扩展配置读取订阅 MallID / MallType 列表；空表示全商场或不做商场过滤。</li>
+<li><code>MarketingTaskJob</code> / <code>MarketingRulesJob</code>：接收后转发到子任务 <code>MarketingTaskChildJob.InitAndStart()</code> / <code>MarketingRulesChildJob.InitAndStart()</code> 处理。</li>
+<li>Topic 单队列通配（<code>BaseMQTopicSubscribeJobSingle</code>）：<code>{mallid}</code> → <code>*</code>，MQConfigName 通常加 <code>_all</code> 后缀。</li>
+<li>下游接口客户端主要为：<code>Mc.Custom.Client.APIClient</code>、<code>MallCoo.CustomApi.Service.Client.APIClient</code>、<code>Mc.Mall.Client.APIClient</code>、<code>Mc.InvoiceCenter.Client.APIClient</code>。</li>
+<li>表中 <code>→ \</code>相对URL`<code>为</code>Mc.Custom.Client.APIClient<code>方法内部实际请求的 HTTP 相对路径（取自</code>APIUrl.cs` 常量），实际请求需拼接 APIClient 基地址（BaseUrl）。</li>
+<li>其余客户端（<code>CustomApi</code> / <code>Mall</code> / <code>InvoiceCenter</code>）的 URL 未在本次转换范围内。</li>
+</ul>
+<h2 id="入参格式标注图例">入参格式标注图例</h2>
+<ul>
+<li><strong>✅ 符合（MallType+Data）</strong>：接口请求体统一为 <code>{ MallType, Data }</code> 结构（继承 <code>MQBaseRequest&lt;TData&gt;</code>，或继承 <code>RequestModel</code> 并自身声明 <code>MallType</code>+<code>Data</code> 属性）。</li>
+<li><strong>❌ 不符合</strong>：业务字段平铺，无 <code>Data</code> 包裹（裸类、<code>: BaseRequest</code>、或虽有 <code>MallType</code> 但业务字段平铺）。</li>
+<li><strong>— 未核查</strong>：非 <code>Mc.Custom.Client.APIClient</code> 契约（CustomApi/InvoiceCenter 客户端）或动态转发，未在本次入参格式核查范围内。</li>
+</ul>
+<h2 id="接口迁移状态图例">接口迁移状态图例</h2>
+<ul>
+<li><strong>✅ 已迁移（<code>相对URL</code>）</strong>：已在 <code>Mc.Custom.ClientApp.API.HostWeb/Controllers/MQMigrationController.cs</code> 中完成 V2 接口编码。
+<ul>
+<li>路由规则：原路由末尾加 <code>V2</code>；入参直接为原 <code>Data</code> 类型；接口内部读取 10000 商场研发配置（<code>MallExConfigKey</code>）自行解析 MallType 并逐个分发调用原 Service；统一返回 <code>Code=1</code>（避免 MQ 重投）。</li>
+<li>统一返回值：部分原接口（开卡绑卡、ITC 绑卡、手机号变更、付费会员状态变更）的业务返回值在 V2 中不再回传，仅返回 <code>MQNoResultResponse</code>。</li>
+</ul>
+</li>
+<li><strong>— 不适用（入参不合规/非本次范围）</strong>：入参非 <code>MallType + Data</code> 结构（字段平铺），或属于 CustomApi / InvoiceCenter 客户端及动态转发，本次未迁移；如需下线旧 MQ 服务需先改造契约。</li>
+<li><strong>第四类（按 MallID 订阅过滤，下游不吃 MallType）</strong>：旧 Job 仅用 <code>MallIDs.Contains(MallID)</code> 过滤后单次调用下游，下游接口本身不接收 MallType。V2 新增公共方法 <code>IsSubscribed(configKey, mallID)</code>（复用 <code>GetMallTypes(...).Count &gt; 0</code>）做订阅判存，未命中直接返回 <code>Code=1</code>。涉及：<code>HGY/SendRewardV2</code>、<code>HGY/SendMessageForVIPcustomerServiceV2</code>、<code>Face/MQFaceBinduserFaceV2</code>、<code>JMJT/MQJMJTMemberCheckV2</code>。</li>
+<li><strong>WeiXin 特例（订阅源 GetAllAsync，直接透传）</strong>：<code>WeiXin/UpdateWeiXinMemberCardInfoV2</code> 旧 Job 订阅源为 <code>WeiXinBusiness.GetAllAsync()</code>（非 10000 配置），无 configKey 可判存，V2 直接透传由下游 Service 自行判定商场。</li>
+<li><strong>混合型（UseMallType 判存 + 单次调用，下游不吃 MallType）</strong>：旧 Job 继承 <code>BaseMQSubscribeJobUseMallType</code>（配置为 <code>Dictionary</code> 结构），用 <code>MallTypes.ContainsKey(MallID)</code> 判存命中后<strong>单次调用</strong>下游（不循环 MallType），且下游接口按 MallID 查配置不接收 MallType。V2 用 <code>GetMallTypes(configKey, mallID).Count &gt; 0</code> 判存 + 单次调用（<strong>不用 <code>DispatchAsync</code></strong>，避免 foreach 重复调用）。涉及：<code>Consume/ConsumeCardUpgradeV2</code>。</li>
+</ul>
+<h2 id="迁移进度汇总">迁移进度汇总</h2>
+<table>
+<thead>
+<tr>
+<th>项</th>
+<th>数量</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>已启用队列合计</td>
+<td>36</td>
+</tr>
+<tr>
+<td>✅ 入参合规且已完成 V2 编码</td>
+<td>34</td>
+</tr>
+<tr>
+<td>— 不适用（待契约改造 / 非本次范围）</td>
+<td>2</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>迁移载体：<code>Mc.Custom.ClientApp/Mc.Custom.ClientApp.API.HostWeb/Controllers/MQMigrationController.cs</code>（已登记到 <code>Mc.Custom.ClientApp.API.HostWeb.csproj</code>）。</li>
+<li>公共能力：<code>GetMallTypes(configKey, mallID)</code>（10000 商场配置 + 5 分钟内存缓存）、<code>DispatchAsync(configKey, mallID, handler)</code>（串行分发 + 统一 <code>Code=1</code>）。</li>
+<li>特例：<code>SalesOrder/ECommerceAddressChangeV2</code> 入参无 MallID，按配置全部 MallType 下发，配置为空时回退 <code>CQDDH</code>。</li>
+<li>特例：<code>Consume/ConsumeBonusV2</code> 的 MallType 位于 Data 内部（<code>SubMQConsumeBonus.MallType</code>），分发时对同一对象逐个赋值后调用 <code>ConsumeController.ConsumeBonus</code>，与旧 Job 行为一致。</li>
+<li>后续待办：Windows/VS 或 CI 编译验证 → V1/V2 双跑发布 → 灰度切换旧 Job 请求地址 → 观察后停旧 Job → 下线 <code>Mc.Custom.MQ.Service</code>。</li>
+</ul>
+
+            
+            
+        </body>
+        </html>

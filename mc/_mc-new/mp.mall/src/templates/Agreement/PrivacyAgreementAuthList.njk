@@ -1,0 +1,193 @@
+{% extends "layout.njk" %}
+
+{% block title %}授权记录列表{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>搜索</div>
+                <div class="actions">
+                </div>
+            </div>
+            <div class="portlet-body">
+                <form id="formInfo" class="form-horizontal" action="#">
+                    <input type="hidden" value="{{ mallID }}" id="MallID" name="MallID">
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-4">用户ID</label>
+                                    <div class="col-md-8">
+                                        <input id="UserID" name="UserID" type="text" placeholder="用户ID" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-4">授权版本号</label>
+                                    <div class="col-md-8">
+                                        <input id="UserAgreementID" name="UserAgreementID" type="text" placeholder="授权版本号" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">授权时间</label>
+                                    <div class="input-group">
+                                        <div class="input-group date-picker input-daterange" data-date="10/11/2012" data-date-format="mm/dd/yyyy">
+                                            <input type="text" id="AuthTimeStart" name="AuthTimeStart" class="form-control" value="" readonly="">
+                                            <span class="input-group-addon" style="width:40px;height:34px;">至</span>
+                                            <input type="text" id="AuthTimeEnd" name="AuthTimeEnd" class="form-control" value="" readonly="">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-4">游客ID</label>
+                                    <div class="col-md-8">
+                                        <input id="LightUserID" name="LightUserID" type="text" placeholder="游客ID" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-4">授权多端环境</label>
+                                    <div class="col-md-8">
+                                        <select id="DataSource" name="DataSource" class="form-control">
+                                            <option value="">请选择</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="form-group">
+                            <div class="col-md-4">
+                                <div class="col-md-offset-4 col-md-8">
+                                    <button class="btn green" type="button" id="btnSearch"><i class="icon-search"></i>搜索</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption">
+                    授权记录列表
+                </div>
+            </div>
+            <div class="portlet-body" id="list">
+            </div>
+            <div id="pageContainer"></div>
+        </div>
+    </div>
+</div>
+
+<!-- 列表数据模板 -->
+<script type="text/template" id="PrivacyAgreementAuthListTemplate">
+{% raw %}
+<div class="tableinner fixed_table">
+    <table class="table table-bordered table-hover">
+        <thead>
+            <tr>
+                <th>游客ID</th>
+                <th>用户ID</th>
+                <th>授权版本号</th>
+                <th>版本名称</th>
+                <th>授权时间</th>
+                <th>授权多端环境</th>
+            </tr>
+        </thead>
+        {% if data and data.length > 0 %}
+        <tbody>
+            {% for sc in data %}
+            <tr>
+                <td>{{ sc.lightUserId }}</td>
+                <td>{{ sc.userId }}</td>
+                <td>{{ sc.userAgreementId }}</td>
+                <td>
+                    {{ sc.agreementVersionName }}
+                </td>
+                <td>
+                    {{ sc.createTime }}
+                </td>
+                <td>
+                    {{ sc.dataSourceDesc }}
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+        {% else %}
+        <tbody>
+            <tr>
+                <td colspan="6" style="text-align: center">暂无数据....</td>
+            </tr>
+        </tbody>
+        {% endif %}
+    </table>
+</div>
+{% endraw %}
+</script>
+
+{% endblock %}
+
+{% block scripts %}
+<script type="text/javascript">
+    // 从URL参数中获取mallID并设置到隐藏输入框
+    var mallID = Tools.GetParam('mallID');
+    if (mallID) {
+        document.getElementById('MallID').value = mallID;
+    }
+    
+    // 加载授权多端环境下拉数据
+    function loadAgreementAuthSourceDict() {
+        $.ajax({
+            type: "GET",
+            url: "/api/mp/Agreement/GetDataSourceEnumList",
+            data: {},
+            success: function(res) {
+                if (res && res.d ) {
+                    var sources = res.d;
+                    var select = document.getElementById('DataSource');
+                    
+                    // 清空现有选项（保留"请选择"）
+                    select.innerHTML = '<option value="">请选择</option>';
+                    
+                    // 添加选项
+                    for (var i = 0; i < sources.length; i++) {
+                        var option = document.createElement('option');
+                        option.value = sources[i].code;
+                        option.textContent = sources[i].desc;
+                        select.appendChild(option);
+                    }
+                }
+            },
+            error: function() {
+                console.error('加载授权多端环境列表失败');
+            }
+        });
+    }
+    
+    window.appInit = function () {
+        // 加载下拉数据
+        loadAgreementAuthSourceDict();
+        
+        Tools.CreateJs('/a/mp/assets/scripts/agreement/privacyagreementauthlist.js', function () {
+            List.init();
+        });
+    }
+</script>
+{% endblock %}

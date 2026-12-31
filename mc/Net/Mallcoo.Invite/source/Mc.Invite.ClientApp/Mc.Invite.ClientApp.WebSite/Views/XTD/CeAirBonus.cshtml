@@ -1,0 +1,231 @@
+﻿
+@{
+    ViewBag.Title = "兑换东航积分";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+
+}
+@section styles{
+    <link rel="stylesheet" href="@StyleUrl("~/assets/XTD/css/new_world.min.css")">
+}
+
+
+<div class="wrap">
+    <div class="rights-league">
+        <div class="logo-banner">
+            <img src="../../assets/XTD/imgs/mu-logo.png" alt="" width="100%">
+        </div>
+        <div class="show-calc-area">
+            <h3>兑换所获东方万里行积分</h3>
+            <p id="exchangeScore">-</p>
+        </div>
+        <div class="ex-input-form">
+            <div class="ex-input-group">
+                <p>您的东方万里行卡号</p>
+                <input type="text" name="cardNo" id="cardNo" placeholder="请输入卡号" maxlength="12">
+                <p class="error"></p>
+            </div>
+            <div class="ex-input-group">
+                <p>需要使用i天地积分</p>
+                <input type="number" name="jfNum" id="jfNum" placeholder="请输入积分">
+                <p class="error"></p>
+            </div>
+            <div class="xtd-check-rule">
+                <label for="checkRule">
+                    <input type="checkbox" name="checkRule" id="checkRule" checked>
+                    <i class="xtd-check-btn"></i>我已阅读
+                </label>
+                <em id="showRule">用户授权协议</em>
+            </div>
+        </div>
+        <div class="ex-rule">
+            <h3>兑换规则</h3>
+            <p>12个i天地积分兑换1个东方万里行积分</p>
+        </div>
+        <button class="btn_send font14 xtd-theme-bg" id="sendData">提交</button>
+    </div>
+
+    <div class="mask"></div>
+    <div class="xtd-modal"></div>
+    <div class="xtd-rule-modal">
+        <div class="xtd-rule-hd">
+            <h3 class="xtd-rule-title"></h3>
+            <a href="javascript:;" class="xtd-rule-close">×</a>
+        </div>
+        <div class="xtd-rule-body"></div>
+    </div>
+</div>
+
+@section scripts{
+    <script>
+        var page = {
+            bonus:0,
+            init: function () {
+                var _this = this;
+                // 验证卡号
+                function checkcardNo(value) {
+                    var fNum = value.slice(0, 1),
+                      sNum = value.slice(1, 2);
+                    if (value.length < 12 || isNaN(value) || fNum != 6 || /^[7-9]{1}$/gi.test(sNum)) return false;
+                    return true;
+                }
+
+                //验证积分
+                function checkjfNum(value) {
+                    if (value != '' && value % 12 == 0) return true;
+                    return false;
+                }
+
+                //显示协议
+                function getRule() {
+                    var ruleTile = "用户授权书";
+                    var ruleStr = "<div>"
+                      + "<p>《用户授权书》(以下简称“本授权书”)是上海瑞安荟企业管理有限公司（以下简称“i天地”）与用户（以下简称“您”）所订立的有效文件。您通过网络页面点击确认或以其他方式选择接受本授权书，即表示同意接受本授权书的全部约定内容。</p>"
+                      + "<p>在接受本授权书之前，请您仔细阅读本授权书的全部内容（特别是以粗体下划线标注的内容）。如您不同意本授权书的内容，或无法准确理解本授权书任何条款的含义，请不要进行确认及后续操作。如果您对本授权书有疑问的，请通过i天地客服渠道进行询问，其将向您解释。</p>"
+                      + "<p>1、您授权i天地将您的i天地账户/会员号及相关信息等传递给第三方，用于第三方为您提供服务。页面提示上可能会展示具体授权对象、授权字段名称、范围等，授权字段通过加密通道传递给第三方。i天地会要求该第三方依法使用您的上述信息，并应对您的信息保密。</p>"
+                      + "<p>2、您理解，i天地是中立平台的提供者，第三方服务由该第三方独立运营并独立承担全部责任。因该第三方服务或其使用您的信息产生的纠纷，或第三方服务违反相关法律法规或本协议约定，或您在使用第三方服务过程中遭受的损失，请您和第三方协商解决。</p>"
+                      + "<p>3、您同意，i天地平台有权随时对本授权书内容进行变更，并以在i天地网站或客户端公告的方式予以公布。该等变更自公告载明的生效时间开始生效，并成为本授权书的一部分，您同意，如继续使用i天地提供的服务，即视为您接受本授权书的变更内容。</p>"
+                      + "<p>本授权书未尽事宜，参照《i天地会员章程》执行；《i天地会员章程》与本授权书有冲突的，以本授权书为准。</p>"
+                    + "</div>";
+
+                    $('.xtd-rule-title').html(ruleTile);
+                    $('.xtd-rule-body').html('<div class="xheditorReset">' + ruleStr + '</div>')
+                    $('.mask,.xtd-rule-modal').show();
+                }
+
+                //重置协议
+                function resetRule() {
+                    $('.mask,.xtd-rule-modal').hide();
+                    $('.xtd-rule-title,.xtd-rule-body').html('');
+                }
+
+                //重置弹窗内容
+                function resetModal() {
+                    $('.xtd-modal').html('').hide();
+                    $('.mask').hide();
+                }
+
+                $('#showRule').click(function () {
+                    getRule();
+                });
+
+                $(".xtd-rule-close,.mask").click(function (event) {
+                    resetRule();
+                });
+
+                $(document).on('click', '#conform_rule', function () {
+                    resetModal();
+                });
+
+                // 积分输入框输入事件
+                $('#jfNum').on('input propertychange', function () {
+                    var value = $(this).val();
+                    if (value > _this.bonus)
+                    {
+                        ui_ctrl.showError('积分不能大于当前用户的总积分' + _this.bonus);
+                        return false;
+                    }
+                    if (checkjfNum(value)) {
+                        $('#exchangeScore').html(value / 12);
+                    } else {
+                        $('#exchangeScore').html('-');
+                    }
+                });
+
+                //点击遮罩事件
+                $('.mask').click(function () {
+                    resetModal();
+                });
+
+                // 点击提交按钮事件
+                $('#sendData').click(function () {
+
+                    var cardNo = $('#cardNo').val();
+                    var jfNum = $('#jfNum').val();
+                    var exCore = $('#exchangeScore').html();
+
+                    if (!checkcardNo(cardNo)) {
+                        lib.showError('卡号不正确,请输入正确的卡号');
+                        return false;
+                    }
+                    if (!checkjfNum(jfNum)) {
+                        lib.showError('积分数不正确,请输入的积分数为12的倍数');
+                        return false;
+                    }
+                    if (!$('#checkRule').prop('checked')) {
+                        $('.mask').show();
+                        $('.xtd-modal').html(
+                          '<div class="ex-input-tips"><p>请先查阅用户授权协议并勾选同意</p><div style="padding-left: 56px;padding-right: 55px;margin-top: 84px;"><button class="plate-btn plain" id="conform_rule">确定</button></div></div>'
+                        ).show();
+                        return false;
+                    }
+
+                    var str = '<div class="ex-order-inner">' +
+                      '<div class="ex-order-body">' +
+                      '<ul>' +
+                      '<li>' +
+                      '<p>您的东方万里行卡号</p>' +
+                      '<p class="cur">' + cardNo + '</p>' +
+                      '</li>' +
+                      '<li>' +
+                      '<p>需要使用i天地积分</p>' +
+                      '<p class="cur">' + jfNum + '</p>' +
+                      '</li>' +
+                      '<li>' +
+                      '<p>所兑换的东航积分</p>' +
+                      '<p class="cur">' + exCore + '</p>' +
+                      '</li>' +
+                      '</ul>' +
+                      '</div>' +
+                      '<div class="ex-order-footer">' +
+                      '<p>当您确认以上信息时，表明您已阅读并且同意《免责声明》的内容。</p>' +
+                      '<button class="plate-btn primary mt24" id="confirmBtn">确定</button>' +
+                      '<button class="plate-btn plain mt8" id="cancleBtn">取消</button>' +
+                      '</div>' +
+                      '</div>';
+                    $('.xtd-modal').html(str).show();
+                });
+
+                //点击确定按钮事件
+                $(document).on('click', '#confirmBtn', function () {
+                    _this.exchange();
+                    resetModal();
+                });
+
+                //点击取消按钮事件
+                $(document).on('click', '#cancleBtn', function () {
+                    resetModal();
+                });
+            },
+            exchange: function () {
+                var _this = this;
+                invokeAPI($SiteDomain_API + 'XTD/CeAirBonusExchange', { MallID: $mid, Bonus: $("#jfNum").val(), CeCardNo: $("#cardNo").val() }, {
+                    successCallback: function (res) {
+                        app.gotoPage($SiteDomain + $mid + "/xtd/ceairresult?no="+res.d);
+                    },
+                    errorCallback: function (res) {
+                        ui_ctrl.showError(res.e);
+                    }
+                });
+            },
+            getMallcard: function () {
+                var _this = this;
+                invokeAPI($SiteDomain_User_API + 'user/GetMallCard', { MallID: $mid, ISRealBonus: true }, {
+                    successCallback: function (res) {
+                        if (res.d.Bonus != null) {
+                            _this.bonus = res.d.Bonus;
+                        }
+                    }
+                });
+            }
+        };
+
+        app.onReady(function () {
+            page.init();
+            page.getMallcard();
+        })
+
+        app.onAction(function () {
+        })
+    </script>
+}
+

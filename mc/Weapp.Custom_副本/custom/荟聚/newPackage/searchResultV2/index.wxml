@@ -1,0 +1,512 @@
+<mc-head backdelta="1" title="搜索"></mc-head>
+
+<view class="container" style="{{wrapStyle}}">
+  <!-- 顶部搜索框&搜索历史&分类tab -->
+  <view class="fixed" style="top:{{navigationBarHeight}}px">
+    <!-- 搜索框 -->
+    <view class="search-top">
+      <input focus="{{searchInputFocus}}" value="{{key}}" class="search-bar {{hiddenSearch ? '' : 'transparent'}}" placeholder="{{key && !hiddenSearch?'': (homeTextConfigs.hotSearch || '搜索更多...')}}" bindinput='bindInput' bindconfirm="inputConfirm" aria-readonly="{{!hiddenSearch}}" >
+        <view class="key-list-container" data-focus="true" catchtap="cancelSearch">
+          <view  catchtap="cancelSearch" wx:if="{{key && !hiddenSearch}}" class="key">{{key}}<view class="del"></view></view>
+        </view>
+      </input>
+      <view class="cancel" bindtap="searchPlaceholder">搜索</view>
+    </view>
+    <!-- 搜索历史 -->
+    <view hidden="{{!hiddenSearch}}">
+      <view class="hisRecord">
+        {{searchHistoryData.length > 0? '历史搜索记录': '无历史搜索记录'}}
+      </view>
+      <scroll-view scroll-y="{{true}}" class="sear_con" style="max-height: 600rpx;">
+        <block wx:if="{{searchHistoryData.length>0}}">
+          <view class="hisItem" wx:for="{{searchHistoryData}}" wx:key="{{index}}" data-name="{{item}}" bindtap="chooseKey">
+            <text class='shopname'>{{item}}</text>
+          </view>
+        </block>
+      </scroll-view>
+        <button wx:if="{{searchHistoryData.length>0}}" class="clearBtn" bindtap="removeLocalShop">
+        清除搜索历史
+      </button>
+    </view>
+    <!-- 分类tab -->
+    <view hidden="{{hiddenSearch}}" class="category">
+      <view class="info">为您找到以下内容，您可根据类别筛选后查看：</view>
+      <view class="wrapper">
+        <view
+          wx:for="{{categoryList}}"
+          wx:key="unique"
+          class="item {{item.selected ? 'selected' : ''}}"
+         
+          data-index="{{index}}"
+          bindtap="selectCategory">
+          <view class="item-text" bindtap="{{item.event}}" data-index="{{index}}">{{item.name}}</view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <view class='customService' wx:if="{{!hiddenSearch && showContact == 1}}" data-url='{{contactUrl}}' bindtap='gotoPage'>
+      <view class='hj-logo'>
+          <view class='bg-yellow'>
+            <view class='circle'></view>
+          </view>
+      </view>
+      <view class='retTip'>没有满意结果？点击咨询武汉荟聚在线客服</view>
+      <view class='btn-contact'>客服</view>
+  </view>
+  <!-- 搜索结果 -->
+  <view hidden="{{hiddenSearch}}" class="search-result" style='margin-top:{{showContact==0?"300rpx":"0"}}'>
+     
+    <view class="result">
+        
+      <view
+        wx:for="{{categoryList}}"
+        wx:key="unique">
+       
+          <!-- 地图特殊分类 -->
+        <block wx:if="{{item.selected && item.label == 'map'}}">
+          <view class="result-item">
+            <!-- <view class="title">{{item.name}}</view> -->
+
+            <view bindtap="goBaiduMap" data-Type="{{1}}" data-search="{{key}}">
+              <view class="category-map">
+                <view class="map-icon iconfont iconlocation"></view>
+                <view class="map-text">点击查看位置信息 ></view>
+              </view>
+            </view>
+          </view>
+        </block>
+        <!-- 单分类 -->
+        <block wx:if="{{item.selected && (item.label == 'shop' || item.label == 'tuan' || item.label == 'content')}}">
+            <block wx:if="{{item.selected && item.list.length == 0  && !hasSingleData || !item.list}}">
+                  <view class="datanone">
+                      <view class="inner">
+                        <image src="https://res.mallcoo.net/mobile/css/1.0.0/images/wx-mini/no-data.png"></image>
+                        <view class="state font16">空空如也哦...</view>
+                      </view>
+                  </view>
+            </block>
+        </block>
+        <block wx:if="{{item.selected && (item.label == 'shop' || item.label == 'tuan' || item.label == 'content') && item.list && item.list.length}}">
+         <view class="result-item">
+            <!-- <view class="title">{{item.name}}</view> -->
+            <view
+              wx:for="{{item.list}}"
+              wx:key="unique"
+              wx:for-item="subItem"
+                 bindtap="goPage"
+                  data-id="{{subItem.id}}"
+                  data-title = "{{subItem.name}}"
+                  data-label= "{{item.label}}"
+                  data-url="{{subItem.url}}">
+
+              <view wx:if="{{item.label == 'shop'}}" class="common {{item.label}}">
+                <image src="{{subItem.image}}" mode="aspectFit" class="big-logo" />
+                <view class="info">
+                  <view class="name">{{subItem.name}}</view>
+                  <block wx:if="{{!(subItem.goods && subItem.goods.length)}}">
+                    <view class="subname">
+                      <text>{{subItem.subName}}</text>
+                      <text>{{subItem.address || ''}}</text>
+                    </view>
+                  </block>
+                  <block wx:else>
+                    <view class="shop-four-goods">
+                      <viwe
+                        wx:for="{{subItem.goods}}"
+                        wx:for-item="goodsItem"
+                        wx:for-index="goodsIndex"
+                        wx:key="goodsIndex"
+                        class="goods-item"
+                      >
+                        <image src="{{goodsItem.cover}}" mode="aspectFit" class="item-cover" />
+                        <view class="item-text">{{goodsItem.title}}</view>
+                      </viwe>
+                    </view>
+                  </block>
+                </view>
+                <view wx:if="{{!(subItem.goods && subItem.goods.length)}}" class="map"  catchtap="gotoPage" data-url="{{subItem.mapUrl}}">
+                <!-- <view wx:if="{{!(subItem.goods && subItem.goods.length)}}" class="map"  catchtap="goBaiduMap" data-Type="{{1}}" data-McShopID="{{subItem.ID}}"> -->
+                  <image src='https://i1.mallcoo.cn/sp_mall/6bv2b8c0-e173-4e24-a119-b35eb0cacfa6.png' class="mapIcon" />
+                </view>
+              </view>
+
+              <view wx:if="{{item.label == 'tuan'}}" class="common {{item.label}}">
+                <view class="logo-wrap {{subItem.tagClassName}}">
+                  <image src="{{subItem.image}}" mode="aspectFit" class="big-logo" />
+                </view>
+                <view class="info">
+                  <view class="name">{{subItem.name}}</view>
+                  <view class="point"><text>¥{{subItem.price}}</text></view>
+                  <view class="subname">
+                    <text>¥{{subItem.marketPrice}}</text>
+                  </view>
+                </view>
+              </view>
+
+              <view wx:if="{{item.label == 'content'}}" class="common {{item.label}}">
+                <image src="{{subItem.image}}" mode="aspectFit" class="big-logo" />
+                <view class="info">
+                  <view class="name">{{subItem.name}}</view>
+                  <view wx:if="{{subItem.subName}}" class="subname">
+                    <text>{{subItem.subName}}</text>
+                  </view>
+                </view>
+              </view>
+
+            </view>
+            <view
+            wx:if="{{item.label !== 'content'}}"
+              class="look-more"
+              bindtap="gotoPage"
+              data-url="{{item.url}}"
+            >查看更多</view>
+          </view>
+      </block>
+        <!-- 双分类 -->
+
+         <block wx:if="{{item.selected && (item.label == 'gift' || item.label == 'activity') && !hasDoubleData}}">
+            <block wx:if="{{item.selected &&  item.list1.length==0 && item.list2.length==0}}">
+                  <view class="datanone">
+                      <view class="inner">
+                        <image src="https://res.mallcoo.net/mobile/css/1.0.0/images/wx-mini/no-data.png"></image>
+                        <view class="state font16">空空如也哦...</view>
+                      </view>
+                  </view>
+            </block>
+        </block>
+      <block wx:if="{{item.selected && (item.label == 'gift' || item.label == 'activity') && ((item.list1 && item.list1.length) || (item.list2 && item.list2.length))}}">
+         <view class="result-item">
+            <!-- <view class="title">{{item.name}}</view> -->
+
+            <block wx:if="{{item.list1 && item.list1.length}}">
+              <view
+                wx:if="{{item.label == 'activity'}}"
+                class="sub"
+                data-index="{{index}}"
+                data-key="isExpand1"
+                bindtap="handleToggleList"
+              >
+                <view class='subName'>{{item.name1}}</view>
+                <view class="{{item.isExpand1 ? 'sub-arrow active' : 'sub-arrow'}}"></view>
+              </view>
+              <view
+                wx:else
+                class="sub"
+              >  
+                  <view class='subName'>{{item.name1}}</view>
+              </view>
+              <view
+                wx:for="{{item.list1}}"
+                wx:key="unique"
+                wx:for-item="subItem"
+                   bindtap="goPage"
+                  data-id="{{subItem.id}}"
+                  data-title = "{{subItem.name}}"
+                  data-label= "{{item.label}}"
+                  data-url="{{subItem.url}}">
+
+                <view wx:if="{{item.label == 'gift'}}" class="common {{item.label}}" data-item="{{subItem}}" data-label="{{item.label}}" catchtap="gotoPointMallDetail">
+                  <image src="{{subItem.image}}" mode="aspectFit" class="small-logo" />
+                  <view class="info">
+                    <view class="name">{{subItem.name}}</view>
+                    <view class="point"><text>{{subItem.discountBonus}}</text>积分</view>
+                  </view>
+                </view>
+
+                <view wx:if="{{item.label == 'activity' && item.isExpand1}}" class="common {{item.label}}">
+                  <view class="logo-wrap {{subItem.tagClassName}}">
+                    <image src="{{subItem.image}}" mode="aspectFit" class="small-logo" />
+                  </view>
+                  <view class="info">
+                    <view class="name">{{subItem.name}}</view>
+                    <view class="point">
+                      <image src="https://i1.mallcoo.cn/sp_mall/62yab720-f603-4f11-9a57-31182eafc708.png" />
+                      {{subItem.time}}
+                    </view>
+                    <view wx:if="{{subItem.sub}}" class="point">
+                      <image src="https://i1.mallcoo.cn/sp_mall/6ay6b335-4511-4d2f-aeac-ed8b6d0d818f.png" />
+                      {{subItem.sub}}
+                    </view>
+                  </view>
+                </view>
+
+              </view>
+              <view
+                wx:if="{{item.label == 'gift'}}"
+                class="look-more"
+                bindtap="gotoPointMallList"
+              >查看更多</view>
+              <view
+                wx:if="{{item.label == 'activity'}}"
+                class="look-more"
+                bindtap="gotoPage"
+                data-url="{{item.url1}}"
+              >查看更多</view>
+            </block>
+
+            <block wx:if="{{item.list2 && item.list2.length}}">
+              <view
+                wx:if="{{item.label == 'activity'}}"
+                class="sub"
+                data-index="{{index}}"
+                data-key="isExpand2"
+                bindtap="handleToggleList"
+              >
+               <view class='subName'>{{item.name2}}</view>
+                <view class="{{item.isExpand2 ? 'sub-arrow active' : 'sub-arrow'}}"></view>
+              </view>
+              <view
+                wx:else
+                class="sub"
+              >
+              <view class='subName'>{{item.name2}}</view>
+              </view>
+              <view
+                wx:for="{{item.list2}}"
+                wx:key="unique"
+                wx:for-item="subItem"
+                bindtap="goPage"
+                  data-id="{{subItem.id}}"
+                  data-title = "{{subItem.name}}"
+                  data-label= "{{item.label}}"
+                  data-url="{{subItem.url}}">
+
+                <view wx:if="{{item.label == 'gift'}}" class="common {{item.label}}">
+                  <image src="{{subItem.image}}" mode="aspectFit" class="small-logo" />
+                  <view class="info">
+                    <view class="name">{{subItem.name}}</view>
+                    <view class="point"><text>{{subItem.discountBonus}}</text>积分</view>
+                    <view class="subname">
+                      <text>市场参考价 ¥{{subItem.marketPrice}}</text>
+                    </view>
+                  </view>
+                </view>
+
+                <view wx:if="{{item.label == 'activity' && item.isExpand2}}" class="common {{item.label}}">
+                  <view class="logo-wrap {{subItem.tagClassName}}">
+                    <image src="{{subItem.image}}" mode="aspectFit" class="small-logo" />
+                  </view>
+                  <view class="info">
+                    <view class="name">{{subItem.name}}</view>
+                    <view class="point">
+                      <image src="https://i1.mallcoo.cn/sp_mall/62yab720-f603-4f11-9a57-31182eafc708.png" />
+                      {{subItem.time}}
+                    </view>
+                  </view>
+                </view>
+
+              </view>
+              <view
+                class="look-more"
+                bindtap="gotoPage"
+                data-url="{{item.url2}}"
+              >查看更多</view>
+            </block>
+          </view>
+      </block>
+        <!-- 全部分类 -->
+        <block wx:elif="{{item.selected && item.label == 'all'}}">
+          <block wx:for="{{categoryList}}" wx:key="{{item.label}}">
+            <view wx:if="{{(item.label == 'map') || (item.list && item.list.length) || (item.list1 && item.list1.length) || (item.list2 && item.list2.length)}}" class="result-item">
+              <view class="title" style="{{item.label == 'map'?'margin-bottom:24rpx;':''}}">{{item.name}}</view>
+
+              <block wx:if="{{item.label == 'map'}}">
+                <view bindtap="goBaiduMap" data-Type="{{1}}" data-search="{{key}}">
+                  <view class="category-map">
+                      <view class="map-icon iconfont iconlocation"></view>
+                      <view class="map-text">点击查看位置信息 ></view>
+                    </view>
+                </view>
+              </block>
+
+              <block wx:if="{{item.list && item.list.length}}">
+                <view
+                  wx:for="{{[item.list[0]]}}"
+                  wx:key="unique"
+                  wx:for-item="subItem"
+                  bindtap="goPage"
+                  data-id="{{subItem.id}}"
+                  data-title = "{{subItem.name}}"
+                  data-label= "{{item.label}}"
+                  data-url="{{subItem.url}}">
+                <!-- 商户 -->
+                  <view wx:if="{{item.label == 'shop'}}" class="common {{item.label}}">
+                    <image src="{{subItem.image}}" mode="aspectFit" class="big-logo" />
+                    <view class="info">
+                      <view class="name">{{subItem.name}}</view>
+                      <block wx:if="{{!(subItem.goods && subItem.goods.length)}}">
+                        <view class="subname">
+                          <text>{{subItem.subName}}</text>
+                          <text>{{subItem.address || ''}}</text>
+                        </view>
+                      </block>
+                      <block wx:else>
+                        <view class="shop-four-goods">
+                          <viwe
+                            wx:for="{{subItem.goods}}"
+                            wx:for-item="goodsItem"
+                            wx:for-index="goodsIndex"
+                            wx:key="goodsIndex"
+                            class="goods-item"
+                          >
+                            <image src="{{goodsItem.cover}}" mode="aspectFit" class="item-cover" />
+                            <view class="item-text">{{goodsItem.title}}</view>
+                          </viwe>
+                        </view>
+                      </block>
+                    </view>
+                    <view wx:if="{{!(subItem.goods && subItem.goods.length)}}" class="map"  catchtap="gotoPage" data-url="{{subItem.mapUrl}}">
+                    <!-- <view wx:if="{{!(subItem.goods && subItem.goods.length)}}" class="map"  catchtap="goBaiduMap" data-Type="{{1}}" data-McShopID="{{subItem.ID}}"> -->
+                      <image src='https://i1.mallcoo.cn/sp_mall/6bv2b8c0-e173-4e24-a119-b35eb0cacfa6.png' class="mapIcon" />
+                    </view>
+                  </view>
+                  <!-- 团购 -->
+                  <view wx:if="{{item.label == 'tuan'}}" class="common {{item.label}}">
+                    <view class="logo-wrap {{subItem.tagClassName}}">
+                      <image src="{{subItem.image}}" mode="aspectFit" class="big-logo" />
+                    </view>
+                    <view class="info">
+                      <view class="name">{{subItem.name}}</view>
+                      <view class="point"><text>¥{{subItem.price}}</text></view>
+                      <view class="subname">
+                        <text>¥{{subItem.marketPrice}}</text>
+                      </view>
+                    </view>
+                  </view>
+
+                <!-- 其他 -->
+                  <view wx:if="{{item.label == 'content'}}" class="common {{item.label}}">
+                    <image src="{{subItem.image}}" mode="aspectFit" class="big-logo" />
+                    <view class="info">
+                      <view class="name">{{subItem.name}}</view>
+                      <view wx:if="{{subItem.subName}}" class="subname">
+                        <text>{{subItem.subName}}</text>
+                      </view>
+                    </view>
+                  </view>
+
+                </view>
+                <view
+                  data-index="{{index}}"
+                  bindtap="selectCategory"
+                >
+                  <view
+                    class="look-more"
+                    bindtap="{{item.event}}"
+                  >查看更多</view>
+                </view>
+              </block>
+
+              <block wx:if="{{item.list1 && item.list1.length}}">
+                <view class="sub">
+                  <view class='subName'> {{item.name1}}</view>
+                 
+                </view>
+                <view
+                  wx:for="{{[item.list1[0]]}}"
+                  wx:key="unique"
+                  wx:for-item="subItem"
+                  bindtap="goPage"
+                  data-id="{{subItem.id}}"
+                  data-title = "{{subItem.name}}"
+                  data-label= "{{item.label}}"
+                  data-url="{{subItem.url}}">
+                  <!-- 礼品 -->
+                  <view wx:if="{{item.label == 'gift'}}" data-id="{{subItem.id}}"  data-label="{{item.label}}" class="common {{item.label}}" data-item="{{subItem}}" catchtap="gotoPointMallDetail">
+                    <image src="{{subItem.image}}" mode="aspectFit" class="small-logo" />
+                    <view class="info">
+                      <view class="name">{{subItem.name}}</view>
+                      <view class="point"><text>{{subItem.discountBonus}}</text>积分</view>
+                    </view>
+                  </view>
+                 <!-- 活动 -->
+                  <view wx:if="{{item.label == 'activity'}}" class="common {{item.label}}">
+                    <view class="logo-wrap {{subItem.tagClassName}}">
+                      <image src="{{subItem.image}}" mode="aspectFit" class="small-logo" />
+                    </view>
+                    <view class="info">
+                      <view class="name">{{subItem.name}}</view>
+                      <view class="point">
+                        <image src="https://i1.mallcoo.cn/sp_mall/62yab720-f603-4f11-9a57-31182eafc708.png" />
+                        {{subItem.time}}
+                      </view>
+                      <view wx:if="{{subItem.sub}}" class="point">
+                        <image src="https://i1.mallcoo.cn/sp_mall/6ay6b335-4511-4d2f-aeac-ed8b6d0d818f.png" />
+                        {{subItem.sub}}
+                      </view>
+                    </view>
+                  </view>
+
+                </view>
+                <view
+                  data-index="{{index}}"
+                  bindtap="selectCategory"
+                >
+                  <view
+                    class="look-more"
+                    bindtap="{{item.event}}"
+                  >查看更多</view>
+                </view>
+              </block>
+
+              <block wx:if="{{item.list2 && item.list2.length}}">
+                <!-- 礼品 -->
+                <view class="sub">
+                  <view class="subName">{{item.name2}}</view>
+                </view>
+                <view
+                  wx:for="{{[item.list2[0]]}}"
+                  wx:key="unique"
+                  wx:for-item="subItem"
+                   bindtap="goPage"
+                  data-id="{{subItem.id}}"
+                  data-title = "{{subItem.name}}"
+                  data-label= "{{item.label}}"
+                  data-url="{{subItem.url}}">
+                  <view wx:if="{{item.label == 'gift'}}" class="common {{item.label}}">
+                    <image src="{{subItem.image}}" mode="aspectFit" class="small-logo" />
+                    <view class="info">
+                      <view class="name">{{subItem.name}}</view>
+                      <view class="point"><text>{{subItem.discountBonus}}</text>积分</view>
+                      <view class="subname">
+                        <text>市场参考价 ¥{{subItem.marketPrice}}</text>
+                      </view>
+                    </view>
+                  </view>
+                    <!-- 活动 -->
+                  <view wx:if="{{item.label == 'activity'}}" class="common {{item.label}}">
+                    <view class="logo-wrap {{subItem.tagClassName}}">
+                      <image src="{{subItem.image}}" mode="aspectFit" class="small-logo" />
+                    </view>
+                    <view class="info">
+                      <view class="name">{{subItem.name}}</view>
+                      <view class="point">
+                        <image src="https://i1.mallcoo.cn/sp_mall/62yab720-f603-4f11-9a57-31182eafc708.png" />
+                        {{subItem.time}}
+                      </view>
+                    </view>
+                  </view>
+
+                </view>
+                <view
+                  data-index="{{index}}"
+                  bindtap="selectCategory"
+                >
+                  <view
+                    class="look-more"
+                    bindtap="{{item.event}}"
+                  >查看更多</view>
+                </view>
+              </block>
+            </view>
+          </block>
+        </block>
+      </view>
+    </view>
+  </view>
+</view>
+
+<hj-bottomMenu />
+
+<mc-statistics  curentpage="wsk_custom/hj/searchResult" class="mc-statistics" />

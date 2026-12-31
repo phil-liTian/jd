@@ -1,0 +1,559 @@
+﻿@using Mc.ClientUser.MP.Business.DataDict;
+@using Mc.ClientUser.Entity;
+@using Mc.Mall.Enum;
+@using Mc.ClientUser.Enum;
+@using Newtonsoft.Json;
+@using Mc.Mall.Entity;
+@{
+    var auditTask = ViewBag.ConsumeBonusAuditTask == null ? new ConsumeBonusAuditTask() : ViewBag.ConsumeBonusAuditTask as ConsumeBonusAuditTask;
+    var auditRecord = ViewBag.ConsumeBonusAuditRecord == null ? new ConsumeBonusAuditRecord() : ViewBag.ConsumeBonusAuditRecord as ConsumeBonusAuditRecord;
+    var consErrorTypeList = ViewBag.ConsBonusAuditErrorTypeList == null ? new List<ConsBonusAuditErrorTypeConfig>() : ViewBag.ConsBonusAuditErrorTypeList as List<ConsBonusAuditErrorTypeConfig>;
+    var auditCount = ViewBag.AuditCount ?? 0;
+    //var auditedPercentage = auditTask.AuditedCount == 0 ? 0 : Math.Round(((decimal)auditTask.AuditedCount /auditTask.ConsBonusCount), 2);
+    double auditedPercentage = 0;
+    if (auditTask.AuditedCount > 0)
+    {
+        //保留两位小数但是结果四舍五入了
+        //auditedPercentage = (double)Math.Round(((decimal)auditTask.AuditedCount / auditTask.ConsBonusCount) * 100, 2);
+        //计算审计百分比（返回小于或等于指定小数的最大整数值，"*10000"后再/100是扩大100然后取两位小数）不进行四舍五入
+        //auditedPercentage = (double)Math.Floor(((decimal)auditTask.AuditedCount / auditTask.ConsBonusCount) * 10000) / 100;
+        auditedPercentage = (double)(Math.Floor(((decimal)auditTask.AuditedCount / auditTask.AuditCount) * 100) / 100 * (decimal)auditTask.AuditTargetPercentage);
+        if (auditedPercentage == 0)
+        {
+            auditedPercentage = 0.01;
+        }
+    }
+    ViewBag.Title = "消费积分审计";
+}
+@section css
+{
+    <style>
+        .navbar-collapse.navbar-collapse.navbar-collapse {
+            display: none !important;
+        }
+
+        body {
+            background: #fff !important;
+        }
+        .page-content {
+            border:none !important;
+        }
+
+        .help-block {
+            color: #b94a48;
+        }
+
+        body {
+            min-width: 1650px;
+            overflow-x: auto;
+            overflow-y: hidden;
+        }
+
+        .footer, .topbar {
+            display: none;
+        }
+
+        .page-container {
+            overflow: hidden;
+        }
+
+        .page-content {
+            height: 100%;
+            min-height: auto;
+            overflow: hidden;
+        }
+
+        .check_posticket {
+            position: relative;
+            height: 100%;
+        }
+
+        .fileupload {
+            position: relative;
+            float: left;
+            width: 700px;
+            background: #eee;
+        }
+
+        .svg_frame img {
+            vertical-align: middle;
+        }
+
+        .svg_box {
+            height: 100%;
+            overflow: hidden;
+        }
+
+            .svg_box img {
+                -webkit-transform-origin: 0px 0px;
+            }
+
+        .active-btn {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 46px;
+            background: rgba(0, 0, 0, .2);
+            text-align: center;
+            user-select: none;
+        }
+
+            .active-btn span {
+                padding: 10px;
+                margin-right: 10px;
+                color: #fff;
+            }
+
+                .active-btn span i {
+                    margin-right: 10px;
+                }
+
+            .active-btn .fa {
+                font-size: 26px;
+                cursor: pointer;
+            }
+
+                .active-btn .fa.disabled {
+                    color: #a5a5a5;
+                }
+
+        .form-typein {
+            float: left;
+            width: 686px;
+            margin-left: 20px;
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+
+        .hint {
+            color: #808080;
+            line-height: 1.8;
+            margin-top: 20px;
+        }
+
+        #formInfo .col-md-3 {
+            width: 19%;
+        }
+
+        #formInfo .col-md-9 {
+            width: 81%;
+        }
+
+        .noEqual {
+            color: red;
+        }
+    </style>
+}
+<div class="filecontent taC" style="width:1350px;text-align:center;">
+    <div class="row" style="display:inline-block;width:589px;margin-left:5px;">
+        <div class="col-md-12">
+            <!--标题-->
+            <div style="padding:5px 10px;border:solid 1px #e5e5e5;border-radius:6px !important;margin-bottom:10px;">
+                <div>
+                    <div><img src="http://i1.mallcoo.cn/sp_mall//69ech24f-c463-4ea1-a167-614f30498af7.png" />审计任务：@(auditTask.TaskName)&nbsp;&nbsp;已审计@(auditedPercentage)%，审计目标@(auditTask.AuditTargetPercentage)%，还需审计@(auditTask.AuditCount - auditTask.AuditedCount)单;</div>
+                    <div style="height:60px;padding:10px 30px;">
+                        <div style="float:left;padding-top:10px;">
+                            今日已审核：<span class="f-blue">@auditCount</span>单
+                        </div>
+                        <div style="float:right;">
+                            <img src="http://i1.mallcoo.cn/sp_mall//64efh32e-0958-4234-864c-cf0a532d625f.png" />@(ViewBag.CurrentUser)<button type="button" id="btnReturnAudit" class="btn green">退出审计</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="portlet-body form check_posticket">
+    <div class="fileupload" data-provides="fileupload">
+        @if (auditRecord != null && auditRecord.ConsumePhotoList != null && auditRecord.ConsumePhotoList.Count > 0)
+        {
+            <div id="temp_imgs" style="display:none">
+                @for (int i = 0; i < auditRecord.ConsumePhotoList.Count; i++)
+                {
+                    var consumePhoto = auditRecord.ConsumePhotoList[i];
+
+                    var defaultSrc = Mc.ClientUser.MP.WebSite.Util.CommonBLL.DynamicImagePath + Mc.ClientUser.MP.WebSite.WebConfig.img_folder + Mc.ClientUser.MP.WebSite.WebConfig.DefaultSrc;
+                    var src = "";
+                    try
+                    {
+                        src = Mc.Web.Util.ImageUtility.GetPhotoByUrl(consumePhoto, 1500, 1, Mc.Web.Util.PhotoResizeTypeEnum.WidthBase);
+                    }
+                    catch { }
+                    src = string.IsNullOrEmpty(src) ? defaultSrc : src;
+
+                    <img src="@src" />
+                }
+
+            </div>
+            <div class="svg_frame" id="svgFrame">
+                <div id="svgBox" class="svg_box">
+                    <img src='' alt="" ondragstart="return false;">
+                </div>
+            </div>
+            <div class="active-btn">
+                <span class="fa fa-minus"></span>
+                <span class="fa fa-plus"></span>
+                <span class="fa fa-repeat"></span>
+                <span class="fa fa-rotate-left"></span>
+                <span class="fa fa-chevron-left"></span>
+                <span class="fa fa-chevron-right"></span>
+            </div>
+        }
+        else
+        {
+            <img id="imgPhoto" style="width: 100%;"
+                 defaultsrc="@(Mc.ClientUser.MP.WebSite.Util.CommonBLL.DynamicImagePath + Mc.ClientUser.MP.WebSite.WebConfig.img_folder + Mc.ClientUser.MP.WebSite.WebConfig.DefaultSrc)"
+                 src="@(Mc.ClientUser.MP.WebSite.Util.CommonBLL.DynamicImagePath + Mc.ClientUser.MP.WebSite.WebConfig.img_folder + Mc.ClientUser.MP.WebSite.WebConfig.DefaultSrc)" alt="" />
+        }
+    </div>
+    <!-- BEGIN FORM-->
+    <form id="formInfo" class="form-horizontal form-typein" action="#">
+        <input id="ID" name="ID" type="hidden" value="@auditRecord.ID" />
+        <input id="TID" name="TID" type="hidden" value="@auditRecord.TaskID" />
+        <input id="MallID" name="MallID" type="hidden" value="@auditRecord.MallID" />
+        <input id="ShopID" name="ShopID" type="hidden" value="@auditRecord.ShopID" />
+        <input id="TradeTime" name="TradeTime" type="hidden" value="@auditRecord.TradeTime" />
+        <input id="Amount" name="Amount" type="hidden" value="@auditRecord.Amount" />
+        <input id="TradeSerialNo" name="TradeSerialNo" type="hidden" value="@auditRecord.TradeSerialNo" />
+        <input id="OrderTotalAmount" name="OrderTotalAmount" type="hidden" value="@auditRecord.OrderTotalAmount" />
+        <input id="PromotionTotalAmount" name="PromotionTotalAmount" type="hidden" value="@auditRecord.PromotionTotalAmount" />
+        <div id="divBodyContent" style="overflow-y: auto; overflow-x: hidden;">
+            <div class="form-body">
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">积分创建时间：</label>
+                            <div class="col-md-9">
+                                <label class="control-label">@auditRecord.BonusTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">积分渠道：</label>
+                            <div class="col-md-9">
+                                <label class="control-label">@auditRecord.ConsBonusOrigin.Description()</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">获得积分：</label>
+                            <div class="col-md-9">
+                                <label class="control-label">@auditRecord.Bonus</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row" style="border-bottom:solid 1px;margin-bottom:10px;">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">基础信息审计&nbsp;&nbsp;</label>
+                            <div class="col-md-9">
+                                <label class="control-label col-md-8">审计值</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div @*style="border:dashed 1px red;"*@>
+                    <div class="row" style="margin-top:10px;">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">商户：</label>
+                                <div class="col-md-4" style="width:30%;"><label class="control-label" id="lbShopID">@auditRecord.ShopName</label></div>
+                                <div class="col-md-5">
+                                    <input type="hidden" id="AuditShopID" name="AuditShopID" class="form-control select2" />
+                                    <input id="AuditShopName" name="AuditShopName" class="form-control" type="hidden" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">消费时间：</label>
+                                <div class="col-md-4" style="width:30%;"><label class="control-label" id="lbTradeTime">@(auditRecord.TradeTime.HasValue?auditRecord.TradeTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"):"")</label></div>
+                                <div class="col-md-5">
+                                    <input id="AuditTradeTime" name="AuditTradeTime" type="text" class="form-control" data-inputmask="'alias': 'y-m-d h:s:s'" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">金额：</label>
+                                <div class="col-md-4" style="width:30%;"><label class="control-label" id="lbAmount">@auditRecord.Amount</label></div>
+                                <div class="col-md-5"><input id="AuditAmount" name="AuditAmount" type="text" class="form-control" data-inputmask="'rightAlign':false" maxlength="9" /></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">流水号：</label>
+                                <div class="col-md-4" style="width:30%;"><label class="control-label" id="lbTradeSerialNo">@auditRecord.TradeSerialNo</label></div>
+                                <div class="col-md-5"><input id="AuditTradeSerialNo" name="AuditTradeSerialNo" type="text" class="form-control" /></div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">补充错误：</label>
+                                <div class="col-md-8" style="width:71.7%;">
+                                    <select id="AuditErrorTypeNameList" class="form-control select2me" multiple name="AuditErrorTypeNameList">
+                                        @if (consErrorTypeList != null && consErrorTypeList.Count != 0)
+                                        {
+                                            foreach (var eType in consErrorTypeList)
+                                            {
+                                                <option value="@eType.Name" @(auditRecord.AuditErrorTypeNameList != null && auditRecord.AuditErrorTypeNameList.Contains(eType.Name) ? "selected" : "")>@(eType.Name)</option>
+                                            }
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row" style="border-bottom:solid 1px;margin-bottom:10px;margin-top:10px;">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">其他信息&nbsp;&nbsp;</label>
+                            <div class="col-md-9">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">会员卡号：</label>
+                            <div class="col-md-9">
+                                <label class="control-label">@auditRecord.CardNo</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">手机号：</label>
+                            <div class="col-md-9">
+                                <label class="control-label">@auditRecord.Mobile</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">POS机号：</label>
+                            <div class="col-md-9">
+                                <label class="control-label">@auditRecord.DeviceID</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">支付方式：</label>
+                            <div class="col-md-9">
+                                <label class="control-label">@auditRecord.PayType.Description()</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">订单总金额：</label>
+                            <div class="col-md-9">
+                                <label class="control-label">@auditRecord.OrderTotalAmount</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">支付明细：</label>
+                            <div class="col-md-9">
+                                <!-- begin table-->
+                                <div class="tableinner table-responsive" id="divConsumePayDetail">
+                                    <table class="table table-striped table-bordered table-hover fixed_table">
+                                        <thead>
+                                            <tr>
+                                                <th style="width:100px">支付方式</th>
+                                                <th style="width:150px">支付单号</th>
+                                                <th style="width:80px">支付金额</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @if (auditRecord.ConsumePayList != null && auditRecord.ConsumePayList.Count > 0)
+                                            {
+                                                foreach (var item in auditRecord.ConsumePayList)
+                                                {
+                                                    <tr name="yesData">
+                                                        <td data-PayType="@item.PayType">
+                                                            @item.PayType.Description()
+                                                        </td>
+                                                        <td>
+                                                            @item.PayNo
+                                                        </td>
+                                                        <td>
+                                                            @item.Amount
+                                                        </td>
+                                                    </tr>
+                                                }
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <!-- end table-->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">优惠总金额：</label>
+                            <div class="col-md-9">
+                                <label class="control-label">@auditRecord.PromotionTotalAmount</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">优惠明细：</label>
+                            <div class="col-md-9">
+                                <!-- begin table-->
+                                <div class="tableinner table-responsive" id="divConsumePromotionDetail">
+                                    <table class="table table-striped table-bordered table-hover fixed_table">
+                                        <thead>
+                                            <tr>
+                                                <th style="width:100px">优惠类型</th>
+                                                <th style="width:150px">优惠说明</th>
+                                                <th style="width:80px">优惠金额</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            @if (auditRecord.ConsumePromotionList != null && auditRecord.ConsumePromotionList.Count > 0)
+                                            {
+                                                foreach (var item in auditRecord.ConsumePromotionList)
+                                                {
+                                                    <tr name="yesData">
+                                                        <td data-PromotionType="@item.PromotionType">
+                                                            @item.PromotionType.Description()
+                                                        </td>
+                                                        <td>
+                                                            @item.Desc
+                                                        </td>
+                                                        <td>
+                                                            @item.Amount
+                                                        </td>
+                                                    </tr>
+                                                }
+                                            }
+                                        </tbody>
+                                    </table>
+                                </div>
+                                <!-- end table-->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">备注：</label>
+                            <div class="col-md-9">
+                                <label class="control-label">@auditRecord.Desc</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group" style="margin-bottom:0px;">
+                            <label class="control-label col-md-3">操作人帐号：</label>
+                            <div class="col-md-9">
+                                <label class="control-label">@(ViewBag.CurrentUser)</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!--/row-->
+            </div>
+            <div class="form-actions fluid">
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="col-md-offset-3 col-md-9" style="margin-left: 19%;">
+                            <button id="btnSave" class="btn green" type="button">提交审计</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+    <!-- END FORM-->
+</div>
+
+<!--终止消费积分审计任务选项-->
+<div id="divConfirmSave" aria-hidden="true" tabindex="-1" class="modal fade" style="display: none;">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 id="hxTitles" class="modal-title">提示</h4>
+            </div>
+            <div class="modal-body">
+                <p>确认进行审计操作？</p>
+            </div>
+            <div class="modal-footer">
+                <input type="hidden" id="EndAuditTaskID" />
+                <button id="btnConfirmSave" class="btn blue" type="button">确认提交</button>
+                <button data-dismiss="modal" class="btn default" type="button">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+<!---->
+@section scripts
+{
+    <script>
+        var consumePhotoList = [];
+    </script>
+    @{
+        if (auditRecord.ConsumePhotoList != null && auditRecord.ConsumePhotoList.Count > 0)
+        {
+            foreach (var item in auditRecord.ConsumePhotoList)
+            {
+                <script>
+                    consumePhotoList.push("@item");
+                </script>
+            }
+        }
+    }
+    <script src="@(WebConfig.SiteDomain_Res)libs/hammer/1.0.3/hammer.min.js"></script>
+    <script src="//i0.mallcoo.net/public/cms/mp/plugins/jquery-mousewheel/3.1.13/jquery.mouse wheel.min.js"></script>
+
+    <script type="text/javascript">
+        Window.appInit = function () {
+            Tools.CreateJs(Menu.siteUrl + 'assets/scripts/consumeaudit/consumebonusaudit.js', function () {
+                Edit.init();
+            });
+        }
+    </script>
+
+}

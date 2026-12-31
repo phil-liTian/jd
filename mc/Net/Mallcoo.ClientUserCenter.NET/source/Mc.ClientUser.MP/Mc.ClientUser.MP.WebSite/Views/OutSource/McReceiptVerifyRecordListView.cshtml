@@ -1,0 +1,108 @@
+﻿@using Mc.ClientUser.MP.WebSite.Util;
+@using Mc.ClientUser.Entity.OutSourcing;
+@using Mc.ClientUser.Enum;
+@using Mc.Mall.Enum;
+@using Mc.ClientUser.MP.Business.DataDict;
+@{
+    Layout = null;
+    List<ReceiptVerifyRecord> list = ViewBag.ReceiptVerifyRecordList ?? new List<ReceiptVerifyRecord>();
+    bool isHas = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.McRVRListEdit);
+    bool isHasJumpOver = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.McJumpOverReceiptVerify);
+    List<ReceiptVerifyType> rvTypeList = new List<ReceiptVerifyType>() { ReceiptVerifyType.AgainVerify, ReceiptVerifyType.ErrorVerify };
+}
+<div class="tableinner fixed_table">
+    <table class="table table-striped table-bordered table-hover" id="posticketbonustable">
+        @if (list != null && list.Count() > 0)
+        {
+            <thead>
+                <tr>
+                    <th>商场名称</th>
+                    <th>商场ID</th>
+                    <th>小票上传时间</th>
+                    <th>审核开始时间</th>
+                    <th>审核完成/取消时间</th>
+                    <th>审核耗时</th>
+                    <th>审核状态</th>
+                    <th>审核类型</th>
+                    <th>审核人</th>
+                    <th>修改人</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var sc in list)
+                {
+                <tr>
+                    <td>@(sc.MallName)</td>
+                    <td>@(sc.MallID)</td>
+                    <td>@(sc.PosTicketBonusUploadTime > DateTime.MinValue ? sc.PosTicketBonusUploadTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : "")</td>
+                    <td>@(sc.ApprovedStartTime.HasValue ? sc.ApprovedStartTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : "")</td>
+                    <td>@(sc.ApprovedEndTime.HasValue ? sc.ApprovedEndTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : "")</td>
+                    @{
+                        DateTime currentTime = DateTime.Now;
+                        string timeStr = "";
+                        if (sc.ApprovedStartTime.HasValue)
+                        {
+                            TimeSpan time;
+                            if (sc.ApprovedEndTime.HasValue)
+                            {
+                                time = sc.ApprovedEndTime.Value.Subtract(sc.ApprovedStartTime.Value);
+                            }
+                            else
+                            {
+                                time = currentTime.Subtract(sc.ApprovedStartTime.Value);
+                            }
+
+                            if (time.Days > 0)
+                            {
+                                timeStr += string.Format("{0}天", time.Days);
+                            }
+                            if (time.Hours > 0)
+                            {
+                                timeStr += string.Format("{0}小时", time.Hours);
+                            }
+                            if (time.Minutes > 0)
+                            {
+                                timeStr += string.Format("{0}分钟", time.Minutes);
+                            }
+                            if (time.Seconds > 0)
+                            {
+                                timeStr += string.Format("{0}秒", time.Seconds);
+                            }
+
+                        }
+                    }
+                    <td>@(!string.IsNullOrEmpty(timeStr) ? timeStr : "")</td>
+                    <td>@sc.ReceiptVerifyStatus.Description()</td>
+                    <td>@sc.ReceiptVerifyType.Description()</td>
+                    <td>@sc.Creator</td>
+                    <td>@sc.Updator</td>
+                    <td>
+                        <a href="/OutSource/McPosTicketBonusDetail/@sc.PosTicketBonusID" target="_blank" class="btn default btn-xs black"><i class="icon-ok"></i>查看 </a>
+                        @if (sc.ReceiptVerifyStatus == ReceiptVerifyStatus.Approving)
+                        {
+                            if (isHas)
+                            {
+                                <a href="javascript:void(0);" onclick="cancelVerifySubmit(this,@sc.ID)" class="btn default btn-xs black"><i class="icon-edit"></i>取消审核 </a>
+                            }
+                            if (isHasJumpOver && !rvTypeList.Contains(sc.ReceiptVerifyType))
+                            {
+                                <a href="javascript:void(0);" onclick="jumpOverVerify(@sc.ID)" class="btn default btn-xs black"><i class="icon-edit"></i>跳过审核 </a>
+                            }
+                        }
+                    </td>
+                </tr>
+                }
+            </tbody>
+        }
+        else
+        {
+            <tbody>
+                <tr>
+                    <td style="text-align: center">暂无数据....</td>
+                </tr>
+            </tbody>
+        }
+    </table>
+</div>
+@Html.Raw(ViewBag.pager)

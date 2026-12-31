@@ -1,0 +1,328 @@
+<!-- 香港置地V2 · 活动列表 views/promotion/index/index.wxml
+     1:1 还原 Figma 选中节点「04 Event」(24006:49792 / 设计源 2557:63717)
+     版面（设计稿 393pt 宽，1pt = 1.9084rpx）：
+       y0    首屏banner 393×650（米白面板压住底部 16pt，实际可视 634）
+       y0    透明导航：白色返回键 + 白色标题
+       y588  首屏页码条（白）
+       y658  区块标题「活动」（右侧「所有」入口设计稿 opacity 0，默认不展示）
+       y718  活动大卡横滑 336×484，卡内右下 48pt 圆形按钮
+       y1226 大卡页码条（黑）
+       y1276 发现活动 + 两行问候
+       y1424 搜索框 + 日历筛选
+       y1492 分类 chips 68×36
+       y1548 双列瀑布流（列宽 172、列间距 9、行间距 8）
+     交互逻辑（分页 / 日历筛选 / 滚动加载 / 埋点）沿用原实现。 -->
+<import src="/template/global/global.wxml" />
+<template is="globalTpl" data="{{globalTplData: globalTplData}}" />
+<import src="/template/layout/layout.wxml" />
+<template is="globalLayout" data="{{layoutData:layoutData}}" />
+<!-- 根容器不使用 wrapStyle（pageExt 会注入 padding-top: 状态栏+44px），
+     否则首屏图会被整体下推、导航区露出页面底色；本页导航为透明浮层，图需顶到屏幕最上沿 -->
+<view class="promo-index">
+  <scroll-view
+    class="promo-scroll"
+    scroll-y
+    scroll-with-animation
+    scroll-into-view="{{scrollIntoView}}"
+    bindscroll="onPromoScroll"
+    bindscrolltolower="loadMore"
+    refresher-enabled
+    refresher-triggered="{{triggred}}"
+    bindrefresherrefresh="onRefresh">
+
+    <!-- ① 首屏氛围轮播（设计稿「首屏banner」393×650pt）
+         叠层：10% 黑 + 顶部 30%→透明(0~23%) + 底部透明(62%)→80% 黑 -->
+    <view class="promo-veil">
+      <!-- 标题与铃铛统一走 mc-head 公共导航：透明背景、隐藏返回键，
+           绝对定位在头图内，随滚动内容一起移动，不固定在导航栏。 -->
+      <mc-head
+        title="{{navTitle}}"
+        my-class="promo-head"
+        title-color="#ffffff"
+        background-value="rgba(0, 0, 0, 0)"
+        hide-back="{{true}}"
+      >
+        <view
+          wx:if="{{isLogin}}"
+          slot="left"
+          class="promo-head-bell"
+          bindtap="onBellTap"
+          aria-label="消息中心"
+        >
+          <view class="promo-head-bell__icon" style="background-image:url('{{bellIcon}}');"></view>
+          <view class="promo-head-bell__badge" wx:if="{{unreadCount > 0}}">{{unreadCount > 99 ? '99+' : unreadCount}}</view>
+        </view>
+      </mc-head>
+      <swiper wx:if="{{veilList.length}}" class="promo-veil-swiper" current="{{veilSwiperCurrent}}" autoplay="{{veilVisible && veilList.length > 1 && (!veilList[veilCurrent].videoUrl || veilVideoError)}}" circular="{{veilList.length > 1}}" interval="3000" duration="600" bindchange="onVeilChange" bindanimationfinish="playVeilVideo">
+        <swiper-item wx:for="{{veilList}}" wx:key="index">
+          <view class="promo-veil-cover" bindtap="goConfigLink" data-url="{{item.url}}">
+            <mc-image wx:if="{{item.imgUrl}}" class="promo-veil-img" src="{{item.imgUrl}}" mode="aspectFill" no-lazy-load bind:load="onVeilImageLoad" bind:error="onVeilImageError" data-index="{{index}}" />
+          </view>
+          <!-- 保留视频实例，切出时由 onVeilChange 暂停，不随当前轮播项销毁。 -->
+          <video
+            wx:if="{{item.videoUrl && !veilVideoError}}"
+            id="promoVeilVideo-{{index}}"
+            class="promo-veil-video"
+            style="opacity:{{veilVideoReady ? 1 : 0}};"
+            src="{{item.videoUrl}}"
+            poster="{{item.imgUrl}}"
+            autoplay="{{veilVisible && index === veilCurrent}}"
+            muted
+            loop="{{veilList.length <= 1}}"
+            object-fit="cover"
+            controls="{{false}}"
+            show-center-play-btn="{{false}}"
+            show-play-btn="{{false}}"
+            show-fullscreen-btn="{{false}}"
+            enable-progress-gesture="{{false}}"
+            enable-play-gesture="{{false}}"
+            bindloadedmetadata="onVeilVideoLoaded"
+            bindtimeupdate="onVeilVideoTimeUpdate"
+            bindended="onVeilVideoEnded"
+            binderror="onVeilVideoError"
+            bindtap="goConfigLink"
+            data-index="{{index}}"
+            data-url="{{item.url}}"
+          />
+        </swiper-item>
+      </swiper>
+      <view class="promo-veil-overlay"></view>
+      <!-- 配置、图片加载和视频起播共用首页加载图。 -->
+      <view
+        wx:if="{{veilMediaLoading || veilMediaError}}"
+        class="promo-veil-placeholder"
+        bindtap="goConfigLink"
+        data-url="{{veilList[veilCurrent].url}}"
+      >
+        <view class="promo-veil-placeholder-img">
+          <mc-image class="promo-veil-placeholder-media" src="{{veilMediaError ? veilVideoErrorSrc : veilVideoLoadingSrc}}" mode="aspectFit" no-lazy-load />
+        </view>
+      </view>
+      <!-- 居中白色 logo（设计稿 _图层_1 105×49pt，待设计导出切图后注入 veilLogo） -->
+      <image class="promo-veil-logo" wx:if="{{veilLogo}}" src="{{veilLogo}}" mode="aspectFit"></image>
+      <!-- 错位双标题：首行左缩进 85pt，次行右缩进 94pt（Noto Serif SC Bold 40pt / 字距 3） -->
+      <view class="promo-veil-l">{{veilTitle1}}</view>
+      <view class="promo-veil-r">{{veilTitle2}}</view>
+      <!-- 页码条：当前项 24pt 轨 + 16pt 实条，其余 8pt（白 20%） -->
+      <view class="promo-veil-dots" wx:if="{{veilList.length > 1}}">
+        <view class="vdot {{veilCurrent === index ? 'vdot--on' : ''}}" wx:for="{{veilList}}" wx:key="index">
+          <view class="vdot-bar" wx:if="{{veilCurrent === index}}"></view>
+        </view>
+      </view>
+    </view>
+
+    <!-- ② 米白内容面板（#FBF5EE，上压首屏图 16pt） -->
+    <view class="promo-sheet">
+
+      <!-- 区块标题行（设计稿 Frame 1739327868，353×36pt） -->
+      <view class="promo-section">
+        <view class="promo-section-tit">{{sectionTitle}}</view>
+        <!-- 设计稿中「所有 ›」整组 opacity: 0，默认隐藏；需要入口时把 showAllEntry 置 true -->
+        <view class="promo-section-more" wx:if="{{showAllEntry}}" bindtap="focusSearch">
+          <text class="promo-section-more-txt">{{allEntryText}}</text>
+          <text class="iconfont iconjiantou-copy promo-section-more-ic"></text>
+        </view>
+      </view>
+
+      <!-- ③ 活动大卡横滑（设计稿 Frame 1739327928：336×484pt，页边 20pt，卡间距 12pt） -->
+      <view class="promo-hero-wrap">
+        <swiper class="promo-hero" previous-margin="38rpx" next-margin="48rpx" current="{{heroCurrent}}" autoplay circular interval="3500" duration="500" bindchange="onHeroChange">
+          <swiper-item wx:for="{{bannerList}}" wx:key="index">
+            <view class="promo-hero-card" bindtap="goBannerDetail" data-url="{{item.url}}">
+              <image class="promo-hero-img" src="{{item.imgUrl}}" mode="aspectFill"></image>
+              <!-- 顶部渐暗：中部透明 → 顶部 60% 黑 -->
+              <view class="promo-hero-shade"></view>
+              <view class="promo-hero-tag" wx:if="{{item.tag}}">{{item.tag}}</view>
+              <view class="promo-hero-info">
+                <view class="promo-hero-loc ellipsis" wx:if="{{item.location}}">{{item.location}}</view>
+                <view class="promo-hero-title ellipsis">{{item.title}}</view>
+              </view>
+              <view class="promo-hero-arrow" catchtap="showNextHero">
+                <image class="promo-hero-arrow-img" src="/views/promotion/index/assets/icon-hero-arrow.png" mode="aspectFit"></image>
+              </view>
+            </view>
+          </swiper-item>
+        </swiper>
+
+      </view>
+
+      <!-- 大卡页码条（设计稿 Frame 1739327702：卡片下方 24pt 居中，黑色） -->
+      <view class="promo-hero-dots">
+        <view class="hdot {{heroCurrent === index ? 'hdot--on' : ''}}" wx:for="{{bannerList}}" wx:key="index">
+          <view class="hdot-bar" wx:if="{{heroCurrent === index}}"></view>
+        </view>
+      </view>
+
+      <!-- ④ 「发现活动」标题正常滚动，Hi 问候及筛选区整体吸顶 -->
+      <view class="promo-discover" wx:if="{{isLogin}}" bindtap="onHeaderTap">
+        <view class="promo-discover-tit">{{discoverTitle}}</view>
+      </view>
+
+      <view
+        id="promo-filter-sticky"
+        class="promo-filter-sticky {{isLogin ? 'promo-filter-sticky--login' : 'promo-filter-sticky--guest'}}"
+        style="top:{{statusBarHeight}}px;">
+        <view
+          wx:if="{{isFilterSticky}}"
+          class="promo-filter-status-bg"
+          style="height:{{statusBarHeight + 2}}px;top:-{{statusBarHeight}}px;">
+        </view>
+        <view class="promo-discover-sub" wx:if="{{isLogin}}" bindtap="onHeaderTap">
+          <view class="promo-discover-name">Hi {{greetName}}，</view>
+          <view>{{greetingSuffix}}</view>
+        </view>
+        <view class="promo-guest" wx:else bindtap="onHeaderTap">
+          <view class="promo-guest-copy">
+            <view class="promo-guest-greeting">{{guestGreeting}}，</view>
+            <view class="promo-guest-login">请登录/注册</view>
+          </view>
+          <mc-image
+            class="promo-guest-avatar"
+            src="/views/promotion/index/assets/icon-guest-avatar.png"
+            mode="aspectFit"
+          />
+        </view>
+
+        <!-- ⑤ 搜索框 + 日历筛选（设计稿 搜索 353×48pt：216 + 8 + 129） -->
+        <view class="promo-searchbar {{!isLogin ? 'promo-searchbar--guest' : ''}}">
+          <view class="promo-search" bindtap="focusSearch">
+            <view class="promo-search-icon">
+              <mc-image class="promo-icon-image" src="/views/promotion/index/assets/icon-search.png" mode="aspectFit" />
+            </view>
+            <input
+              class="promo-search-input"
+              value="{{searchKeyword}}"
+              focus="{{searchFocused}}"
+              placeholder="{{searchPlaceholder}}"
+              placeholder-class="promo-search-placeholder"
+              confirm-type="search"
+              bindinput="onSearchInput"
+              bindblur="onSearchBlur" />
+          </view>
+          <view class="promo-datefilter {{timeType === 6 ? 'promo-datefilter--selected' : ''}}" bindtap="openCalendar">
+            <view class="promo-date-icon">
+              <mc-image class="promo-icon-image" src="/views/promotion/index/assets/icon-calendar.png" mode="aspectFit" />
+            </view>
+            <view class="promo-date-txt {{timeType === 6 ? 'promo-date-txt--selected' : ''}}">{{dateFilterText}}</view>
+          </view>
+        </view>
+
+        <!-- ⑥ 分类 chips（设计稿 Frame 1739327658：圆角 26，内边距 8/20，间距 12） -->
+        <scroll-view scroll-x class="promo-tabs" enhanced show-scrollbar="{{false}}">
+          <view class="promo-tabs-inner">
+            <view
+              wx:for="{{cateList}}"
+              wx:key="id"
+              class="promo-tab {{cateActiveLabel == item.Label ? 'promo-tab--active' : ''}}"
+              bindtap="onTapCate"
+              data-label="{{item.Label}}">
+              {{item.Name}}
+            </view>
+          </view>
+        </scroll-view>
+      </view>
+
+      <!-- ⑦ 双列瀑布流（设计稿 Frame 1739328002：列宽 172pt、列间距 9pt、行间距 8pt、圆角 12pt） -->
+      <view class="promo-activity-results" style="min-height: {{activityResultsMinHeight}}px;">
+      <view class="waterfall_list" wx:if="{{currentData.length > 0}}">
+        <view class="wf_col">
+          <view
+            class="wf_card"
+            wx:for="{{currentColA}}"
+            wx:key="ID"
+            data-url="{{item.hrefUrl}}"
+            data-tap="gotoPage"
+            bindtap="tapProxy"
+            data-eventarg="ActivityClickActivity"
+            data-iconname="{{item.Name}}">
+            <view class="wf_card_pic" style="padding-bottom:{{item._ratio*100}}%;">
+              <image class="wf_card_img" src="{{item.imgUrl}}" mode="aspectFill"></image>
+              <view class="wf_shade"></view>
+              <view class="wf_tag" wx:if="{{item.ActLabels.length}}">{{item.ActLabels[0]}}</view>
+              <view class="wf_caption">
+                <view class="wf_tit ellipsis">{{item.Name}}</view>
+                <view class="wf_sub ellipsis" wx:if="{{item.SubTitle}}">{{item.SubTitle}}</view>
+              </view>
+            </view>
+          </view>
+        </view>
+        <view class="wf_col">
+          <view
+            class="wf_card"
+            wx:for="{{currentColB}}"
+            wx:key="ID"
+            data-url="{{item.hrefUrl}}"
+            data-tap="gotoPage"
+            bindtap="tapProxy"
+            data-eventarg="ActivityClickActivity"
+            data-iconname="{{item.Name}}">
+            <view class="wf_card_pic" style="padding-bottom:{{item._ratio*100}}%;">
+              <image class="wf_card_img" src="{{item.imgUrl}}" mode="aspectFill"></image>
+              <view class="wf_shade"></view>
+              <view class="wf_tag" wx:if="{{item.ActLabels.length}}">{{item.ActLabels[0]}}</view>
+              <view class="wf_caption">
+                <view class="wf_tit ellipsis">{{item.Name}}</view>
+                <view class="wf_sub ellipsis" wx:if="{{item.SubTitle}}">{{item.SubTitle}}</view>
+              </view>
+            </view>
+          </view>
+        </view>
+      </view>
+
+      <!-- 当前活动结束后展示往期回顾，沿用活动卡片样式 -->
+      <block wx:if="{{hasShowLastData && lastData.length > 0}}">
+        <view class="promo-history-title">往期回顾</view>
+        <view class="waterfall_list">
+          <view class="wf_col">
+            <view class="wf_card" wx:for="{{lastColA}}" wx:key="ID"
+              data-url="{{item.hrefUrl}}" data-tap="gotoPage" bindtap="tapProxy"
+              data-eventarg="ActivityClickActivity" data-iconname="{{item.Name}}">
+              <view class="wf_card_pic" style="padding-bottom:{{item._ratio*100}}%;">
+                <view class="wf_card_img"><mc-image src="{{item.imgUrl}}" mode="aspectFill" /></view>
+                <view class="wf_shade"></view>
+                <view class="wf_tag" wx:if="{{item.ActLabels.length}}">{{item.ActLabels[0]}}</view>
+                <view class="wf_caption">
+                  <view class="wf_tit ellipsis">{{item.Name}}</view>
+                  <view class="wf_sub ellipsis" wx:if="{{item.SubTitle}}">{{item.SubTitle}}</view>
+                </view>
+              </view>
+            </view>
+          </view>
+          <view class="wf_col">
+            <view class="wf_card" wx:for="{{lastColB}}" wx:key="ID"
+              data-url="{{item.hrefUrl}}" data-tap="gotoPage" bindtap="tapProxy"
+              data-eventarg="ActivityClickActivity" data-iconname="{{item.Name}}">
+              <view class="wf_card_pic" style="padding-bottom:{{item._ratio*100}}%;">
+                <view class="wf_card_img"><mc-image src="{{item.imgUrl}}" mode="aspectFill" /></view>
+                <view class="wf_shade"></view>
+                <view class="wf_tag" wx:if="{{item.ActLabels.length}}">{{item.ActLabels[0]}}</view>
+                <view class="wf_caption">
+                  <view class="wf_tit ellipsis">{{item.Name}}</view>
+                  <view class="wf_sub ellipsis" wx:if="{{item.SubTitle}}">{{item.SubTitle}}</view>
+                </view>
+              </view>
+            </view>
+          </view>
+        </view>
+      </block>
+
+      <!-- 当前和往期都没有活动时，展示相同搜索空态 -->
+      <view wx:if="{{hasLoadedActivityList && !isActivityListRefreshing && currentData.length === 0 && lastData.length === 0 && (!hasShowLastData || hasLoadedLastData) && !lastLoading}}" class="promo-search-empty">
+        <view class="promo-search-empty-image">
+          <mc-image src="/views/promotion/index/assets/icon-search-empty.png" mode="aspectFit" />
+        </view>
+        <view class="promo-search-empty-title">暂无数据</view>
+      </view>
+
+      <!-- 加载中 / 加载完毕 -->
+      <view wx:if="{{lastLoading}}" class="loadnew">正在加载中...</view>
+      <view wx:elif="{{hasShowLastData && lastData.length > 0}}" class="loadnew">{{hasLastData ? '上拉加载更多' : '以上为全部'}}</view>
+      <view wx:elif="{{hasLoadingText && currentData.length > 0}}" class="loadnew">{{loadText}}</view>
+      </view>
+    </view>
+  </scroll-view>
+  <wbc-home-tabbar page-url="{{tabbarPageUrl}}"></wbc-home-tabbar>
+</view>
+<mc-statistics curentpage="{{mark}}" class="mc-statistics" />
+<activity-calendar id="canlender" bindselect="getSelectData" bindcancel="resetBoxStatus" initActiveDays="true"></activity-calendar>
+<mc-floatnavi-global locateid="{{locateid}}"></mc-floatnavi-global>

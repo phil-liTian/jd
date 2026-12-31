@@ -1,0 +1,220 @@
+﻿
+@{
+    ViewBag.Title = "完善会员";
+}
+
+@section styles{
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)2.0.0/smc_user/css/smc_user.css">
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)libs/mobiscroll/2.1.7/mobiscroll.min.css">
+    <style>
+        .enterbarline {
+            border-bottom: 1px #f2f2f2 solid !important;
+        }
+
+            .enterbarline .type {
+                display: inline-block;
+                width: 1.2rem;
+                text-align: center;
+            }
+    </style>
+}
+<div class="wrap" id="main">
+    <header class="hd_nav">
+        <a href="javascript:void(0);" class="icon-back_previous" data-back></a>
+        <h3 class="tit font18">@ViewBag.Title</h3>
+    </header>
+    <div class="registerpg">
+        <!--成为会员-->
+        <div class="r_content">
+            <h3 class="font16 taL">完善会员资料，即可获得<span class="f-brown">200</span>会员积分哦！</h3>
+            <div class="inforbox">
+                <div class="enterbar text" data-ismust data-desc="姓名" data-type="1">
+                    <span class="type"><i class="mbcicon-name"></i></span>
+                    <input type="text" class="sm-input font16" placeholder="请输入姓名" id="UserName" name="UserName" />
+                </div>
+                <div class="enterbarline mart10 padtb10 dis_box" data-ismust data-desc="性别">
+                    <span class="type"><i class="slicon-Gender"></i></span>
+                    <div class="radiobar box_flex" id="Gender">
+                        <span data-value="1">男</span>
+                        <span data-value="2">女</span>
+                    </div>
+                </div>
+                <div class="enterbar text" data-ismust data-desc="生日" data-type="1">
+                    <span class="type">
+                        <i class="slicon-Birthday"></i>
+                    </span>
+                    <input type="text" class="sm-input font16 calendar_N" id="Birthday" placeholder="请选择出生日期" readonly="" name="Birthday">
+                </div>
+
+                <div class="enterbar text">
+                    <span class="type"><i class="slicon-carnum"></i></span>
+                    <input type="text" class="sm-input font16" placeholder="请输入车牌号" id="CarNO" name="CarNO" />
+                </div>
+            </div>
+        </div>
+        <div class="fixed_rec_btn"><button class="acct-btn font16">提交</button></div>
+    </div>
+</div>
+
+@section scripts{
+    <script src="@(WebConfig.SiteDomain_Res)libs/mobiscroll/2.1.7/mobiscroll.min.js"></script>
+    <script>
+        $(function () {
+            //单选
+            $(".radiobar span").click(function () {
+                $("radiobar span").removeClass("cur");
+                if ($(this).hasClass("cur")) {
+                    $(this).removeClass("cur").siblings().addClass("cur");
+                } else {
+                    $(this).addClass("cur").siblings().removeClass("cur");
+                }
+            })
+
+            function initUserData() {
+                var postData = { MallID: $mid, Mobile: util.queryStringToObj(util.getCookie("_userInfo"))["mobile"] };
+                invokeAPI($SiteDomain_API + "activity/GetSHHQGmember?_type=" + _type, postData, {
+                    successCallback: function (res) {
+                        _initUserData(res);
+                    },
+                    errorCallback: function (res) {
+                        if (res.m == 320) { app.gotoPage($login_url); return false; }
+                        _initUserData(res);
+                    },
+                    showLoadingFun: function () {
+                        lib.showLoading();
+                    },
+                    hideLoadingFun: function () {
+                        lib.hideLoading();
+                    }
+                }, 1);
+            }
+
+            function _initUserData(res) {
+                var data = null;
+                if (res.d != null)
+                    data = JSON.parse(res.d);
+
+                if (data != null) {
+                    $("#UserName").val(data.UserName);
+                    if (data.Birthday != "" && data.Birthday != null) {
+                        var birthday = data.Birthday.substring(0, 10);
+                        $("#Birthday").val(birthday);
+                        $(".calendar_N").mobiscroll('setVal', birthday);
+                    }
+
+                    var other = data.Other = JSON.parse(data.Other);
+
+                    $("#Gender span[data-value='" + (data.Gender || 1) + "']").addClass("cur").siblings().removeClass("cur");
+
+                    $("#CarNO").val(data.CarNo);
+                }
+                else {
+                    $("#Gender span[data-value='" + 1 + "']").addClass("cur").siblings().removeClass("cur");
+                }
+            }
+
+            //初始化日历控件
+            $(".calendar_N").mobiscroll().date({
+                mode: 'mixed',       // Specify scroller mode like: mode: 'mixed' or omit setting to use default
+                display: 'bottom', // Specify display mode like: display: 'bottom' or omit setting to use default
+                lang: 'zh',        // Specify language like: lang: 'pl' or omit setting to use default
+                'dateFormat': "yy-mm-dd",
+                defaultValue: new Date(1985, 0, 1),
+                maxDate: new Date()
+            });
+
+
+            //提交
+            $(document).delegate(".fixed_rec_btn button", "click", function () {
+                if ($(this).hasClass("disabled"))
+                    return false;
+
+                var o = data.getData();
+                if (!data.checkData(o)) {
+                    return;
+                }
+                var postData = { MallID: $mid, McSetting: JSON.stringify(o), Mobile: util.queryStringToObj(util.getCookie("_userInfo"))["mobile"], BusinessSourceID: 20000, BusinessSourceData: "定制完善会员资料"};
+                invokeAPI($SiteDomain_API + "activity/PostSHHQGmember?_type=" + _type, postData, {
+                    successCallback: function (res) {
+                        lib.mcConfirm("<p class='taC'>修改成功" + (res.d ? "，获得200积分！" : "") + "</p>", "", function () {
+                            app.gotoPage($SiteDomain_UserCenter_WebSite + $mid + "/center");
+                        }, " 个人中心", function () {
+                            var url = document.referrer;
+                            if (url == "") {
+                                url = $SiteDomain_UserCenter_WebSite + $mid + "/center";
+                            }
+                            app.gotoPage(url);
+                        }, "确定");
+                    },
+                    errorCallback: function (res) {
+                        if (res.m == 320) { app.gotoPage($login_url); return false; }
+                        lib.showError(res.e);
+                    },
+                    showLoadingFun: function () {
+                        lib.showLoading();
+                    },
+                    hideLoadingFun: function () {
+                        lib.hideLoading();
+                    }
+                }, 1);
+            })
+
+            initUserData();
+        })
+
+
+        var data = {
+            checkData: function (o) {
+                var hasError = false;
+                for (var i = 0; i < $("[placeholder$='）']").length ; i++) {
+                    $this = $("[placeholder$='）']").eq(i);
+                    if ($.trim($this.val()) == "") {
+                        var tip = "";
+                        switch ($this.closest(".enterbar").data("type")) {
+                            case 1: tip = "请输入"; break;
+                            case 2: tip = "请选择"; break;
+                        }
+                        if (!hasError) {
+                            hasError = true;
+                            lib.showError(tip + $this.closest(".enterbar").data("desc"));
+                            break;
+                        }
+                    }
+                }
+                if (hasError)
+                    return false;
+
+                if (o.CarNO != "" && !(o.CarNO.length >= 7)) {
+                    lib.showError("请输入正确的车牌号");
+                    return false;
+                }
+
+                return true;
+            },
+            getData: function () {
+                var o = {};
+                $(".dropdown input").each(function () {
+                    o[$(this).attr("id")] = $(this).attr("data-val");
+                })
+
+                $(".text input").each(function () {
+                    o[$(this).attr("id")] = $(this).val();
+                })
+
+                $(".radiobar").each(function () {
+                    o[$(this).attr("id")] = $(this).find("span.cur").data("value");
+                })
+
+                $(".mallcooarea").each(function () {
+                    o[$(this).attr("id")] = $(this).find("input").eq(0).val() + '|' + $(this).find("input").eq(1).val();
+                })
+
+                var v = [];
+                $(".like-tab .like-con ul li").each(function () {
+                    v.push($(this).data("id"));
+                })
+                return o;
+            }
+        }
+    </script>
+}

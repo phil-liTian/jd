@@ -1,0 +1,176 @@
+﻿@{
+    ViewBag.Title = "商品列表";
+    List<ShoppingMall.ClientApp.ServiceModel.ProductSModel> productList = ViewBag.List;
+}
+
+<script type="text/template" id="listview">
+    <%
+    if(itemlist.length>0) {
+    for(var i=0;i< itemlist.length ; i++ ){
+    %>
+    <%= itemwrapTemp.render({item: itemlist[i]}) %>
+    <% }} %>
+</script>
+
+<script type="text/template" id="itemwrap">
+    <%
+    var src=util.formatImgUrl(item.PhotoDefault, 143*2, 143*2, 1).replace(".png",".jpg");
+    var price = util.numFormat(item.Price, 2);
+    var price_split = price.split('.');
+    var mprice = util.numFormat(item.MarketPrice, 2);
+    var urlProductDetail = "@(Url.Action("detail","product"))?id="+item.ID + "&sid="+item.ShopID;
+    %>
+    <div class="itemwrap" id="aProductDetail" data-href="<%= urlProductDetail %>">
+        <div class="inner">
+            <div class="picbox">
+                <img src="<%= src %>" class="pic" />
+            </div>
+            <div class="con">
+                <h4><%= item.Name %></h4>
+                <div class="prices">
+                    <span class="nownum"><em>￥<%= price_split[0] %></em>.<%= price_split[1] %></span><del><%= item.MarketPrice > 0 ? "￥" + mprice : "" %></del>
+                    @*<div class="fr"><span class="plusicon">赠</span><span class="minusicon">减</span></div>*@
+                </div>
+            </div>
+        </div>
+    </div>
+</script>
+
+<div class="wrap wrap-bg">
+    @Html.Partial("Header", "商品列表")
+    <div class="all-scroll">
+        <div class="hd_sec">
+            <div class="section cur" id="sortNews">新品</div>
+            <div class="section" id="sortPrices">价格<i class="icon-arrowdown2"></i></div>
+        </div>
+        <div class="itemline clearfixed" id="itemList"></div>
+
+        <div class="nothings" id="nothings" style="display:none;">
+
+        </div>
+    </div>
+</div>
+
+@section scripts{
+    <script>
+
+        var pi = 1;
+        var ps = 10;
+        var pc = 1;
+        var cateID = '@ViewBag.CateID';
+        var typeID = '@ViewBag.TypeID';
+        var selectedType = $("#sortNews");
+        var listviewTemp = new EJS({ text: $('#listview').html() });
+        var itemwrapTemp = new EJS({ text: $('#itemwrap').html() });
+
+        var callback = function (res) {
+            pc = res.d.page;
+            if (res.d.ProducList) {
+                $("#nothings").hide();
+                var html = listviewTemp.render({ itemlist: res.d.ProducList });
+                $("#itemList").append(html);
+            }
+            if (!res.d.ProducList || (res.d.ProducList && res.d.ProducList.length == 0) || pi >= pc) {
+                $("#nothings").show();
+                if ($("#itemList").children().length == 0) {
+                    $("#nothings").html("很遗憾，没有找到所查询的商品～");
+                }
+                else {
+                    $("#nothings").html("已加载全部");
+                }
+            }
+        };
+
+        function init() {
+            var data = {
+                categoryId: cateID,
+                typeId: typeID,
+                pi: 0,
+                ps: 10
+            };
+            getData(data, callback);
+        }
+
+        //获取数据信息
+        function getData(data, callback) {
+            invokeAPIAsync("/Product/GetList", data, true, "post"
+                , function (res) {
+                    if (res.m == 1) {
+                        callback(res);
+                    }
+                    else {
+                        dialog(res.e);
+                    }
+                }, null, null, null);
+        }
+
+        //获取列表信息
+        function getList() {
+            var data = {
+                categoryId: cateID,
+                typeId: typeID,
+                pi: pi,
+                ps: ps
+            };
+            getData(data, callback);
+        }
+
+        function getMore() {
+            pi++;
+            if (pi <= pc) {
+                var data = {
+                    categoryId: cateID,
+                    typeId: typeID,
+                    pi: pi,
+                    ps: ps
+                };
+                getData(data, callback);
+            }
+        }
+
+        app.onReady(function () {
+            //新品
+            $("#sortNews").tapLive(function () {
+                selectedType.removeClass("cur");
+                selectedType = $("#sortNews");
+                selectedType.addClass("cur");
+                typeID = 1;
+                pi = 1;
+                pc = 1;
+                $("#itemList").html("");
+                getList();
+            });
+            //价格
+            $("#sortPrices").attr("data-type", "202");
+            $("#sortPrices").tapLive(function () {
+                selectedType.removeClass("cur");
+                selectedType = $("#sortPrices");
+                selectedType.addClass("cur");
+
+                if ($(this).attr("data-type") == "201") {
+                    $(this).find('i').addClass("sort_rotate");
+                    $(this).attr("data-type", "202");
+                }
+                else {
+                    $(this).find('i').removeClass("sort_rotate");
+                    $(this).attr("data-type", "201");
+                }
+
+                typeID = $(this).attr("data-type");
+                pi = 1;
+                pc = 1;
+                $("#itemList").html("");
+                getList();
+            });
+
+            $(window).scroll(function () {
+                if ($(document).scrollTop() >= $(document).height() - $(window).height()) {
+                    getMore();
+                }
+            });
+
+            init();
+        });
+    </script>
+}
+

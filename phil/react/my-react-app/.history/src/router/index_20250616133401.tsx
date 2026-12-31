@@ -1,0 +1,20 @@
+/*
+ * @Author: phil
+ * @Date: 2025-06-16 13:24:55
+ */
+import { createBrowserRouter } from "react-router";
+import { Home } from "@v/home/index";
+import { Layout } from "@/layout/index";
+
+export const router = createBrowserRouter([
+  {
+    path: "/",
+    element: <Layout />,
+    children: [
+      {
+        path: "home",
+        element: <Home />,
+      },
+    ],
+  },
+]);

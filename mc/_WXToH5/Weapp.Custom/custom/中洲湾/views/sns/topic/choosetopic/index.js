@@ -1,0 +1,333 @@
+
+const app = getApp()
+const common = require('../../../../utils/common.js');
+const master = require('../../../../utils/app/master.js');
+let { domain, statusBarHeight, windowHeight } = app.globalData;
+
+Page(master.build({
+  data: {
+    windowHeight: 0,
+    statusBarHeight: 0,
+    isShowBackTip: false,
+    ahaImgSrc: '',
+    textContent: '',
+    chooseList: [
+      {
+        name: '发布到圈子',
+        icon: 'icon-jm-quanzi',
+        route: '',
+        relation: 'circle'
+      },
+      {
+        name: '发布到话题',
+        icon: 'icon-jm-huati',
+        route: '',
+        relation: 'topic'
+      },
+      {
+        name: '打开的商户',
+        icon: 'icon-jm-shanghu',
+        route: '',
+        relation: 'shop'
+      }
+    ],
+    isShowNoUser: false,
+    isSubmiting: false,
+    relationData: {
+      circle: { id: '', name: '' },
+      shop: { id: '', name: '' },
+      topic: { id: '', name: '' }
+    }
+  },
+  onLoad: function (options) {
+    console.log('options', options)
+    wx.getSystemInfo({
+      success: (res) => {
+        let bool = /iPhone 11|iPhone X/.test(res.model);
+        this.setData({
+          isIphone11: bool
+        })
+      }
+    })
+    this.handleImgList(options);
+  },
+  onReady: function () {
+    this.getStatusBarHeight();
+  },
+  onShow: function () {
+  },
+  //获取选择的图片并上传
+  handleImgList: function (options) {
+    let { img: imgList = [], relation } = options;
+
+    //回显对应relation参数
+    if (relation) {
+      relation = JSON.parse(relation)
+      for (let key in relation) {
+        this.setData({
+          [`relationData.${key}`]: relation[key]
+        })
+      }
+    }
+
+    imgList = imgList.length > 0 && JSON.parse(decodeURIComponent(imgList));
+    this.setData({
+      imgList
+    }, () => {
+      imgList.forEach((item, index) => {
+        const params = {
+          ahaImgSrc: item.path,
+          index
+        }
+        this.upLoadImg(params)
+      });
+    });
+  },
+
+  //上传图片
+  upLoadImg: function ({ ahaImgSrc, index }) {
+    console.log('ahaImgSrc', ahaImgSrc, index)
+    wx.getFileSystemManager().readFile({
+      filePath: ahaImgSrc,//选择图片返回的相对路径
+      encoding: 'base64', //编码格式
+      success: (res) => {
+        let base64 = res.data;
+        //ahaImgSrc = 'data:image/jpg;base64,' + base64;
+        common.uploadBase64(null, 'sp_mall', 'data:image/jpg;base64,' + base64, {
+          successCallback: (res) => {
+            let ahaSubmitSrc = res.filePath ? 'sp_mall/' + res.filePath : '';
+            if (!ahaSubmitSrc) {
+              const key = `imgList[${index}].uploadAgain`
+              this.setData({
+                [key]: true
+              });
+              return;
+            }
+
+            let ahaImgUrl = common.formatImgUrl(ahaSubmitSrc, 140, 140, 1, 100, '_raw');
+            const key = `imgList[${index}]`
+            this.setData({
+              [key]: {
+                path: ahaImgUrl,
+                originPath: ahaSubmitSrc
+              }
+            }, function () {
+              this.ALiImageScan({ ImageUrl: ahaSubmitSrc, index });
+            })
+
+          },
+          errorCallback: function (res) {
+            console.log(res);
+          }
+        })
+      }
+    });
+  },
+  //重新上传
+  uploadAgain: function (e) {
+    const index = e.currentTarget.dataset.index;
+    const params = {
+      ahaImgSrc: this.data.imgList[index].path,
+      index
+    };
+    this.upLoadImg(params);
+  },
+  //阿里图片检测
+  ALiImageScan: function ({ ImageUrl, index }) {
+    console.log('ALiImageScan', ImageUrl, index)
+    let data = { MallID: getApp().globalData.mallId, ImageUrl };
+    common.invokeAPI(domain + "api/custom/Community/ALiGreenImageScan", data, {
+      successCallback: (res) => {
+        let bool = res && res.m == 1;
+        this.setData({
+          [`imgList[${index}].uploadAgain`]: bool ? false : true
+        });
+      },
+      errorCallback: (res) => {
+        this.setData({
+          [`imgList[${index}].uploadAgain`]: false
+        });
+        wx.showToast({
+          title: res.e || res.errMsg,
+          icon: 'none'
+        })
+      }
+    });
+  },
+  //填写正文
+  textareaInput: function (e) {
+    let textContent = e.detail.value;
+    this.setData({
+      textContent
+    });
+  },
+  //获取头部状态高度
+  getStatusBarHeight: function () {
+    this.setData({
+      statusBarHeight,
+      windowHeight
+    });
+  },
+  //话题返回
+  topicBack: function () {
+    this.setData({
+      isShowBackTip: true
+    });
+  },
+  //话题返回弹框里的'下次再说'
+  nextSay: function () {
+    this.setData({
+      isShowBackTip: false
+    }, function () {
+      wx.navigateBack({
+        delta: 1
+      })
+    })
+  },
+  //继续发布
+  goOnRelease: function () {
+    this.setData({
+      isShowBackTip: false
+    })
+  },
+  //违规弹框'确认'
+  cancelIsUser: function () {
+    this.setData({
+      isShowNoUser: false
+    })
+  },
+  //去反馈
+  gotoFeedback: function () {
+    this.setData({
+      isShowNoUser: false
+    })
+    let mallid = getApp().globalData.mallId;
+    let url = getApp().globalData.domain + "a/home/" + mallid + "/Feedback/List";
+    common.goRoutePage(url);
+  },
+  //取消选择圈子
+  cancelSelectCircle: function () {
+    this.setData({
+      isShowSelectCircle: false
+    })
+  },
+  //跳转
+  goChoosePage: function (e) {
+    const relation = e.currentTarget.dataset.relation;
+    const url = `${domain}a/custom/${getApp().globalData.mallId}/topic/relation/index?relation=${relation}`;
+    common.goRoutePage(url, '', false, true);
+    if (relation === 'circle') {
+      this.cancelSelectCircle()
+    }
+  },
+  checkUser: function () {
+    return new Promise((resolve, rejected) => {
+      let postData = {
+        Mallid: getApp().globalData.mallId
+      }
+      common.invokeAPI(getApp().globalData.domain + 'api/custom/Community/CheckUser', postData, {
+        successCallback: function (res) {
+          if (res.d) {
+            let IsUser = res.d.IsUser;
+            resolve({ IsUser })
+          }
+        },
+        errorCallback: function (res) {
+          wx.showToast({
+            icon: 'none',
+            duration: 2000,
+            title: res.e ? res.e : res.errMsg,
+          })
+          rejected(res);
+        }
+      })
+    })
+  },
+  //查看图片是否都上传成功
+  checkIsAllUploaded: function () {
+    return this.data.imgList.every(item => item.uploadAgain === false)
+  },
+  goRelease: function () {
+    if (this.data.isSubmiting) {
+      return;
+    }
+
+    if (!this.checkIsAllUploaded()) {
+      wx.showToast({
+        title: '有图片未上传成功，请重新上传～',
+        icon: 'none'
+      });
+      return;
+    }
+
+    if (this.data.textContent.length < 10) {
+      wx.showToast({
+        title: '发布内容至少需要10个字符',
+        icon: 'none'
+      })          
+      return;
+    }
+
+    if (this.data.relationData.circle && !this.data.relationData.circle.id) {
+      this.setData({
+        isShowSelectCircle: true
+      })        
+      return;
+    }
+
+    let _this = this;
+    this.checkUser().then((res) => {
+      let isUser = res.IsUser;
+      if (!isUser) {
+        _this.setData({
+          isShowNoUser: true
+        })
+      } else {
+        this.setData({
+          isSubmiting: true
+        });
+
+        let { relationData, textContent: Content, imgList } = this.data,
+          data = { MallID: getApp().globalData.mallId, ShopID: relationData.shop.id , CircleID: relationData.circle.id, TopicID: relationData.topic.id, Content, Pictures: imgList.map(item => {return item.originPath}) };
+
+        common.invokeAPI(domain + "api/custom/Community/PublishContent", data, {
+          successCallback: (res) => {
+            if (res && res.m == 1) {
+              this.setData({
+                isShowReleaseSuccess: true,
+                ContentID: res.d
+              })
+            }
+          },
+          errorCallback: (res) => {
+            this.setData({
+              isSubmiting: false
+            });
+            wx.showToast({
+              icon: 'none',
+              duration: 2000,
+              title: res.e ? res.e : res.errMsg
+            });
+          }
+        });
+      }
+    }, (err) => {
+        wx.showToast({
+          icon: 'none',
+          duration: 2000,
+          title: err.e ? err.e : err.errMsg,
+        })
+      }
+    )
+  },
+  //查看发布
+  viewReleaseHandle: function () {
+    let { ContentID } = this.data;
+    common.goRoutePage(domain + 'a/custom/' + getApp().globalData.mallId + '/topic/aha?ID=' + ContentID +
+      '&fromRelease=true', 'redirectTo')
+  },
+  //返回首页
+  backHomeHandle: function () {
+    common.goRoutePage(domain + 'a/custom/' + getApp().globalData.mallId + '/circle/index?from=1', 'reLaunch')
+  }
+}))

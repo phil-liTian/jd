@@ -1,0 +1,305 @@
+﻿@using ShoppingMall.CMS.BusinessModel;
+@model ShoppingMall.Entity.Other.ShopBaseConfig
+@using ShoppingMall.CMS.WebSite.Core
+@using Newtonsoft.Json;
+
+@{
+    ViewBag.Title = "餐饮配置";
+    ViewBag.ParentMenuName = "基础配置";
+    var pickUpList = ViewBag.PickUpList as List<StorePickUpConfigResponse>;
+    var shopPickUpConfigs = Model.ShopPickUpConfigs;
+    if (shopPickUpConfigs == null) {
+        shopPickUpConfigs = new List<ShoppingMall.Entity.Other.ShopPickUpConfig>();
+    }
+}
+
+@Html.Partial("BreadCrumb")
+
+
+<style>
+    #coupon_radioDiv .radio {
+        margin-top: 5px;
+    }
+</style>
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>餐饮配置信息</div>
+            </div>
+            <div class="portlet-body form">
+                <form id="form1" class="form-horizontal form-bordered">
+                    <input type="hidden" name="MallID" id="MallID" value="@ViewBag.MallID" autocomplete="off">
+                    <input type="hidden" name="ShopID" id="ShopID" value="@ViewBag.ShopID" autocomplete="off">
+                    <input type="hidden" value="@(JsonConvert.SerializeObject(pickUpList))" id="pickUpListHide" />
+                    <div class="form-body">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">展示餐饮商品列表</label>
+                            <div class="col-md-9">
+                                @if (Model.ShowTakeOutProduct)
+                                {
+                                    <input type="checkbox" id="ShowTakeOutProduct" name="ShowTakeOutProduct" class="make-switch" checked data-on="success" data-off="warning"> }
+                                else
+                                {
+                                    <input type="checkbox" id="ShowTakeOutProduct" name="ShowTakeOutProduct" class="make-switch" data-on="success" data-off="warning">
+                                }
+                                <label class="control-label" style="color:#b4b4b4">&nbsp;&nbsp;开启后电商商户首页将展示餐饮商品列表</label>
+
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="control-label col-md-3">起送费（限餐饮类商品）</label>
+                            <div class="col-md-9" style="display:flex">
+                                <input type="number" id="StartAmount" style="width: 150px;" name="StartAmount" placeholder="起送费" class="form-control" value="@Model.StartAmount"><span style="line-height: 30px; margin-left: 10px;">元</span>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            @{ 
+                                var dineIn = shopPickUpConfigs.FirstOrDefault(x => x.TimeType == ShoppingMall.Enum.PickUpTimeType.DineIn);
+                                var jsSend = shopPickUpConfigs.FirstOrDefault(x => x.TimeType == ShoppingMall.Enum.PickUpTimeType.PreBookHour|| x.TimeType == ShoppingMall.Enum.PickUpTimeType.PreBookDay);
+                                var toShop = shopPickUpConfigs.FirstOrDefault(x => x.TimeType == ShoppingMall.Enum.PickUpTimeType.PreBookHourToShop|| x.TimeType == ShoppingMall.Enum.PickUpTimeType.PreBookDayToShop);
+                            }
+                            <label class="control-label col-md-3">配送方式</label>
+                            <div class="col-md-9" style="display:flex">
+                                <div class="checkbox-list">
+                                    <label class="checkbox-inline">
+                                        <input type="checkbox" name="DeliverType" id="DeliverType" @(dineIn!=null?"checked":"") onclick="config.deliveryTypeChecked(this,1)" value="1">
+                                        堂食
+                                    </label>
+                                    <label class="checkbox-inline">
+                                        <input type="checkbox" name="DeliverType" id="DeliverType" @(jsSend!=null?"checked":"")  onclick="config.deliveryTypeChecked(this,2)" value="2">
+                                        及时送
+                                    </label>
+                                    <label class="checkbox-inline">
+                                        <input type="checkbox" name="DeliverType" id="DeliverType"  @(toShop!=null?"checked":"") onclick="config.deliveryTypeChecked(this,3)" value="3">
+                                        到店自提
+                                        <span id="btn-span" style="color: red; font-size: 12px; font-weight: 600; margin-left: 16px;">
+                                            <a href="/DeliverTemplate/Index?shopID=@ViewBag.ShopID" target="_blank">提货时段配置</a>
+                                        </span>
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group" id="DeliveryType_1" style="display:@(dineIn != null?"block":"none");">
+                            <label class="control-label col-md-3">堂食地址</label>
+                            <div class="col-md-9" style="">
+                                <select class="form-control" style="display: inline-block;width:400px;" id="storePickUpConfigIDforTS" name="storePickUpConfigID">
+                                
+                                    @if (pickUpList != null && pickUpList.Count > 0)
+                                    {
+                                        long storePickUpConfigID = 0;
+                                        if (dineIn != null && dineIn.PickUpConfigIDList!=null && dineIn.PickUpConfigIDList.Count>0) {
+                                            storePickUpConfigID = dineIn.PickUpConfigIDList.FirstOrDefault();
+                                        }
+                                        <option>请选择</option>
+                                        foreach (var item in pickUpList)
+                                        {
+                                            <option value="@item.ID" @(storePickUpConfigID==item.ID?"selected":"")>@(item.PText + item.CText + item.AText + item.Address)</option>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <option>暂无可用</option>
+                                    }
+                                </select>
+                                <a href="javascript:void(0);" onclick="refreshPickUp('storePickUpConfigIDforTS')">刷新</a>
+                                <a href="/DeliverTemplate/Index?shopID=@ViewBag.ShopID" target="_blank" style="display: inline-block;">去配置</a>
+                            </div>
+                        </div>
+                        <div class="form-group" id="DeliveryType_2" style="display:@(jsSend != null?"block":"none");">
+                            <label class="control-label col-md-3">及时送有效期</label>
+                            <div class="col-md-9">
+                                <div>
+                                    <span id="pickUpType-3" class="" style="text-align: left; line-height: 2.5; width: 100px; font-size: 14px; float: left; ">超过预约时段</span>
+                                    <input type="number" value="@(jsSend==null?"":jsSend.Time.ToString())" onkeyup="this.value=this.value==0?'':this.value.replace(/\D/g,'')" onafterpaste="this.value=this.value.replace(/\D/g,'')" min="1" id="time" name="time" class="form-control col-md-3" style="margin-right: 10px; width: 100px;" />
+                                    <select class="form-control col-md-3 timeType" style="width:100px;" id="timeType" name="TimeType">
+                                        <option value="1" @(jsSend!=null&&jsSend.TimeType==ShoppingMall.Enum.PickUpTimeType.PreBookHour?"selected":"")>小时</option>
+                                        <option value="2" @(jsSend!=null&&jsSend.TimeType==ShoppingMall.Enum.PickUpTimeType.PreBookDay?"selected":"")> 天</option>
+                                    </select>
+                                    <span class="col-md-2" style="line-height: 2.5; text-align: center; width: 150px; font-size: 14px; ">
+                                        以内提货，逾期将
+                                    </span>
+                                    <select class="form-control col-md-3" id="overDueType" name="overDueType" style="width:150px;">
+                                        <option value="1" @(jsSend != null && jsSend.OverDueType == ShoppingMall.Enum.PickUpOverDueType.Refund ? "selected" : "") >自动退款</option>
+                                        <option value="2" @(jsSend != null && jsSend.OverDueType == ShoppingMall.Enum.PickUpOverDueType.Complete ? "selected" : "") >完成交易</option>
+                                    </select>
+                                </div>
+                                <br />
+                                <div id="select_pickup" style="margin-bottom: 10px;margin-top:20px;">
+                                    <a href="javascript:;" onclick="config.pickUp_modal()">点此选择自提点</a>
+                                </div>
+                                <select class="form-control" style="display: inline-block;width:400px;" id="storePickUpConfigIDForJS" name="storePickUpConfigID">
+                                    <option>暂无可用</option>
+                                </select>
+                                <a href="javascript:void(0);" onclick="config.refreshPickUp('storePickUpConfigIDForJS')">刷新</a>
+                                <a href="/DeliverTemplate/Index?shopID=@ViewBag.ShopID" target="_blank" style="display: inline-block;">去配置</a>
+                                <div id="select_pickup_tips" style="color: #888; font-size: 14px; margin-top: 10px;">支持配置多个自提点，用户下单时可主动选择自提点提货</div>
+
+
+                            </div>
+                        </div>
+
+                        <div class="form-group" id="DeliveryType_3" style="display:@(toShop != null?"block":"none");">
+                            <label class="control-label col-md-3">到店自提有效期</label>
+                            <div class="col-md-9">
+                                <span id="pickUpType-3" class="" style="text-align: left; line-height: 2.5; width: 100px; font-size: 14px; float: left; ">超过预约时段</span>
+                                <input type="number" value="@(toShop==null?"":toShop.Time.ToString())" onkeyup="this.value=this.value==0?'':this.value.replace(/\D/g,'')" onafterpaste="this.value=this.value.replace(/\D/g,'')" min="1" id="time" name="time" class="form-control col-md-3" style="margin-right: 10px; width: 100px;" />
+                                <select class="form-control col-md-3 timeType" style="width:100px;" id="timeType" name="TimeType">
+                                    <option value="1" @(toShop != null && toShop.TimeType == ShoppingMall.Enum.PickUpTimeType.PreBookHourToShop ? "selected" : "")>小时</option>
+                                    <option value="2" @(toShop != null && toShop.TimeType == ShoppingMall.Enum.PickUpTimeType.PreBookDayToShop ? "selected" : "")> 天</option>
+                                </select>
+                                <span class="col-md-2" style="line-height: 2.5; text-align: center; width: 150px; font-size: 14px; ">
+                                    以内提货，逾期将
+                                </span>
+                                <select class="form-control col-md-3" id="overDueType" name="overDueType" style="width:150px;">
+                                    <option value="1" @(toShop != null && toShop.OverDueType == ShoppingMall.Enum.PickUpOverDueType.Refund ? "selected" : "")>自动退款</option>
+                                    <option value="2" @(toShop != null && toShop.OverDueType == ShoppingMall.Enum.PickUpOverDueType.Complete ? "selected" : "")>完成交易</option>
+                                </select>
+                                <br />
+                                <div class="col-md-12" style=" margin-top: 20px;">
+                                    自提点&nbsp;&nbsp;
+                                    <select class="form-control" style="display: inline-block;width:400px;" id="storePickUpConfigID" name="storePickUpConfigID">
+                                        @if (pickUpList != null && pickUpList.Count > 0)
+                                        {
+                                            long toStorePickUpConfigID = 0;
+                                            if (toShop != null && toShop.PickUpConfigIDList != null && toShop.PickUpConfigIDList.Count > 0)
+                                            {
+                                                toStorePickUpConfigID = dineIn.PickUpConfigIDList.FirstOrDefault();
+                                            }
+                                            <option>请选择</option>
+                                            foreach (var item in pickUpList)
+                                            {
+                                                <option value="@item.ID" @(toStorePickUpConfigID==item.ID?"selected":"") >@(item.PText + item.CText + item.AText + item.Address)</option>
+                                            }
+                                        }
+                                        else
+                                        {
+                                            <option>暂无可用</option>
+                                        }
+                                    </select>
+                                    <a href="javascript:void(0);" onclick="refreshPickUp('storePickUpConfigIDforCoupon1')">刷新</a>
+                                    <a href="/DeliverTemplate/Index?shopID=@ViewBag.ShopID" target="_blank" style="display: inline-block;">去配置</a>
+                                </div>
+                            </div>
+                        </div>
+
+
+                        <div class="form-group" id="takeOut_div">
+                            <label class="control-label col-md-3">每日外送时段（限餐饮类商品）</label>
+                            <div class="col-md-9">
+                                <div style=" display: inline-block; padding:7px;">
+                                    <div style="display:inline-block; width:150px;">
+                                        <input name="TakeOutBegin" type="text" class="form-control inputmask" tabindex="104" data-inputmask="'alias': 'time'" value="@(Model.TakeOutBegin.HasValue ? Model.TakeOutBegin.Value.ToString("hh':'mm") : "")">
+                                    </div>
+                                    <label style="display:inline-block; margin-left:10px; margin-right:10px;">-</label>
+                                    <div style="display: inline-block; width: 150px ;">
+                                        <input name="TakeOutEnd" type="text" class="form-control inputmask" tabindex="104" data-inputmask="'alias': 'time'" value="@(Model.TakeOutEnd.HasValue ? Model.TakeOutEnd.Value.ToString("hh':'mm") : "")">
+                                    </div>
+                                </div>
+                                <div style="color: #b4b4b4;">&nbsp;&nbsp;注意：每日外送时段不能大于每日营业时段</div>
+                            </div>
+                        </div>
+                        <div class="form-group" id="takeOut_div">
+                            <label class="control-label col-md-3">外送时效说明（限餐饮类商品）</label>
+                            <div class="col-md-9">
+                                <input type="text" id="TakeOutDesc" name="TakeOutDesc" placeholder="30分钟送达，20元起送" class="form-control" value="@Model.TakeOutDesc" maxlength="20">
+                            </div>
+                        </div>
+
+                        <div class="form-actions fluid">
+                            <div class="col-md-offset-3 col-md-9">
+                                <button class="btn green" type="button" id="btnSave" onclick="config.save()">保存</button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<div id="select_pickup_modal" class="modal fade bs-modal-lg" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog" style="width:40%; height:100%;margin: 0px !important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title">选择自提点（支持多选）</h4>
+            </div>
+            <div class="modal-body">
+                <form action="#" class="horizontal-form">
+                    <div class="form-body" data-always-visible="1" data-rail-visible1="1" style="margin-top: 20px; margin-bottom: 40px; max-height: 500px; overflow: hidden; overflow-y: auto; " id="pickUp_address_list">
+                        @if (pickUpList != null && pickUpList.Count > 0)
+                        {
+                            var index = 1;
+                            foreach (var item in pickUpList)
+                            {
+                                <div class="row mb15">
+                                    <div class="col-md-12" style="display:flex">
+                                        <div style="float: left; line-height: 30px;">
+                                            <input type="checkbox" name="pickupId" class="form-control" value="@item.ID" />
+                                        </div>
+                                        &nbsp;&nbsp;
+                                        <div style="background-color: #c5c5c5; padding: 5px 10px; margin-bottom: 10px; width: 100%; ">
+                                            地址 @index：@(item.PText + item.CText + item.AText + item.Address)
+                                        </div>
+                                    </div>
+                                </div>
+                                index++;
+                            }
+                        }
+                        else
+                        {
+                            @:暂无可用
+                        }
+
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <a class="btn blue" onclick="config.selectConfirmPickUp();">确定</a>
+                <button type="button" class="btn default" data-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts{
+
+    <script type="text/template" id="template_selectPickUp">
+        <div class="row mb15">
+            <div class="col-md-12" style="display:flex">
+                <div style="float: left; line-height: 30px;">
+                    <input type="checkbox" name="pickupId" class="form-control" value="" />
+                </div>
+                &nbsp;&nbsp;
+                <div style="background-color: #c5c5c5; padding: 5px 10px; margin-bottom: 10px; width: 100%;" class="addressDiv">
+                    地址 {index}：{address}
+                </div>
+            </div>
+        </div>
+    </script>
+
+    <!--inputmask-->
+    <script src="https://i0.mallcoo.net/public/cms/mp/plugins/jquery.inputmask/inputmask.js"></script>
+    <script src="https://i0.mallcoo.net/public/cms/mp/plugins/jquery.inputmask/inputmask.numeric.extensions.js"></script>
+    <script src="https://i0.mallcoo.net/public/cms/mp/plugins/jquery.inputmask/jquery.inputmask.js"></script>
+    <script src="https://i0.mallcoo.net/public/cms/mp/plugins/jquery.inputmask/jquery.inputmask.bundle.min.js"></script>
+    <!--inputmask:end-->
+    <script>
+        var _selectPickUpIDList = @JsonConvert.SerializeObject(jsSend == null ? new List<long>() : (jsSend.PickUpConfigIDList == null ? new List<long>() : jsSend.PickUpConfigIDList));
+    </script>
+    <script type="text/javascript" src="~/assets/scripts/shopbaseconfig/repast.js?v=20240319"></script>
+
+    <script type="text/javascript">
+
+        $(document).ready(function () {
+            config.init();
+           
+        });
+    </script>
+
+
+}
+

@@ -1,0 +1,139 @@
+
+<import src="/template/global/global.wxml"/>
+<template is="globalTpl" data="{{globalTplData: globalTplData}}" />
+<mc-head backdelta="1"></mc-head>
+<view class="upgrade" style="{{wrapStyle}}">
+	<!--tabs-->
+	<view class="changetabs" wx:if="{{condition.IsCardAutoDegrade && isshowtab}}">
+		<text class="{{curtab==index?'cur':''}} {{tabDisabled[index]?'disabled':''}}" bindtap="changetab" wx:for="{{tabs}}" data-index="{{index}}" wx:key="index">{{item}}</text>
+	</view>
+
+	<view class="condicontent">
+		<!--半圆环进度条-->
+		<view class="ring" wx:if="{{ringData}}">
+			<view class="ring-wrap">
+				<canvas canvas-id="ringCanvas" id="ringCanvas" class="ring-canvas"></canvas>
+					<!--离屏 canvas 绘制后转图片显示，规避 Android 原生组件合成问题（对齐 Mall raiders 模式）-->
+					<image class="ring-img" src="{{ringImg}}" mode="widthFix" wx:if="{{ringImg}}"></image>
+				<!--起始点（半圆弧左端）：升级tab=当前卡级，保级tab=降级目标等级-->
+				<cover-view class="ring-end ring-end--cur">
+					<cover-view class="ring-card-name">{{ringData.curCardName}}</cover-view>
+					<cover-image class="ring-card-pic" src="{{ringData.curCardPhoto}}"></cover-image>
+				</cover-view>
+				<!--末点（半圆弧右端）：升级tab=下一卡级，保级tab=当前卡级；积分标签跟随当前卡级-->
+				<cover-view class="ring-end ring-end--next">
+					<cover-view class="ring-card-name">{{ringData.nextCardName}}</cover-view>
+					<cover-image class="ring-card-pic" src="{{ringData.nextCardPhoto}}"></cover-image>
+					<cover-view class="ring-card-tag">{{ringData.target}}</cover-view>
+				</cover-view>
+			</view>
+		</view>
+
+		<!--没有打开降级开关则即使有降级数据也不显示-->
+		<block wx:if="{{isshowcondition}}">
+			<!--升级tab：展示升级条件 + 下一等级卡样 + 即可升级到-->
+			<block wx:if="{{curtab == 0}}">
+				<view class="upcontents {{isgrade?'upcontentands':''}}" wx:if="{{condition.ConditionList.length>0}}">
+					<!--截止时间-->
+					<view class="upc-deadline" wx:if="{{condition.deadlineText}}">{{condition.deadlineText}}前</view>
+					<view class="con">
+						<view class="bar" wx:for="{{condition.ConditionList}}" wx:key="index">
+							{{item.ConditionTitle}} <text class="fc_default"><text class="num">{{common.toThousands(item.number)}}</text> {{item.unit}}</text>
+						</view>
+					</view>
+				</view>
+				<!--且关系（升级也可能存在）-->
+				<view class="upcontents upcontentand" wx:if="{{condition.ConditionListAnd.length>0}}">
+					<view class="upc-deadline" wx:if="{{condition.deadlineText && condition.ConditionList.length==0}}">{{condition.deadlineText}}前</view>
+					<view class="tit" wx:if="{{condition.ConditionList.length>0}}"><text>或</text></view>
+					<view class="upinner" wx:for="{{condition.ConditionListAnd}}" wx:key="index">
+						<view class="upcont">
+							<view class="con">
+								<view class="bar" wx:for="{{item}}" wx:for-item="citem" wx:key="index">
+									{{citem.ConditionTitle}} <text class="fc_default"><text class="num">{{common.toThousands(citem.number)}}</text>{{citem.unit}}</text>
+								</view>
+							</view>
+						</view>
+					</view>
+				</view>
+				<!--下一等级卡样图片 + 即可升级到-->
+				<view class="next-name" wx:if="{{condition.NextMemberCardName}}">
+					<image class="hg-icon" src="{{ringData.nextCardPhoto}}" mode="aspectFill" wx:if="{{ringData.nextCardPhoto}}"></image>
+					<view class="next-tip" wx:if="{{!showHeijinTip}}">即可升级到{{condition.NextMemberCardName}}</view>
+				</view>
+				<!--白金卡且进度满100%：受邀升黑金提示-->
+				<view class="heijin-tip" wx:if="{{showHeijinTip}}">将有机会受邀升级到黑金卡</view>
+			</block>
+
+			<!--保级tab-->
+			<block wx:else>
+				<block wx:if="{{!condition.IsGraded}}">
+					<view class="upcontents {{isgrade?'upcontentands':''}}" wx:if="{{condition.ConditionList.length>0}}">
+						<!--截止时间-->
+						<view class="upc-deadline" wx:if="{{condition.deadlineText}}">{{condition.deadlineText}}前</view>
+						<view class="con">
+							<view class="bar" wx:for="{{condition.ConditionList}}" wx:key="index">
+								{{item.ConditionTitle}} <text class="fc_default"><text class="num">{{common.toThousands(item.number)}}</text> {{item.unit}}</text>
+							</view>
+						</view>
+					</view>
+					<!--且关系-->
+					<view class="upcontents upcontentand" wx:if="{{condition.ConditionListAnd.length>0}}">
+						<view class="upc-deadline" wx:if="{{condition.deadlineText && condition.ConditionList.length==0}}">{{condition.deadlineText}}前</view>
+						<view class="tit"><text wx:if="{{condition.ConditionList.length>0}}">或</text></view>
+						<view class="upinner" wx:for="{{condition.ConditionListAnd}}" wx:key="index">
+							<view class="upcont">
+								<view class="con">
+									<view class="bar" wx:for="{{item}}" wx:for-item="citem" wx:key="index">
+										{{citem.ConditionTitle}} <text class="fc_default"><text class="num">{{common.toThousands(citem.number)}}</text>{{citem.unit}}</text>
+									</view>
+								</view>
+							</view>
+						</view>
+					</view>
+					<!--保级提示-->
+					<view class="next-name" wx:if="{{condition.ConditionList.length>0 || condition.ConditionListAnd.length>0}}">
+						<view class="next-tip">即可完成保级哦!</view>
+					</view>
+				</block>
+				<!--保级成功-->
+				<view class="next-name next-name2" wx:if="{{condition.IsGraded}}">
+					<view class="mt-40">恭喜您，保级成功</view>
+				</view>
+			</block>
+		</block>
+	</view>
+	<!--升降级规则-->
+	<view class="relegation">
+		<view class="rtit" wx:if="{{condition.ConditionList.length>0}}">升降级规则</view>
+		<view class="rlist">
+			<view class="item" wx:for="{{ruleList}}" wx:key="index">
+				<view class="lbar">
+					<view class="name">{{item.CardTitle}}</view>
+					<image src="{{item.CardPhoto}}" class="pic">
+					</image>
+				</view>
+				<view class="rbar">
+					<view class="bar" wx:if="{{item.UpgradeRules.length>0 || item.DegradationRules.length>0}}">
+						<view class="tit">
+							升级：
+						</view>
+						<view wx:if="{{item.UpgradeRules.length>0}}">
+							<text class="rules" wx:for="{{item.UpgradeRules}}" wx:for-item="m" wx:key="index">{{m}}</text>
+						</view>
+					</view>
+					<view class="bar" wx:if="{{item.DegradationRules.length>0 && condition.IsCardAutoDegrade}}">
+						<view class="tit">
+							降级：
+						</view>
+						<view class="rules" wx:for="{{item.DegradationRules}}" wx:for-item="m" wx:key="index">{{m}}</view>
+					</view>
+				</view>
+			</view>
+		</view>
+	</view>
+</view>
+
+<mc-statistics curentpage="wsk_user/Right/Raiders" class="mc-statistics" />
+
+<wxs src="/extra/wxs/common.wxs" module="common"></wxs>

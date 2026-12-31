@@ -1,0 +1,124 @@
+{% extends "layout.njk" %}
+
+{% set title = "团购研发配置" %}
+
+{% block content %}
+<!-- 模板内容（隐藏） -->
+<script type="text/template" id="tuanSettingTemplate">
+{% raw %}
+<h2>团购研发配置</h2>
+<form class="form-horizontal" method="post">
+    <input type="hidden" name="ID" value="{{ tuanSetting.id }}" />
+    <div class="row">
+        <div class="col-md-6">
+            <div class="form-group">
+                <label class="control-label col-md-6">使用支付中心流程：</label>
+                <div class="col-md-6">
+                    <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                        {% if tuanSetting.usePayCenter %}
+                            <input id="UsePayCenter" name="UsePayCenter" type="checkbox" class="toggle" checked="checked" value="true" />
+                        {% else %}
+                            <input id="UsePayCenter" name="UsePayCenter" type="checkbox" class="toggle" value="true" />
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="row">
+        <div class="col-md-6">
+            <div class="form-group">
+                <label class="control-label col-md-6">使用老支付流程的项目（逗号分隔）：</label>
+                <div class="col-md-6">
+                    {% set malls = "" %}
+                    {% if tuanSetting.useOldPayMalls and tuanSetting.useOldPayMalls.length > 0 %}
+                        {% set malls = tuanSetting.useOldPayMalls.join(",") %}
+                    {% endif %}
+                    <input id="UseOldPayMalls" name="UseOldPayMalls" type="text" placeholder="" class="form-control" value="{{ malls }}">
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="form-actions fluid">
+        <div class="row">
+            <div class="col-md-12">
+                <div class="col-md-offset-3 col-md-9">
+                    <button id="btnSave1" class="btn green" type="button">保存</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+{% endraw %}
+</script>
+
+<!-- 渲染容器 -->
+<div id="tuanSettingContainer"></div>
+{% endblock %}
+
+{% block scripts %}
+<script type="text/javascript">
+    window.appInit = function () {
+        // 先加载接口数据
+        fetch('/api/tuan/TuanSetting/Index')
+            .then(res => res.json())
+            .then(data => {
+                if (data.m == 1 && data.d) {
+                    window.tuanSettingData = data.d;
+                    
+                    // 使用Nunjucks模板渲染页面内容
+                    var templateData = {
+                        tuanSetting: data.d
+                    };
+                    
+                    // 获取模板内容（假设模板在页面中）
+                    var template = $('#tuanSettingTemplate').html();
+                    
+                    // 渲染模板
+                    const result = nunjucks.renderString(template, templateData)
+                    
+                    // 将渲染结果插入到页面容器
+                    $('#tuanSettingContainer').html(result);
+
+                    // 动态引入 bootstrap-switch 插件（在模板渲染之后引入，因为模板中有 make-switch class）
+                    Tools.CreateJs('https://i0.mallcoo.net/public/cms/mp/plugins/bootstrap-switch/static/js/bootstrap-switch.min.js', function() {
+                        // 初始化保存按钮事件
+                        initSaveButton();
+                    });
+                }
+            })
+            .catch(err => {
+                console.error('加载初始化数据失败:', err);
+                // 失败时也需要加载 bootstrap-switch 插件
+                Tools.CreateJs('https://i0.mallcoo.net/public/cms/mp/plugins/bootstrap-switch/static/js/bootstrap-switch.min.js', function() {
+                    initSaveButton();
+                });
+            });
+    }
+
+    function initSaveButton() {
+        $('#btnSave1').click(function () {
+            var postData = {};
+            postData.UsePayCenter = $('#UsePayCenter').is(':checked');
+            postData.UseOldPayMalls = [];
+            var malls = $('#UseOldPayMalls').val();
+            if (malls) {
+                postData.UseOldPayMalls = malls.split(",");
+            }
+            $.ajax({
+                type: 'POST',
+                url: "/api/tuan/TuanSetting/Index",
+                data: JSON.stringify(postData),
+                contentType: "application/json",
+                success: function (res) {
+                    if (res.m === 1) {
+                        alert('保存成功');
+                    } else {
+                        alert(res.Message);
+                    }
+                }
+            });
+        });
+    }
+</script>
+{% endblock %}

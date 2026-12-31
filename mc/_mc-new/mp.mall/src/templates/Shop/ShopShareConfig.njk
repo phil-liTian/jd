@@ -1,0 +1,141 @@
+{% extends "layout.njk" %}
+
+{% set title = "分享设置" %}
+
+{% block content %}
+<!-- 分享设置数据模板 -->
+<script type="text/template" id="shopShareConfigTemplate">
+{% raw %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="tabbable-line">
+            <ul class="nav nav-tabs ">
+                <li>
+                    <a data-toggle="tab" id="tab1" data-href="/a/mp/Shop/EditV2?mallID={{ mallID }}&shopID={{ shopID }}" href="javascript:void(0)">
+                        <b>基础设置</b>
+                    </a>
+                </li>
+                <li class="active">
+                    <a data-toggle="tab" id="tab2">
+                        <b>分享设置</b>
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </div>
+</div>
+<form id="FormShopConfig" class="form-horizontal" action="#">
+    <div class="portlet-body form-horizontal weixin_share">
+        <div class="row">
+            <div class="col-md-10">
+                <div class="form-group" style="margin-top:15px">
+                    <label class="control-label col-md-2">显示图片：</label>
+                    <div class="col-md-9">
+                        <div class="fileupload fileupload-new" data-provides="fileupload">
+                            <div class="fileupload-new thumbnail" style="width: 300px;">
+                                <img id="img_WeiXinPhoto" style="width: 300px;" defaultsrc="https://i0.mallcoo.cn/n/1/10296/default.jpg" src="{{ weixinPhoto }}" alt="" />
+                            </div>
+                            <div>
+                                <input id="up_PhotoWeiXin" type="file" style="width: 100px; display: none;" />
+                                <button type="button" class="btn" id="btn_RemoveWeixinPhoto" style="width: 56px; height: 25px; margin: 5px 0 0 2px;">删除 </button>
+                                <input id="Photo" name="Photo" type="hidden" class=" m-wrap" value="{{ weixinPhoto }}">
+                            </div>
+                            <div id="div_QueueForUploadWeiXin" style="margin-top:5px;"></div>
+                        </div>
+                        <span class="label label-danger">注意!</span>
+                        <span style="margin: 10px auto;" id="spanTips_Share"></span>
+                    </div>
+                </div>
+
+            </div>
+
+            <div class="col-md-10">
+                <div class="form-group">
+                    <label class="control-label col-md-2">转发标题：</label>
+                    <div class="col-md-9">
+                        <input id="weiXinTitle" name="Title" type="text" placeholder="" class="form-control input-large" value="{{ weixinTitle }}">
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-10">
+                <div class="form-group">
+                    <label class="control-label col-md-2">转发内容：</label>
+                    <div class="col-md-9">
+                        <textarea id="Content" name="Content" class="form-control" rows="4" style="width:560px;">{{ weixinContent }}</textarea>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="row">
+            <div class="col-md-10">
+                <div class="form-group">
+                    <label class="control-label col-md-2"></label>
+                    <div class="col-md-4">
+                        <input type="hidden" id="MallID" value="{{ mallID }}" />
+                        <input type="hidden" id="ShopID" value="{{ shopID }}" />
+                        <button id="btnSave" class="btn green" type="button">保存</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</form>
+{% endraw %}
+</script>
+
+<!-- 渲染容器 -->
+<div id="shopShareConfigContainer"></div>
+{% endblock %}
+
+{% block scripts %}
+<script type="text/javascript">
+    // 从URL参数中获取mallID和shopID
+    var mallID = Tools.GetParam('mallID') || '';
+    var shopID = Tools.GetParam('shopID') || '';
+
+    window.appInit = function () {
+        // 调用接口获取分享设置数据
+        $.ajax({
+            type: 'GET',
+            url: '/api/mp/Shop/ShopShareConfig',
+            data: { mallID: mallID, shopID: shopID },
+            success: function (res) {
+                if (res && res.m === 1 && res.d) {
+                    var data = res.d;
+                    var shopConfig = data.shopConfig || data.ShopConfig || {};
+                    var weixinRelay = shopConfig.WeixinRelay || {};
+
+                    // 准备渲染数据
+                    var renderData = {
+                        mallID: mallID,
+                        shopID: shopID,
+                        weixinPhoto: weixinRelay.Photo ? formatImgUrl(weixinRelay.Photo) : App.FullDefaultSrc,
+                        weixinTitle: weixinRelay.Title || '',
+                        weixinContent: weixinRelay.Content || ''
+                    };
+
+                    // 使用Nunjucks渲染模板
+                    var template = $('#shopShareConfigTemplate').html();
+                    var strHtml = nunjucks.renderString(template, renderData);
+
+                    // 插入到页面容器
+                    $('#shopShareConfigContainer').html(strHtml);
+                }
+
+                // 加载业务JS
+                Tools.CreateJs('/a/mp/assets/scripts/shop/shopshareconfig.js', function () {
+                    ShopShareConfig.init();
+                });
+            },
+            error: function () {
+                // 即使失败也加载业务JS
+                Tools.CreateJs('/a/mp/assets/scripts/shop/shopshareconfig.js', function () {
+                    ShopShareConfig.init();
+                });
+            }
+        });
+    };
+</script>
+{% endblock %}

@@ -1,0 +1,437 @@
+@using Mc.OpenPlatform.Entity.Doc
+@{
+    Layout = null;
+    var currentUser = ViewBag.CurrentUser as DocUser;
+    var currentDoc = (string)ViewBag.CurrentDoc ?? "intro";
+}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>开发者文档平台</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; background: #f7f8fa; color: #1d2129; }
+        .topbar { position: fixed; top: 0; left: 0; right: 0; height: 56px; background: #fff; border-bottom: 1px solid #e8edf2; display: flex; align-items: center; padding: 0 24px; z-index: 100; gap: 16px; }
+        .topbar .logo { font-size: 17px; font-weight: 700; color: #1a73e8; white-space: nowrap; margin-right: 12px; text-decoration: none; }
+        .topbar .nav-links { display: flex; gap: 4px; }
+        .topbar .nav-links a { padding: 6px 14px; font-size: 14px; color: #4e5969; text-decoration: none; border-radius: 4px; transition: background .15s, color .15s; }
+        .topbar .nav-links a:hover, .topbar .nav-links a.active { background: #e8f0fe; color: #1a73e8; }
+        .search-box { flex: 1; max-width: 320px; position: relative; }
+        .search-box input { width: 100%; height: 34px; border: 1px solid #c9cdd4; border-radius: 17px; padding: 0 14px 0 36px; font-size: 13px; outline: none; background: #f7f8fa; }
+        .search-box input:focus { border-color: #1a73e8; background: #fff; }
+        .search-box .icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: #86909c; font-size: 14px; }
+        .user-area { margin-left: auto; position: relative; }
+        .avatar-wrap { width: 34px; height: 34px; border-radius: 50%; background: #1a73e8; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 14px; font-weight: 600; cursor: pointer; user-select: none; }
+        .login-btn { padding: 6px 16px; background: #1a73e8; color: #fff; border: none; border-radius: 4px; font-size: 13px; cursor: pointer; text-decoration: none; display: inline-block; }
+        .dropdown { position: absolute; right: 0; top: calc(100% + 8px); background: #fff; border-radius: 8px; box-shadow: 0 4px 20px rgba(0,0,0,.12); width: 200px; padding: 8px 0; display: none; z-index: 200; }
+        .dropdown.show { display: block; }
+        .dropdown .dd-header { padding: 12px 16px; border-bottom: 1px solid #f2f3f5; }
+        .dropdown .dd-header .dd-name { font-size: 14px; font-weight: 600; color: #1d2129; margin-bottom: 4px; }
+        .dropdown .dd-header .dd-auth { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; padding: 2px 8px; border-radius: 10px; }
+        .dd-auth.unauth { background: #fff3e0; color: #f57c00; }
+        .dd-auth.authed { background: #e8f5e9; color: #388e3c; }
+        .dropdown .dd-item { display: flex; align-items: center; gap: 8px; padding: 10px 16px; font-size: 14px; color: #4e5969; text-decoration: none; cursor: pointer; transition: background .15s; }
+        .dropdown .dd-item:hover { background: #f2f3f5; color: #1a73e8; }
+        .dropdown .dd-item.logout { color: #f53f3f; }
+        .dropdown .dd-item.logout:hover { background: #fff0f0; color: #f53f3f; }
+        .layout { display: flex; margin-top: 56px; min-height: calc(100vh - 56px); }
+        .sidebar { width: 240px; background: #fff; border-right: 1px solid #e8edf2; padding: 16px 0; position: fixed; top: 56px; left: 0; bottom: 0; overflow-y: auto; }
+        .sidebar .tree-group { margin-bottom: 4px; }
+        .sidebar .tree-group-title { padding: 8px 20px 4px; font-size: 11px; font-weight: 600; color: #86909c; text-transform: uppercase; letter-spacing: .5px; }
+        .sidebar .tree-item { display: block; padding: 7px 20px; font-size: 13px; color: #4e5969; text-decoration: none; cursor: pointer; border-left: 3px solid transparent; transition: all .15s; }
+        .sidebar .tree-item:hover { background: #f0f4fb; color: #1a73e8; }
+        .sidebar .tree-item.active { border-left-color: #1a73e8; background: #e8f0fe; color: #1a73e8; font-weight: 500; }
+        .sidebar .tree-sub .tree-item { padding-left: 32px; font-size: 13px; }
+        .sidebar .feedback-link { display: flex; align-items: center; gap: 7px; margin: 12px 16px 0; padding: 9px 12px; border: 1px solid #e0ebff; border-radius: 6px; font-size: 13px; color: #1a73e8; text-decoration: none; background: #f0f5ff; transition: background .15s; }
+        .sidebar .feedback-link:hover { background: #e8f0fe; }
+        .content { margin-left: 240px; flex: 1; padding: 32px 48px 48px; max-width: 920px; }
+        .content h1 { font-size: 26px; font-weight: 700; color: #1d2129; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid #f0f0f0; }
+        .content h2 { font-size: 18px; font-weight: 600; color: #1d2129; margin: 32px 0 12px; }
+        .content h3 { font-size: 15px; font-weight: 600; color: #4e5969; margin: 20px 0 8px; }
+        .content p { font-size: 14px; line-height: 1.9; color: #4e5969; margin-bottom: 12px; }
+        .content ul, .content ol { padding-left: 20px; margin-bottom: 12px; }
+        .content li { font-size: 14px; line-height: 1.9; color: #4e5969; }
+        .content code { background: #f0f4f8; padding: 2px 6px; border-radius: 3px; font-family: "Courier New", monospace; font-size: 13px; color: #e83e8c; }
+        .content pre { background: #1e2432; border-radius: 6px; padding: 20px 24px; overflow-x: auto; margin: 16px 0; position: relative; }
+        .content pre code { background: none; padding: 0; color: #abb2bf; font-size: 13px; line-height: 1.8; font-family: "Courier New", Consolas, monospace; }
+        .content pre .kw { color: #c678dd; }
+        .content pre .str { color: #98c379; }
+        .content pre .cm { color: #5c6370; font-style: italic; }
+        .content pre .num { color: #d19a66; }
+        .content pre .key { color: #e06c75; }
+        .content .tip { background: #e8f4fd; border-left: 4px solid #1a73e8; padding: 12px 16px; border-radius: 0 4px 4px 0; margin: 16px 0; font-size: 14px; color: #1565c0; line-height: 1.7; }
+        .content .warn { background: #fff8e1; border-left: 4px solid #f9a825; padding: 12px 16px; border-radius: 0 4px 4px 0; margin: 16px 0; font-size: 14px; color: #e65100; line-height: 1.7; }
+        .content .danger { background: #fff0f0; border-left: 4px solid #f53f3f; padding: 12px 16px; border-radius: 0 4px 4px 0; margin: 16px 0; font-size: 14px; color: #c0392b; line-height: 1.7; }
+        .content table { border-collapse: collapse; width: 100%; margin: 12px 0 20px; font-size: 13px; }
+        .content table th { background: #f2f3f5; padding: 10px 14px; text-align: left; font-weight: 600; color: #4e5969; border: 1px solid #e8edf2; }
+        .content table td { padding: 10px 14px; border: 1px solid #e8edf2; color: #4e5969; vertical-align: top; }
+        .content table tr:hover td { background: #f7f8fa; }
+        .content .badge { display: inline-block; padding: 2px 8px; border-radius: 3px; font-size: 12px; font-weight: 600; }
+        .badge-post { background: #e8f5e9; color: #2e7d32; }
+        .badge-req { background: #e3f2fd; color: #1565c0; }
+        .badge-res { background: #f3e5f5; color: #6a1b9a; }
+        .copy-btn { position: absolute; top: 10px; right: 12px; background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.2); color: #abb2bf; font-size: 12px; padding: 3px 10px; border-radius: 3px; cursor: pointer; }
+        .copy-btn:hover { background: rgba(255,255,255,.2); color: #fff; }
+        .doc-section { display: none; }
+        .doc-section.active { display: block; }
+    </style>
+</head>
+<body>
+<div class="topbar">
+    <a class="logo" href="/Doc/Index">开发者文档平台</a>
+    <div class="nav-links">
+        <a href="/Doc/Index?doc=announce" class="@(currentDoc=="announce"?"active":"")">产品更新</a>
+        <a href="/Doc/Index?doc=guide_start" class="@(currentDoc=="guide_start"||currentDoc=="guide_req"||currentDoc=="guide_res"?"active":"")">使用说明</a>
+        <a href="/Doc/Index?doc=api_chat" class="@(currentDoc=="api_chat"||currentDoc=="api_stream"||currentDoc=="api_keys"?"active":"")">API文档</a>
+        <a href="/Doc/Feedback">意见反馈</a>
+    </div>
+    <div class="search-box">
+        <span class="icon">&#128269;</span>
+        <input type="text" placeholder="搜索文档..." id="searchInput" oninput="searchDoc(this.value)" />
+    </div>
+    <div class="user-area">
+        @if (currentUser != null)
+        {
+            <div class="avatar-wrap" id="avatarBtn">
+                @(currentUser.NickName?.Length > 0 ? currentUser.NickName.Substring(0, 1).ToUpper() : "U")
+            </div>
+            <div class="dropdown" id="userDropdown">
+                <div class="dd-header">
+                    <div class="dd-name">@(currentUser.NickName ?? currentUser.UserName)</div>
+                    <span class="dd-auth unauth" id="authStatusBadge">&#9675; 未实名</span>
+                </div>
+                <a class="dd-item" id="authEntry" href="/Doc/Auth">&#128100; 立即实名认证</a>
+                <a class="dd-item" href="/Doc/Feedback">&#128172; 意见反馈</a>
+                <a class="dd-item logout" href="/Doc/Logout">&#10148; 退出登录</a>
+            </div>
+        }
+        else
+        {
+            <a class="login-btn" style="background:#f0f5ff;color:#1a73e8;border:1px solid #c5d8fd;margin-right:8px;" href="/Doc/Feedback">反馈</a>
+            <a class="login-btn" href="/Doc/Login">登录</a>
+        }
+    </div>
+</div>
+
+<div class="layout">
+    <aside class="sidebar">
+        <div class="tree-group">
+            <div class="tree-group-title">内部发布公告</div>
+            <a class="tree-item @(currentDoc=="intro"?"active":"")" href="/Doc/Index?doc=intro">平台介绍</a>
+            <a class="tree-item @(currentDoc=="announce"?"active":"")" href="/Doc/Index?doc=announce">版本更新公告</a>
+        </div>
+        <div class="tree-group">
+            <div class="tree-group-title">使用说明</div>
+            <a class="tree-item @(currentDoc=="guide_start"?"active":"")" href="/Doc/Index?doc=guide_start">接入概述</a>
+            <a class="tree-item @(currentDoc=="guide_req"?"active":"")" href="/Doc/Index?doc=guide_req">请求规范</a>
+            <a class="tree-item @(currentDoc=="guide_res"?"active":"")" href="/Doc/Index?doc=guide_res">响应规范</a>
+        </div>
+        <div class="tree-group">
+            <div class="tree-group-title">API文档</div>
+            <a class="tree-item @(currentDoc=="api_chat"?"active":"")" href="/Doc/Index?doc=api_chat">对话接口（非流式）</a>
+            <a class="tree-item @(currentDoc=="api_stream"?"active":"")" href="/Doc/Index?doc=api_stream">对话接口（流式）</a>
+            <a class="tree-item @(currentDoc=="api_keys"?"active":"")" href="/Doc/Index?doc=api_keys">API Key 说明</a>
+        </div>
+        <a class="feedback-link" href="/Doc/Feedback">&#128172; 意见反馈</a>
+    </aside>
+
+    <main class="content">
+
+        <!-- 平台介绍 -->
+        <div class="doc-section @(currentDoc=="intro"?"active":"")">
+            <h1>平台介绍</h1>
+            <p>欢迎使用 <strong>开放平台 AIGC 开发者文档</strong>。本平台基于 <strong>通义千问 Qwen3-235B-A22B</strong> 大语言模型，提供兼容 OpenAI Chat Completions 格式的对话接口服务，支持流式与非流式两种调用方式。</p>
+            <div class="tip">本接口已通过网信办 AIGC 服务备案，接口长期稳定可用。请妥善保管您的 API Key，不得对外泄露。</div>
+            <h2>接口基本信息</h2>
+            <table>
+                <tr><th>项目</th><th>说明</th></tr>
+                <tr><td>接口地址</td><td><code>https://mp-t.mallcoo.cn/api/aigc/v1/chat/completions</code></td></tr>
+                <tr><td>请求方式</td><td><span class="badge badge-post">POST</span></td></tr>
+                <tr><td>数据格式</td><td>application/json</td></tr>
+                <tr><td>使用模型</td><td>Qwen3-235B-A22B</td></tr>
+                <tr><td>认证方式</td><td>Bearer Token（固定 API Key）</td></tr>
+                <tr><td>流式支持</td><td>支持（stream=true）</td></tr>
+            </table>
+            <h2>接入流程</h2>
+            <ol>
+                <li>完成实名认证，获取 API Key</li>
+                <li>阅读《请求规范》和《响应规范》</li>
+                <li>参照 API 文档进行接口联调</li>
+                <li>确保 API Key 长期保留，不修改、不删除</li>
+            </ol>
+        </div>
+
+        <!-- 版本更新公告 -->
+        <div class="doc-section @(currentDoc=="announce"?"active":"")">
+            <h1>版本更新公告</h1>
+            <div class="tip">当前稳定版本 <strong>v1.0</strong>，接口已完成网信办 AIGC 服务备案。</div>
+            <h2>v1.0 <small style="font-size:13px;color:#86909c;">2026-06-02</small></h2>
+            <ul>
+                <li>正式发布 AIGC 对话接口，模型：Qwen3-235B-A22B</li>
+                <li>支持非流式（stream=false）和流式（stream=true）两种调用方式</li>
+                <li>接口格式兼容 OpenAI Chat Completions 标准</li>
+                <li>提供安全检查版和无安全检查版两类 API Key</li>
+                <li>响应格式包含 id、object、model、choices、usage 等标准字段</li>
+            </ul>
+        </div>
+
+        <!-- 接入概述 -->
+        <div class="doc-section @(currentDoc=="guide_start"?"active":"")">
+            <h1>接入概述</h1>
+            <p>本接口严格遵循以下规范，请开发者在接入前仔细阅读，确保 API 接口长期、稳定、可用。</p>
+            <div class="warn">请勿使用基于时间戳等动态方式生成 API Key，Authorization 头中的 API Key 必须为固定值，且需保证长期可用。</div>
+            <h2>快速上手</h2>
+            <p>以下是一个最简单的非流式调用示例：</p>
+            <pre><button class="copy-btn" onclick="copyCode(this)">复制</button><code>curl -X POST https://mp-t.mallcoo.cn/api/aigc/v1/chat/completions \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_API_KEY" \
+  -d '{
+    "model": "Qwen3-235B-A22B",
+    "stream": false,
+    "messages": [
+      {"role": "user", "content": "你好，请介绍一下你自己"}
+    ]
+  }'</code></pre>
+            <h2>注意事项</h2>
+            <ul>
+                <li>接口必须通过 HTTPS 调用</li>
+                <li>API Key 不得对外公开，建议存储在服务端环境变量中</li>
+                <li>请求体中 <code>model</code> 字段必须填写固定值 <code>Qwen3-235B-A22B</code></li>
+                <li>如需多轮对话，通过 <code>messages</code> 数组追加历史上下文</li>
+            </ul>
+        </div>
+
+        <!-- 请求规范 -->
+        <div class="doc-section @(currentDoc=="guide_req"?"active":"")">
+            <h1>请求规范</h1>
+            <p>所有请求需按照以下格式定义，且不含额外的必选项，其他必要参数请设置默认值。</p>
+            <h2>请求地址</h2>
+            <pre><button class="copy-btn" onclick="copyCode(this)">复制</button><code>POST https://mp-t.mallcoo.cn/api/aigc/v1/chat/completions</code></pre>
+            <h2>请求头</h2>
+            <pre><button class="copy-btn" onclick="copyCode(this)">复制</button><code>{
+  "Content-Type": "application/json",
+  "Authorization": "Bearer ${api_key}"   <span class="cm">// 固定值，请勿使用动态 key</span>
+}</code></pre>
+            <h2>请求体参数说明</h2>
+            <table>
+                <tr><th>参数</th><th>类型</th><th>必填</th><th>说明</th></tr>
+                <tr><td><code>model</code></td><td>string</td><td>是</td><td>固定值：<code>Qwen3-235B-A22B</code></td></tr>
+                <tr><td><code>messages</code></td><td>array</td><td>是</td><td>对话消息列表，包含多轮上下文</td></tr>
+                <tr><td><code>stream</code></td><td>boolean</td><td>否</td><td><code>true</code>=流式，<code>false</code>=非流式（默认）</td></tr>
+                <tr><td><code>max_tokens</code></td><td>integer</td><td>否</td><td>最大生成 token 数，默认 1024</td></tr>
+            </table>
+            <h2>messages 结构说明</h2>
+            <p><code>messages</code> 为数组，每条消息包含 <code>role</code> 和 <code>content</code> 两个字段。多轮对话时，将历史消息按顺序追加到数组中。</p>
+            <table>
+                <tr><th>role 值</th><th>说明</th></tr>
+                <tr><td><code>user</code></td><td>用户输入的内容</td></tr>
+                <tr><td><code>model</code> / <code>assistant</code></td><td>模型的回答内容</td></tr>
+            </table>
+            <h2>请求体完整示例</h2>
+            <pre><button class="copy-btn" onclick="copyCode(this)">复制</button><code>{
+  "model": "Qwen3-235B-A22B",
+  "max_tokens": 1024,
+  "stream": false,
+  "messages": [
+    {
+      "role": "user",
+      "content": "请帮我制定一份北京的旅游指南。"
+    },
+    {
+      "role": "model",
+      "content": "好的，我来为您制定一份去北京旅游的行程：\n第一天：上午去天安门..."
+    },
+    {
+      "role": "user",
+      "content": "可否在这些行程中加入一些当地美食推荐？"
+    }
+  ]
+}</code></pre>
+        </div>
+
+        <!-- 响应规范 -->
+        <div class="doc-section @(currentDoc=="guide_res"?"active":"")">
+            <h1>响应规范</h1>
+            <p><code>response</code> 必须包含以下字段，JSON 层级也应该相同。不论输出是否成功，都应在 JSON 最外层展示这些信息。</p>
+            <div class="danger">请严格按照以下规范开发，避免响应报错。</div>
+            <h2>响应字段说明</h2>
+            <table>
+                <tr><th>字段</th><th>类型</th><th>说明</th></tr>
+                <tr><td><code>id</code></td><td>string</td><td>本次请求的唯一标识</td></tr>
+                <tr><td><code>object</code></td><td>string</td><td>非流式：<code>chat.completion</code>；流式：<code>chat.completion.chunk</code></td></tr>
+                <tr><td><code>created</code></td><td>integer</td><td>Unix 时间戳（秒）</td></tr>
+                <tr><td><code>model</code></td><td>string</td><td>使用的模型名称</td></tr>
+                <tr><td><code>choices</code></td><td>array</td><td>回答列表，通常只有一条</td></tr>
+                <tr><td><code>usage</code></td><td>object</td><td>token 用量统计</td></tr>
+            </table>
+            <h2>usage 字段说明</h2>
+            <table>
+                <tr><th>字段</th><th>说明</th></tr>
+                <tr><td><code>prompt_tokens</code></td><td>输入消耗的 token 数</td></tr>
+                <tr><td><code>completion_tokens</code></td><td>输出消耗的 token 数</td></tr>
+                <tr><td><code>thoughts_tokens</code></td><td>思考链消耗的 token 数</td></tr>
+                <tr><td><code>total_tokens</code></td><td>总 token 数</td></tr>
+            </table>
+        </div>
+
+        <!-- 非流式接口 -->
+        <div class="doc-section @(currentDoc=="api_chat"?"active":"")">
+            <h1>对话接口（非流式）</h1>
+            <p><span class="badge badge-post">POST</span> <code>https://mp-t.mallcoo.cn/api/aigc/v1/chat/completions</code></p>
+            <p>设置 <code>"stream": false</code>，接口将在模型生成完毕后一次性返回完整结果。</p>
+            <h2>请求示例</h2>
+            <pre><button class="copy-btn" onclick="copyCode(this)">复制</button><code>{
+  "model": "Qwen3-235B-A22B",
+  "max_tokens": 1024,
+  "stream": false,
+  "messages": [
+    {
+      "role": "user",
+      "content": "世界最长的河流是什么？"
+    }
+  ]
+}</code></pre>
+            <h2>响应示例</h2>
+            <pre><button class="copy-btn" onclick="copyCode(this)">复制</button><code>{
+  "id": "d4e8934d69c143dea3ad89fbc800d1d7",
+  "object": "chat.completion",
+  "created": 1740476754,
+  "model": "llm",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "尼罗河通常被认为是世界上最长的河流..."
+      },
+      "logprobs": null,
+      "finish_reason": "length",
+      "stop_reason": null
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 9,
+    "completion_tokens": 100,
+    "thoughts_tokens": 100,
+    "total_tokens": 209
+  }
+}</code></pre>
+            <h2>choices 字段说明</h2>
+            <table>
+                <tr><th>字段</th><th>说明</th></tr>
+                <tr><td><code>index</code></td><td>候选序号，通常为 0</td></tr>
+                <tr><td><code>message.role</code></td><td>固定为 <code>assistant</code></td></tr>
+                <tr><td><code>message.content</code></td><td>模型生成的回答文本</td></tr>
+                <tr><td><code>finish_reason</code></td><td>结束原因：<code>stop</code>=正常结束，<code>length</code>=达到 max_tokens</td></tr>
+            </table>
+        </div>
+
+        <!-- 流式接口 -->
+        <div class="doc-section @(currentDoc=="api_stream"?"active":"")">
+            <h1>对话接口（流式）</h1>
+            <p><span class="badge badge-post">POST</span> <code>https://mp-t.mallcoo.cn/api/aigc/v1/chat/completions</code></p>
+            <p>设置 <code>"stream": true</code>，接口以 <strong>Server-Sent Events（SSE）</strong> 格式逐 token 推送内容，适合实时展示场景。</p>
+            <div class="tip">流式模式下，每条 <code>data:</code> 行为一个 chunk，接收到 <code>data: [DONE]</code> 表示流结束。</div>
+            <h2>请求示例</h2>
+            <pre><button class="copy-btn" onclick="copyCode(this)">复制</button><code>{
+  "model": "Qwen3-235B-A22B",
+  "stream": true,
+  "messages": [
+    {
+      "role": "user",
+      "content": "请介绍一下长城的历史。"
+    }
+  ]
+}</code></pre>
+            <h2>响应格式（SSE）</h2>
+            <pre><button class="copy-btn" onclick="copyCode(this)">复制</button><code><span class="cm">// 首帧（role 标识）</span>
+data: {"id":"e9daed689e3d400f8b1095979d1d9716","object":"chat.completion.chunk","created":1740476825,"model":"llm","choices":[{"index":0,"delta":{"role":"assistant","content":"","tool_calls":null},"logprobs":null,"finish_reason":"","matched_stop":null}],"usage":null}
+
+<span class="cm">// 内容帧（逐 token 推送）</span>
+data: {"id":"e9daed689e3d400f8b1095979d1d9716","object":"chat.completion.chunk","model":"llm","choices":[{"index":0,"delta":{"content":"长城"}}]}
+
+data: {"id":"e9daed689e3d400f8b1095979d1d9716","object":"chat.completion.chunk","model":"llm","choices":[{"index":0,"delta":{"content":"是中国"}}]}
+
+<span class="cm">// 结束帧（usage 统计）</span>
+data: {"id":"7fffa33b31744b6286b4f8d31f42e77c","model":"llm","choices":[],"usage":{"prompt_tokens":9,"total_tokens":109,"completion_tokens":100}}
+
+<span class="cm">// 终止标记</span>
+data: [DONE]</code></pre>
+            <h2>流式处理建议</h2>
+            <ul>
+                <li>使用 <code>EventSource</code> 或手动解析 <code>text/event-stream</code> 响应体</li>
+                <li>每次收到 <code>data:</code> 行，去掉前缀后解析 JSON</li>
+                <li>收到 <code>data: [DONE]</code> 时关闭连接</li>
+                <li>最后一帧 <code>choices</code> 为空数组，<code>usage</code> 含 token 统计</li>
+            </ul>
+        </div>
+
+        <!-- API Key 说明 -->
+        <div class="doc-section @(currentDoc=="api_keys"?"active":"")">
+            <h1>API Key 说明</h1>
+            <p>平台提供两类 API Key，根据业务场景选择使用。</p>
+            <div class="warn">API Key 为敏感信息，请勿硬编码在前端代码或公开仓库中，建议通过服务端代理调用。</div>
+            <h2>Key 类型说明</h2>
+            <table>
+                <tr><th>类型</th><th>说明</th><th>适用场景</th></tr>
+                <tr><td>含安全检查</td><td>请求内容会经过违规内容过滤</td><td>面向 C 端用户的产品</td></tr>
+                <tr><td>无安全检查</td><td>内容不经过过滤，直接输出</td><td>内部系统、研发调试</td></tr>
+            </table>
+            <h2>使用方式</h2>
+            <pre><button class="copy-btn" onclick="copyCode(this)">复制</button><code>Authorization: Bearer YOUR_API_KEY</code></pre>
+            <div class="tip">如需申请或更换 API Key，请联系平台管理员。API Key 一经申请，请勿修改或删除，需保证长期可用。</div>
+            <h2>注意事项</h2>
+            <ul>
+                <li>Authorization 头中的值必须为<strong>固定值</strong>，禁止使用基于时间戳等动态方式生成</li>
+                <li>单个 Key 默认限速，如需提升配额请联系管理员</li>
+                <li>Key 泄露后请立即联系管理员重置</li>
+            </ul>
+        </div>
+
+    </main>
+</div>
+
+<script>
+    var userArea = document.querySelector('.user-area');
+    var dropdown = document.getElementById('userDropdown');
+    var hideTimer;
+    if (userArea && dropdown) {
+        userArea.addEventListener('mouseenter', function () { clearTimeout(hideTimer); dropdown.classList.add('show'); });
+        userArea.addEventListener('mouseleave', function () { hideTimer = setTimeout(function () { dropdown.classList.remove('show'); }, 300); });
+        dropdown.addEventListener('mouseenter', function () { clearTimeout(hideTimer); });
+        dropdown.addEventListener('mouseleave', function () { hideTimer = setTimeout(function () { dropdown.classList.remove('show'); }, 300); });
+    }
+
+    @if (currentUser != null)
+    {
+        <text>
+    fetch('/Doc/GetAuthInfo').then(function(r){return r.json();}).then(function(d){
+        if(d.success && d.data && d.data.AuthStatus===1){
+            var badge=document.getElementById('authStatusBadge');
+            var entry=document.getElementById('authEntry');
+            if(badge){badge.className='dd-auth authed';badge.innerHTML='✓ 已实名';}
+            if(entry){entry.href='/Doc/AuthDetail';entry.innerHTML='&#128100; 认证详情';}
+        }
+    });
+        </text>
+    }
+
+    function searchDoc(val) {
+        var items = document.querySelectorAll('.tree-item');
+        items.forEach(function(item) {
+            item.style.background = (val && item.textContent.toLowerCase().includes(val.toLowerCase())) ? '#fff9c4' : '';
+        });
+    }
+
+    function copyCode(btn) {
+        var pre = btn.parentElement;
+        var text = pre.textContent.replace('复制','').trim();
+        navigator.clipboard.writeText(text).then(function(){
+            btn.textContent='已复制'; setTimeout(function(){ btn.textContent='复制'; }, 1500);
+        });
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,158 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jd.mallcoo.crm.repository.dao.ProjectExpireBonusMapper">
+
+    <select id="selectExpiryBonus" resultType="com.jd.mallcoo.crm.domain.ExpiryBonus">
+        SELECT project_id,
+               expire_time,
+               IFNULL(SUM(surplus_bonus), 0) AS surplus_bonus
+        FROM project_expire_bonus
+        WHERE bonus_pool_id = #{bonusPoolId}
+          AND biz_status = 1
+          AND expire_time IS NOT NULL
+        GROUP BY project_id, expire_time
+    </select>
+    <select id="selectExpiryBonusRange" resultType="com.jd.mallcoo.crm.domain.ExpiryBonus">
+        SELECT project_id,
+        expire_time,
+        IFNULL(SUM(surplus_bonus), 0) AS surplus_bonus
+        FROM project_expire_bonus
+        WHERE bonus_pool_id = #{bonusPoolId}
+        AND biz_status = 1
+        <if test="beginTime != null">
+            and expire_time <![CDATA[>=]]> #{beginTime}
+        </if>
+        <if test="endTime != null">
+            and expire_time <![CDATA[<]]> #{endTime}
+        </if>
+        GROUP BY project_id, expire_time
+    </select>
+
+    <select id="queryUserClearStatistics" resultType="com.jd.mallcoo.crm.domain.UserClearStatistics">
+        select * from
+            (select a.expire_time,a.project_id,sum(a.clear_bonus) as clear_bonus from (
+            select expire_time,project_id,sum(surplus_bonus) as clear_bonus
+            from project_expire_bonus
+            where user_id= #{userId} and biz_status=1 and bonus_pool_id= #{bonusPoolId} and expire_time is not null GROUP BY expire_time,project_id
+            union all
+            select expire_time,project_id,sum(surplus_bonus) as clear_bonus
+            from active_produce_bonus
+            where user_id= #{userId}  and biz_status=1 and bonus_pool_id= #{bonusPoolId} and expire_time is not null GROUP BY expire_time,project_id
+            ) a group by a.expire_time,a.project_id
+        ) b ORDER BY expire_time ASC
+        LIMIT #{count}
+    </select>
+
+    <select id="queryUserClearTypeStatistics" resultType="com.jd.mallcoo.crm.domain.UserClearTypeStatistics">
+        select * from
+        (
+            select a.expire_time,a.clear_plan_type,sum(a.clear_bonus) as clear_bonus from
+            (
+            <if test="clearPlanType == null or clearPlanType==0">
+              select expire_time,sum(surplus_bonus) as clear_bonus,1 as clear_plan_type
+              from project_expire_bonus
+              where user_id= #{userId} and biz_status=1 and bonus_pool_id= #{bonusPoolId} and expire_time is not null
+              <if test="endTime != null">
+                  and expire_time <![CDATA[<=]]> #{endTime}
+              </if>
+              GROUP BY expire_time
+
+              union all
+
+              select expire_time,sum(surplus_bonus) as clear_bonus,2 as clear_plan_type
+              from active_produce_bonus
+              where user_id= #{userId}  and biz_status=1 and bonus_pool_id= #{bonusPoolId} and expire_time is not null
+              <if test="endTime != null">
+                  and expire_time <![CDATA[<=]]> #{endTime}
+              </if>
+              GROUP BY expire_time
+            </if>
+
+            <if test="clearPlanType==1">
+                select expire_time,sum(surplus_bonus) as clear_bonus,1 as clear_plan_type
+                from project_expire_bonus
+                where user_id= #{userId} and biz_status=1 and bonus_pool_id= #{bonusPoolId} and expire_time is not null
+                <if test="endTime != null">
+                    and expire_time <![CDATA[<=]]> #{endTime}
+                </if>
+                GROUP BY expire_time
+            </if>
+
+            <if test="clearPlanType==2">
+                select expire_time,sum(surplus_bonus) as clear_bonus,2 as clear_plan_type
+                from active_produce_bonus
+                where user_id= #{userId}  and biz_status=1 and bonus_pool_id= #{bonusPoolId} and expire_time is not null
+                <if test="endTime != null">
+                    and expire_time <![CDATA[<=]]> #{endTime}
+                </if>
+                GROUP BY expire_time
+            </if>
+
+            ) a group by a.expire_time,a.clear_plan_type
+        )
+        b ORDER BY expire_time ASC
+        LIMIT #{count}
+    </select>
+
+    <update id="updateBizStatusIds">
+        update project_expire_bonus
+        set biz_status= #{bizStatus},
+        update_time=#{updateTime}
+        where id in
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+    </update>
+
+    <update id="updateBizStatusBegIdEndId">
+        update project_expire_bonus
+        set biz_status= #{bizStatus},
+        update_time=#{updateTime}
+        where bonus_pool_id=#{bonusPoolId}
+        and id <![CDATA[>]]> #{startId}
+        and id <![CDATA[<=]]>#{endId}
+        and biz_status<![CDATA[<>]]>3
+    </update>
+
+    <update id="updateBizStatusId">
+        update project_expire_bonus
+        set biz_status= #{bizStatus},
+        update_time=#{updateTime}
+        where id=#{id}
+    </update>
+
+    <update id="updateBizStatusUserIDMemberId">
+        update project_expire_bonus
+        set biz_status= #{bizStatus},
+        update_time=#{updateTime}
+        where bonus_pool_id=#{bonusPoolId} and
+        user_id=#{userId}
+    </update>
+
+    <update id="updateManyAsyncBizStatus">
+        update project_expire_bonus
+        set biz_status= #{bizStatus},
+        update_time=#{updateTime}
+        where project_id=#{projectId} and
+        user_id=#{userId} and
+        clear_end_time=#{clearEndTime} and
+        expire_time=#{expireTime}
+    </update>
+
+    <select id="selectMinId" resultType="java.lang.Long">
+        select ifnull(min(id),0)  as minId from project_expire_bonus
+        <if test="bonusPoolId != null">
+            where bonus_pool_id=#{bonusPoolId}
+        </if>
+    </select>
+
+    <select id="selectMaxId" resultType="java.lang.Long">
+        select ifnull(max(id),0)  as minId from project_expire_bonus
+        <if test="bonusPoolId != null">
+            where bonus_pool_id=#{bonusPoolId}
+        </if>
+    </select>
+
+
+
+</mapper>

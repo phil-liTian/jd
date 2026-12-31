@@ -1,0 +1,115 @@
+﻿@using Mc.Mall.Entity;
+@using Mc.Mall.MP.WebSite.Util;
+@using Mc.Mall.Enum;
+@{
+    Layout = null;
+    SmallTicketQrCode entity = ViewBag.TicketEntity ?? new SmallTicketQrCode();
+    List<DeliveryPoint> list = ViewBag.PaperList ?? new List<DeliveryPoint>();
+    //List<SmallTicketQrCodeInfo> infoList = ViewBag.TicketInfoList ?? new List<SmallTicketQrCodeInfo>();
+
+    List<GenerateQRCode> codeList = ViewBag.CreateQrCodeList ?? new List<GenerateQRCode>();
+
+    Dictionary<long, long> allInfo = ViewBag.AllInfo ?? new Dictionary<long, long>();//已生成
+    Dictionary<long, long> dLInfo = ViewBag.IsDLInfo ?? new Dictionary<long, long>();//已下载
+
+    bool isEdit = CheckLoginUtil.IsHasPermission(PermissionList.cv_QRCodeEdit);
+
+}
+
+
+<table id="table_PageData" class="table table-hover">
+    <thead>
+        <tr>
+            <th style="text-align:center;width:100px;">编号</th>
+            <th style="text-align:center;width:180px;">投放点名称</th>
+            <th style="text-align:center;width:120px;">投放数量</th>
+            <th style="text-align:center;width:120px;">已生成数量</th>
+            <th style="text-align:center;width:120px;">已打印数量</th>
+            <th style="text-align:center;width:80px;">操作</th>
+            <th>描述</th>
+        </tr>
+    </thead>
+    <tbody>
+        @{
+            if (list.Count > 0)
+            {
+                foreach (var item in list)
+                {
+                    //var findEn = infoList.Find(o => o.DeliveryPointID == item.ID);
+                    //bool isDownLoad = (findEn != null && !string.IsNullOrEmpty(findEn.ID));
+
+                    //var findInfoAll = infoList.FindAll(o => o.DeliveryPointID == item.ID && o.IsGeneratePDF==true);
+
+                    //var isGenCodeEn= infoList.FindAll(o => o.DeliveryPointID == item.ID);
+
+                    var findCode = codeList.Find(o => o.DeliveryPointID == item.ID);
+                    bool isCreateQrCode = (findCode != null && findCode.ID > 0);
+
+                    long isAllInfo = 0;//已生成数量
+                    long isDLInfo = 0;//已下载数量
+
+                    if (allInfo.Count > 0)
+                    {
+                        isAllInfo = allInfo[item.ID];
+                    }
+                    if (dLInfo.Count > 0)
+                    {
+                        isDLInfo = dLInfo[item.ID];
+                    }
+                    bool isDownLoad = isAllInfo > 0;
+
+
+                    <tr>
+                        <td style="text-align:center;width:100px;">@item.ID</td>
+                        <td style="text-align:center;width:180px;">@item.ThirdPartyName</td>
+                        <td style="text-align:center;width:120px;">@item.StoreCount</td>
+                        <td style="text-align:center;width:120px;">@isAllInfo</td>
+                        <td style="text-align:center;width:120px;">@isDLInfo</td>
+                        <td style="text-align:center;width:80px;">
+                            @if (isEdit)
+                            {
+                                if (!isCreateQrCode)
+                                {
+                                    <a href="javascript:void(0)" onclick="DownLoadList.generateVCode(@item.SmallTicketQrCodeID,@item.ID,@entity.PutInCouponManageID)" class="btn default btn-xs purple "><i class="btn-block"></i>生成二维码</a>
+                                }
+                                if (isDownLoad)
+                                {
+                                    <a href="javascript:void(0)" onclick="DownLoadList.dlTips(@item.ID)" class="btn default btn-xs purple "><i class="icon-download"></i>下载</a>
+                                }
+
+                                if (isCreateQrCode && isDownLoad == false && findCode.Status == ExportExcelStatus.Queue)
+                                {
+                                    <a href="javascript:void(0)" onclick='DownLoadList.getlist()' class="btn default btn-xs purple "><i class="icon-refresh"></i>刷新</a>
+                                }
+                                if (isCreateQrCode && findCode.IsComplate == true && findCode.IsBackGroudOpe == true)
+                                {
+                                    <a href="javascript:void(0)" onclick="DownLoadList.continueGenerateVCode(@item.SmallTicketQrCodeID,@item.ID)" class="btn default btn-xs purple "><i class="btn-block"></i>继续生成二维码</a>
+                                }
+                            }
+                        </td>
+                        <td style="text-align:left;max-width: 400px;min-width: 200px;white-space: normal;word-break: break-all;">
+                            @if (isCreateQrCode && isDownLoad == false && findCode.IsComplate == false && findCode.Status == ExportExcelStatus.Queue)
+                            {
+                                @("二维码生成中...")
+                            }
+                            else if (isCreateQrCode && findCode.IsComplate == true && !string.IsNullOrEmpty(findCode.Desc))
+                            {
+                                @(findCode.Desc)
+                            }
+
+                        </td>
+
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="999" style="text-align: center;">暂无数据</td>
+                </tr>
+            }
+        }
+    </tbody>
+</table>
+
+@Html.Raw(ViewBag.pager)

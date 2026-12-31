@@ -1,0 +1,349 @@
+﻿@{
+    ViewBag.Title = "会员月度报表";
+    bool isShowProjectSelect = ViewBag.MallID == 0;
+}
+
+
+<div class="row">
+    <div class="col-md-12">
+        @*@Html.Partial("NoticeView")*@
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>会员月度报表
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formSearch" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="form-group">
+                            <input type="hidden" name="mallId" value="@ViewBag.MallID" />
+                            <label class="col-md-2 control-label@(isShowProjectSelect?"":" hide")">项目：</label>
+                            <div class="col-md-2@(isShowProjectSelect?"":" hide")">
+                                <select id="projectId" name="projectId" class="form-control">
+                                    <option value="401">集团版</option>
+                                    <option value="574">南区</option>
+                                    <option value="575">北区</option>
+                                </select>
+                            </div>
+                            <label class="col-md-1 control-label">活动时间：</label>
+                            <div class="col-md-3">
+                                <input type="text" id="demo4" class="form-control daterangepicker-biglarge" readonly>
+                                @*<input id="day" name="month" value="" readonly class="form-control date-picker" placeholder="日期">*@
+                                <input id="StartTime" name="startTime" type="hidden" size="16" value="" readonly class="form-control" placeholder="开始时间">
+                                <input id="EndTime" name="endTime" type="hidden" size="16" readonly value="" class="form-control" placeholder="结束时间">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-2 col-md-9" id="btnDiv">
+                            @*<input type="hidden" name="MallID" id="MallID" value="@ViewBag.mallID" />*@
+                            <button id="btnExport" class="btn green" type="button" data-loading-text="查询中..."><i class="icon-search"></i>月报表</button>
+                            @*<button id="btnMergeExport" class="btn green" type="button" data-loading-text="查询中..."><i class="icon-search"></i>月度汇总报表</button>*@
+                            <button id="btnMergeNoMonthExport" class="btn green" type="button" data-loading-text="查询中..."><i class="icon-search"></i>汇总报表</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts
+{
+    <script type="text/javascript">
+        var a = null;
+        Window.appInit = function () {
+            List.init();
+
+
+            @*var msg = '@ViewBag.MSG';
+            if (msg !== null && msg !== '') {
+
+                var ibrid = '@ViewBag.IBRID';
+                var startTime = '@ViewBag.StartTime';
+                var endTime = '@ViewBag.EndTime';
+                $('#IBRID').val(ibrid);
+                $('#StartTime').val(new Date(startTime).format('yyyy-MM-dd hh:mm:ss'));
+                $('#EndTime').val(new Date(endTime).format('yyyy-MM-dd hh:mm:ss'));
+                $('#demo4').val(new Date(startTime).format('yyyy-MM-dd hh:mm:ss') + ' ~ ' + new Date(endTime).format('yyyy-MM-dd hh:mm:ss'));
+
+                App.showTips(msg);
+            }*@
+        }
+
+        var List = function () {
+
+            var pageContent = $('#divList');
+            var dateRangePicker = new Object();
+            var getList = function (pageIndex) {
+                App.blockUI(pageContent, false);
+
+            };
+            var form = $("#formList");
+            var handleForm = function () {
+                var error = $('.alert-danger', form);
+                var success = $('.alert-success', form);
+
+                //当前日期
+                var now = moment().format('YYYY-MM-DD');
+                var startTime = moment().add('month', -1).format('YYYY-MM-DD');
+
+
+                var _month = $('.date-picker').datetimepicker({
+                    endDate: new Date(new Date().getTime() - 24 * 60 * 60 * 1000),
+                    language: 'cn',
+                    format: 'yyyy-mm',
+                    autoclose: true,
+                    startView: 3,
+                    minView: 3,
+                    maxView: 3,
+                    forceParse: false,
+                });
+                _month.on('changeDate', function (ev) {
+                    console.log(ev);
+                });
+
+                $('.daterangepicker-biglarge').daterangepicker({
+                    "startDate": startTime,
+                    "endDate": now,
+                    //"dateLimit": { month: 1 },
+                    "autoUpdateInput": false,
+                    "locale": {
+                        "separator": "~",
+                        "applyLabel": "确认",
+                        "cancelLabel": "删除",
+                        "format": "YYYY-MM-DD"
+                    },
+                }
+                    //, function(start, end, label) {
+                    //alert('开始时间: ' + start.format('YYYY-MM-DD HH:mm:ss') + ' 至 ' + end.format('YYYY-MM-DD HH:mm:ss'));
+                    //}
+                );
+
+                $('#demo4').on('apply.daterangepicker', function (ev, picker) {
+                    $('#StartTime').val(picker.startDate.format('YYYY-MM-DD'));
+                    $('#EndTime').val(picker.endDate.format('YYYY-MM-DD'));
+                    $(this).val(picker.startDate.format('YYYY-MM-DD') + ' ~ ' + picker.endDate.format('YYYY-MM-DD'));
+                });
+
+                $('#demo4').on('cancel.daterangepicker', function (ev, picker) {
+                    $(this).val('');
+                });
+
+                $("#btnExport").click(function () {
+                    exportList();
+                });
+                $("#btnMergeExport").click(function () {
+                    exportMergeList();
+                });
+                $('#btnMergeNoMonthExport').click(function () {
+                    exportMergeNoMonthList();
+                })
+
+                $('#projectId').change(function () {
+                    if ($('#projectId').val() == "401") {
+                        $('#btnMergeNoMonthExport').removeClass('hide');
+                    } else {
+                        $('#btnMergeNoMonthExport').addClass('hide');
+                    }
+                });
+            }
+
+            return {
+                init: function () {
+                    handleForm();
+                    getList();
+                },
+                getList: getList
+                //deleteConfig: deleteConfig
+            };
+        }();
+        var valid = function (postData) {
+            if (postData.startTime === undefined || postData.endTime === undefined || postData.startTime.length === 0 || postData.endTime.length === 0) {
+                App.showTips("请选择时间");
+                return false;
+            }
+            return true;
+        }
+        function exportList() {
+            var rqData = "";
+            var formJson = $('#formSearch').serializeObject();
+            //formJson.startTime = formJson.month + "-01";
+            //formJson.endTime = (new Date(formJson.month)).format('yyyy-MM-dd');
+            if (!valid(formJson)) {
+                return false;
+            }
+            //$('#btnShopExport').button('loading');
+            //$('#btnAreaExport').attr('disabled', 'disabled');
+            //$('#btnCouponShopExport').attr('disabled', 'disabled');
+            //$('#btnCouponAreaExport').attr('disabled', 'disabled');
+            btnLoading('btnExport');
+            $.each(formJson, function (i, v) {
+                rqData += i + "=" + v + "&";
+            });
+            rqData += Math.random();
+
+            //ajax
+            $.ajax("/report/WYMemberMonthReportExport?" + rqData, {
+                method:"get",
+                success: function (res) {
+                    if (res.code == "success") {
+                        createDownload(res);
+                    } else {
+                        App.showTips(res.message);
+                    }
+                },
+                error: function (res) {
+                    console.log(res);
+                    App.showTips("查询出错");
+                },
+                complete: function () {
+                    btnReset('btnExport');
+                    //$('#btnShopExport').button('reset');
+                    //$('#btnAreaExport').removeAttr('disabled');
+                    //$('#btnCouponShopExport').removeAttr('disabled');
+                    //$('#btnCouponAreaExport').removeAttr('disabled');
+                }
+            })
+            //location.href = "/report/taikoolishopreportexport?" + rqData;
+        }
+
+        function exportMergeList() {
+            var rqData = "";
+            var formJson = $('#formSearch').serializeObject();
+            //formJson.startTime = formJson.month + "-01";
+            //formJson.endTime = (new Date(formJson.month)).format('yyyy-MM-dd');
+            if (!valid(formJson)) {
+                return false;
+            }
+            //$('#btnShopExport').button('loading');
+            //$('#btnAreaExport').attr('disabled', 'disabled');
+            //$('#btnCouponShopExport').attr('disabled', 'disabled');
+            //$('#btnCouponAreaExport').attr('disabled', 'disabled');
+            btnLoading('btnMergeExport');
+            $.each(formJson, function (i, v) {
+                rqData += i + "=" + v + "&";
+            });
+            rqData += Math.random();
+
+            //ajax
+            $.ajax("/report/WYMemberMonthReportMergeExport?" + rqData, {
+                method: "get",
+                success: function (res) {
+                    if (res.code == "success") {
+                        createDownload(res);
+                    } else {
+                        App.showTips(res.message);
+                    }
+                },
+                error: function (res) {
+                    console.log(res);
+                    App.showTips("查询出错");
+                },
+                complete: function () {
+                    btnReset('btnMergeExport');
+                    //$('#btnShopExport').button('reset');
+                    //$('#btnAreaExport').removeAttr('disabled');
+                    //$('#btnCouponShopExport').removeAttr('disabled');
+                    //$('#btnCouponAreaExport').removeAttr('disabled');
+                }
+            })
+            //location.href = "/report/taikoolishopreportexport?" + rqData;
+        }
+
+        function exportMergeNoMonthList() {
+            var rqData = "";
+            var formJson = $('#formSearch').serializeObject();
+            //formJson.startTime = formJson.month + "-01";
+            //formJson.endTime = (new Date(formJson.month)).format('yyyy-MM-dd');
+            if (!valid(formJson)) {
+                return false;
+            }
+            //$('#btnShopExport').button('loading');
+            //$('#btnAreaExport').attr('disabled', 'disabled');
+            //$('#btnCouponShopExport').attr('disabled', 'disabled');
+            //$('#btnCouponAreaExport').attr('disabled', 'disabled');
+            btnLoading('btnMergeNoMonthExport');
+            $.each(formJson, function (i, v) {
+                rqData += i + "=" + v + "&";
+            });
+            rqData += Math.random();
+
+            //ajax
+            $.ajax("/report/WYMemberMonthReportNoMonthExport?" + rqData, {
+                method: "get",
+                success: function (res) {
+                    if (res.code == "success") {
+                        createDownload(res);
+                    } else {
+                        App.showTips(res.message);
+                    }
+                },
+                error: function (res) {
+                    console.log(res);
+                    App.showTips("查询出错");
+                },
+                complete: function () {
+                    btnReset('btnMergeNoMonthExport');
+                    //$('#btnShopExport').button('reset');
+                    //$('#btnAreaExport').removeAttr('disabled');
+                    //$('#btnCouponShopExport').removeAttr('disabled');
+                    //$('#btnCouponAreaExport').removeAttr('disabled');
+                }
+            })
+            //location.href = "/report/taikoolishopreportexport?" + rqData;
+        }
+
+        function createFile(str) {
+            var bytes = window.atob(str),
+                n = bytes.length,
+                u8arr = new Uint8Array(n);
+            while (n--) {
+                u8arr[n] = bytes.charCodeAt(n);
+            }
+            return new Blob([u8arr], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        }
+
+        function createDownload(res) {
+            var a = document.createElement("a");
+            a.href = window.URL.createObjectURL(createFile(res.data)); //下载路径指向这个文件对象
+            a.download =res.name;
+            document.body.appendChild(a);
+            a.click();    //指定页面自动下载文件
+        }
+
+        function btnLoading(id) {
+            $('.btnDiv>button').attr('disabled', 'disabled');
+            $('#' + id).button('loading');
+        }
+        function btnReset(id) {
+            $('.btnDiv>button').removeAttr('disabled');
+            $('#' + id).button('reset');
+        }
+
+        Date.prototype.format = function (fmt) {
+            var week = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+            var o = {
+                "M+": this.getMonth() + 1,                 //月份
+                "d+": this.getDate(),                    //日
+                "h+": this.getHours(),                   //小时
+                "m+": this.getMinutes(),                 //分
+                "s+": this.getSeconds(),                 //秒
+                "q+": Math.floor((this.getMonth() + 3) / 3), //季度
+                "S": this.getMilliseconds(),             //毫秒
+                "Week": week[this.getDay()]
+            };
+            if (/(y+)/.test(fmt)) {
+                fmt = fmt.replace(RegExp.$1, (this.getFullYear() + "").substr(4 - RegExp.$1.length));
+            }
+            for (var k in o) {
+                if (new RegExp("(" + k + ")").test(fmt)) {
+                    fmt = fmt.replace(RegExp.$1, (RegExp.$1.length == 1) ? (o[k]) : (("00" + o[k]).substr(("" + o[k]).length)));
+                }
+            }
+            return fmt;
+
+        };
+    </script>
+}

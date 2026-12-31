@@ -1,0 +1,186 @@
+{% extends "base/layout.njk" %}
+{% block title %}满赠营销活动{% endblock %}
+
+{% block css %}{% endblock %}
+
+{% block content %}
+<!-- 引入列表视图模板 -->
+{% include "Manzeng/ManzengListView.njk" %}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>查询
+                </div>
+                <div class="tools">
+                    <a class="collapse" href="javascript:;"></a>
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">营销活动名称</label>
+                                    <div class="col-md-9">
+                                        <input id="manZengName" name="manZengName" type="text" placeholder="营销活动名称" class="form-control input-large">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="form-actions fluid">
+                                <div class="col-md-offset-1 col-md-11">
+                                    <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-reorder"></i>满赠营销活动列表
+                </div>
+            </div>
+            <div class="portlet-body" id="divList">
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+    <script type="text/javascript">
+        var ManzengList = (function() {
+            var getting = false;
+
+            function renderList(data) {
+                var template = document.getElementById('b-template').innerHTML;
+                var html = nunjucks.renderString(template, {
+                    dataList: data.dataList || [],
+                    colspanCount: 7
+                });
+                $('#divList').html(html);
+
+                // 渲染分页
+                if (data.pager) {
+                    $("#pager").mcPager({
+                        pageIndex: data.pager.pageIndex || 1,
+                        pageSize: data.pager.pageSize || 10,
+                        totalPageCount: data.pager.totalCount || 0,
+                        className: "pagination",
+                        ajaxProviderFormat: "ManzengList.getList({0})"
+                    });
+                }
+            }
+
+            function getInviteList(pageIndex) {
+                if (getting) return;
+                getting = true;
+
+                var pageContent = $('#divList');
+                App.blockUI(pageContent, false);
+
+                var postData = {
+                    mallId: Menu.mallID,
+                    name: $("#manZengName").val(),
+                    jsFunc: "ManzengList.getList",
+                    pageIndex: (pageIndex == null) ? 1 : pageIndex,
+                    pageSize: App.PageSize
+                };
+
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    url: "/api/invite/Manzeng/ListView?groupID=" + Menu.groupID(),
+                    success: function(res) {
+                        App.unblockUI(pageContent);
+                        getting = false;
+
+                        if (res && res.m === 1 && res.d) {
+                            var data = res.d;
+                            renderList({
+                                dataList: data.dataList || [],
+                                pager: {
+                                    pageIndex: data.pageIndex || 1,
+                                    pageSize: data.pageSize || 10,
+                                    totalCount: data.totalCount || 0
+                                }
+                            });
+
+                            // 绑定行点击事件
+                            $("#divList tbody tr").click(function() {
+                                $(this).find("td:eq(0) input").attr("checked", true);
+                            });
+                        } else if (res && typeof res === 'object' && res.dataList) {
+                            // 直接返回数据格式
+                            renderList({
+                                dataList: res.dataList || [],
+                                pager: {
+                                    pageIndex: res.pageIndex || 1,
+                                    pageSize: res.pageSize || 10,
+                                    totalCount: res.totalCount || 0
+                                }
+                            });
+                        } else if (typeof res === 'string' && res.trim()) {
+                            // 如果后端返回的是HTML字符串（兼容旧接口）
+                            $('#divList').html(res);
+                            $("#divList tbody tr").click(function() {
+                                $(this).find("td:eq(0) input").attr("checked", true);
+                            });
+                        } else {
+                            $('#divList').html('<div style="text-align:center;padding:20px;">暂无数据</div>');
+                        }
+                    },
+                    error: function(res) {
+                        App.unblockUI(pageContent);
+                        getting = false;
+                        $('#divList').html('<div style="text-align:center;padding:20px;">请求失败</div>');
+                    }
+                });
+            }
+
+            function getList(pageIndex) {
+                getInviteList(pageIndex);
+            }
+
+            return {
+                init: function() {
+                    // 绑定查询按钮
+                    $('#btnSearch').on('click', function() {
+                        getInviteList(1);
+                    });
+
+                    getInviteList();
+                },
+                getInviteList: getInviteList,
+                getList: getList
+            };
+        })();
+
+        // 全局函数，供外部调用选择满赠活动
+        confirmManzengOn = function() {
+            return $("#divList .manzengyingxiaohuodong tr").find("td:eq(0) input[checked=checked]").data("t");
+        };
+
+        // 全局函数别名
+        List = ManzengList;
+
+        Window.appInit = function() {
+            ManzengList.init();
+        };
+    </script>
+{% endblock %}

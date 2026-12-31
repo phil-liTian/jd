@@ -1,0 +1,212 @@
+﻿
+@{
+    ViewBag.Title = "电子发票记录";
+    ViewBag.BodyClass = "bodyClass";
+    Layout = "~/Views/Shared/_Layout.cshtml";
+}
+
+@section styles{
+    <link rel="stylesheet" href="@StyleUrl("~/assets/css/electronic_invoices.min.css")">
+}
+
+<div class="wrap" id="list">
+    <div class="ei-record-container">
+        <ul id="invoice_list"></ul>
+    </div>
+</div>
+
+<div class="loadnew" id="loadmsg" style="display:none">以上为全部</div>
+
+
+<div class="wrap" id="none_list" style="display:none">
+    <div class="ei-record-container">
+        <div class="ei-record-nodata">
+            <div class="tipnodata"></div>
+            <p class="cor-66">没有电子发票开票记录哦</p>
+        </div>
+    </div>
+</div>
+
+
+<script type="text/x-dot-template" id="invoiceList">
+
+    {{?it != null}}
+    {{for(i=0;i<it.length;i++){}}
+    {{var data = it[i];}}
+    {{var calssn = "ei-status0 cor-66";}}
+    {{?(data.InvoiceStatus == 1)}}
+    {{calssn = "fc_default";}}
+    {{??(data.InvoiceStatus == 3)}}
+    {{calssn = "ei-status2";}}
+    {{??(data.InvoiceStatus == 2)}}
+    {{calssn = "ei-status1";}}
+    {{?}}
+    {{var taxname = '';}}
+    {{?data.SalesTaxName != null}}
+    {{taxname = data.BuyerTaxName;}}
+    {{?}}
+
+    {{var url = "";}}
+    {{?(data.InvoiceStatus == 2 || data.InvoiceStatus == 3 || data.InvoiceStatus == -3)}}
+    {{url = $SiteDomain + $mid + '/Invoice/Detail?orderNo=' + data.InvoiceOrderNo;}}
+    {{??data.InvoiceStatus == 1}}
+    {{url = $SiteDomain + $mid + '/Invoice/Apply?orderNo=' + data.InvoiceOrderNo;}}
+    {{??}}
+    {{?}}
+    {{var status_S = data.InvoiceStatus_S;}}
+    {{?(data.InvoiceStatus == 3)}}
+    {{  status_S = "已开票";}}
+    {{?}}
+
+    <li class="bg-light" data-href="{{=url}}">
+        <div class="ei-record-title dis_flex">
+            <p class="box_flex cor_f_1 ellipsis">{{=data.BusinessType_S}}</p>
+            <span class="{{=calssn}}">{{=status_S}}</span>
+        </div>
+        <div class="ei-record-details dis_flex border-lighten-222">
+            <div class="box_flex cor-66">
+                <p class="ellipsis">付款方：{{=taxname}}</p>
+                <p>申请日期：{{=dateInit(data.CreateTime)}}</p>
+            </div>
+            <span class="cor_f_1"><em>{{=data.InvoiceAmount_S}}</em>元</span>
+        </div>
+    </li>
+
+
+    {{}}}
+    {{?}}
+</script>
+
+
+
+@section scripts{
+
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script>
+
+        var pageIndex = 1, pageSize = 10;
+        var over = false; //所有数据
+        var loading = false; //加载状态
+
+        var page = {
+            getMobile: function () {
+                var userInfo = util.queryStringToObj(util.getCookie("_userInfo"));
+                if (userInfo != null && userInfo.mobile != undefined) {
+                    return userInfo.mobile;
+                }
+                return "";
+            },
+            getList: function () {
+                var _this = this;
+                if (over) {
+                    return false;
+                }
+                // 加载中
+                loading = true;
+
+                var postData = {
+                    MallID: $mid,
+                    PageIndex: pageIndex,
+                    PageSize: pageSize,
+                    UID: util.getCookie("_uid"),
+                    RefId: '@(ViewBag.RefId)'
+                }
+                invokeAPI($SiteDomain_API + "InvoiceOrder/QueryInvoiceOrderList", postData, {
+                    successCallback: function (res) {
+
+                        var Data = res.d;
+                        // 最后一页
+                        if (Data != null) {
+                            if (Data.length < pageSize) {
+                                over = true;
+                                if (pageIndex != 1 && Data.length == 0) {
+                                    $("#loadmsg").show();
+                                    return;
+                                }
+                            }
+                        }
+                        else {
+                            over = true;
+                            $("#none_list").show();
+                            return;
+                        }
+
+                        pageIndex += 1;
+                        var invoice_str = '';
+                        if (Data != null && Data.length > 0) {
+
+                            $("#none_list").hide();
+                            var invoice_list = doT.template($('#invoiceList').html());
+                            invoice_str = invoice_list(Data);
+
+                            if (Data.length == 1) {
+                                var data = Data[0];
+                                if (data.InvoiceStatus == 2 || data.InvoiceStatus == 3 || data.InvoiceStatus == -3) {
+                                    var url = $SiteDomain + $mid + '/Invoice/Detail?orderNo=' + data.InvoiceOrderNo;
+                                    app.redirectUrl(url);
+
+                                } else if (data.InvoiceStatus == 1) {
+                                    var url = $SiteDomain + $mid + '/Invoice/Apply?orderNo=' + data.InvoiceOrderNo;
+                                    app.redirectUrl(url);
+
+                                }
+
+                            }
+
+                        }
+                        else {
+                            $("#none_list").show();
+                        }
+                        $('#invoice_list').append(invoice_str);
+
+
+                        // 加载结束
+                        loading = false;
+                        if (over && $("#none_list").css("display") == "none") {
+                            $("#loadmsg").show();
+                        }
+
+
+                    },
+                    errorCallback: function (res) {
+                        if (res.m == 320) { app.gotoPage($login_url); return false; }
+                        if (res.e) {
+                            lib.showError(res.e);
+                        }
+
+                        // 加载结束
+                        loading = false;
+                        $("#none_list").show();
+
+                    }
+                }, 1);
+            }
+
+        }
+
+        var dateInit = function (date) {
+            return date.replace(/-/g, ".").split(" ")[0];
+        }
+        app.onAction(function () {
+            // 继续加载
+            window.addEventListener('scroll', loadNewList, false);
+
+        })
+
+        app.onReady(function () {
+            page.getList();
+        })
+        var loadNewList = function () {
+            var h = document.documentElement.clientHeight;
+            var h1 = document.documentElement.scrollHeight;
+            var h2 = document.body.scrollTop || document.documentElement.scrollTop;
+            // 离底部100px && 非加载中状态
+            if (h2 >= h1 - h - 400 && !loading && !over) {
+                page.getList();
+            }
+        }
+
+    </script>
+
+
+}

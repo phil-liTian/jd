@@ -1,0 +1,110 @@
+﻿using Mc.Mall.Enum;
+using MongoDB.Bson.Serialization.Attributes;
+using Repository.IEntity;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace Mc.ClientUser.Entity
+{
+    /// <summary>
+    /// 集团自定义协议
+    /// </summary>
+    [BsonIgnoreExtraElements]
+    public class GroupCustomAgreement : IAutoIncr<long>
+    {
+        /// <summary>
+        ///自增主键
+        /// </summary>
+        [BsonId]
+        public long ID { get; set; }
+        /// <summary>
+        /// 集团ID
+        /// </summary>
+        public long GroupID { get; set; }
+        /// <summary>
+        /// 协议版本ID
+        /// </summary>
+        public long AgreementVersionID { get; set; }
+        /// <summary>
+        /// 协议名称
+        /// </summary>
+        public string AgreementName { get; set; }
+        /// <summary>
+        /// 协议内容
+        /// </summary>
+        public string AgreementContent { get; set; }
+        /// <summary>
+        /// 提示文案前缀
+        /// </summary>
+        public string TipsCopywritingPrefix { get; set; }
+        /// <summary>
+        /// 是否含有协议内容
+        /// </summary>
+        public bool IsAgreementContent { get; set; }
+        /// <summary>
+        /// 是否强制确认
+        /// </summary>
+        public bool IsForcedConfirmation { get; set; }
+        /// <summary>
+        /// 是否默认选中
+        /// </summary>
+        public bool IsDefultChecked { get; set; }
+        /// <summary>
+        /// 是否开启隐私授权
+        /// </summary>
+        public bool IsPrivacy { get; set; }
+        /// <summary>
+        /// 权重
+        /// </summary>
+        public long Weight { get; set; }
+        #region 基础字段
+        /// <summary>
+        ///记录创建人ID
+        /// </summary>
+        public long CreatorID { get; set; }
+
+        /// <summary>
+        ///创建人
+        /// </summary>
+        public string Creator { get; set; }
+
+        /// <summary>
+        ///修改人ID
+        /// </summary>
+        public long UpdatorID { get; set; }
+
+        /// <summary>
+        ///修改人
+        /// </summary>
+        public string Updator { get; set; }
+        /// <summary>
+        ///记录创建时间
+        /// </summary>
+        [BsonDateTimeOptions(Kind = DateTimeKind.Local)]
+        public DateTime CreateTime { get; set; }
+
+        /// <summary>
+        ///最后一次修改时间
+        /// </summary>
+        [BsonDateTimeOptions(Kind = DateTimeKind.Local)]
+        public DateTime UpdateTime { get; set; }
+        /// <summary>
+        /// 状态
+        /// </summary> 
+        public Status Status { get; set; }
+        #endregion
+
+        /// <summary>
+        /// 构造函数
+        /// </summary>
+        public GroupCustomAgreement()
+        {
+            Status = Status.Normal;
+            CreateTime = DateTime.Now;
+            UpdateTime = DateTime.Now;
+        }
+    }
+}

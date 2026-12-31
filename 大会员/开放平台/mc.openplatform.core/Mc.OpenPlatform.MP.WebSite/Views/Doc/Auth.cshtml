@@ -1,0 +1,307 @@
+@using Mc.OpenPlatform.Entity.Doc
+@{
+    Layout = null;
+    var currentUser = ViewBag.CurrentUser as DocUser;
+}
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>实名认证 - 开发者文档平台</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif; background: #f0f4f8; min-height: 100vh; }
+        .topbar { background: #fff; border-bottom: 1px solid #e8edf2; padding: 0 32px; height: 56px; display: flex; align-items: center; justify-content: space-between; }
+        .topbar .logo { font-size: 17px; font-weight: 700; color: #1a73e8; text-decoration: none; }
+        .topbar .back { font-size: 13px; color: #4e5969; text-decoration: none; }
+        .topbar .back:hover { color: #1a73e8; }
+        .main { max-width: 680px; margin: 40px auto; padding: 0 20px; }
+        .page-title { font-size: 22px; font-weight: 700; color: #1d2129; margin-bottom: 8px; }
+        .page-sub { font-size: 14px; color: #86909c; margin-bottom: 24px; }
+        .card { background: #fff; border-radius: 8px; box-shadow: 0 2px 12px rgba(0,0,0,.07); overflow: hidden; }
+        /* Tabs */
+        .tabs { display: flex; border-bottom: 1px solid #f0f0f0; }
+        .tab { flex: 1; padding: 16px; text-align: center; font-size: 15px; font-weight: 500; color: #86909c; cursor: pointer; border-bottom: 3px solid transparent; transition: all .2s; }
+        .tab.active { color: #1a73e8; border-bottom-color: #1a73e8; background: #fafcff; }
+        .tab:hover:not(.active) { color: #4e5969; background: #f7f8fa; }
+        /* 表单 */
+        .tab-content { display: none; padding: 32px 40px 40px; }
+        .tab-content.active { display: block; }
+        .form-item { margin-bottom: 22px; }
+        .form-item label { display: block; font-size: 14px; color: #4e5969; margin-bottom: 6px; font-weight: 500; }
+        .form-item label .req { color: #f53f3f; margin-left: 2px; }
+        .form-item input[type=text], .form-item select { width: 100%; height: 40px; border: 1px solid #c9cdd4; border-radius: 4px; padding: 0 12px; font-size: 14px; color: #1d2129; outline: none; transition: border-color .2s; background: #fff; }
+        .form-item input:focus, .form-item select:focus { border-color: #1a73e8; }
+        .form-item .hint { font-size: 12px; color: #86909c; margin-top: 4px; }
+        .form-row { display: flex; gap: 16px; }
+        .form-row .form-item { flex: 1; }
+        .btn-submit { width: 100%; height: 44px; background: #1a73e8; color: #fff; border: none; border-radius: 4px; font-size: 16px; font-weight: 500; cursor: pointer; transition: background .2s; margin-top: 8px; }
+        .btn-submit:hover { background: #1557b0; }
+        .btn-submit:disabled { background: #94bef0; cursor: not-allowed; }
+        .tip-box { background: #e8f4fd; border-radius: 6px; padding: 14px 18px; margin-bottom: 24px; font-size: 13px; color: #1565c0; line-height: 1.7; }
+        .tip-box strong { display: block; margin-bottom: 4px; }
+        .msg { padding: 10px 16px; border-radius: 4px; font-size: 13px; margin-bottom: 16px; display: none; }
+        .msg.success { background: #e8f5e9; color: #388e3c; }
+        .msg.error { background: #fff0f0; color: #f53f3f; }
+        /* 企业银行验证步骤 */
+        .step-tip { background: #fff8e1; border-radius: 6px; padding: 12px 16px; margin-bottom: 20px; font-size: 13px; color: #e65100; }
+    </style>
+</head>
+<body>
+    <div class="topbar">
+        <a class="logo" href="/Doc/Index">开发者文档平台</a>
+        <a class="back" href="/Doc/Index">← 返回文档</a>
+    </div>
+
+    <div class="main">
+        <div class="page-title">实名认证</div>
+        <p class="page-sub">完成实名认证后，您将获得更高的接口调用权限与开发者资质。</p>
+        <div class="card">
+            <div class="tabs">
+                <div class="tab active" onclick="switchTab('person')">个人实名认证</div>
+                <div class="tab" onclick="switchTab('company')">企业实名认证</div>
+            </div>
+
+            <!-- 个人实名认证 -->
+            <div class="tab-content active" id="tab-person">
+                <div class="tip-box">
+                    <strong>认证说明</strong>
+                    填写真实姓名与证件信息，提交后立即生效。证件信息仅用于实名验证，不对外展示。
+                </div>
+                <div class="msg" id="personMsg"></div>
+                <div class="form-item">
+                    <label>真实姓名 <span class="req">*</span></label>
+                    <input type="text" id="p_realName" placeholder="请输入真实姓名" maxlength="30" />
+                </div>
+                <div class="form-item">
+                    <label>证件类型 <span class="req">*</span></label>
+                    <select id="p_idCardType">
+                        <option value="1">中国大陆二代居民身份证</option>
+                        <option value="2">港澳居民居住证</option>
+                        <option value="3">台湾居民居住证</option>
+                    </select>
+                </div>
+                <div class="form-item">
+                    <label>证件号码 <span class="req">*</span></label>
+                    <input type="text" id="p_idCardNo" placeholder="请输入证件号码" maxlength="30" />
+                </div>
+                <button class="btn-submit" id="btnPersonSubmit" onclick="submitPerson()">提交认证</button>
+            </div>
+
+            <!-- 企业实名认证 -->
+            <div class="tab-content" id="tab-company">
+                <div class="tip-box">
+                    <strong>企业认证流程</strong>
+                    填写企业信息后，平台将向您的对公账户打入一笔验证金额（0.01~0.99元），您需在24小时内填写该金额完成验证。
+                </div>
+                <div class="step-tip" id="stepTip1">当前步骤：填写企业基本信息</div>
+                <div class="step-tip" id="stepTip2" style="display:none;">当前步骤：填写验证金额确认</div>
+                <div class="msg" id="companyMsg"></div>
+
+                <!-- Step 1: 企业信息 -->
+                <div id="companyStep1">
+                    <div class="form-item">
+                        <label>企业名称 <span class="req">*</span></label>
+                        <input type="text" id="c_companyName" placeholder="请输入营业执照上的企业全称" maxlength="100" />
+                    </div>
+                    <div class="form-item">
+                        <label>统一社会信用代码 <span class="req">*</span></label>
+                        <input type="text" id="c_creditCode" placeholder="请输入18位统一社会信用代码" maxlength="18" />
+                    </div>
+                    <div class="form-item">
+                        <label>法定代表人 <span class="req">*</span></label>
+                        <input type="text" id="c_legalPerson" placeholder="请输入法定代表人姓名" maxlength="30" />
+                    </div>
+                    <div class="form-item">
+                        <label>开户银行 <span class="req">*</span></label>
+                        <select id="c_bankName">
+                            <option value="">请选择开户银行</option>
+                            <option>中国工商银行</option>
+                            <option>中国农业银行</option>
+                            <option>中国银行</option>
+                            <option>中国建设银行</option>
+                            <option>交通银行</option>
+                            <option>招商银行</option>
+                            <option>中信银行</option>
+                            <option>光大银行</option>
+                            <option>华夏银行</option>
+                            <option>民生银行</option>
+                            <option>广发银行</option>
+                            <option>平安银行</option>
+                            <option>兴业银行</option>
+                            <option>浦发银行</option>
+                            <option>北京银行</option>
+                            <option>上海银行</option>
+                            <option>中国邮政储蓄银行</option>
+                            <option>中国民生银行</option>
+                        </select>
+                    </div>
+                    <div class="form-item">
+                        <label>银行账号 <span class="req">*</span></label>
+                        <input type="text" id="c_bankAccount" placeholder="请输入企业对公银行账号" maxlength="30" />
+                        <div class="hint">平台将向此账户打入验证金额，请确保账号正确</div>
+                    </div>
+                    <button class="btn-submit" id="btnCompanyStep1" onclick="companyNextStep()">下一步：等待验证打款</button>
+                </div>
+
+                <!-- Step 2: 验证金额 -->
+                <div id="companyStep2" style="display:none;">
+                    <div class="form-item">
+                        <label>验证金额（元）<span class="req">*</span></label>
+                        <input type="text" id="c_verifyAmount" placeholder="请输入收到的打款金额，如 0.36" maxlength="5" />
+                        <div class="hint">请在银行账单中查看来自"开放平台验证"的小额打款金额</div>
+                    </div>
+                    <button class="btn-submit" id="btnCompanyStep2" onclick="submitCompany()">确认完成认证</button>
+                    <div style="text-align:center;margin-top:12px;">
+                        <a href="javascript:void(0)" onclick="backToStep1()" style="font-size:13px;color:#86909c;text-decoration:none;">← 返回修改信息</a>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        function switchTab(type) {
+            document.querySelectorAll('.tab').forEach(function (t, i) {
+                t.classList.toggle('active', (i === 0 && type === 'person') || (i === 1 && type === 'company'));
+            });
+            document.getElementById('tab-person').classList.toggle('active', type === 'person');
+            document.getElementById('tab-company').classList.toggle('active', type === 'company');
+        }
+
+        function showMsg(id, type, text) {
+            var el = document.getElementById(id);
+            el.className = 'msg ' + type;
+            el.textContent = text;
+            el.style.display = 'block';
+            setTimeout(function () { el.style.display = 'none'; }, 4000);
+        }
+
+        // 身份证号码格式验证
+        function validateIdCard(type, no) {
+            // 大陆二代居民身份证：18位，前17位数字，第18位数字或X，含生日合法性校验
+            if (type === '1') {
+                if (!/^\d{17}[\dX]$/i.test(no)) return '大陆居民身份证号码应为18位（最后一位可为数字或X）';
+                var birth = no.substring(6, 14);
+                var y = parseInt(birth.substring(0, 4)), m = parseInt(birth.substring(4, 6)), d = parseInt(birth.substring(6, 8));
+                var date = new Date(y, m - 1, d);
+                if (date.getFullYear() !== y || date.getMonth() + 1 !== m || date.getDate() !== d) return '身份证中的出生日期无效';
+                if (y < 1900 || y > new Date().getFullYear()) return '身份证中的出生年份不合法';
+                // 加权求和校验位
+                var weights = [7,9,10,5,8,4,2,1,6,3,7,9,10,5,8,4,2];
+                var checks  = '10X98765432';
+                var sum = 0;
+                for (var i = 0; i < 17; i++) sum += parseInt(no[i]) * weights[i];
+                if (checks[sum % 11] !== no[17].toUpperCase()) return '身份证号码校验位不正确，请检查输入';
+                return '';
+            }
+            // 港澳居民居住证 / 台湾居民居住证：18位数字
+            if (type === '2' || type === '3') {
+                if (!/^\d{18}$/.test(no)) return '居住证号码应为18位数字';
+                return '';
+            }
+            return '';
+        }
+
+        function submitPerson() {
+            var realName = document.getElementById('p_realName').value.trim();
+            var idCardType = document.getElementById('p_idCardType').value;
+            var idCardNo = document.getElementById('p_idCardNo').value.trim().toUpperCase();
+            if (!realName) { showMsg('personMsg', 'error', '请输入真实姓名'); return; }
+            if (!idCardNo) { showMsg('personMsg', 'error', '请输入证件号码'); return; }
+            var idErr = validateIdCard(idCardType, idCardNo);
+            if (idErr) { showMsg('personMsg', 'error', idErr); return; }
+
+            var btn = document.getElementById('btnPersonSubmit');
+            btn.disabled = true; btn.textContent = '提交中...';
+
+            fetch('/Doc/SubmitPersonAuth', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: 'realName=' + encodeURIComponent(realName) + '&idCardType=' + idCardType + '&idCardNo=' + encodeURIComponent(idCardNo)
+            }).then(function (r) { return r.json(); }).then(function (d) {
+                if (d.success) {
+                    showMsg('personMsg', 'success', '个人实名认证成功！');
+                    setTimeout(function () { window.location.href = '/Doc/AuthDetail'; }, 1500);
+                } else {
+                    showMsg('personMsg', 'error', d.msg || '提交失败，请重试');
+                    btn.disabled = false; btn.textContent = '提交认证';
+                }
+            }).catch(function () {
+                showMsg('personMsg', 'error', '网络异常，请重试');
+                btn.disabled = false; btn.textContent = '提交认证';
+            });
+        }
+
+        // 企业认证步骤1
+        function companyNextStep() {
+            var companyName = document.getElementById('c_companyName').value.trim();
+            var creditCode = document.getElementById('c_creditCode').value.trim();
+            var legalPerson = document.getElementById('c_legalPerson').value.trim();
+            var bankName = document.getElementById('c_bankName').value;
+            var bankAccount = document.getElementById('c_bankAccount').value.trim();
+
+            if (!companyName) { showMsg('companyMsg', 'error', '请输入企业名称'); return; }
+            if (!creditCode || creditCode.length !== 18) { showMsg('companyMsg', 'error', '请输入18位统一社会信用代码'); return; }
+            if (!legalPerson) { showMsg('companyMsg', 'error', '请输入法定代表人'); return; }
+            if (!bankName) { showMsg('companyMsg', 'error', '请选择开户银行'); return; }
+            if (!bankAccount) { showMsg('companyMsg', 'error', '请输入银行账号'); return; }
+
+            document.getElementById('companyStep1').style.display = 'none';
+            document.getElementById('companyStep2').style.display = 'block';
+            document.getElementById('stepTip1').style.display = 'none';
+            document.getElementById('stepTip2').style.display = 'block';
+        }
+
+        function backToStep1() {
+            document.getElementById('companyStep1').style.display = 'block';
+            document.getElementById('companyStep2').style.display = 'none';
+            document.getElementById('stepTip1').style.display = 'block';
+            document.getElementById('stepTip2').style.display = 'none';
+        }
+
+        function submitCompany() {
+            var companyName = document.getElementById('c_companyName').value.trim();
+            var creditCode = document.getElementById('c_creditCode').value.trim();
+            var legalPerson = document.getElementById('c_legalPerson').value.trim();
+            var bankName = document.getElementById('c_bankName').value;
+            var bankAccount = document.getElementById('c_bankAccount').value.trim();
+            var verifyAmountStr = document.getElementById('c_verifyAmount').value.trim();
+
+            if (!verifyAmountStr || isNaN(parseFloat(verifyAmountStr))) {
+                showMsg('companyMsg', 'error', '请输入正确的验证金额');
+                return;
+            }
+            var verifyAmount = Math.round(parseFloat(verifyAmountStr) * 100);
+
+            var btn = document.getElementById('btnCompanyStep2');
+            btn.disabled = true; btn.textContent = '提交中...';
+
+            var body = 'companyName=' + encodeURIComponent(companyName)
+                + '&creditCode=' + encodeURIComponent(creditCode)
+                + '&legalPerson=' + encodeURIComponent(legalPerson)
+                + '&bankName=' + encodeURIComponent(bankName)
+                + '&bankAccount=' + encodeURIComponent(bankAccount)
+                + '&verifyAmount=' + verifyAmount;
+
+            fetch('/Doc/SubmitCompanyAuth', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: body
+            }).then(function (r) { return r.json(); }).then(function (d) {
+                if (d.success) {
+                    showMsg('companyMsg', 'success', '企业实名认证成功！');
+                    setTimeout(function () { window.location.href = '/Doc/AuthDetail'; }, 1500);
+                } else {
+                    showMsg('companyMsg', 'error', d.msg || '提交失败，请重试');
+                    btn.disabled = false; btn.textContent = '确认完成认证';
+                }
+            }).catch(function () {
+                showMsg('companyMsg', 'error', '网络异常，请重试');
+                btn.disabled = false; btn.textContent = '确认完成认证';
+            });
+        }
+    </script>
+</body>
+</html>

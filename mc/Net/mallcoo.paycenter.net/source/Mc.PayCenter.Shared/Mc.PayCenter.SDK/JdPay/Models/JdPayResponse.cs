@@ -1,0 +1,18 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using System.Xml.Serialization;
+
+namespace Mc.PayCenter.SDK.JdPay.Models
+{
+    [XmlRootAttribute("jdpay", Namespace = "", IsNullable = false)]
+    public class JdPayResponse
+    {
+        public string version { set; get; }
+        public string merchant { set; get; }
+        public Result result { set; get; }
+        public string encrypt { set; get; }
+    }
+}

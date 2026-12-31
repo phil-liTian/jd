@@ -1,0 +1,539 @@
+<import src="/template/global/global.wxml" />
+<template is="globalTpl" data="{{globalTplData: globalTplData}}" />
+<wxs module="leaseOrderUi" src="./lease-order-ui.wxs" />
+<wxs module="leaseInfoUi" src="./lease-info-ui.wxs" />
+<!-- {{orderStatus == 8 ? '我的租借' : (orderList.length > 0 ? (orderStatus == 7 || orderStatus == 2 ? '智能租赁订单' : '租借商品订单') : '我的租借')}} -->
+<mc-head homeurl="123123" title="我的租借" backdelta="1" backgroundValue="#ffffff"></mc-head>
+<view class="wrap {{orderStatus == 7 ? 'lease-orders-pickup' : ''}} {{orderStatus == 2 ? 'lease-orders-closed' : ''}} {{orderStatus == 8 ? 'lease-orders-return' : ''}} {{orderList.length > 0 ? '' : 'lease-orders-empty'}}" style="{{wrapStyle}}">
+  <view class='tabs'>
+    <view class="titem {{orderStatus == item.status?'cur':''}}" wx:for="{{tabDatas}}" data-status='{{item.status}}' bindtap='changeStatus'>
+      {{item.name}}
+    </view>
+  </view>
+  <mc-refreshlist refresh-loading="{{refreshLoading}}" loading="{{loading}}" bindrefresh="initList" bindloadmore="loadMore" pulldownStyle="height:{{windowHeight}}px;">
+    <view wx:if="{{orderList.length>0}}" class="olist {{orderStatus == 7 ? 'pickup-order-list' : ''}} {{orderStatus == 2 ? 'closed-order-list' : ''}} {{orderStatus == 8 ? 'return-order-list' : ''}}">
+      <view class="{{item.Status == 2 || item.Status == 10 ? 'closed-order-card' : (item.Status == 6 || item.Status == 7 ? 'pickup-order-card' : (item.Status == 8 || item.Status == 9 || item.Status == 11 ? 'return-order-card' : (item.Status == 1 || item.Status == 3 || item.Status == 4 ? 'refund-order-card' : (item.Status == 5 ? 'pending-order-card' : 'oitem'))))}}" wx:for="{{orderList}}" wx:key='index'>
+        <block wx:if="{{item.Status == 2 || item.Status == 10}}">
+          <view class="closed-order-content">
+            <view class="pickup-order-header">
+              <view class="pickup-order-name">{{item.LName}}</view>
+              <view class="closed-order-status-group">
+                <view class="refund-order-note">{{item.tipText}}</view>
+                <view class="pickup-order-status pickup-order-status-closed">{{item.StatusName}}</view>
+              </view>
+            </view>
+            <view class="pickup-order-fields">
+              <view class="pickup-order-field">
+                <view wx:if="{{item.Status == 2}}" class="pickup-order-field-label closed-order-field-label">归还地点</view>
+                <view wx:else class="pickup-order-field-label closed-order-field-label">领取地点</view>
+                <view class="pickup-order-field-value">{{item.ReceivekAddress.Address || '--'}}</view>
+              </view>
+              <view class="pickup-order-field">
+                <view class="pickup-order-field-label closed-order-field-label">订单编号</view>
+                <view class="pickup-order-field-value">{{item.OrderNo || '--'}}</view>
+              </view>
+              <view class="pickup-order-field">
+                <view class="pickup-order-field-label closed-order-field-label">下单时间</view>
+                <view class="pickup-order-field-value">{{leaseOrderUi.formatChineseTime(item.CreateTime)}}</view>
+              </view>
+            </view>
+          </view>
+          <view class="closed-order-footer">
+            <view class="pickup-order-detail" bindtap="showAppoint" data-id="{{item.LID}}" data-receive-address="{{item.ReceivekAddress}}">租借说明<view class="pickup-order-detail-arrow"></view></view>
+          </view>
+        </block>
+        <block wx:elif="{{item.Status == 6 || item.Status == 7}}">
+          <view class="pickup-order-content">
+            <view class="pickup-order-header">
+              <view class="pickup-order-name">{{item.LName}}</view>
+              <view class="pickup-order-status">{{item.StatusName}}</view>
+            </view>
+            <view class="pickup-order-summary">
+              <view class="pickup-order-summary-column">
+                <view class="pickup-order-summary-label">剩余领取时间</view>
+                <view class="pickup-order-countdown"><mc-countdown CountDownTime="{{item.LeaseTime}}" style="display: block;"></mc-countdown></view>
+              </view>
+              <view class="pickup-order-summary-divider"></view>
+              <view class="pickup-order-summary-column">
+                <view class="pickup-order-summary-label">押金费用</view>
+                <view class="pickup-order-summary-value"><view class="pickup-order-amount">{{item.Status == 6 ? '免费' : leaseOrderUi.money(item.Amount)}}</view><view class="pickup-order-unit" wx:if="{{item.Status != 6}}">元</view></view>
+              </view>
+            </view>
+            <view class="pickup-order-fields">
+              <view class="pickup-order-field">
+                <view class="pickup-order-field-label" aria-label="领取地点">领取地点</view>
+                <view class="pickup-order-field-value">{{item.ReceivekAddress.Address || '--'}}</view>
+              </view>
+              <view class="pickup-order-field">
+                <view class="pickup-order-field-label" aria-label="订单时间">订单时间</view>
+                <view class="pickup-order-field-value">{{leaseOrderUi.formatChineseTime(item.UpdateTime)}}</view>
+              </view>
+              <view class="pickup-order-field">
+                <view class="pickup-order-field-label" aria-label="下单编号">下单编号</view>
+                <view class="pickup-order-field-value">{{item.OrderNo || '--'}}</view>
+              </view>
+            </view>
+          </view>
+          <view class="pickup-order-footer">
+            <view class="pickup-order-detail" bindtap="showAppoint" data-id="{{item.LID}}" data-receive-address="{{item.ReceivekAddress}}">租借说明<view class="pickup-order-detail-arrow"></view></view>
+            <view class="pickup-order-actions" wx:if="{{item.showbtns}}">
+              <button class="pickup-order-button pickup-order-cancel" data-orderno="{{item.OrderNo}}" data-ustatus="{{item.UFStatus}}" bindtap="cancelOrder" aria-label="取消订单">取消订单</button>
+              <button class="pickup-order-button pickup-order-code" data-orderno="{{item.OrderNo}}" bindtap="showQrcode" aria-label="提货二维码">提货二维码</button>
+              <button class="pickup-order-button pickup-order-code" wx:if="{{item.UFStatus == 5}}" data-payid="{{item.UFPayOrderID}}" data-img="{{item.LImage}}" bindtap="gotoPayPage">去支付</button>
+            </view>
+          </view>
+        </block>
+        <block wx:elif="{{item.Status == 8 || item.Status == 9}}">
+          <view class="return-order-content">
+            <view class="pickup-order-header return-order-header">
+              <view class="pickup-order-name">{{item.LName}}</view>
+              <view class="return-order-status-group">
+                <view class="return-order-note">{{item.OverdueInfo}}</view>
+                <view class="return-order-status">{{item.StatusName}}</view>
+                <view class="return-order-overdue" wx:if="{{item.Status == 9}}">已超时</view>
+              </view>
+            </view>
+            <view class="pickup-order-summary return-order-summary">
+              <view class="return-order-summary-column return-order-duration">
+                <view class="pickup-order-summary-label">使用时长</view>
+                <view class="return-order-summary-value">{{item.UseTime}}<view class="pickup-order-unit">小时</view></view>
+                <view class="return-order-extra-time {{item.isshowdetail?'':'dis_none'}}" wx:if="{{item.OverTime}}">超过{{item.OverTime}}小时</view>
+              </view>
+              <view class="pickup-order-summary-divider"></view>
+              <view class="return-order-summary-column">
+                <view class="pickup-order-summary-label">使用费用</view>
+                <view class="return-order-summary-value" bindtap="toggledetail" data-index="{{index}}" data-fee="{{item.totalFee}}">
+                  <view wx:for="{{leaseOrderUi.feeSegments(item.totalFee)}}" wx:key="key" wx:for-item="feeGroup" class="return-order-fee-group">
+                    <view wx:for="{{feeGroup.list}}" wx:key="key" class="{{item.cls}}">{{item.text}}</view>
+                  </view>
+                  <view class="return-order-fee-arrow iconfont {{item.isshowdetail?'iconjiantou-copy-copy-copy':'iconjiantou-copy-copy'}}" wx:if="{{item.UFUseBonus || item.UFAmount || item.TotalMoney}}"></view>
+                </view>
+              </view>
+              <view class="pickup-order-summary-divider"></view>
+              <view class="return-order-summary-column">
+                <view class="pickup-order-summary-label">押金费用</view>
+                <view class="return-order-summary-value">{{leaseOrderUi.money(item.Amount)}}<view class="pickup-order-unit">元</view></view>
+              </view>
+            </view>
+            <view class="return-order-fee-detail {{item.isshowdetail?'':'dis_none'}}">
+              <view>使用费：{{leaseOrderUi.money(item.UseMoney)}}元；<view class="return-order-extra-fee" wx:if="{{item.OverMoney}}">超时费：{{leaseOrderUi.money(item.OverMoney)}}元</view></view>
+            </view>
+            <view class="pickup-order-fields">
+              <view class="pickup-order-field">
+                <view class="pickup-order-field-label closed-order-field-label">归还地点</view>
+                <view class="pickup-order-field-value">{{item.ReceivekAddress.Address || '--'}}</view>
+              </view>
+              <view class="pickup-order-field">
+                <view class="pickup-order-field-label closed-order-field-label">最晚归还时间</view>
+                <view class="pickup-order-field-value">{{item.RemandLimitTime ? leaseOrderUi.formatChineseTime(item.RemandLimitTime) + '前' : '--'}}</view>
+              </view>
+              <view class="pickup-order-field">
+                <view class="pickup-order-field-label closed-order-field-label">租借时间</view>
+                <view class="pickup-order-field-value">{{leaseOrderUi.formatChineseTime(item.LeaseTime)}}</view>
+              </view>
+              <view class="pickup-order-field">
+                <view class="pickup-order-field-label closed-order-field-label">订单编号</view>
+                <view class="pickup-order-field-value">{{item.OrderNo || '--'}}</view>
+              </view>
+              <view class="pickup-order-field">
+                <view class="pickup-order-field-label closed-order-field-label">下单时间</view>
+                <view class="pickup-order-field-value">{{leaseOrderUi.formatChineseTime(item.CreateTime)}}</view>
+              </view>
+            </view>
+          </view>
+          <view class="pickup-order-footer">
+            <view class="pickup-order-detail" bindtap="showAppoint" data-id="{{item.LID}}" data-receive-address="{{item.ReceivekAddress}}">租借说明<view class="pickup-order-detail-arrow"></view></view>
+            <view class="return-order-actions" wx:if="{{item.showbtns}}">
+              <button class="pickup-order-button pickup-order-cancel" wx:if="{{item.Status == 5 || item.Status == 6 || item.Status == 7 || item.UFStatus==5}}" data-orderno="{{item.OrderNo}}" bindtap="cancelOrder" data-ustatus="{{item.UFStatus}}">取消订单</button>
+              <button class="pickup-order-button pickup-order-code return-order-code" wx:if="{{(item.Status == 8 || item.Status == 9) && item.UFStatus!= 5}}" data-orderno="{{item.OrderNo}}" bindtap="showQrcode" data-type="1" aria-label="归还二维码">归还二维码</button>
+              <button class="pickup-order-button pickup-order-code" wx:if="{{item.Status == 5 || item.UFStatus == 5}}" data-payid="{{item.UFStatus==5?item.UFPayOrderID:item.PayOrderID}}" data-img="{{item.LImage}}" bindtap="gotoPayPage">去支付</button>
+            </view>
+          </view>
+        </block>
+        <block wx:elif="{{item.Status == 1 || item.Status == 3 || item.Status == 4}}">
+          <view class="refund-order-content">
+            <view class="pickup-order-header">
+              <view class="pickup-order-name">{{item.LName}}</view>
+              <view class="refund-order-status-group">
+                <button class="refund-order-note refund-order-contact" wx:if="{{item.Status == 3 && item.showbtns}}" bindtap="makePhoneCall">{{item.tipText}}</button>
+                <view class="refund-order-note" wx:elif="{{item.tipText}}">{{item.tipText}}</view>
+                <view class="refund-order-status {{item.Status == 4 ? 'refund-order-pending' : (item.Status == 1 ? 'refund-order-success' : 'refund-order-failed')}}" aria-label="{{item.StatusName}}">{{item.StatusName}}</view>
+              </view>
+            </view>
+            <view class="pickup-order-summary refund-order-summary">
+              <block wx:if="{{item.Status == 1}}">
+                <view class="return-order-summary-column return-order-duration">
+                  <view class="pickup-order-summary-label">使用时长</view>
+                  <view class="return-order-summary-value">{{item.UseTime}}<view class="pickup-order-unit">小时</view></view>
+                  <view class="return-order-extra-time {{item.isshowdetail?'':'dis_none'}}" wx:if="{{item.OverTime}}">超过{{item.OverTime}}小时</view>
+                </view>
+                <view class="pickup-order-summary-divider"></view>
+                <view class="return-order-summary-column">
+                  <view class="pickup-order-summary-label">使用费用</view>
+                  <view class="return-order-summary-value" bindtap="toggledetail" data-index="{{index}}" data-fee="{{item.totalFee}}">
+                    <view wx:for="{{leaseOrderUi.feeSegments(item.totalFee)}}" wx:key="key" wx:for-item="feeGroup" class="return-order-fee-group">
+                      <view wx:for="{{feeGroup.list}}" wx:key="key" class="{{item.cls}}">{{item.text}}</view>
+                    </view>
+                    <view class="return-order-fee-arrow iconfont {{item.isshowdetail?'iconjiantou-copy-copy-copy':'iconjiantou-copy-copy'}}" wx:if="{{item.UFUseBonus || item.UFAmount || item.TotalMoney}}"></view>
+                  </view>
+                </view>
+                <view class="pickup-order-summary-divider"></view>
+              </block>
+              <view class="return-order-summary-column">
+                <view class="pickup-order-summary-label">押金费用</view>
+                <view class="return-order-summary-value">{{leaseOrderUi.money(item.Amount)}}<view class="pickup-order-unit">元</view></view>
+              </view>
+            </view>
+            <view class="return-order-fee-detail {{item.isshowdetail?'':'dis_none'}}" wx:if="{{item.Status == 1}}">
+              <view>使用费：{{leaseOrderUi.money(item.UseMoney)}}元；<view class="return-order-extra-fee" wx:if="{{item.OverMoney}}">超时费：{{leaseOrderUi.money(item.OverMoney)}}元</view></view>
+            </view>
+            <view class="pickup-order-fields">
+              <view class="pickup-order-field" wx:if="{{item.Status == 1 && item.RemandTime}}">
+                <view class="pickup-order-field-label closed-order-field-label">归还时间</view>
+                <view class="pickup-order-field-value">{{leaseOrderUi.formatChineseTime(item.RemandTime)}}</view>
+              </view>
+              <view class="pickup-order-field">
+                <view class="pickup-order-field-label closed-order-field-label">归还地点</view>
+                <view class="pickup-order-field-value">{{item.ReceivekAddress.Address || '--'}}</view>
+              </view>
+              <view class="pickup-order-field" wx:if="{{item.Status == 1 && item.RemandLimitTime}}">
+                <view class="pickup-order-field-label closed-order-field-label">最晚归还时间</view>
+                <view class="pickup-order-field-value">{{leaseOrderUi.formatChineseTime(item.RemandLimitTime)}}前</view>
+              </view>
+              <view class="pickup-order-field" wx:if="{{item.Status == 1 && item.LeaseTime}}">
+                <view class="pickup-order-field-label closed-order-field-label">租借时间</view>
+                <view class="pickup-order-field-value">{{leaseOrderUi.formatChineseTime(item.LeaseTime)}}</view>
+              </view>
+              <view class="pickup-order-field">
+                <view class="pickup-order-field-label closed-order-field-label">订单编号</view>
+                <view class="pickup-order-field-value">{{item.OrderNo || '--'}}</view>
+              </view>
+              <view class="pickup-order-field">
+                <view class="pickup-order-field-label closed-order-field-label">下单时间</view>
+                <view class="pickup-order-field-value">{{leaseOrderUi.formatChineseTime(item.CreateTime)}}</view>
+              </view>
+            </view>
+          </view>
+          <view class="pickup-order-footer refund-order-footer">
+            <view class="pickup-order-detail" bindtap="showAppoint" data-id="{{item.LID}}" data-receive-address="{{item.ReceivekAddress}}">租借说明<view class="pickup-order-detail-arrow"></view></view>
+            <view class="return-order-actions" wx:if="{{item.showbtns}}">
+              <button class="pickup-order-button pickup-order-cancel" wx:if="{{item.UFStatus == 5}}" data-orderno="{{item.OrderNo}}" data-ustatus="{{item.UFStatus}}" bindtap="cancelOrder">取消订单</button>
+              <button class="pickup-order-button pickup-order-code" wx:if="{{item.UFStatus == 5}}" data-payid="{{item.UFPayOrderID}}" data-img="{{item.LImage}}" bindtap="gotoPayPage">去支付</button>
+            </view>
+          </view>
+        </block>
+        <block wx:elif="{{item.Status == 11}}">
+          <view class="return-order-content">
+            <view class="pickup-order-header return-order-header">
+              <view class="pickup-order-name">{{item.LName}}</view>
+              <view class="return-order-status-group">
+                <view class="return-order-note" wx:if="{{item.tipText}}">{{item.tipText}}</view>
+                <view class="pickup-order-status pickup-order-status-pending">{{item.StatusName}}</view>
+              </view>
+            </view>
+            <view class="pickup-order-summary return-order-summary">
+              <view class="return-order-summary-column return-order-duration">
+                <view class="pickup-order-summary-label">使用时长</view>
+                <view class="return-order-summary-value">{{item.UseTime}}<view class="pickup-order-unit">小时</view></view>
+                <view class="return-order-extra-time {{item.isshowdetail?'':'dis_none'}}" wx:if="{{item.OverTime}}">超过{{item.OverTime}}小时</view>
+              </view>
+              <view class="pickup-order-summary-divider"></view>
+              <view class="return-order-summary-column">
+                <view class="pickup-order-summary-label">使用费用</view>
+                <view class="return-order-summary-value" bindtap="toggledetail" data-index="{{index}}" data-fee="{{item.totalFee}}">
+                  <view wx:for="{{leaseOrderUi.feeSegments(item.totalFee)}}" wx:key="key" wx:for-item="feeGroup" class="return-order-fee-group">
+                    <view wx:for="{{feeGroup.list}}" wx:key="key" class="{{item.cls}}">{{item.text}}</view>
+                  </view>
+                  <view class="return-order-fee-arrow iconfont {{item.isshowdetail?'iconjiantou-copy-copy-copy':'iconjiantou-copy-copy'}}" wx:if="{{item.UFUseBonus || item.UFAmount || item.TotalMoney}}"></view>
+                </view>
+              </view>
+              <view class="pickup-order-summary-divider"></view>
+              <view class="return-order-summary-column">
+                <view class="pickup-order-summary-label">押金费用</view>
+                <view class="return-order-summary-value">{{leaseOrderUi.money(item.Amount)}}<view class="pickup-order-unit">元</view></view>
+              </view>
+            </view>
+            <view class="return-order-fee-detail {{item.isshowdetail?'':'dis_none'}}">
+              <view>使用费：{{leaseOrderUi.money(item.UseMoney)}}元；<view class="return-order-extra-fee" wx:if="{{item.OverMoney}}">超时费：{{leaseOrderUi.money(item.OverMoney)}}元</view></view>
+            </view>
+            <view class="pickup-order-fields">
+              <view class="pickup-order-field">
+                <view class="pickup-order-field-label closed-order-field-label">归还地点</view>
+                <view class="pickup-order-field-value">{{item.ReceivekAddress.Address || '--'}}</view>
+              </view>
+              <view class="pickup-order-field">
+                <view class="pickup-order-field-label closed-order-field-label">最晚归还时间</view>
+                <view class="pickup-order-field-value">{{item.RemandLimitTime ? leaseOrderUi.formatChineseTime(item.RemandLimitTime) + '前' : '--'}}</view>
+              </view>
+              <view class="pickup-order-field">
+                <view class="pickup-order-field-label closed-order-field-label">租借时间</view>
+                <view class="pickup-order-field-value">{{leaseOrderUi.formatChineseTime(item.LeaseTime)}}</view>
+              </view>
+              <view class="pickup-order-field">
+                <view class="pickup-order-field-label closed-order-field-label">订单编号</view>
+                <view class="pickup-order-field-value">{{item.OrderNo || '--'}}</view>
+              </view>
+              <view class="pickup-order-field">
+                <view class="pickup-order-field-label closed-order-field-label">下单时间</view>
+                <view class="pickup-order-field-value">{{leaseOrderUi.formatChineseTime(item.CreateTime)}}</view>
+              </view>
+            </view>
+          </view>
+          <view class="pickup-order-footer">
+            <view class="pickup-order-detail" bindtap="showAppoint" data-id="{{item.LID}}" data-receive-address="{{item.ReceivekAddress}}">租借说明<view class="pickup-order-detail-arrow"></view></view>
+            <view class="return-order-actions" wx:if="{{item.showbtns}}">
+              <button class="pickup-order-button pickup-order-code" wx:if="{{item.UFStatus != 5}}" data-orderno="{{item.OrderNo}}" data-addressid="{{item.RemandAddress.AddressId}}" bindtap="gotoPayRent">支付租借费</button>
+              <button class="pickup-order-button pickup-order-code" wx:else data-payid="{{item.UFPayOrderID}}" data-img="{{item.LImage}}" bindtap="gotoPayPage">去支付</button>
+            </view>
+          </view>
+        </block>
+        <block wx:elif="{{item.Status == 5}}">
+          <view class="pickup-order-content pending-order-content">
+            <view class="pickup-order-header">
+              <view class="pickup-order-name">{{item.LName}}</view>
+              <view class="pickup-order-status pickup-order-status-pending">{{item.StatusName}}</view>
+            </view>
+            <view class="pickup-order-summary">
+              <view class="pickup-order-summary-column">
+                <view class="pickup-order-summary-label">剩余支付时间</view>
+                <view class="pickup-order-countdown"><mc-countdown CountDownTime="{{item.PayEndTime}}" style="display: block;"></mc-countdown></view>
+              </view>
+              <view class="pickup-order-summary-divider"></view>
+              <view class="pickup-order-summary-column">
+                <view class="pickup-order-summary-label">押金费用</view>
+                <view class="pickup-order-summary-value pending-order-deposit"><view class="pickup-order-amount">{{leaseOrderUi.money(item.Amount)}}</view><view class="pickup-order-unit">元</view></view>
+              </view>
+            </view>
+            <view class="pickup-order-fields">
+              <view class="pickup-order-field">
+                <view class="pickup-order-field-label closed-order-field-label" aria-label="领取地点">领取地点</view>
+                <view class="pickup-order-field-value">{{item.ReceivekAddress.Address || '--'}}</view>
+              </view>
+              <view class="pickup-order-field">
+                <view class="pickup-order-field-label closed-order-field-label" aria-label="订单时间">订单时间</view>
+                <view class="pickup-order-field-value">{{leaseOrderUi.formatChineseTime(item.UpdateTime)}}</view>
+              </view>
+              <view class="pickup-order-field">
+                <view class="pickup-order-field-label closed-order-field-label" aria-label="下单编号">下单编号</view>
+                <view class="pickup-order-field-value">{{item.OrderNo || '--'}}</view>
+              </view>
+            </view>
+          </view>
+          <view class="pickup-order-footer pending-order-footer">
+            <view class="pickup-order-detail" bindtap="showAppoint" data-id="{{item.LID}}" data-receive-address="{{item.ReceivekAddress}}">租借说明<view class="pickup-order-detail-arrow"></view></view>
+            <view class="pickup-order-actions pending-order-actions" wx:if="{{item.showbtns}}">
+              <button class="pickup-order-button pickup-order-cancel" data-orderno="{{item.OrderNo}}" data-ustatus="{{item.UFStatus}}" bindtap="cancelOrder" aria-label="取消订单">取消订单</button>
+              <button class="pickup-order-button pickup-order-code pending-order-pay" data-payid="{{item.UFStatus == 5 ? item.UFPayOrderID : item.PayOrderID}}" data-img="{{item.LImage}}" bindtap="gotoPayPage" aria-label="去支付">去支付</button>
+            </view>
+          </view>
+        </block>
+        <block wx:else>
+        <view class="picbox">
+          <view class="lbox">
+            <image src="{{item.LImage}}" class="pic"></image>
+            <text class="name">{{item.LName}}</text>
+          </view>
+          <view class="rbox">
+            <view class="sname">
+              <text class="{{item.SnameColor}}">{{item.StatusName}}</text>
+              <text class="f_tipcolor" wx:if="{{item.Status == 9}}">(已超时)</text>
+            </view>
+            <!--待归还或超时读逾期归还说明-->
+            <view class="{{item.tipColor}}">{{item.Status==8 || item.Status==9?item.OverdueInfo:item.tipText}}</view>
+          </view>
+        </view>
+        <view class="uscontent" wx:if="{{item.ReceivekAddress.Address || item.RemandTime || item.LeaseTime}}">
+          <view class="usinfo" wx:if="{{item.Status != 2 && item.Status != 10}}">
+            <block wx:if="{{item.Status == 5}}">
+              <view class="uitem">
+                <view class="utit"><view class="ico1"></view>剩余支付时间</view>
+                <mc-countdown CountDownTime="{{item.PayEndTime}}"></mc-countdown>
+              </view>
+              <view class="uitem">
+                <view class="utit">
+                  <view class="ico2"></view>押金费用
+                </view>
+                <view class="umout">{{leaseOrderUi.money(item.Amount)}}元</view>
+              </view>
+            </block>
+            <block wx:elif="{{item.Status == 6 }}">
+              <view class="uitem">
+                <view class="utit"><view class="ico1"></view>剩余领取时间</view>
+                <mc-countdown CountDownTime="{{item.LeaseTime}}"></mc-countdown>
+              </view>
+              <view class="uitem">
+                <view class="utit">
+                  <view class="ico2"></view>押金费用
+                </view>
+                <view class="umout">免费</view>
+              </view>
+            </block>
+            <block wx:elif="{{item.Status == 7}}">
+              <view class="uitem">
+                <view class="utit"><view class="ico1"></view>剩余领取时间</view>
+                <mc-countdown CountDownTime="{{item.LeaseTime}}"></mc-countdown>
+              </view>
+              <view class="uitem">
+                <view class="utit">
+                  <view class="ico2"></view>押金费用
+                </view>
+                <view class="umout">{{leaseOrderUi.money(item.Amount)}}元</view>
+              </view>
+            </block>
+            <block wx:elif="{{item.Status == 8 || item.Status == 9 || item.Status == 1 || item.Status == 11}}">
+              <view class="uitem">
+                <view class="utit"><view class="ico1"></view>使用时长</view>
+                <view class="uword">{{item.UseTime}}小时</view>
+                <view class="tipcolorbox {{item.isshowdetail?'':'dis_none'}}" wx:if="{{item.OverTime}}">超过{{item.OverTime}}小时</view>
+              </view>
+              <view class="uitem">
+                <view class="utit"><view class="ico2"></view>使用费用</view>
+                <view class="uword fc_default" bindtap="toggledetail" data-index="{{index}}" data-fee="{{item.totalFee}}">
+                  {{item.totalFee}}
+                  <view class="iconfont {{item.isshowdetail?'iconjiantou-copy-copy-copy':'iconjiantou-copy-copy'}}" wx:if="{{item.UFUseBonus || item.UFAmount || item.TotalMoney}}"></view>
+                </view>
+                <view class="uworddetail {{item.isshowdetail?'':'dis_none'}}">使用费：<text class="f_color444">{{leaseOrderUi.money(item.UseMoney)}}元；</text><text wx:if="{{item.OverMoney}}">超时费：<text class="f_color444">{{leaseOrderUi.money(item.OverMoney)}}元</text></text></view>
+              </view>
+              <view class="ritem">押金: {{leaseOrderUi.money(item.Amount)}}元</view>
+            </block>
+            <block wx:else>
+              <view class="uitem">
+                <view class="utit">
+                  <view class="ico2"></view>押金费用
+                </view>
+                <view class="umout">{{leaseOrderUi.money(item.Amount)}}元</view>
+              </view>
+            </block>
+            
+          </view>
+          <view class="ustime">
+            <view class="ubar"wx:if="{{item.Status == 1 && item.RemandTime}}">
+              <text class="name">归还时间</text>
+              <text>{{leaseOrderUi.formatChineseTime(item.RemandTime)}}</text>
+            </view>
+            <view class="ubar" wx:if="{{item.ReceivekAddress.Address}}">
+              <text class="name">{{(item.Status == 1 || item.Status == 8 || item.Status == 9 ||item.Status == 11)?'归还':'领取'}}地点</text>
+              <text>{{item.ReceivekAddress.Address}}</text>
+            </view>
+            <view class="ubar {{item.Status == 1?'':'ubar_tips'}}" wx:if="{{item.RemandLimitTime && (item.Status==1 || item.Status==8 || item.Status==9 || item.Status == 11)}}">
+              <text class="name">最晚归还时间</text>
+              <text class="{{item.Status == 1?'':'f-bold'}}">{{leaseOrderUi.formatChineseTime(item.RemandLimitTime)}}前</text>
+            </view>
+            <view class="ubar" wx:if="{{item.LeaseTime && (item.Status==1 || item.Status==8 || item.Status==9 || item.Status == 11)}}">
+              <text class="name">租借时间</text>
+              <text>{{leaseOrderUi.formatChineseTime(item.LeaseTime)}}</text>
+            </view>
+          </view>
+        </view>
+        <view class="orderno">
+          <text>订单编号：{{item.OrderNo}}</text>
+          <text>{{leaseOrderUi.formatChineseTime(item.UpdateTime)}}</text>
+        </view>
+        <view class="rdetail">
+          <view class="rname" bindtap="showAppoint" data-id="{{item.LID}}" data-receive-address="{{item.ReceivekAddress}}">
+            租借说明
+            <view class="iconfont iconarrow-right-copy"></view>
+          </view>
+          <view class="rbtns" wx:if="{{item.showbtns}}">
+            <button class="btn1" wx:if="{{item.Status == 5 || item.Status == 6 || item.Status == 7 || item.UFStatus==5}}" data-orderno='{{item.OrderNo}}' bindtap='cancelOrder' data-ustatus="{{item.UFStatus}}">取消订单</button>
+            <button class="btn2" wx:if="{{(item.Status == 8 || item.Status == 9) && item.UFStatus!= 5}}" data-orderno='{{item.OrderNo}}' bindtap='showQrcode' data-type="1"><view class="ico3"></view>归还二维码</button>
+            <button class="btn2" wx:if="{{item.Status == 3}}" bindtap='makePhoneCall'>客服电话</button>
+            <button class="btn2" wx:if="{{item.Status == 5 || item.UFStatus == 5}}" data-payid='{{item.UFStatus==5?item.UFPayOrderID:item.PayOrderID}}' data-img='{{item.LImage}}' bindtap='gotoPayPage'>去支付</button>
+            <button class="btn2" wx:if="{{item.Status == 6}}" data-orderno='{{item.OrderNo}}' bindtap='showQrcode'><view class="ico3"></view>预约二维码</button>
+            <button class="btn2" wx:if="{{item.Status == 7}}" data-orderno='{{item.OrderNo}}' bindtap='showQrcode'><view class="ico3"></view>提货二维码</button>
+            <button class="btn2" wx:if="{{item.Status == 11 && item.UFStatus != 5}}" data-orderno='{{item.OrderNo}}' data-addressid='{{item.RemandAddress.AddressId}}' bindtap='gotoPayRent'>支付租借费</button>
+          </view>
+        </view>
+        </block>
+      </view>
+    </view>
+    <view class="lease-orders-empty-state" wx:else>
+      <view class="lease-orders-empty-icon" aria-label="暂无数据插画"></view>
+      <view class="lease-orders-empty-title">暂无数据</view>
+    </view>
+  </mc-refreshlist>
+</view>
+<!-- 预约二维码弹框 -->
+<mc-cancel-order-dialog id="cancel-order-dialog"></mc-cancel-order-dialog>
+<wxs module="pickupQrUi" src="./pickup-qrcode.wxs" />
+<mc-alert isShow='{{qrcodeModal}}' sclass="{{qrpoptype == 1 ? 'return-qrcode-mask' : 'pickup-qrcode-mask'}}">
+  <view class="pickup-qrcode-dialog return-qrcode-dialog" wx:if="{{qrpoptype == 1}}">
+    <view class="pickup-qrcode-title" aria-label="{{pickupQrUi.orderName(orderList, qrcodeImg, '归还二维码')}}">{{pickupQrUi.orderName(orderList, qrcodeImg, '归还二维码')}}</view>
+    <view class="pickup-qrcode-frame">
+      <view class="pickup-qrcode-image">
+        <mc-image src="{{qrcodeImg}}" mode="aspectFit" height="343.51rpx" noLazyLoad="{{true}}"></mc-image>
+      </view>
+    </view>
+    <view class="return-qrcode-note" wx:if="{{qrpoptype==1}}" aria-label="归还时请出示二维码并支付租借费用">归还时请出示二维码并支付租借费用</view>
+    <view class="pickup-qrcode-confirm" bindtap="hideCode" role="button" aria-label="确定">
+      <view class="pickup-qrcode-confirm-label">确定</view>
+    </view>
+  </view>
+  <view class="pickup-qrcode-dialog" wx:else>
+    <view class="pickup-qrcode-title" aria-label="{{pickupQrUi.orderName(orderList, qrcodeImg)}}">{{pickupQrUi.orderName(orderList, qrcodeImg)}}</view>
+    <view class="pickup-qrcode-frame">
+      <view class="pickup-qrcode-image">
+        <mc-image src="{{qrcodeImg}}" mode="aspectFit" height="343.51rpx" noLazyLoad="{{true}}"></mc-image>
+      </view>
+    </view>
+    <view class="pickup-qrcode-confirm" bindtap="hideCode" role="button" aria-label="确定">
+      <view class="pickup-qrcode-confirm-label">确定</view>
+    </view>
+  </view>
+</mc-alert>
+<!-- 租借说明弹框 -->
+<view class='mask lease-info-mask {{showPopup?"dis_block":""}}' bindtap='closePopup' catchtouchmove="preventTouchMove"></view>
+<view class='modal-wrap' style='bottom:{{showPopup?0:"-100%"}}; {{detailDragStyle}}' catchtouchmove="preventTouchMove">
+  <view class="lease-info-handle" catchtouchstart="handleSheetTouchStart" catchtouchmove="handleSheetTouchMove" catchtouchend="handleSheetTouchEnd" catchtouchcancel="handleSheetTouchCancel">
+    <view class="lease-info-handle-line"></view>
+  </view>
+  <view class='lease-detail-close' bindtap='closePopup' role="button" aria-label="关闭租借说明"></view>
+  <scroll-view class='scroll' scroll-y="{{true}}" enhanced="{{true}}" show-scrollbar="{{false}}">
+    <view class="lease-info-heading">
+      <view class="goods-name" aria-label="{{goodsInfo.Name}}">{{goodsInfo.Name}}</view>
+      <view class="lease-detail-member" wx:if="{{cardCur.Title}}">{{cardCur.Title}}会员</view>
+    </view>
+    <view class='reciveAdd'>
+      <view class="lease-info-section-title">领取地点</view>
+      <view class="reciveitem">
+        <view class="receiveaddr">{{leaseInfoReceiveAddress.Address || '--'}}</view>
+        <view class="receive-count">剩余：{{leaseInfoUi.selectedStock(goodsInfo.StockAddressList, leaseInfoReceiveAddress)}}</view>
+      </view>
+    </view>
+    <view class='fee-info'>
+      <view class="fitem">
+        <view class="lease-info-section-title">费用说明</view>
+        <view class='card-fee'>
+          <view class="carditem cur" wx:if="{{cardCur}}">
+            <view class="ccon">
+              <view class="bar">
+                <view class="fee-label">租借费</view>
+                <view class="fee-value"><view class="num">{{leaseOrderUi.money(cardCur.Money)}}</view>元/{{goodsInfo.ServiceCharge.ServiceType == 1 ?'半小时':'次'}}</view>
+              </view>
+              <view class="bar deposit-bar">
+                <view class="fee-label">押金</view>
+                <view class="fee-value"><view class="num">{{cardCur.Amount>0?leaseOrderUi.money(cardCur.Amount):'免费'}}</view><view class="fee-unit" wx:if="{{cardCur.Amount>0}}">元/次</view></view>
+              </view>
+            </view>
+          </view>
+        </view>
+        <view class="charge-notes {{goodsInfo.OverTimeMoney || goodsInfo.IsOpenBonusExchange ? 'charge-notes-visible' : ''}}">
+          <view class="t1" wx:if="{{goodsInfo.OverTimeMoney}}">
+            逾期按超时费收取费用
+            <block wx:if='{{goodsInfo.IsOpenBonusExchange}}'>，可用积分抵扣：<text>{{goodsInfo.BonusExchange}}积分=1.00元</text></block>
+            <block wx:if="{{goodsInfo.OverTimeMoney}}">，超时费：{{leaseOrderUi.money(goodsInfo.OverTimeMoney)}}元/半小时</block>
+          </view>
+        </view>
+      </view>
+      <view class="fitem fitem1" wx:if="{{goodsInfo.ItemRemark}}">
+        <view class="lease-info-section-title">使用须知</view>
+        <view class='rentIntro'>
+          <mc-richtext rt-class="lease-info-richtext" text='{{goodsInfo.ItemRemark}}'></mc-richtext>
+        </view>
+      </view>
+    </view>
+    <view class='vipTxt' wx:if='{{goodsInfo.IsOpenMemberCardConfig}}'>会员专享：{{vipcards}}</view>
+    <view class='vipTxt vipTxt1' wx:else>{{returnTimeDesc}}</view>
+  </scroll-view>
+</view>
+<mc-statistics curentpage="wsk_custom/Lease/LeaseOrdersList" class="mc-statistics" />

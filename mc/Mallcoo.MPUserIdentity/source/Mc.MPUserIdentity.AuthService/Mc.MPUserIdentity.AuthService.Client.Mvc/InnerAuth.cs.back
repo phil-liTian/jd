@@ -1,0 +1,277 @@
+﻿using Newtonsoft.Json;
+using System;
+using System.Collections.Generic;
+using System.Configuration;
+using System.IO;
+using System.Linq;
+using System.Net;
+using System.Text;
+using System.Web;
+using System.Web.Mvc;
+
+namespace Mc.MPUserIdentity.AuthService.Client.Mvc
+{
+
+    /// <summary>
+    /// 第三方认证
+    /// </summary>
+    public class InnerAuth
+    {
+        /// <summary>
+        /// 判断第三方认证
+        /// </summary>
+        /// <param name="filterContext"></param>
+        public static bool Auth(ActionExecutingContext filterContext)
+        {
+            var request = filterContext.HttpContext.Request;
+
+            //授权成功回调页面
+            var callbackMP = request.Url.AbsoluteUri.ToString();
+
+            //ajax请求不走认证
+            if (filterContext.HttpContext.Request.IsAjaxRequest())
+            {
+                return false;
+            }
+
+            #region 集团商场参数
+            //运营层携带的集团参数
+            var groupID = request.QueryString["_groupID"];
+            //商场层携带的商场参数
+            var mallID = request.QueryString["mallID"];
+
+            if (string.IsNullOrWhiteSpace(mallID))
+            {
+                //运营层携带的商场参数  一般不会带
+                mallID = request.QueryString["_mallID"];
+            }
+            LogTxt("Params:" + JsonConvert.SerializeObject(new { groupID, mallID, callbackMP }));
+            #endregion
+
+            #region 判断当前登录
+            long cmsUserID = 0;
+            var isLogin = MPUserIdentity.AuthService.Client.WebSiteAuth.IsLogin();
+            if (isLogin)
+            {
+                var loginUser = MPUserIdentity.AuthService.Client.WebSiteAuth.GetLoginUser();
+                if (loginUser != null)
+                {
+                    cmsUserID = loginUser.ID;
+                    //非集团商场用户不走认证
+                    if (loginUser.IdentityType != Enum.CMSUserType.MallGroupUser && loginUser.IdentityType != Enum.CMSUserType.MallUser)
+                    {
+                        return false;
+                    }
+                    //当浏览器没有取到集团参数   取用户的集团作为参数  用户需是集团用户
+                    if (string.IsNullOrWhiteSpace(groupID) && loginUser.IdentityType == MPUserIdentity.Enum.CMSUserType.MallGroupUser && loginUser.GroupIDList != null && loginUser.GroupIDList.Count > 0)
+                    {
+                        groupID = loginUser.GroupIDList.First().ToString();
+                    }
+                    //当浏览器没有取到商场参数   去用户的商场作为参数   用户需是商场用户
+                    if (string.IsNullOrWhiteSpace(mallID) && loginUser.IdentityType == MPUserIdentity.Enum.CMSUserType.MallUser && loginUser.MallIDList != null && loginUser.MallIDList.Count > 0)
+                    {
+                        mallID = loginUser.MallIDList.First().ToString();
+                    }
+                }
+
+            }
+            #endregion
+
+            LogTxt("Params(check loginUser):" + JsonConvert.SerializeObject(new { isLogin, cmsUserID, groupID, mallID, callbackMP }));
+
+            //没有集团商场  不走认证
+            if (string.IsNullOrWhiteSpace(groupID) && string.IsNullOrWhiteSpace(mallID))
+            {
+                return false;
+            }
+
+
+            #region 是否已认证过
+            //判断是否已认证 认证终止条件
+            var isa = request.QueryString["_isa"];
+            #endregion
+
+            int projectStatus = 0;
+
+            #region 获取项目配置状态
+            using (var webClient = new WebClient())
+            {
+                //判断是否开启第三方认证
+                var url = GetProjectStatus(callbackMP, mallID, groupID);
+                var result = Encoding.UTF8.GetString(webClient.DownloadData(url));
+                int.TryParse(result, out projectStatus);
+                LogTxt("isInnerAuth:" + projectStatus);
+            }
+            #endregion
+
+            //未配置或未激活或关闭   不走认证
+            if (projectStatus == 0 || projectStatus == 2)
+            {
+                return false;
+            }
+            //开启
+            if (projectStatus == 1)
+            {
+                //已走过认证
+                if (isa == "1")
+                {
+                    //没有用户（冻结或删除） 直接返回  由用户服务判定跳passport站点的loginOut  并由loginout决定定退出到哪边
+                    if (cmsUserID == 0)
+                    {
+                        return false;
+                    }
+                    //验用户的Ticket
+                    var accout = string.Empty;
+                    using (var webClient = new WebClient())
+                    {
+                        //验签
+                        var url = CheckThirdTicket(callbackMP, cmsUserID, mallID, groupID);
+                        accout = Encoding.UTF8.GetString(webClient.DownloadData(url));
+                    }
+                    if (accout != string.Empty)
+                    {
+                        //Ticket验签成功代表由用户 不用重新认证
+                        return false;
+                    }
+                    else
+                    {
+                        //验签失败 重新认证  但是要把终止去掉
+                        callbackMP = callbackMP.Replace("&_isa=1", "");
+                        //LogTxt("PassportLogOut:" + GetLogOut(callbackMP));
+                        ////Ticket失效  跳Passport退出
+                        //filterContext.Result = new RedirectResult(GetLogOut(callbackMP));
+                        //return true;
+                    }
+                }
+            }
+
+
+            //强转https
+            var scheme = request.Url.Scheme;
+            if (scheme == "http")
+            {
+                callbackMP = callbackMP.Replace("http:", "https:");
+            }
+            //过滤url里的端口号
+            var port = request.Url.Port;
+            if (port > 0)
+            {
+                callbackMP = callbackMP.Replace(":" + port.ToString(), "");
+            }
+
+            var innerAuthUrl = GetInnerAuthUrl(callbackMP, mallID, groupID);
+            LogTxt("innerAuthUrl:" + innerAuthUrl);
+            filterContext.Result = new RedirectResult(innerAuthUrl);
+            return true;
+
+
+        }
+
+        /// <summary>
+        /// 查询项目配置状态
+        /// </summary>
+        /// <returns></returns>
+        public static string GetProjectStatus(string callback, string mallID, string groupID)
+        {
+            var servieUrl = string.Empty;
+            if (callback.IndexOf("-t.mallcoo.cn") > 0)
+            {
+                servieUrl = "https://m-t.mallcoo.cn/api/iauth/Project/v1/Config/GetProjectStatus";
+            }
+            else if (callback.IndexOf("-p.mallcoo.cn") > 0)
+            {
+                servieUrl = "https://m-p.mallcoo.cn/api/iauth/Project/v1/Config/GetProjectStatus";
+            }
+            else if (callback.IndexOf(".mallcoo.cn") > 0)
+            {
+                servieUrl = "https://m.mallcoo.cn/api/iauth/Project/v1/Config/GetProjectStatus";
+            }
+
+            return string.Format("{0}?mallID={1}&groupID={2}", servieUrl, mallID, groupID);
+        }
+
+        /// <summary>
+        /// 验签地址
+        /// </summary>
+        /// <returns></returns>
+        public static string CheckThirdTicket(string callback, long cmsUserID, string mallID, string groupID)
+        {
+            var servieUrl = string.Empty;
+            if (callback.IndexOf("-t.mallcoo.cn") > 0)
+            {
+                servieUrl = "https://m-t.mallcoo.cn/api/iauth/Project/v1/Config/CheckThirdTicket";
+            }
+            else if (callback.IndexOf("-p.mallcoo.cn") > 0)
+            {
+                servieUrl = "https://m-p.mallcoo.cn/api/iauth/Project/v1/Config/CheckThirdTicket";
+            }
+            else if (callback.IndexOf(".mallcoo.cn") > 0)
+            {
+                servieUrl = "https://m.mallcoo.cn/api/iauth/Project/v1/Config/CheckThirdTicket";
+            }
+
+            return string.Format("{0}?cmsUserID={1}&mallID={2}&groupID={3}", servieUrl, cmsUserID, mallID, groupID);
+        }
+
+        /// <summary>
+        /// 认证地址
+        /// </summary>
+        /// <returns></returns>
+        public static string GetInnerAuthUrl(string callbackMP, string mallID, string groupID)
+        {
+            var servieUrl = string.Empty;
+            if (callbackMP.IndexOf("-t.mallcoo.cn") > 0)
+            {
+                servieUrl = "https://iauth.mp-t.mallcoo.cn/Auth/Check";
+            }
+            else if (callbackMP.IndexOf("-p.mallcoo.cn") > 0)
+            {
+                servieUrl = "https://iauth.mp-p.mallcoo.cn/Auth/Check";
+            }
+            else if (callbackMP.IndexOf(".mallcoo.cn") > 0)
+            {
+                servieUrl = "https://iauth.mp.mallcoo.cn/Auth/Check";
+            }
+            return string.Format("{0}?_mallID={1}&_groupID={2}&callbackMP={3}", servieUrl, mallID, groupID, HttpUtility.UrlEncode(callbackMP));
+        }
+
+        /// <summary>
+        /// Passport站点的LogOut
+        /// </summary>
+        /// <returns></returns>
+        public static string GetLogOut(string callbackMP)
+        {
+            if (callbackMP.IndexOf("-t.mallcoo.cn") > 0)
+            {
+                return "https://passport.mp-t.mallcoo.cn/LoginOut";
+            }
+            else if (callbackMP.IndexOf("-p.mallcoo.cn") > 0)
+            {
+                return "https://passport.mp-p.mallcoo.cn/LoginOut";
+            }
+            else
+            {
+                return "https://passport.mp.mallcoo.cn/LoginOut";
+            }
+        }
+
+
+        /// <summary>
+        /// 记录本地日志
+        /// </summary>
+        /// <param name="messgae"></param>
+        public static void LogTxt(string messgae)
+        {
+            try
+            {
+                var IsInnerAuthLog = ConfigurationManager.AppSettings["IsInnerAuthLog"];
+                if (!string.IsNullOrWhiteSpace(IsInnerAuthLog) && IsInnerAuthLog.ToLower() == "true")
+                {
+                    var path = System.AppDomain.CurrentDomain.BaseDirectory + "log" + DateTime.Now.ToString("yyyyMMdd") + ".txt";
+                    System.IO.File.AppendAllText(path, "\r\n" + DateTime.Now.ToString("HH:mm:ss.fff") + " - " + messgae);
+                }
+            }
+            catch { }
+        }
+    }
+}

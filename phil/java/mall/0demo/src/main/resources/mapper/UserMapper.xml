@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.phil.learning.day12.UserMapper">
+  <sql id="activeFilter">
+    WHERE deleted = FALSE
+    <if test="keyword != null and keyword != ''">
+      AND username LIKE CONCAT('%', #{keyword}, '%')
+    </if>
+  </sql>
+  <select id="findById" resultType="com.phil.learning.day12.UserRow">
+    SELECT id, username, email, deleted FROM learning_user WHERE id = #{id} AND deleted = FALSE
+  </select>
+  <select id="findPage" resultType="com.phil.learning.day12.UserRow">
+    SELECT id, username, email, deleted FROM learning_user
+    <include refid="activeFilter"/>
+    ORDER BY id LIMIT #{limit} OFFSET #{offset}
+  </select>
+  <select id="count" resultType="long">
+    SELECT COUNT(*) FROM learning_user <include refid="activeFilter"/>
+  </select>
+  <select id="findFiltered" resultType="com.phil.learning.day12.UserRow">
+    SELECT id, username, email, deleted FROM learning_user
+    <include refid="activeFilter"/> ORDER BY id
+  </select>
+  <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+    INSERT INTO learning_user(username, email, deleted) VALUES(#{username}, #{email}, FALSE)
+  </insert>
+  <update id="update">
+    UPDATE learning_user SET username = #{username}, email = #{email}
+    WHERE id = #{id} AND deleted = FALSE
+  </update>
+  <update id="logicalDelete">
+    UPDATE learning_user SET deleted = TRUE WHERE id = #{id} AND deleted = FALSE
+  </update>
+  <resultMap id="userRoles" type="com.phil.learning.day12.UserDetail">
+    <id property="id" column="user_id"/>
+    <result property="username" column="username"/>
+    <result property="email" column="email"/>
+    <result property="deleted" column="deleted"/>
+    <collection property="roles" ofType="com.phil.learning.day12.RoleRow" notNullColumn="role_id">
+      <id property="id" column="role_id"/>
+      <result property="name" column="role_name"/>
+    </collection>
+  </resultMap>
+  <select id="findDetail" resultMap="userRoles">
+    SELECT u.id AS user_id, u.username, u.email, u.deleted, r.id AS role_id, r.name AS role_name
+    FROM learning_user u
+    LEFT JOIN user_role ur ON u.id = ur.user_id
+    LEFT JOIN learning_role r ON r.id = ur.role_id
+    WHERE u.id = #{id} AND u.deleted = FALSE ORDER BY r.id
+  </select>
+  <resultMap id="assignment" type="com.phil.learning.day12.UserRoleAssignment">
+    <association property="user" javaType="com.phil.learning.day12.UserRow">
+      <id property="id" column="user_id"/>
+      <result property="username" column="username"/>
+      <result property="email" column="email"/>
+    </association>
+    <association property="role" javaType="com.phil.learning.day12.RoleRow">
+      <id property="id" column="role_id"/>
+      <result property="name" column="role_name"/>
+    </association>
+  </resultMap>
+  <select id="findAssignments" resultMap="assignment">
+    SELECT u.id AS user_id, u.username, u.email, r.id AS role_id, r.name AS role_name
+    FROM user_role ur JOIN learning_user u ON ur.user_id = u.id
+    JOIN learning_role r ON ur.role_id = r.id
+    WHERE u.id = #{id} AND u.deleted = FALSE ORDER BY r.id
+  </select>
+</mapper>

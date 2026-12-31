@@ -1,0 +1,17 @@
+package com.jd.mallcoo.mp.mp.core.business.coupon;
+
+import com.jd.mallcoo.mp.mp.contract.dto.CouponMsgRes;
+import com.jd.mallcoo.mp.mp.contract.dto.VoucherBonusViewModel;
+import com.jd.mallcoo.mp.pojo.entity.promotion.Promotion;
+import com.jd.mallcoo.mp.pojo.entity.promotion.PromotionSign;
+
+import java.util.List;
+
+public interface CouponService {
+
+    List<VoucherBonusViewModel> getDetails();
+
+    CouponMsgRes couponPutIn(Promotion oldModel, Promotion newModel);
+
+    CouponMsgRes sendCoupon(Promotion promotion, PromotionSign obj, UserCModel userInfo);
+}

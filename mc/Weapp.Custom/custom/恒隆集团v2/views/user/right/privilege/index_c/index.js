@@ -1,0 +1,407 @@
+// views/user/right/privilege/index.js
+import { getModulesByName } from '../../../../../extra/apis/common'
+
+const master = require('../../../../../utils/app/master.js')
+const common = require('../../../../../utils/common.js')
+import { getAvailablePrivileges } from './api'
+import { getMainMall } from '../../../../../extra/extraUtils/getMall'
+
+Page(master.build({
+
+  /**
+   * 页面的初始数据
+   */
+  data: {
+    ...(function () {
+      const { domain, mallId, statusBarHeight } = getApp().globalData
+      return {
+        activeTab: 0,
+        tabList: [{
+          label: '会员权益',
+          value: 0,
+        }, {
+          label: '商户礼遇',
+          value: 1,
+        }, {
+          label: '联盟礼遇',
+          value: 2,
+        }],
+        navbarHeight: statusBarHeight + 44 + 44,
+        privilegeData: {
+          // 会员等级列表
+          LevelList: [],
+          // 权益列表
+          MemberPrivilegeList: [],
+          // 升级攻略地址
+          raidersUrl: `${domain}a/user/${mallId}/Right/Raiders`,
+          // 是否显示升级条件
+          isShowTip: false,
+          // 展示风格
+          MemberPrivilegeStyle: {},
+          // 风格1权益列表内容高度
+          pinnerClass: '',
+          // 自定义展示风格数据
+          cusStyle: {},
+          // 升降级开关
+          IsAutoUpgrade: false,
+        },
+
+        // 用户信息
+        userData: {},
+        // 是否开卡状态
+        isOcard: true,
+        // 是否显示开卡提示语
+        isShowOtip: false,
+
+        processData: {
+          // 升级到下一级进度
+          propercent: 0,
+          // 升级到下一级条件
+          upcondition: '',
+          // 进度条宽度
+          progressWh: '',
+          // 当前进度
+          cpercent: 0,
+          // 向左滚动距离
+          scrollLeft: 0,
+        },
+
+        // 当前会员等级
+        curLevel: 0,
+        // 当前点击等级索引
+        currenttab: '',
+        // 当前swiper等级索引
+        currentswiper: '',
+        // 可滑动swiper的当前等级索引
+        curLevelSwiper: 0,
+      }
+    }()),
+  },
+
+  /**
+   * 生命周期函数--监听页面加载
+   */
+  async onShow() {
+    this.getUserAndMallCard()
+    this.getMemberRaidersCard()
+    this.getTemplateConfig()
+    this.setData({
+      mainMall: await getMainMall(),
+      activeTab: 0,
+    })
+
+  },
+  getTemplateConfig() {
+    getModulesByName({
+      templateName: '跳转链接配置',
+    }).then(res => {
+      if (!res.d.data) {
+        return
+      }
+      const { elementList } = res.d.data[0] || []
+      function getUrl(name) {
+        return elementList.find(n => n.name === name)?.linkConfig?.url
+      }
+      this.setData({
+        memberGiftUrl: getUrl('商户礼遇'),
+        memberProUrl: getUrl('联盟礼遇'),
+        articleUrl: getUrl('比较尊贵级别礼遇'),
+      })
+    })
+  },
+  // 获取会员的头像信息
+  getUserAndMallCard: function () {
+    if (!common.isLogin()) {
+      return
+    }
+    let self = this
+    let postData = {
+      MallId: getApp().globalData.mallId,
+    }
+    common.invokeAPI(`${getApp().globalData.domain}api/user/user/GetUserAndMallCard`, postData, {
+      successCallback: function (res) {
+        if (res.d) {
+          let result = res.d
+          let userData = self.data.userData
+          if (common.isNullOrEmpty(result.Avatar)) {
+            userData.Avatar = 'https://i1.mallcoo.cn/mc/6fa5ea8e-a46f-4333-a0f2-b8e0f82be95b_800x1_3_0_0.png'
+          } else if (result.Avatar.indexOf('http') < 0) {
+            userData.Avatar = getApp().globalData.domain_dynamicImagePath + result.Avatar.replace(/\//g, '').replace(/sp_mall/g, 'sp_mall/').replace(/mc/g, 'mc/')
+          } else {
+            userData.Avatar = result.Avatar
+          }
+          self.setData({
+            userData,
+          })
+        }
+      },
+    })
+  },
+
+  // 获取会员等级
+  getMemberRaidersCard() {
+    let self = this
+    common.invokeAPI(`${getApp().globalData.domain}api/memberight/user/getMemberCardConfigsAndPrivilegeStyle2`, { MallID: getApp().globalData.mallId }, {
+      successCallback: (res) => {
+        if (res.m == 1 && res.d.bizCode == 1) {
+          let result = res.d.data
+          let LevelList = result.MemberCardConfigs
+          let privilegeData = self.data.privilegeData
+          let processData = self.data.processData
+          let userData = self.data.userData
+
+          if (result.MemberCardConfigId != null) {
+            // 该用户已开卡
+
+            // 当前会员等级
+            let curLevel = LevelList.findIndex(item => {
+              return item.ID === result.MemberCardConfigId
+            })
+
+            // 当前等级&下一个会员等级
+            userData.curCardName = result.MemberCardName
+            userData.nextCardName = result.NextMemberCardName
+            userData.swiperCardName = result.MemberCardName
+            userData.MemberCardConfigId = result.MemberCardConfigId
+
+            // 当前卡等级进度
+            let cpercent = (curLevel / (LevelList.length - 1)) * 100
+
+            // 升级到下一个等级条件
+            if (result.GradeConditionList && result.GradeConditionList.length > 0) {
+              let narr = result.GradeConditionList.map(item => {
+                return (item.ConditionTitle + item.ConditionValue)
+              })
+
+              // GradeConditionType 1：或 2：且
+              if (result.GradeConditionType == 2) {
+                // 且关系：风格2进度条进度，分成n个100%的进度（各部分按照百分比显示）
+                const ncondition = []
+                result.GradeConditionList.map(item => {
+                  ncondition.push((item.ProgressRate / 360) * 100)
+                })
+                processData.ncondition = ncondition
+                let sum = 0
+                processData.ncondition.forEach((item) => {
+                  sum = sum + item
+                })
+                processData.propercent = (sum / 300) * 100
+                processData.upcondition = narr.join(' 且 ')
+                processData.procondition = narr.join(' 且 ')
+              } else {
+                // 或关系：风格2进度条进度，取多个升级条件中数值最大的,条件也对应进度最大的那个值
+                let rarr = result.GradeConditionList.map(item => {
+                  return item.ProgressRate
+                })
+                let maxcondition = Math.max(...rarr)
+                let proIndex = result.GradeConditionList.findIndex((item) => {
+                  return item.ProgressRate == maxcondition
+                })
+                processData.propercent = (maxcondition / 360) * 100
+                processData.upcondition = narr.join(' 或 ')
+                processData.procondition = narr[proIndex]
+              }
+            }
+
+            // 进度条长度
+            let Levelwh = (LevelList.length - 1) * 250 - 10
+
+            // 定位到当前等级所需滑动距离
+            const vt = wx.getSystemInfoSync().windowWidth / 375
+            let scrollLeft = 125 * (curLevel - 1) * vt
+
+            // 处理会员卡图片
+            LevelList.map((item) => {
+              item.Photo = common.formatImgUrl(item.Photo, 437, 265, 1, 100, '_raw')
+            })
+
+            // 当前等级会员卡
+            userData.curCardPhoto = LevelList[curLevel]?.Photo
+
+            // 获取风格2中swiper的可滑动数据和不可滑动数据
+            let arr = LevelList.slice(0, curLevel)
+            privilegeData.disabledLevelList = arr[arr.length - 1]
+
+            privilegeData.swiperLevelList = LevelList.slice(curLevel, LevelList.length)
+
+
+            privilegeData.LevelList = LevelList
+            processData.scrollLeft = scrollLeft
+            processData.cpercent = cpercent
+            processData.progressWh = Levelwh
+
+            self.setData({
+              privilegeData,
+              curLevel,
+              currenttab: curLevel,
+              currentswiper: 0,
+              processData,
+            })
+            userData.worddif = '专属'
+            self.getUserPrivilege(result.MemberCardConfigId)
+          } else {
+            // 该用户未开卡
+            let curLevelSwiper = self.data.curLevelSwiper
+            let str = {
+              CardLevel: 0,
+              ID: null,
+              Photo: 'https://i1.mallcoo.cn/sp_mall/7427e507-66d0-4c13-88a5-81b71c609677.png',
+              Title: '非会员',
+            }
+            LevelList.unshift(str)
+            self.setData({
+              isOcard: false,
+            })
+            userData.curCardName = '非会员'
+            userData.swiperCardName = '非'
+            userData.worddif = '基础'
+            userData.curCardPhoto = 'https://i1.mallcoo.cn/sp_mall/7427e507-66d0-4c13-88a5-81b71c609677.png'
+
+            // 进度条长度
+            processData.progressWh = (LevelList.length - 1) * 250
+
+            // 风格2可滑动部分数据
+            privilegeData.disabledLevelList = str
+            privilegeData.swiperLevelList = LevelList.slice(curLevelSwiper, LevelList.length)
+
+            // 非会员等级获取权益列表参数传0
+            self.getUserPrivilege(0)
+          }
+
+          // 风格1下会员权益列表显示高度
+          privilegeData.pinnerClass = self.data.isOcard ? 'pinnerHgt1' : 'pinnerHgt2'
+
+          // 处理会员卡图片
+          LevelList.map((item) => {
+            item.Photo = common.formatImgUrl(item.Photo, 437, 265, 1, 100, '_raw')
+          })
+
+          // 升降级开关
+          privilegeData.IsAutoUpgrade = result.IsAutoUpgrade
+
+          // 处理配置风格样式 背景||背景色
+          let rStyle = result.MemberPrivilegeStyle
+          if (rStyle) {
+            if (rStyle.StyleType == 1) {
+              rStyle.BgImageUrl = rStyle.BgImageUrl ? common.formatImgUrl(rStyle.BgImageUrl, 750, 658, 1, 100, '_raw') : null
+            } else {
+              rStyle.BgImageUrl = rStyle.BgImageUrl ? common.formatImgUrl(rStyle.BgImageUrl, 750, 406, 1, 100, '_raw') : null
+            }
+            if (rStyle.BgImageUrl == null) {
+              privilegeData.cusStyle = `background-color:${rStyle.BgColor};background-image:none`
+            } else {
+              privilegeData.cusStyle = `background-color:${rStyle.BgColor};background-image:url(${rStyle.BgImageUrl})`
+            }
+          }
+          privilegeData.MemberPrivilegeStyle = rStyle
+
+          privilegeData.LevelList = LevelList
+          self.setData({
+            processData,
+            userData,
+            privilegeData,
+          })
+        }
+      },
+    })
+  },
+
+  // 获取会员权益列表
+  getUserPrivilege(MemberCardConfigID) {
+    getAvailablePrivileges({
+      MemberCardConfigID: MemberCardConfigID,
+    }).then(res => {
+      if (res.m === 1) {
+        let privilegeData = this.data.privilegeData
+        let userData = this.data.userData
+        // 已开卡才有权益数据
+        if (res.d.bizCode === 1) {
+          let result = res.d.data
+          if (result.length > 0) {
+            result.map(item => {
+              item.IconUrl = item.IconUrl ? common.formatImgUrl(item.IconUrl, 200, 200, 1, 100, '_raw') : 'https://i1.mallcoo.cn/sp_mall/7727s390-febe-4648-b597-e2f09b3c9f96.png'
+              item.MemberId = MemberCardConfigID
+            })
+            privilegeData.MemberPrivilegeList = result
+          } else {
+            privilegeData.MemberPrivilegeList = null
+          }
+
+          // 非会员等级且没有权益时不显示
+          userData.isShowTit = !(!this.data.isOcard && privilegeData.MemberPrivilegeList === null)
+        }
+        this.setData({
+          privilegeData,
+          userData,
+        })
+      }
+
+    })
+  },
+
+  // 跳转权益详情
+  goPriviDetail(e) {
+    let id = e.currentTarget.dataset.index
+    let MemberCardConfigID = e.currentTarget.dataset.memberid ? e.currentTarget.dataset.memberid : '0'
+    let privilegeData = this.data.privilegeData
+
+    const Style = privilegeData.MemberPrivilegeStyle
+    let a = (Style == null || (Style != null && Style.StyleType == 1)) && this.data.currenttab <= this.data.curLevel
+    let b = (Style !== null && Style.StyleType == 2) && this.data.currentswiper <= this.data.curLevelSwiper
+    // 如果是未达到的会员等级 权益置灰 无法跳转
+    if (a || b) {
+      let prividetailUrl = `${getApp().globalData.domain}a/user/${getApp().globalData.mallId}/Rightdetail/PrivilegeDetail?id=${id}&MemberCardConfigID=${MemberCardConfigID}`
+      common.goRoutePage(prividetailUrl)
+    }
+  },
+
+
+  // 风格2切换会员卡
+  swiperChange(e) {
+    let curidx = e.detail.current
+    let isOcard = this.data.isOcard
+    let userData = this.data.userData
+    let swiperLevelList = this.data.privilegeData.swiperLevelList
+
+    let MemberCardConfigID = swiperLevelList[curidx].ID ? swiperLevelList[curidx].ID : 0
+    userData.swiperCardName = (!isOcard && curidx === 0) ? '非' : swiperLevelList[curidx].Title
+    userData.worddif = (!isOcard && curidx === 0) ? '基础' : '专属'
+    this.setData({
+      currentswiper: curidx,
+      userData,
+    })
+    // 获取对应权益列表
+    this.getUserPrivilege(MemberCardConfigID)
+  },
+
+  // 跳转开卡页
+  gotoObc() {
+    var local = `${this.domain}a/user/${getApp().globalData.mallId}/Right/Privilege`
+    var url = `${this.domain}a/user/${getApp().globalData.mallId}/obc?redirectUrl=${encodeURIComponent(local)}`
+    common.goRoutePage(url)
+  },
+  tabChange({ detail }) {
+    const { memberProUrl, memberGiftUrl } = this.data
+    if (detail !== 0) {
+      this.gotoPage({
+        currentTarget: {
+          dataset: {
+            url: detail === 1 ? memberGiftUrl : memberProUrl,
+          },
+        },
+      })
+    }
+  },
+  showDetail(e) {
+    const { item } = e.currentTarget.dataset
+    this.setData({
+      isShowDetail: true,
+      itemInfo: item,
+    })
+  },
+  closeDetail() {
+    this.setData({
+      isShowDetail: false,
+    })
+  },
+}))

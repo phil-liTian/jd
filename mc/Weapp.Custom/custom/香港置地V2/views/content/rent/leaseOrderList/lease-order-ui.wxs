@@ -1,0 +1,144 @@
+// 仅格式化展示文字，不转换时区或修改订单的原始时间字段。
+function formatOrderTime (value) {
+  if (!value) return '--'
+  var text = '' + value
+  var pattern = getRegExp(
+    '^\\s*(\\d{4})[-/年](\\d{1,2})[-/月](\\d{1,2})(?:日)?[ T]+(?:(上午|下午)\\s*)?(\\d{1,2}):(\\d{2})(?::\\d{2}(?:\\.\\d+)?)?(?:\\s*(?:Z|[+-]\\d{2}:?\\d{2}))?\\s*$'
+  )
+  var parts = pattern.exec(text)
+  if (!parts) return text
+  var month = parts[2] * 1
+  var day = parts[3] * 1
+  var hour = parts[5] * 1
+  var minute = parts[6] * 1
+  if (
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > 31 ||
+    hour > 23 ||
+    minute > 59
+  )
+    return text
+  if (parts[4]) {
+    if (hour < 1 || hour > 12) return text
+    hour = (hour % 12) + (parts[4] == '下午' ? 12 : 0)
+  }
+  var period = hour < 12 ? '上午' : '下午'
+  return (
+    parts[1] +
+    '年' +
+    month +
+    '月' +
+    day +
+    '日 ' +
+    period +
+    (hour % 12 || 12) +
+    ':' +
+    parts[6]
+  )
+}
+
+// 金额展示规则：统一保留两位小数，0 展示 '0.00'（单位「元」由 wxml 拼接）；
+// '' / null / 非数值（NaN、undefined）原样返回，不按 0 处理。
+// wxs 不支持 toFixed，按分取整后手动拼接，避免浮点误差。
+function money (value) {
+  if (value === '' || value === null) return value
+  var num = value * 1
+  // NaN 是唯一不等于自身的值，非数值原样返回
+  if (num !== num) return value
+  var cents = Math.round(num * 100)
+  var sign = cents < 0 ? '-' : ''
+  cents = Math.abs(cents)
+  var decimal = cents % 100
+  return sign + Math.floor(cents / 100) + '.' + (decimal < 10 ? '0' + decimal : '' + decimal)
+}
+
+// 统一去空格，避免 '12.00 元' 之类的文案导致正则匹配失败。
+function normalizeFee (value) {
+  if (value == null) return ''
+  // wxs 的 getRegExp 中反斜杠转义（\s、\d、\+ 等）在开发者工具里不生效，统一用无转义写法
+  return ('' + value).replace(getRegExp(' ', 'g'), '')
+}
+
+// 使用费用分段规则（与支付页 payment-ui.wxs 的 amountSegments 保持一致，本页不跨目录引用），
+// 把「100积分+2元」拆成积分 / + / 现金 / 单位分段，金额与单位分别渲染以匹配设计字号。
+// 支持：'12元' | '0.00元' | '100积分' | '100积分+2元'；无法识别时原样输出（空值显示 --）。
+// 返回按「积分段 / 现金段」分组的结构：列表卡片每列仅约 174rpx 宽，积分+现金放不下时，
+// 第二组整体换到下一行，避免单段内部被拆行或溢出压到右侧「押金费用」列。
+var FEE_CLS_MAP = {
+  points: 'return-order-fee-amount',
+  pointsUnit: 'pickup-order-unit',
+  plus: 'return-order-fee-plus',
+  number: 'return-order-fee-amount',
+  unit: 'pickup-order-unit',
+}
+
+function toSegments (raw) {
+  var list = []
+  for (var i = 0; i < raw.length; i++) {
+    list.push({
+      key: raw[i].key,
+      cls: FEE_CLS_MAP[raw[i].key] || 'return-order-fee-amount',
+      text: raw[i].text,
+    })
+  }
+  return list
+}
+
+// 返回 [{ key: 'points', list: [...] }, { key: 'cash', list: [...] }]，积分与现金各为一组。
+function feeSegments (value) {
+  var text = normalizeFee(value)
+  var groups = []
+  var parts = getRegExp('^([0-9]+)积分(?:[+]([0-9]+(?:[.][0-9]+)?)元)?$').exec(text)
+  if (parts) {
+    groups.push({ key: 'points', list: toSegments([
+      { key: 'points', text: parts[1] },
+      { key: 'pointsUnit', text: '积分' },
+    ]) })
+    if (parts[2]) {
+      groups.push({ key: 'cash', list: toSegments([
+        { key: 'plus', text: '+' },
+        { key: 'number', text: parts[2] },
+        { key: 'unit', text: '元' },
+      ]) })
+    }
+  } else {
+    parts = getRegExp('^([0-9]+(?:[.][0-9]+)?)元?$').exec(text)
+    if (parts) {
+      groups.push({ key: 'cash', list: toSegments([
+        { key: 'number', text: parts[1] },
+        { key: 'unit', text: '元' },
+      ]) })
+    } else {
+      groups.push({ key: 'cash', list: toSegments([{ key: 'number', text: text || '--' }]) })
+    }
+  }
+  return groups
+}
+
+function formatChineseTime (value) {
+  if (value === null || value === undefined || value === '') return ''
+  var text = '' + value
+  var dateTime = text.replace('T', ' ').split(' ')
+  if (dateTime.length < 2) return text
+  var dateParts = dateTime[0].split('-')
+  var timeParts = dateTime[1].split(':')
+  if (dateParts.length !== 3 || timeParts.length < 2) return text
+  var month = dateParts[1] * 1
+  var day = dateParts[2] * 1
+  var hour = timeParts[0] * 1
+  var minute = timeParts[1] * 1
+  if (month < 1 || month > 12 || day < 1 || day > 31 || hour < 0 || hour > 23 || minute < 0 || minute > 59) return text
+  var meridiem = hour < 12 ? '上午' : '下午'
+  var hour12 = hour % 12 === 0 ? 12 : hour % 12
+  var minuteText = minute < 10 ? '0' + minute : '' + minute
+  return dateParts[0] + '年' + month + '月' + day + '日 ' + meridiem + hour12 + ':' + minuteText
+}
+
+module.exports = {
+  money: money,
+  formatOrderTime: formatOrderTime,
+  feeSegments: feeSegments,
+  formatChineseTime: formatChineseTime,
+}

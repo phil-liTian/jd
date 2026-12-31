@@ -1,0 +1,23 @@
+const getters = {
+  sidebar: (state) => state.app.sidebar,
+  device: (state) => state.app.device,
+  token: (state) => state.user.token,
+  name: (state) => state.user.name,
+  userAvatar: (state) => state.user.userAvatar,
+  menus: (state) => state.user.menus,
+  appId: (state) => state.user.appId,
+  mallId: (state) => state.user.mallId,
+  groupId: (state) => state.user.groupId,
+  userType: (state) => state.user.userType,
+  userInfo: (state) => state.user.userInfo,
+  mallInfo: (state) => state.user.mallInfo,
+  mallId: state => state.user.mallId,
+  mallToDoList: (state) => state.user.mallToDoList,
+  siteId: (state) => state.user.siteId,
+  roles: (state) => state.user.roles,
+  env: (state) => state.settings.env,
+  env_show: (state) => state.settings.env_show,
+  permission_routes: (state) => state.permission.routes,
+  routes_map: (state) => state.permission.routes_map,
+};
+export default getters;

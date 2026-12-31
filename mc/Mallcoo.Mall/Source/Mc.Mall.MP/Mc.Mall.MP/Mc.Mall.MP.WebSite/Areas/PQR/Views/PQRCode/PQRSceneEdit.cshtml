@@ -1,0 +1,468 @@
+﻿@using Mc.Mall.Enum;
+@using Mc.Mall.MP.WebSite.Util;
+@{
+    ViewBag.Title = string.IsNullOrWhiteSpace(Model.ID) ? "新增二维码" : "编辑二维码";
+
+    var bussinessType = (int)ViewData["BussinessType"];
+
+    var showShop = bussinessType == 4 || Model.BusinessType == PQRBusinessType.Shop;
+
+    Func<IEnumerable<string>, string> getLocation = list => list == null || !list.Any() ? null : list.Aggregate((current, next) => string.Format("{0},{1}", current, next));
+
+    var shopId = Model.ShopIDList ?? new List<long>();
+
+    //除停车场和业务，其它的都要填写跳转链接、备注（可以不写）
+    var showTiaoZhuanLianJieAndBeizhu = (string.IsNullOrWhiteSpace(Model.ID) && bussinessType != 1 && !Model.ActivityID.HasValue) || (!string.IsNullOrWhiteSpace(Model.ID) && Model.BusinessType != PQRBusinessType.Park && !Model.ActivityID.HasValue);
+}
+
+@model Mc.Mall.Entity.PQRScene
+@Html.Hidden("IsGroundStaff", (bussinessType == 6 || Model.BusinessType == PQRBusinessType.GroundStaff))
+@Html.Hidden("business-type", bussinessType)
+@Html.Hidden("shodId", Newtonsoft.Json.JsonConvert.SerializeObject(shopId))
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-user"></i>@ViewBag.Title</div>
+            </div>
+            <div class="portlet-body form">
+                <!-- BEGIN FORM-->
+                <form role="form" id="formInfo" class="form-horizontal">
+                    <div class="form-body" style="max-width:1000px">
+                        <div class="row">
+                            <div class="col-md-10">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required red">*</span>场景名称：</label>
+                                    <div class="col-md-9">
+                                        @if (string.IsNullOrWhiteSpace(Model.ID))
+                                        {
+                                            <input id="Scene" name="Scene" type="text" placeholder="30字以内" class="form-control" value="">
+                                        }
+                                        else //修改时不能更改 场景名称
+                                        {
+                                            <input id="Scene" name="Scene" type="text" placeholder="30字以内" disabled class="form-control" value="@Model.Scene">
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-10">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required red">*</span>所属类别：</label>
+                                    <div class="col-md-9">
+                                        <!--只有新增全部的时候才可以去选择业务类型-->
+                                        @if (string.IsNullOrWhiteSpace(Model.ID))
+                                        {
+                                            if (bussinessType == 4 && Model.ActivityID.HasValue) //从CMS业务导航过来(团购，活动，默认都传4)
+                                            {
+                                                <select class="form-control" name="BusinessType" id="BusinessType">
+                                                    @foreach (var item in Mc.Mall.MP.Business.DataDict.PQRBusinessTypeDict.Where(d => d.Key == PQRBusinessType.Shop || d.Key == PQRBusinessType.Poster))
+                                                    {
+                                                        <option @((int)item.Key == bussinessType ? "selected" : string.Empty) value="@((int)item.Key)">@item.Value</option>
+                                                    }
+                                                </select>
+                                            }
+                                            else
+                                            {
+                                                <select class="form-control" name="BusinessType" @(bussinessType == 0 ? "" : "disabled") id="BusinessType">
+                                                    <option value="">请选择二维码类别</option>
+                                                    @foreach (var item in Mc.Mall.MP.Business.DataDict.PQRBusinessTypeDict)
+                                                    {
+                                                        <option @((int)item.Key == bussinessType ? "selected" : string.Empty) value="@((int)item.Key)">@item.Value</option>
+                                                    }
+                                                </select>
+                                            }
+                                        }
+                                        else //修改时不能更改 业务类型
+                                        {
+                                            <select class="form-control" name="BusinessType" disabled id="BusinessType">
+                                                @foreach (var item in Mc.Mall.MP.Business.DataDict.PQRBusinessTypeDict)
+                                                {
+                                                    <option @(item.Key == Model.BusinessType ? "selected" : string.Empty) value="@((int)item.Key)">@item.Value</option>
+                                                }
+                                            </select>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-10">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3" id="location-text-change"><span class="required red">*</span>@(bussinessType == 6 || Model.BusinessType == PQRBusinessType.GroundStaff ? "人员名单" : "投放点")：</label>
+                                    <div class="col-md-9">
+                                        <div style="margin-top:10px">
+                                            <!--地推人员的名单表，精准的名单表可以方便统计每个地推人员的真实业绩；初次上传人员名单前，请先下载模板-->
+                                            <span id="location-title-change-tip">二维码张贴的位置，精细的投放点会让统计数据更为准确，方便了解宣传效果；初次上传投放点前，请先下载模板</span>&nbsp;
+                                            <a href="~/Templet/投放点-人员名单导入模板.xlsx" style="margin-bottom:40px;text-decoration:underline;">下载模板</a>&nbsp; &nbsp;
+                                            <a href="javascripts:void(0);;" id="show-location-example" style="text-decoration:underline;">查看示例</a>
+                                        </div>
+
+                                        <!--投放点：商铺-->
+                                        <div class="@(showShop ? "show" : "hide")" id="location_shop">
+                                            @Html.Hidden("ShopLocation")
+                                            <div class="radio-list">
+                                                <label class="radio-inline"><input type="radio" name="groupType" checked value="commercialtype">按业态选择</label>
+                                                <label class="radio-inline"><input type="radio" name="groupType" value="floor">按楼层选择</label>
+                                            </div>
+                                            <div class="wrapper-2">
+                                                <div class="data-container-2">
+                                                    <h2 class="data-title" style="text-align:center; margin-top:0px">可选投放点</h2>
+                                                    <div class="data-content-shop get-content-shop">
+                                                        加载中...
+                                                    </div>
+                                                </div>
+                                                <div class="data-button-add"><span>添加</span></div>
+                                                <div class="data-container-2">
+                                                    <h2 class="data-title" style="text-align:center; margin-top:0px">已选投放点</h2>
+                                                    <div class="data-content-shop push-content-shop">
+
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <!--投放点：商铺-->
+                                        <div class="wrapper @(showShop ? "hide" : "show")" id="location_list">
+                                            @Html.Hidden("InputLocation")
+                                            <a href="javascript:void(0);" class="btn btn-sm btn-default" id="AddLocation">添加投放点</a> <!--添加名单-->
+                                            <a href="javascript:void(0);" class="btn btn-sm btn-default" id="BatchUploadLocation">批量上传</a>
+                                            <a href="javascript:void(0);" class="btn btn-sm btn-default" id="ExportLocation">导出数据</a>
+
+                                            <div id="locationApp" style="margin-top:15px;" class="@(string.IsNullOrWhiteSpace(Model.ID)? "hide" :"show")">
+
+                                                <div class="data-container">
+                                                    <h2 class="data-title" style="text-align:center; margin-top:0px;margin-bottom:0;">当前投放点</h2> <!--当前名单-->
+                                                    <div class="data-content">
+                                                        加载中...
+                                                    </div>
+                                                    <div class="data-button-delete-all">清空列表</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-10">
+                                <label class="control-label col-md-3">回复内容：</label>
+                                <div class="col-md-9">
+                                    <div class="row isLine" style="margin-bottom:20px; margin-top:10px;"><span id="reply-content-tips"></span></div><!--js设置文字-->
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3" style="width:130px"><span class="required red">*</span>标题：</label>
+                                                <div class="col-md-9" style="padding-left:0px;">
+                                                    <input id="ReplyTitle" name="ReplyTitle" type="text" placeholder="不要超过64个字" class="form-control" value="@Model.ReplyTitle">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3" style="width:130px;">摘要：</label>
+                                                <div class="col-md-9" style="padding-left:0px;">
+                                                    <textarea id="name" name="ReplyContent" rows="3" type="text" placeholder="不超过120个字" class="form-control">@Model.ReplyContent</textarea>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <div class="form-group fileupload-tip" style="margin-bottom:5px">
+                                                <label class="control-label col-md-3" style="width:130px;"><span class="required red">*</span>封面：</label>
+                                                <div class="col-md-9" style="padding-left:0px;">
+                                                    <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                        <div class="fileupload-new thumbnail" style="width: 300px;">
+                                                            @{
+                                                                var defaultSrc = CommonBLL.DynamicImagePath + WebConfig.img_folder + WebConfig.DefaultSrc;
+
+                                                                var src = Mc.Web.Util.ImageUtility.GetPhotoByUrl(Model.ReplyPhoto, 300, 1, Mc.Web.Util.PhotoResizeTypeEnum.WidthBase);
+
+                                                                src = string.IsNullOrEmpty(src) ? defaultSrc : src;
+                                                            }
+                                                            <img id="imgLogo" style="width: 300px;" defaultsrc="@defaultSrc" src="@src" />
+                                                        </div>
+                                                        <div>
+                                                            <input id="LogoUploadify" type="file" style="width: 100px; display: none;" />
+
+                                                            <span style="margin:10px auto; font-size:smaller; color:gray">请上传宽、高不超过800PX，宽高比例5:4，大小在 2MB 以内的图片。建议尺寸520PX*416PX,仅支持png/jpg/jpeg格式</span>
+                                                            <br />
+                                                            <span style="margin:10px auto; font-size:smaller;color:gray">仅支持png/jpg/jpeg格式，RGB模式。</span>
+
+                                                            <input id="Logo" name="ReplyPhoto" type="hidden" class="m-wrap" value="@Model.ReplyPhoto">
+                                                        </div>
+                                                        <div id="divQueueForUploadify" style="margin-top:5px;"></div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="row" id="scene_url" @(showTiaoZhuanLianJieAndBeizhu ? "" : "style=display:none")>
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3" style="width:130px;"><span class="required red">*</span>跳转链接：</label>
+                                                <div class="col-md-9" style="padding-left:0px;">
+                                                    <input id="URL" name="URL" type="text" placeholder="请输入跳转链接" class="form-control" value="@Model.URL">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <div class="row" id="remarks" @(showTiaoZhuanLianJieAndBeizhu ? "" : "style=display:none")>
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3" style="width:130px;">备注：</label>
+                                                <div class="col-md-9" style="padding-left:0px;">
+                                                    <textarea id="Remarks" name="Remarks" rows="3" type="text" placeholder="30字以内" class="form-control">@Model.Remarks</textarea>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    <!--只有业务才显示-->
+                                    @if (Model.ActivityID.HasValue)
+                                    {
+                                        <div class="row">
+                                            <div class="col-md-12">
+                                                <div class="form-group">
+                                                    <label class="control-label col-md-3" style="width:130px;">点击后跳转：</label>
+                                                    <div class="col-md-9" style="padding-left:0px; padding-top: 7px">
+                                                        @if (Model.ActivityID.HasValue && Model.ActivityType.HasValue)
+                                                        {
+
+                                                            if (Model.ActivityType.Value == ActivityType.Activity || Model.ActivityType.Value == ActivityType.Promotion)
+                                                            {
+                                                                if ((int)ViewBag.mallID < 10000)
+                                                                {
+                                                                    <a href="@string.Format("{0}Promotion/MallPromEditV2/{1}?mallID={2}", CommonBLL.SiteDomain_CMS_XMB, Model.ActivityID.Value, ViewBag.mallID)" target="_blank">@Model.ActivityName</a>
+                                                                }
+                                                                else
+                                                                {
+                                                                    if (Model.ActivityType.Value == ActivityType.Activity)
+                                                                    {
+                                                                        <a href="@string.Format("{0}Promotion/ActivityEdit/{1}?mallID={2}&groupID=1", WebConfig.SiteDomain_Current, Model.ActivityID.Value, ViewBag.MallID)" target="_blank">@Model.ActivityName</a>
+                                                                        @*<a href="@string.Format("{0}{1}/activity/detail?id={2}", WebConfig.SiteDomain_SPLapp, ViewBag.mallID, Model.ActivityID.Value)" target="_blank">@Model.ActivityName</a>*@
+                                                                    }
+                                                                    else
+                                                                    {
+                                                                        <a href="@string.Format("{0}Promotion/PromotionEdit/{1}?mallID={2}&groupID=1", WebConfig.SiteDomain_Current, Model.ActivityID.Value, ViewBag.MallID)" target="_blank">@Model.ActivityName</a>
+                                                                        @*<a href="@string.Format("{0}{1}/promotion/detail?id={2}", WebConfig.SiteDomain_SPLapp, ViewBag.mallID, Model.ActivityID.Value)" target="_blank">@Model.ActivityName</a>*@
+                                                                    }
+                                                                }
+                                                            }
+                                                            else if (Model.ActivityType.Value == ActivityType.MallGroupon)
+                                                            {
+                                                                if ((int)ViewBag.mallID < 10000)
+                                                                {
+                                                                    <a href="@string.Format("{0}Groupon/MallGrouponEdit/{1}?mallID={2}", CommonBLL.SiteDomain_CMS_XMB, Model.ActivityID.Value, ViewBag.mallID)" target="_blank">@Model.ActivityName</a>
+                                                                }
+                                                                else
+                                                                {
+                                                                    @Html.Raw(Model.ActivityName)
+                                                                }
+                                                            }
+                                                            else if (Model.ActivityType.Value == ActivityType.LuckDraw)
+                                                            {
+                                                                <a href="@string.Format("{0}Lottery/ModifyLottery?mallId={1}&lotteryType=9&bid={2}", WebConfig.SiteDomain_Lottery, ViewBag.mallID, Model.ActivityID.Value)" target="_blank">@Model.ActivityName</a>
+                                                            }
+                                                            else
+                                                            {
+                                                                @Html.Raw(Model.ActivityName)
+                                                            }
+                                                        }
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="row">
+                                            <div class="col-md-12">
+                                                <div class="form-group">
+                                                    <label class="control-label col-md-3" style="width:130px;">业务起止时间：</label>
+                                                    <div class="col-md-9" style="padding-left:0px;">
+                                                        @{
+                                                            //新增是直接从页面传过来的，时间已经被转换成本地时间了
+                                                            var startTime = Model.ActivityStartTime.HasValue ? (string.IsNullOrWhiteSpace(Model.ID) ? Model.ActivityStartTime.Value.ToString("yyyy-MM-dd HH:mm") : Model.ActivityStartTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm")) : "";
+                                                            var endTime = Model.ActivityEndTime.HasValue ? (string.IsNullOrWhiteSpace(Model.ID) ? Model.ActivityEndTime.Value.ToString("yyyy-MM-dd HH:mm") : Model.ActivityEndTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm")) : "";
+                                                        }
+                                                        <input id="ActivityTime" disabled name="ActivityTime" type="text" class="form-control" value="@startTime -- @endTime">
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                                            }
+
+                                </div>
+
+                            </div>
+                        </div>
+
+                    </div>
+                    @Html.HiddenFor(d => d.ActivityID)
+                    @Html.HiddenFor(d => d.ActivityStartTime)
+                    @Html.HiddenFor(d => d.ActivityEndTime)
+                    @Html.HiddenFor(d => d.ActivityType)
+                    @Html.HiddenFor(d => d.ActivityName)
+                    @Html.HiddenFor(d => d.ID)
+                    <input id="MallID" name="MallID" type="hidden" value="@ViewBag.mallID" />
+                    <input id="MallName" name="MallName" type="hidden" value="@ViewBag.mallName" />
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-10">
+        <div class="col-md-offset-3 col-md-9">
+            <button type="button" class="btn default" id="btnSave">保存</button>
+        </div>
+    </div>
+    <div class="col-md-10">
+    </div>
+</div>
+
+<div class="fade modal" id="InputLocationModal">
+    <div class="modal-dialog">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">添加投放点</h4><!--添加名单-->
+            </div>
+            <div class="modal-body">
+                <div class="row" style="margin-bottom:20px">
+                    <span class="col-md-8 col-md-offset-2" style="padding-left:0px">请输入需要添加的投放点，多个投放点之间用逗号","隔开</span> <!--请输入需要添加的名单，多个名单之间用逗号","隔开-->
+                </div>
+                <div class="row">
+                    <input type="text" class="col-md-8 col-md-offset-2" id="push" style="padding-left:0px" />
+                </div>
+            </div>
+            <div class="modal-footer" style="text-align:center">
+                <button class="btn btn-default" style="background-color:gray" id="add">确定</button>
+                <button class="btn btn-default" data-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<div class="fade modal" id="BatchInportModal">
+    <div class="modal-dialog">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">批量上传</h4>
+            </div>
+            <div class="modal-body row" style="text-align:center">
+                <div class="row">
+                    <div class="col-md-6 col-md-offset-3">
+                        <input type="file" style="width: 100px;" id="Uploadify" name="Uploadify" />
+                    </div>
+                </div>
+                <div class="row" style="text-align:center">
+                    <div class="alert alert-error" id="divError" style="display: none;"></div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<div class="fade modal" id="LocationExampleModal">
+    <div class="modal-dialog">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">投放点示例</h4> <!--名单示例-->
+            </div>
+            <div class="modal-body row" style="text-align:center">
+                <img src="/Areas/PQR/img/location-example.png" />
+            </div>
+        </div>
+    </div>
+</div>
+
+@Html.Hidden("LocationList", Newtonsoft.Json.JsonConvert.SerializeObject(Model.LocationList))
+
+@section scripts
+{
+
+    <link href="~/Areas/PQR/css/InputLocationSelector.css" rel="stylesheet" type="text/css" />
+    <link href="~/Areas/PQR/css/ShopLocationSelector.css" rel="stylesheet" type="text/css" />
+    <link href="//i0.mallcoo.net/public/cms/mp/plugins/jquery-uploadify-v3.2.1/uploadify.css" rel="stylesheet" />
+
+    <script src="//i0.mallcoo.net/public/cms/mp/plugins/bootstrap/js/bootstrap.min.js" type="text/javascript"></script>
+    <script src="//i0.mallcoo.net/public/cms/mp/plugins/excel/jquery.layout.js" type="text/javascript"></script>
+    <script src="//i0.mallcoo.net/public/cms/mp/plugins/excel/Global.js" type="text/javascript"></script>
+    <script src="//i0.mallcoo.net/public/cms/mp/plugins/Selector.min.js" type="text/javascript"></script>
+    <script src="//i0.mallcoo.net/public/cms/mp/plugins/jquery-uploadify-v3.2.1/jquery.uploadify.js"></script>
+    <script src="//i0.mallcoo.net/public/cms/mp/plugins/jquery-uploadify-v3.2.1/swfobject.js"></script>
+    <script src="//i0.mallcoo.net/public/cms/mp/plugins/json2.min.js" type="text/javascript"></script>
+
+    <link href="//i0.mallcoo.net/public/cms/mp/plugins/jquery-multi-select/css/multi-select.css" rel="stylesheet" />
+    <script src="//i0.mallcoo.net/public/cms/mp/plugins/jquery-multi-select/js/jquery.quicksearch.js"></script>
+    <script src="//i0.mallcoo.net/public/cms/mp/plugins/jquery-multi-select/js/jquery.multi-select.js"></script>
+    <script src="~/Areas/PQR/scripts/ShopLocationSelector.js"></script>
+    <script type="text/javascript">
+        Window.appInit = function () {
+            Tools.CreateJs(Menu.siteUrl + '/Areas/PQR/scripts/pqrsceneedit.js', function () {
+                PQRSceneEdit.init();
+
+            });
+        }
+    </script>
+}
+
+@section css{
+    <style>
+        #Uploadify {
+            margin-left: auto;
+            margin-right: auto;
+        }
+        #Uploadify {position:relative}
+        #Uploadify > * {position:absolutel;left:0;top:0; }
+
+        .isLine {
+            position:relative;height:20px;
+        }
+
+        .isLine span {
+            position: absolute;
+            left: 0;
+            top: 0;
+            display: inline-block;
+            padding-right: 5px;
+            background: #fff;
+            z-index: 2;
+        }
+
+        .isLine:after {
+            content: '';
+            position: absolute;
+            width: 100%;
+            height: 1px;
+            left: 0;
+            top: 50%;
+            margin-top:-1px;
+            background: gray;
+            z-index:1;
+            
+        }
+        
+    </style>
+}
+

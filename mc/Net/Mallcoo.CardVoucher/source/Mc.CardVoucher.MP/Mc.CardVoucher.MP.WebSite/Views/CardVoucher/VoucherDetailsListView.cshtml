@@ -1,0 +1,299 @@
+﻿@using Mc.CardVoucher.Entity;
+@using Mc.CardVoucher.Enum;
+@using Mc.CardVoucher.MP.WebSite.Core;
+@{
+    Layout = null;
+    List<CardVoucherInfo> list = ViewBag.List ?? new List<CardVoucherInfo>();
+    List<CouponAffiliateV2> ruleList = ViewBag.CVRuleList ?? new List<CouponAffiliateV2>();
+    List<PutInChannel> putInChannelList = ViewBag.PutInChannelList ?? new List<PutInChannel>();
+    List<UseChannel> useInChannelList = ViewBag.UseChannelList ?? new List<UseChannel>();
+    List<Mc.CardVoucher.Entity.VerificationRule> vrList = ViewBag.VerifiRuleList;
+
+    bool isGroup = ViewBag.IsGroup == 1;
+
+    int qthcolor1Count = isGroup ? 12 : 14; //券基础信息的列数
+    int qthcolor4Count = isGroup ? 5 : 4;   //发券信息的列数
+}
+
+<table id="qtableCouponList" class="row-border order-column" style="width:100%;">
+    <thead>
+        <tr>
+            <th colspan="@(qthcolor1Count)" class="qthcolor1">券基础信息</th>
+            <th colspan="2" class="qthcolor2">归属用户信息</th>
+            <th colspan="4" class="qthcolor3">券使用条件</th>
+            <th colspan="@(qthcolor4Count)" class="qthcolor4">发券信息</th>
+            <th colspan="2" class="qthcolor5">转赠信息</th>
+            <th colspan="8" class="qthcolor6">核销信息</th>
+            <th colspan="4" class="qthcolor7">券渠道信息</th>
+            <th class="qthcolor8"></th>
+        </tr>
+        <tr>
+            <th class="qthbg1">编号</th>
+            <th class="qthbg1">券渠道</th>
+            @if (!isGroup)
+            {
+                <th class="qthbg1">券属性</th>
+            }
+            <th class="qthbg1">券类型</th>
+            <th class="qthbg1">集团券模板编号</th>
+            <th class="qthbg1">商场券模板编号</th>
+            @if (!isGroup)
+            {
+                <th class="qthbg1">商户券模板编号</th>
+            }
+            <th class="qthbg1">券名称</th>
+            <th class="qthbg1">券码</th>
+            <th class="qthbg1">券说明信息</th>
+            <th class="qthbg1">券有效期</th>
+            <th class="qthbg1">可用时段</th>
+            <th class="qthbg1">券适用业务</th>
+            <th class="qthbg1">券使用须知</th>
+
+            <th class="qthbg2">手机号</th>
+            <th class="qthbg2">UID</th>
+
+            <th class="qthbg3">适用商场</th>
+            <th class="qthbg3">核销方</th>
+            <th class="qthbg3">券适用商户</th>
+            <th class="qthbg3">券状态</th>
+
+            <th class="qthbg4">券投放主体类型</th>
+            @if (isGroup)
+            {
+                <th class="qthbg4">发券商场</th>
+            }
+            <th class="qthbg4">发券业务</th>
+            <th class="qthbg4">发券业务名称</th>
+            <th class="qthbg4">发券时间</th>
+
+            <th class="qthbg5">功能状态</th>
+            <th class="qthbg5">转赠上限</th>
+
+            <th class="qthbg6">使用状态</th>
+            <th class="qthbg6">核销业务</th>
+            <th class="qthbg6">核销订单金额(元)</th>
+            <th class="qthbg6">核销订单号</th>
+            <th class="qthbg6">核销时间</th>
+            <th class="qthbg6">核销商场</th>
+            <th class="qthbg6">核销对象</th>
+            <th class="qthbg6">核销人帐号</th>
+
+            <th class="qthbg7">一级渠道ID</th>
+            <th class="qthbg7">二级渠道ID</th>
+            <th class="qthbg7">三级渠道ID</th>
+            <th class="qthbg7">四级渠道ID</th>
+
+            <th class="qthbg8">操作</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in list)
+        {
+            var ruleItem = ruleList.FirstOrDefault(x => x.ID == item.CAV2ID);
+            var putInChannelItem = putInChannelList.FirstOrDefault(x => x.ID == item.PutInChannelID);
+            var useChannelItem = useInChannelList.FirstOrDefault(x => x.ChannelEnumValue == item.VerificationSource);
+            Mc.CardVoucher.Entity.VerificationRule vr = vrList.FirstOrDefault(x => x.ID == item.VerifiRuleVersionID);
+            #region 注：老的商场券在核销方为商场时，是不记录VerificationRule数据的
+            if (vr == null && item.LevelType == LevelType.Mall && item.Verification == VerificationType.MallVerification)
+            {
+                vr = new Mc.CardVoucher.Entity.VerificationRule()
+                {
+                    MallID = item.MallID,
+                    JoinMallList = new List<JoinMall>() { new JoinMall() { ID = item.MallID } }
+                };
+            }
+            #endregion
+
+            #region 商场券模板编号在纯集团券中不展示
+            if (item.LevelType == LevelType.Group && item.CreateLevelType == CreateLevelType.OneSelf)
+            {
+                ruleItem.CouponCenterRuleNo = "";
+            }
+            #endregion
+
+            #region 点击券模板编号跳转地址
+            string toRuleUrl = SiteUtils.GetCouponDetailListToRuleUrl(item);
+            //集团券
+            string toGroupRuleUrl = string.Format("/GroupRule/CardVoucherEdit?cvrid={0}&mgroupID={1}&cvTypeID={2}", item.GroupRuleID, item.GroupID, (int)item.Type);
+            #endregion
+
+            <tr>
+                <!-- 券基础信息START -->
+                <td name="id" data-mallid="@item.MallID">@item.ID</td>
+                <td name="platformType">@(((Mc.CouponCenter.Enum.PlatformType)item.PlatformType).Description())</td>
+                @if (!isGroup)
+                {
+                    <td name="levelType">@item.LevelType.Description()</td>
+                }
+                <td name="type">@item.Type.Description()</td>
+                <td name="groupRuleNo">
+                    @if (isGroup)
+                    {
+                        <a href="@toGroupRuleUrl" target="_blank">@ruleItem.GroupRuleNo</a>
+                    }
+                    else
+                    {
+                        @ruleItem.GroupRuleNo
+                    }
+                </td>
+                <td name="ruleNo">
+                    @if (isGroup || item.LevelType == LevelType.Shop)
+                    {
+                        if (item.LevelType == LevelType.Shop && item.CreateLevelType == CreateLevelType.OneSelf)
+                        {
+                            //商户自建券不显示“商场券模板编号”
+                        }
+                        else
+                        {
+                            @ruleItem.CouponCenterRuleNo
+                        }
+                    }
+                    else
+                    {
+                        <a href="@toRuleUrl" target="_blank">@ruleItem.CouponCenterRuleNo</a>
+                    }
+
+                </td>
+                @if (!isGroup)
+                {
+                    <td name="shopRuleNo">
+                        @if (item.LevelType == LevelType.Shop)
+                        {
+                            if (item.CreateLevelType == CreateLevelType.OneSelf)
+                            {
+                                @ruleItem.CouponCenterRuleNo
+                            }
+                            else
+                            {
+                                @ruleItem.ShopRuleNo
+                            }
+                        }
+                    </td>
+                }
+                <td name="name">@item.Name</td>
+                <td name="vcode">@SiteUtils.FormatMPVCode(item.VCode, item.UseState, ViewBag.VCodeShow)</td>
+                <td>
+                    <a href="javascript:;" class="a_couponDesc" data-title="券说明信息详情" data-desc="@(Mc.CardVoucher.MP.Business.CouponBusiness.GenerateCouponDesc(item.Type, ruleItem.DiscountAmount, ruleItem.InsteadMoney, ruleItem.InsteadTime, ruleItem.Deductible, ruleItem.ReduceMoney, ruleItem.ExchangeInfo, ruleItem.YouHuiInfo, ruleItem.Desc))">详情</a>
+                </td>
+                <td>@(item.EnableTime.ToString("yyyy-MM-dd HH:mm:ss")) 至 @(item.OverdueTime.ToString("yyyy-MM-dd HH:mm:ss"))</td>
+                <td>
+                    @{
+                        if (!Mc.CardVoucher.MP.Business.CouponBusiness.IsPartTimeUse(ruleItem.PartTimeList, ruleItem.DPTList))
+                        {
+                            @:任意时段可用
+                        }
+                        else
+                        {
+                            <a href="javascript:;" class="a_couponDesc" data-title="可用时段详情" data-desc="@(Mc.CardVoucher.MP.Business.CouponBusiness.GetPartTime(ruleItem.PartTimeList, ruleItem.DPTList))">部分时段可用</a>
+                        }
+                    }
+                </td>
+                <td>
+                    @{
+                        if (ruleItem.IsAllApplyBusiness)
+                        {
+                            @:全部业务
+                        }
+                        else
+                        {
+                            <a href="javascript:;" class="a_couponDesc" data-title="券适用业务详情" data-desc="@Mc.CardVoucher.MP.Business.CouponBusiness.GetApplyChannelDesc(ruleItem.IsAllApplyBusiness, ruleItem.ApplyChannelList)">部分业务</a>
+                        }
+                    }
+                </td>
+                <td>
+                    <a href="javascript:;" class="a_couponDesc" data-title="券使用须知详情" data-desc="@ruleItem.UseDesc">详情</a>
+                </td>
+                <!-- 券基础信息END -->
+                <!-- 归属用户信息START -->
+                <td>@(item.Mobile == null ? "---" : item.Mobile)</td>
+                <td><a target="_blank" href="@(string.Format("{0}Member/UserInfoDetail?mallID={1}&userid={2}", WebConfig.Site_MP_User, item.MallID, item.UserID))">@item.UserID</a></td>
+                <!-- 归属用户信息END -->
+                <!-- 券使用条件START -->
+                <td>
+                    @{
+                        string mallIDString = "";
+                        string joinMallJson = "";
+                        if (vr != null && vr.JoinMallList != null)
+                        {
+                            mallIDString = string.Join(",", vr.JoinMallList.Select(x => x.ID).ToArray());
+                            joinMallJson = Newtonsoft.Json.JsonConvert.SerializeObject(vr.JoinMallList);
+                            <a href="javascript:;" class="a_JoinMall" data-desc="@mallIDString">适用商场</a>
+                        }
+                    }
+                </td>
+                <td>@item.Verification.Description()</td>
+                <td>
+                    @{
+                        if (item.Verification == VerificationType.ShopVerification)
+                        {
+                            if (item.LevelType == LevelType.Shop)
+                            {
+                                @vr.JoinShopList.FirstOrDefault().Name
+                            }
+                            else
+                            {
+                                string joinShopJson = "";
+                                int shopIDCount = 0;
+                                if (vr != null && vr.JoinShopList != null)
+                                {
+                                    joinShopJson = Newtonsoft.Json.JsonConvert.SerializeObject(vr.JoinShopList);
+                                    shopIDCount = vr.JoinShopList.Count;
+                                    <a href="javascript:;" class="a_JoinShop" data-joinmalljson='@joinMallJson' data-joinshopjson="@joinShopJson">@(shopIDCount)个商户</a>
+                                }
+                            }
+                        }
+                    }
+                </td>
+                <td>@item.State.Description()</td>
+                <!-- 券使用条件END -->
+                <!-- 发券信息START -->
+                <td>@item.PutInLevelType.Description()</td>
+                @if (isGroup)
+                {
+                    <td>@item.MallName</td>
+                }
+                <td>@(putInChannelItem == null ? "" : putInChannelItem.Name)</td>
+                <td class="white-space-pre">@item.ThirdPartyName</td>
+                <td>@item.CreateTime.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                <!-- 发券信息END -->
+                <!-- 转赠信息START -->
+                <td>
+                    @{
+                        string donationCountDesc = "";  //转赠次数描述
+                        if (item.IsDonation)
+                        {
+                            donationCountDesc = string.Format("{0}次", ruleItem.DonationCount);
+                            string toDonationListUrl = string.Format("/CouponDonation/List?mallID={0}&vcode={1}&groupID=1", item.MallID, System.Net.WebUtility.UrlEncode(item.VCode));
+                            <a target="_blank" href="@toDonationListUrl">允许转赠</a>
+                        }
+                        else
+                        {
+                            @:不可转赠
+                        }
+                    }
+                </td>
+                <td>@donationCountDesc</td>
+                <!-- 转赠信息END -->
+                <!-- 核销信息START -->
+                <td name="useState">@item.UseState.Description()</td>
+                <td>@(useChannelItem != null ? useChannelItem.Name : "")</td>
+                <td>@item.OrderAmount</td>
+                <td>@item.OrderNo</td>
+                <td>@(item.OperatorTime <= new DateTime(1980,1,1) ? "" : item.OperatorTime.ToString("yyyy-MM-dd HH:mm:ss"))</td>
+                <td>@item.OperatorMallName</td>
+                <td>@(item.Verification == VerificationType.MallVerification ? item.OperatorMallName : item.OperatorShopName)</td>
+                <td>@item.OperatorName</td>
+                <!-- 核销信息END -->
+                <!-- 其它START -->
+                <td>@item.ThirdPartyID</td>
+                <td>@item.ThirdPartyItemID</td>
+                <td>@item.BussinessID</td>
+                <td>@item.TraceID</td>
+                <!-- 其它END -->
+                <td><a href="javascript:;" name="a_couponLife">券生命周期</a></td>
+            </tr>
+        }
+    </tbody>
+</table>
+@*分页*@
+@Html.Raw(ViewBag.pager)

@@ -1,0 +1,383 @@
+﻿@{
+    ViewBag.Title = "商品详情";
+    string urlShoppingcart = Url.RelativeAction("shoppingcart", "user", Request);
+}
+@section styles{
+    <link href="@StyleUrl("~/assets/css/swiper3.3.1.css")" rel="stylesheet" type="text/css" />
+
+}
+
+<style type="text/css">
+    .disableNone {
+        display: none !important;
+    }
+</style>
+<script type="text/template" id="busidetail_template">
+    <% if(itemdetail){ %>
+    <div class="intgr-des">
+        <!-- 滚屏 -->
+        <div class="intgr-img">
+            <div class="swiper-container swiper-container-horizontal">
+                <div class="swiper-wrapper">
+                    <% if(itemdetail.PhotoList){
+                    for( var i=0;i< itemdetail.PhotoList.length; i++){
+                    var src=util.formatImgUrl(itemdetail.PhotoList[i].Url, 320*2, 320*2, 1,true);
+                    %>
+                    <div class="swiper-slide swiper-slide-active">
+                        <a href="javascript:void(0)">
+                            <img src="<%= src %>" width="100%" alt="banner">
+                        </a>
+                    </div>
+                    <% } } %>
+                </div>
+                <div class="swiper-pagination swiper-pagination-clickable swiper-pagination-bullets"></div>
+            </div>
+        </div>
+        <!-- 商品名和价格描述 ;-->
+        <div class="intgr-box">
+            <p class="tit"><%= itemdetail.Name %></p>
+            <%
+            var price = 0;
+            var point = 0;
+            var marketPrice = 0;
+            var strPriceOrPoint='';
+            var skuList = itemdetail.SkuList;
+            if(skuList && skuList.length>0){
+            for(var i=0;i < skuList.length;i++ ){
+            if(skuList[i].isDefault){
+            price = priceUtil.getPrice({value:skuList[i].SkuPrice});
+            point = priceUtil.getBonus({value:skuList[i].Bonus});
+            marketPrice = skuList[i].MarketPrice;
+            }
+            }
+            }
+            strPriceOrPoint+='<span class="f-priceIn font14">'+price+'</span> 元'
+            strPriceOrPoint+='+'
+            strPriceOrPoint+='<span class="f-priceIn font14">'+point+'</span> 积分'
+            if(marketPrice>0)
+            {
+                strPriceOrPoint+=' <span class="f_color666"><del class="font14">'+marketPrice+'</del></span> 元'
+            }
+            %>
+            <div class="priceJf dis_flex plr-10">
+                <p class="box_flex">
+                    <%=strPriceOrPoint%>
+                </p>
+                <span class="f_color666">库存 <%= itemdetail.StoreCount %></span>
+            </div>
+        </div>
+
+        <!-- 商品详情描述 -->
+        <%if(itemdetail.Desc){%>
+        <div class="intgr-det">
+            <h4>
+                <span class="left-tab"></span>
+                商品详情
+            </h4>
+            <div id="productDesc" style="overflow:hidden;"></div>
+        </div>
+        <%}%>
+        <!-- 店铺信息描述 -->
+        <div class="cofco-info">
+            <div class="cofco-name"><%=itemdetail.ShopName%></div>
+            <%if(!util.isNullOrEmpty(itemdetail.FloorName) && !util.isNullOrEmpty(itemdetail.ShopAddress)){%>
+            <div class="cofco-addr right-san" data-href="@(WebConfig.SiteDomain_Map + MallID)/shop/p0#p=p1&mode=shop&fid=<%= itemdetail.FloorID %>&searchType=3&searchVal=<%= itemdetail.ShopID %>">
+                <i class="cofcoic-addr"></i><%= itemdetail.ShopAddress %>/<%= itemdetail.FloorName %>
+            </div>
+            <%}%>
+            <%if(!util.isNullOrEmpty(itemdetail.ShopPhone)){%>
+            <div class="cofco-addr right-san"><a style="display:block;" data-tel="<%= itemdetail.ShopPhone %>" href="tel:<%= itemdetail.ShopPhone %>"><i class="cofcoic-call-2"></i>联系电话 <%= itemdetail.ShopPhone %></a></div>
+            <% }
+            if(itemdetail.AVGScore > 0){
+            var urlCommentlist = "@Url.RelativeAction("commentlist", "product", Request)?productID="+itemdetail.ID;
+            var avsStar;
+            if(itemdetail.AVGScore > 10) {
+            avsStar=10;
+            } else {
+            avsStar=Math.round(itemdetail.AVGScore / 1);
+            }
+            getValue($(this),avsStar);
+            var count1 = Math.floor(avsStar/2)*4;
+            var wid =avsStar*11+count1;
+            %>
+            <div class="starbox right-san" data-href="<%= urlCommentlist %>" style="width:100%">
+                <div class="star_score">
+                    <span class="name">评论详情</span>
+                </div>
+                <div class="star_score1">
+                    <ul class="ratings1">
+                        <li class="cofcoic-store"></li>
+                        <li class="cofcoic-store"></li>
+                        <li class="cofcoic-store"></li>
+                        <li class="cofcoic-store"></li>
+                        <li class="cofcoic-store"></li>
+                    </ul>
+                    <ul class="ratings2" style="width: <%= wid %>px">
+                        <li class="cofcoic-storecur"></li>
+                        <li class="cofcoic-storecur"></li>
+                        <li class="cofcoic-storecur"></li>
+                        <li class="cofcoic-storecur"></li>
+                        <li class="cofcoic-storecur"></li>
+                    </ul>
+                </div>
+            </div>
+            <%}%>
+        </div>
+
+        <div class="cofco-btn-group cofco-footer clearfixed" id="cofco_pd_Footer">
+            <button class="join-shopp" style="display:none;" id="addToShopCart">放入购物车</button>
+            <button class="buy-shop" style="display:none;" id="buynow">立即购买</button>
+        </div>
+        <%}%>
+</script>
+
+<!-- 点击购买或放入购物车按钮后的弹出层 -->
+<script type="text/template" id="salespop_template">
+    <%
+    if(!itemdetail){return;}
+    defaultSkuImgUrl = util.formatImgUrl(itemdetail.PhotoDefault, 80, 80,0,0,100,'jpg');
+    %>
+    <div class="cfir-acorn">
+        <span class="cofco-exit" id="closeSalePop">&nbsp;×&nbsp;</span>
+        <div class="item dis_box">
+            <div class="pic">
+                <img id="img_sku" src="<%= defaultSkuImgUrl %>" />
+            </div>
+            <!-- 商品购买金额和积分展示 -->
+            <div class="inter-itme box_flex" id="skuInfoBox">
+            </div>
+        </div>
+        <div class="item" style="padding:0 15px">
+            <div id="salescroll">
+                <div class="sales-deploy">
+                    <%
+                    var attrIndex = 0;
+                    for(var i in attributes ){
+                    if(!attributes[i]){continue; }
+                    var att=attributes[i];
+                    %>
+                    <div class="item">
+                        <label><%= att.an %>：</label>
+                        <div class="options">
+                            <% if(att.pp){
+                            for(var j=0;j< att.pp.length;j++ ){
+                            %>
+                            <a href="javascript:void(0);" style="height:auto !important;" id="avi_<%= att.pp[j].avi %>" data-avi="<%= att.pp[j].avi %>"
+                               data-key="<%= attrIndex %>,<%= j %>" data-vi="<%= att.ai %>" data-img="<%= att.pp[j].img  %>" class="skuProperty av<%= att.ai %>">
+                                <%= att.pp[j].pn %><span class="mark-icon"><i class="icon-check"></i></span>
+                            </a>
+                            <% } } %>
+                        </div>
+                    </div>
+                    <% attrIndex++; } %>
+                </div>
+            </div>
+            <div class="item-num">
+                <label class="fl">兑换数量：</label>
+                <div class="mub-con">
+                    <span class="cube-nub" id="skuStoreCount" data-storecount="<%= itemdetail.StoreCount %>">库存<em><%= itemdetail.StoreCount %></em></span>
+                    <div class="mc_count clearfixed">
+                        <span class="minus"></span>
+                        <input id="quantity" type="tel" value="1" class="num" data-maxcount="<%= itemdetail.QtyLimit %>">
+                        <span class="plus"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="cofco-affirm" id="priceTotalBox">
+        </div>
+    </div>
+</script>
+
+<!-- 选择规格显示对应的购买信息 -->
+<script type="text/template" id="skuInfoBoxTemp">
+    <%
+    var price = priceUtil.getPrice({value:data.p});
+    var point = priceUtil.getBonus({value:data.b});
+    var marketPriceDescHtml='<p class="f_color666"><del class="font14"></del> &nbsp;</p>';
+    if(data.mp>0)
+    {
+        marketPriceDescHtml='<p class="f_color666"><del class="font14">'+data.mp+'</del> 元</p>';
+    }
+    %>
+    <div class="priceJf plr-10">
+        <p>
+            <span class="f-priceIn font14"><%= price %></span> 元
+            +
+            <span class="f-priceIn font14"><%= point %></span> 积分
+        </p>
+        <%= marketPriceDescHtml %>
+    </div>
+</script>
+
+<!-- 总计 -->
+<script type="text/template" id="priceTotalBoxTemp">
+    <div class="inter-itme">
+        <%
+        var price = priceUtil.getPrice({value:data.p * quantity});
+        var point = priceUtil.getBonus({value:data.b * quantity});
+        %>
+        <p class="plr-10 total-name font14">总计：</p>
+        <div class="priceJf plr-10">
+            <p>
+                <span class="f-priceIn font14"><%= price %></span> 元
+                +
+                <span class="f-priceIn font14"><%= point %></span> 积分
+            </p>
+        </div>
+
+    </div>
+    <button class="cofco-affirm-btn" id="btnEnsure">
+        确认
+    </button>
+
+</script>
+
+<div class="wrap">
+    @if (DataSource == Mc.Mall.Enum.DataSource.Android || DataSource == Mc.Mall.Enum.DataSource.IOS)
+    {
+        @Html.Partial("Header", (string)ViewBag.Title, new ViewDataDictionary(ViewData) { { "SubHeaderName", "SubHeader_ProductDetail" } })
+    }
+    else
+    {
+        <header class="hd_nav">
+            <a href="javascript:void(0)" id="aBack" class="icon-backarrow"></a>
+            <h3 class="tit">@ViewBag.Title</h3>
+            <div class="nbar_tit">
+                @if (!Request.IsFromWeiXin())
+                {
+                    <a href="javascript:;" id="aShare" class="editBtn">分享</a>
+                }
+            </div>
+        </header>
+    }
+    <div class="all-scroll" id="busidetail">
+
+    </div>
+    <!-- 遮罩层 -->
+    <div class="mask" id="salesmask"></div>
+    <div class="shop-pop" id="salespop">
+
+    </div>
+</div>
+
+<div id="sharebox" style="display:none;">
+    <div class="sharebox">
+        <h5>分享到：</h5>
+        <ul class="clearfixed">
+            <li><a class="item sinat" id="item_sinat" title="分享到新浪微博" target="_blank" href="javascript:;"></a><h6>新浪微博</h6></li>
+            <li><a class="item qqzone" id="item_qqzone" title="分享到QQ空间" target="_blank" href="javascript:;"></a><h6>QQ空间</h6></li>
+            <li><a class="item tcent" id="item_tcent" title="分享到腾讯微博" target="_blank" href="javascript:;"></a><h6>腾讯微博</h6></li>
+        </ul>
+    </div>
+</div>
+
+@section scripts{
+    <script type="text/javascript" src="@ScriptUrl("~/assets/js/plugins/iscroll.js")"></script>
+    <script type="text/javascript" src="@ScriptUrl("~/assets/js/plugins/swiper3.3.1.js")"></script>
+    <script type="text/javascript" src="@ScriptUrl("~/assets/js/plugins/add-minus.js")"></script>
+    <script type="text/javascript" src="@ScriptUrl("~/assets/js/plugins/mc-count.js")"></script>
+    <script type="text/javascript" src="@ScriptUrl("~/assets/js/product/detail.js")"></script>
+    <!-- 微信分享 -->
+    <script type="text/javascript" src="@ScriptUrl("~/assets/js/JSSDK/jweixin-1.0.0.js")"></script>
+    <script type="text/javascript" src="@ScriptUrl("~/assets/js/JSSDK/mp.js")"></script>
+    <script type="text/javascript">
+        //微信分享内容
+        var $mcShare;
+
+        var itemID = "@(ViewBag.ItemID)";
+
+        var urlShoppingcart = "@urlShoppingcart";
+        var urlConfirm = "@(Url.RelativeAction("confirm","order",Request))";
+
+        var attributes = {};
+        var attributesCount = 0;
+        var skuData = {};
+        var isBuyOK = false;        //商品信息选择是否完成
+        var isAddToshopCar = false;
+        var quantity = 1;
+
+        var sid = "";
+
+        var isSaleStatus = 0;
+
+        var productData;            //商品数据
+        //sku组合
+        var skuGroup = {};
+        var pathFinder;
+
+        var proids;
+
+        //商品计费方式
+        var expensesType = 0;
+
+        //规格默认图片
+        var defaultSkuImgUrl = "";
+
+        //当前商品的限购数量
+        var qtyLimit = 20;
+
+        var onSaleStatus = 0;
+
+        var skuInfoBoxTemp, priceTotalBoxTemp;
+
+        var resData;
+
+        app.onReady(function () {
+            $("#shoppingCartCount .num").hide();
+            getData();
+
+            appNative.header.rightText("分享", "detail.shareButton");
+        });
+
+        app.onAction(function () {
+            //解决app中购物车图标上的商品数量不更新的问题
+            detail.initAction();
+
+            $("#aBack").tapLive(function () {
+                //获取上一步操作的路径
+                var backURL = '@Request.Headers["Referer"].ToString()';
+                //若是没有上一页的地址，则当其是分享进入的，返回时直接跳转到首页
+                if (backURL == "") {
+                    var url = domain + "/" + mallId + "/Home/Index";
+                    app.gotoPage(url);
+                }
+                else {
+                    app.backPage();
+                }
+            })
+        });
+
+        //获取商品详情数据
+        function getData() {
+            invokeAPIAsync("/Product/GetDetail", { id: itemID }, false, "post" , function (res) {
+                expensesType = res.d.ExpensesType;
+                qtyLimit = res.d.QtyLimit;
+                onSaleStatus = res.d.OnSaleStatus;
+                resData = res;
+                detail.init();
+
+                //微信分享
+                if (isFromMp == "True") {
+                    var wxConfig = {
+                        appId: res.wxConfig.appId,
+                        timestamp: res.wxConfig.timestamp,
+                        noncestr: res.wxConfig.noncestr,
+                        signature: res.wxConfig.signature
+                    }
+                    initWX(wxConfig, res.wxconfigSuccess);
+                }
+            }, function (res) { dialog(res.e, app.backPage); }, null, null, false);
+        }
+
+        // 取值
+        function getValue($box, n) {
+            var $self = $box.find('li').eq(n);
+            var str = $self.attr('lang');
+            $box.next(".num").html($self.data('score') + '.0');
+        }
+    </script>
+}
+
+

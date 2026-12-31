@@ -1,0 +1,116 @@
+@using Mc.ClientUser.Entity.AliPay
+@using Mc.ClientUser.MP.Business.AliPay
+@using Mc.ClientUser.MP.WebSite.Controllers
+@model List<AliPayCardUpgradeTask>
+@{
+    var names = ViewBag.MallNames as Dictionary<long, string> ?? new Dictionary<long, string>();
+    var versions = ViewBag.Versions as Dictionary<long, int> ?? new Dictionary<long, int>();
+    var currentTaskIds = ViewBag.UpgradeTaskIds as Dictionary<long, long> ?? new Dictionary<long, long>();
+    string When(DateTime? time) => time.HasValue ? time.Value.ToString("yyyy-MM-dd HH:mm") : "—";
+    string Pill(int status) => status switch
+    {
+        11 or 12 => "is-config",
+        20 or 40 => "is-run",
+        21 => "is-pause",
+        22 or 41 => "is-fail",
+        30 or 42 => "is-done",
+        90 => "is-cancel",
+        _ => "is-wait"
+    };
+}
+<table class="table devcfg-table">
+    <thead>
+        <tr>
+            <th>商场</th>
+            <th>版本</th>
+            <th>状态</th>
+            <th>步骤</th>
+            <th>进度</th>
+            <th>失败 / 未解决</th>
+            <th>回滚进度</th>
+            <th>加入时间</th>
+            <th>开始时间</th>
+            <th>结束时间</th>
+            <th>操作人</th>
+            <th>操作</th>
+        </tr>
+    </thead>
+    <tbody>
+    @if (Model == null || Model.Count == 0)
+    {
+        <tr>
+            <td class="devcfg-empty" colspan="12">还没有升级任务。添加商场后，从这里检查配置并开始升级。</td>
+        </tr>
+    }
+    @foreach (var item in Model ?? new List<AliPayCardUpgradeTask>())
+    {
+        var version = versions.ContainsKey(item.MallID) ? versions[item.MallID] : 30;
+        var mallName = names.ContainsKey(item.MallID) ? names[item.MallID] : "";
+        var modern = item.TaskModelVersion == 2;
+        var currentTaskId = currentTaskIds.TryGetValue(item.MallID, out var taskId) ? taskId : 0;
+        var canControl = AliPayCardUpgradeLifecycle.CanControl(item, currentTaskId);
+        var canRollback = AliPayCardUpgradeLifecycle.CanRollback(item, currentTaskId, version);
+        var canReadd = AliPayCardUpgradeLifecycle.CanReadd(item, currentTaskId, version);
+        var hasRollback = modern && (AliPayCardUpgradeLifecycle.IsRollbackStatus(item.Status) || item.RollbackStartTime.HasValue);
+        var hasEstimate = item.Initialized || item.InitialTotalCountCaptured;
+        var estimate = modern && !item.ScanCompleted ? item.InitialTotalCount : item.TotalCount;
+        var percent = estimate > 0 ? (int)Math.Min(100, Math.Round(100.0 * (modern ? item.ProcessedCount : item.SuccessCount) / estimate)) : 0;
+        <tr>
+            <td class="devcfg-mall">@item.MallID<span>@(string.IsNullOrEmpty(mallName) ? "未取到名称" : mallName)</span></td>
+            <td class="devcfg-ver @(version == 31 ? "is-new" : "")">@(version == 31 ? "3.1" : "3.0")</td>
+            <td><span class="devcfg-pill @Pill(item.Status)">@DevConfigController.StatusName(item.Status)</span></td>
+            <td>@item.CurrentStepName @if (!modern) { <span>（历史只读，需迁移）</span> }</td>
+            <td class="devcfg-progress">
+                <b>@(modern ? item.ProcessedCount : item.SuccessCount) / @(modern && !hasEstimate ? "待初始化" : estimate.ToString()) @(modern && !item.ScanCompleted && hasEstimate ? "（预估）" : "")</b>
+                @if (modern) { <small>生成 @item.GeneratedCount · 交付 @item.PushedCount · 跳过 @item.SkippedCount</small> }
+                <span class="devcfg-bar"><i style="width:@(percent)%"></i></span>
+            </td>
+            <td>@item.FailCount / <span class="@(item.FailCount > 0 ? "devcfg-unresolved" : "")">@(modern ? item.FailCount : item.UnresolvedFailCount)</span></td>
+            <td class="devcfg-progress">
+                @if (hasRollback)
+                {
+                    <b>@(item.RollbackSuccessCount + item.RollbackSkippedCount) / @item.RollbackTotalCount @(!item.RollbackScanCompleted ? "（扫描中）" : "")</b>
+                    <small>回滚成功 @item.RollbackSuccessCount · 跳过 @item.RollbackSkippedCount · 失败 @item.RollbackFailCount</small>
+                    <small>开始 @When(item.RollbackStartTime) · 结束 @When(item.RollbackEndTime)</small>
+                    @if (!string.IsNullOrWhiteSpace(item.RollbackLastError))
+                    {
+                        <details><summary>回滚错误</summary><span class="devcfg-detail-text">@item.RollbackLastError</span></details>
+                    }
+                }
+                else { <span>—</span> }
+            </td>
+            <td class="devcfg-task-time">@item.CreateTime.ToString("yyyy-MM-dd HH:mm")</td>
+            <td class="devcfg-task-time">@When(item.StartTime)</td>
+            <td class="devcfg-task-time">@When(item.EndTime)</td>
+            <td>@item.Creator</td>
+            <td class="devcfg-ops">
+                @if (canControl && item.Status >= 10 && item.Status < 20)
+                {
+                    <a href="javascript:;" onclick="UpgradeList.check(@item.ID)">检查配置</a>
+                }
+                @if (canControl && (item.Status == 12 || item.Status == 21 || item.Status == 22))
+                {
+                    <a href="javascript:;" onclick="UpgradeList.start(@item.ID)">@(item.Status == 12 ? "开始" : "恢复")</a>
+                }
+                @if (canControl && item.Status == 20)
+                {
+                    <a href="javascript:;" onclick="UpgradeList.pause(@item.ID)">暂停</a>
+                }
+                @if (canControl && (item.Status == 10 || item.Status == 11 || item.Status == 12 || item.Status == 21 || item.Status == 22 || item.Status == 90))
+                {
+                    <a href="javascript:;" title="@(item.Status == 90 ? "取消未完全成功时，可点击重试" : "取消本轮升级")" onclick="UpgradeList.cancel(@item.ID, @(item.Status == 90 ? "true" : "false"))">@(item.Status == 90 ? "重试取消" : "取消")</a>
+                }
+                @if (canRollback)
+                {
+                    <a href="javascript:;" onclick="UpgradeList.rollback(@item.ID, @item.Status)">@(item.Status == 40 ? "重试同步" : item.Status == 41 ? "重试回滚" : "回滚")</a>
+                }
+                @if (canReadd)
+                {
+                    <a href="javascript:;" onclick="UpgradeList.readd(@item.ID)">重新添加</a>
+                }
+                <a href="/DevConfig/AliPayCardUpgradeDetail?taskId=@item.ID">详情</a>
+            </td>
+        </tr>
+    }
+    </tbody>
+</table>

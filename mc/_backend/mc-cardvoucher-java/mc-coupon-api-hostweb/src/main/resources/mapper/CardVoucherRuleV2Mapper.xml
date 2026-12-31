@@ -1,0 +1,135 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jd.mallcoo.cardvoucher.coupon.api.repository.mapper.CardVoucherRuleV2Mapper">
+
+    <!-- resultMap：对 JSON 列显式指定 TypeHandler，其余列走 autoMapping -->
+    <resultMap id="ruleV2ResultMap" type="com.jd.mallcoo.cardvoucher.entity.rule.CardVoucherRuleV2" autoMapping="true">
+        <result column="SendChannelList" property="sendChannelList"
+                typeHandler="com.jd.mallcoo.cardvoucher.entity.typehandler.IntegerListTypeHandler"/>
+        <result column="UseChannelList" property="useChannelList"
+                typeHandler="com.jd.mallcoo.cardvoucher.entity.typehandler.IntegerListTypeHandler"/>
+    </resultMap>
+
+    <!-- EXISTS 子查询：通过 NodeIDList 关联 CardVoucherRuleOrg 可发放方 -->
+    <sql id="existsCondition">
+        AND EXISTS (
+            SELECT 1 FROM coupon.CardVoucherRuleOrg org
+            WHERE org.CCRuleID = r.ID
+              AND org.OrgType = 1
+              AND org.Selected = 1
+              AND org.NodeID IN
+            <foreach collection="req.nodeIDList" item="nid" open="(" separator="," close=")">
+                #{nid}
+            </foreach>
+        )
+    </sql>
+
+    <!-- WHERE 条件片段 -->
+    <sql id="whereConditions">
+        <if test="req.name != null and req.name != ''">
+            AND r.Name LIKE CONCAT('%', #{req.name}, '%')
+        </if>
+        <if test="req.platformRuleNo != null and req.platformRuleNo != '' and req.platformRuleNo != '-1'">
+            AND r.RuleNo LIKE CONCAT('%', #{req.platformRuleNo}, '%')
+        </if>
+        <if test="typeCodes != null and typeCodes.size() > 0">
+            AND r.Type IN
+            <foreach collection="typeCodes" item="tc" open="(" separator="," close=")">
+                #{tc}
+            </foreach>
+        </if>
+        <if test="(req.isOnlyValidData == null or req.isOnlyValidData == false) and req.cardVoucherRuleStatus != null and req.cardVoucherRuleStatus > 0">
+            AND r.RuleStatus = #{req.cardVoucherRuleStatus}
+        </if>
+        <if test="req.createTimeStart != null and req.createTimeStart.year > 1990">
+            AND r.CreateTime &gt;= #{req.createTimeStart}
+        </if>
+        <if test="req.createTimeEnd != null and req.createTimeEnd.year > 1990">
+            AND r.CreateTime &lt;= #{req.createTimeEnd}
+        </if>
+        <if test="req.updateTimeStart != null and req.updateTimeStart.year > 1990">
+            AND r.UpdateTime &gt;= #{req.updateTimeStart}
+        </if>
+        <if test="req.updateTimeEnd != null and req.updateTimeEnd.year > 1990">
+            AND r.UpdateTime &lt;= #{req.updateTimeEnd}
+        </if>
+        <if test="req.isOnlyValidData != null and req.isOnlyValidData == true">
+            AND r.StoreCount &gt; 0
+            AND r.StoreOverCount &gt; 0
+            AND r.RuleStatus = 2
+            AND (r.IndateType != 2 OR r.FixedDateEnd &gt; NOW())
+        </if>
+        <if test="req.applyChannelList != null and req.applyChannelList.size() > 0">
+            AND (
+                r.IsAllSendChannel = 1
+                <foreach collection="req.applyChannelList" item="ch">
+                    OR JSON_CONTAINS(r.UseChannelList, CAST(#{ch} AS JSON))
+                </foreach>
+            )
+        </if>
+    </sql>
+
+    <!-- 查询字段列表 -->
+    <sql id="ruleV2Columns">
+        r.ID,
+        r.RuleNo,
+        r.Name,
+        r.Subtitle,
+        r.Type,
+        r.SingleCosts,
+        r.Subsidy,
+        r.ReduceMoney,
+        r.Deductible,
+        r.DiscountAmount,
+        r.`Desc`,
+        r.ExchangeInfo,
+        r.YouHuiInfo,
+        r.StoreCount,
+        r.StoreOverCount,
+        r.IsThirdVCode,
+        r.IndateType,
+        r.FixedDateBegin,
+        r.FixedDateEnd,
+        r.DelayEffectiveDays,
+        r.DelayEffectiveTime,
+        r.EffectiveDays,
+        r.EffectiveTime,
+        r.DateCycleType,
+        r.InsteadMoney,
+        r.InsteadTime,
+        r.CreateNodeType,
+        r.CreateNodeID,
+        r.CreateNodeName,
+        r.CreateID,
+        r.CreateName,
+        r.CreateTime,
+        r.UpdateID,
+        r.UpdateName,
+        r.UpdateTime,
+        r.IsAllSendChannel,
+        r.SendChannelList,
+        r.UseChannelList,
+        r.VerifiRuleVersionID,
+        r.RuleStatus
+    </sql>
+
+    <!-- 分页计数 -->
+    <select id="countGetRules" resultType="long">
+        SELECT COUNT(*) FROM coupon.CardVoucherRule r
+        WHERE 1=1
+        <include refid="existsCondition"/>
+        <include refid="whereConditions"/>
+    </select>
+
+    <!-- 分页查询 -->
+    <select id="selectPageGetRules" resultMap="ruleV2ResultMap">
+        SELECT <include refid="ruleV2Columns"/>
+        FROM coupon.CardVoucherRule r
+        WHERE 1=1
+        <include refid="existsCondition"/>
+        <include refid="whereConditions"/>
+        ORDER BY r.ID DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+</mapper>

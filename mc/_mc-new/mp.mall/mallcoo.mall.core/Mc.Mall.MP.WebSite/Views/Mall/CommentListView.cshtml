@@ -1,0 +1,196 @@
+﻿@using Mc.Mall.Entity;
+@using Mc.Mall.MP.WebSite.Util;
+@using Mc.Mall.MP.Business;
+@{
+    Layout = null;
+    var commentList = ViewBag.CommentList == null ? new List<Comment>() : ViewBag.CommentList as List<Comment>;
+
+    bool hasEdit = Mc.Mall.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(Mc.Mall.MP.WebSite.Util.PermissionList.CommentEdit);
+    bool hasDelete = Mc.Mall.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(Mc.Mall.MP.WebSite.Util.PermissionList.CommentDelete);
+}
+<style>
+    .clearfixed:after {
+        content: ".";
+        clear: both;
+        display: block;
+        height: 0;
+        overflow: hidden;
+    }
+
+    .clearfixed {
+        zoom: 1;
+        display: block;
+    }
+
+    .fancycon a {
+        float: left;
+    }
+</style>
+
+<div class="col-md-12">
+    <div class="tableinner table-responsive">
+        <table class="table table-bordered table-hover " id="commentDataList">
+            <thead>
+                <tr>
+                    <th><input type="checkbox" name="all" onclick="Comment.checkAll(this);" /></th>
+                    <th>编号</th>
+                    @*<th>评论类型</th>*@
+                    <th>商户名称</th>
+                    <th style="min-width:260px;">用户</th>
+                    <th width="700px;">评价</th>
+                    @*<th style="text-align:center">回复状态</th>*@
+                    <th width="100px;">操作</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @if (commentList != null && commentList.Count() > 0)
+                {
+                    foreach (var comment in commentList)
+                    {
+                        <tr>
+
+                            <td><input type="checkbox" name="item" value="@(comment.ID)" onclick="Comment.initCheckBoxAction(this);" /></td>
+                            <td>@(comment.ID)</td>
+                            @*<td>@( DataDict.CommentTypeDict[comment.CommentType])</td>*@
+                            <td>@comment.RName</td>
+                            <td>
+                                <a>
+                                    <div style="float:left;">
+                                        @if (!string.IsNullOrEmpty(comment.UserAvatar))
+                                        {
+                                            var src = (comment.UserAvatar.IndexOf("http://") > -1 || comment.UserAvatar.IndexOf("https://") > -1) ? comment.UserAvatar : Mc.Web.Util.ImageUtility.GetPhotoByUrl(comment.UserAvatar, 60, 60, Mc.Web.Util.PhotoResizeTypeEnum.FillUp);
+
+                                            if (!string.IsNullOrEmpty(src))
+                                            {
+                                                <img src='@(src)' class="image" style="width:60px;height:60px;border-radius:100% !important;" />
+                                            }
+                                        }
+                                        else
+                                        {
+                                            var defaultSrc = Mc.Mall.MP.WebSite.Util.CommonBLL.DynamicImagePath + WebConfig.img_folder + WebConfig.DefaultSrc;
+
+                                            <img src='@(defaultSrc)' class="image" style="width:60px;height:60px; border:1px solid #cccccc ; border-radius:100% !important;" />
+                                        }
+                                    </div>
+
+                                    <div style="color:#1586d2;float:left; margin-left:13px;">
+
+                                        <span>昵称：@comment.UserName</span>
+                                        <br />
+                                        <span>手机号：@comment.UserMobile</span>
+                                        <br />
+                                        <span>卡号：@comment.UserCardNo</span>
+                                    </div>
+                                </a>
+                            </td>
+                            <td>
+                                <div>
+                                    @if (comment.Status == Mc.Mall.Enum.Status.Deleted)
+                                    {
+                                        <div style="width:500px;white-space:normal;color:#cccccc;"><s>@comment.Content</s></div>
+
+                                    }
+                                    else
+                                    {
+                                        <div style="width:500px;white-space:normal;">@comment.Content</div>
+
+                                    }
+
+
+                                    <div class="fancycon clearfixed">
+                                        @if (!string.IsNullOrEmpty(comment.Photo))
+                                        {
+                                            string[] photoList = comment.Photo.Split(',');
+                                            if (photoList.Count() > 0 && photoList != null)
+                                            {
+                                                foreach (var item in photoList)
+                                                {
+                                                    var src = Mc.Web.Util.ImageUtility.GetPhotoByUrl(item, 300, 300, Mc.Web.Util.PhotoResizeTypeEnum.FillUp);
+                                                    //var src = Mc.Web.Util.ImageUtility.GetPhotoByUrl(item, 1, 40, Mc.Web.Util.PhotoResizeTypeEnum.HeightBase);
+                                                    if (!string.IsNullOrEmpty(src))
+                                                    {
+                                                        @*<img src="@src" style="width:60px;" class="image" />*@
+                                                        <a style="margin-right:3px;" class='fancybox-button' data-rel='fancybox-button' title='图片' href='@(Mc.Web.Util.ImageUtility.GetPhotoByUrl(item, 600, 1, Mc.Web.Util.PhotoResizeTypeEnum.WidthBase))'>
+                                                            <div class='zoom'>
+                                                                <img src='@(src)' class="image" style="width:60px;" alt='图片' />
+                                                                <div class='zoom-icon'></div>
+                                                            </div>
+                                                        </a>
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    </div>
+                                    <div style="color:#666666;">
+                                        @if (!string.IsNullOrEmpty(comment.UserName))
+                                        {<span> @comment.CommentTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</span>}
+                                    </div>
+                                    <br />
+
+                                    <div style="color:#c09853; width:450px;white-space:normal;">
+                                        @if (!string.IsNullOrEmpty(comment.ReplyContent))
+                                        { <span>回复：</span>@comment.ReplyContent  }
+                                    </div>
+                                    <div style="color:gray;">
+                                        @if (!string.IsNullOrEmpty(comment.ReplyUser))
+                                        { <span>[@comment.ReplyUser]</span> }@(comment.ReplyTime.HasValue ?  comment.ReplyTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : "")
+                                    </div>
+                                    <br />
+                                </div>
+                            </td>
+                            <td>
+                                @if (hasEdit)
+                                {
+                                    <a href="javascript:void(0);" onclick="Comment.showComment(@comment.ID,'@comment.ReplyContent');" class="btn default btn-xs purple"><i class="icon-edit"></i>回复</a>
+                                }
+                                @if (hasEdit)
+                                {
+                                    if (comment.Status == Mc.Mall.Enum.Status.Deleted)
+                                    {
+                                        <a href="javascript:void(0);" class="btn default btn-xs black" onclick="Comment.resumedShowsComment(@comment.ID);"><i class="icon-plus"></i>显示</a>
+                                    }
+                                    else
+                                    {
+                                        <a href="javascript:void(0);" class="btn default btn-xs black" onclick="Comment.deleteComment(@comment.ID);"><i class="icon-trash"></i>取消显示</a>
+                                    }
+                                }
+                                @*<a data-toggle="modal" href="#divShowDialog" onclick="Comment.showDialogList(@comment.RID,@comment.UID);" class="btn default btn-xs purple"><i class="icon-edit"></i>对话详情</a>*@
+                            </td>
+                        </tr>
+                    }
+                    @*<tr>
+                        <td colspan="6">
+                            <label class="label-sm margin-right-10">批量操作</label>
+                            @if (hasEdit)
+                            {
+                                <button id="btnBatchReply" type="button" class="btn green btn-sm margin-right-10" style="background-color:#3598dc !important; color:#fff !important;">回复</button>
+                            }
+                            @if (hasDelete)
+                            {
+                                <button id="btnBatchDel" type="button" class="btn green btn-sm margin-right-10" style="background-color:#3598dc !important; color:#fff !important;">删除</button>
+                            }
+                            @if (hasEdit)
+                            {
+                                <button type="button" id="btnBatchShows" class="btn green btn-sm margin-right-10" style="background-color:#3598dc !important; color:#fff !important;">显示</button>
+                            }
+                        </td>
+                    </tr>*@
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="6" style="text-align: center;">暂无评论数据</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+@*分页*@
+
+@Html.Raw(ViewBag.pager)
+
+
+
+

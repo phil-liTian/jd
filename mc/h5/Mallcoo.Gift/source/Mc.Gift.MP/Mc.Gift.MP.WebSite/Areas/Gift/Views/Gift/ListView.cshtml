@@ -1,0 +1,147 @@
+﻿@using Mc.Mall.Enum;
+@using Mc.Gift.MP.WebSite.Util
+@using Mc.Gift.Enum;
+@using Mc.Gift.MP.Business
+@{
+    Layout = null;
+    var sortBy = ViewBag.SortBy;
+    var sortDirection = ViewBag.SortDirection;
+    var HasPMS_GiftEdit = CheckLoginUtil.IsHasPermission(Mc.Gift.MP.WebSite.Util.PermissionList.GiftEdit);
+    var isMixdPay = CommonBLL.IsMixedPayMall(ViewBag.mallID);
+}
+@model IEnumerable<Mc.Gift.Entity.GiftInfo>
+<div class="tableinner fixed_table">
+    <table class="table table-striped table-bordered table-hover table-responsive">
+        <thead>
+            <tr id="headTitle">
+                <th style="text-align:center;">
+                    <input type="checkbox" id="selectGiftAll" name="giftNameAll" onclick="GiftList.selectAll(this)">
+                </th>
+                <th>编号</th>
+                <th>礼品名称</th>
+                @*<th>图片</th>*@
+                <th onclick="GiftList.SortBy(this, 'OrderRank')" class="@(sortBy=="OrderRank"?("sorting_"+ sortDirection):"sorting")"><span>排序权重<i class="sorticon"></i></span></th>
+                <th>归属分类</th>
+                <th>列表展示</th>
+                <th>客服台礼品</th>
+                <th><span>剩余库存数</span></th>
+                <th>库存来源</th>
+                @if (isMixdPay)
+                {
+                    <th>支付方式</th>
+                }
+                <th onclick="GiftList.SortBy(this, 'Bonus')" class="@(sortBy=="Bonus"?("sorting_"+ sortDirection):"sorting")"><span>所需积分<i class="sorticon"></i></span></th>
+                @if (isMixdPay)
+                {
+                    <th>需支付金额</th>
+                }
+                @if (ViewBag.IsSupportExpress)
+                {
+                    <th>物流方式</th>
+                }
+                <th>状态</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @if (Model == null || !Model.Any())
+            {
+                <tr>
+                    <td colspan="13" style="text-align: center;">暂无数据</td>
+                </tr>
+            }
+            else
+            {
+                foreach (var gift in Model)
+                {
+                    <tr>
+                        <td style="text-align:center;">
+                                <input type="checkbox" class="radGiftName" value="@gift.ID" name="selectGift"  data-name="@(gift.Name)"  onclick="GiftList.select(this)">
+                        </td>
+                        <td>@gift.ID</td>
+                        <td>@gift.Name</td>
+                        @{
+                            var gname = gift.Name;
+                            gname = gname.Replace("'", "");
+                        }
+                        <td><a class="btn btn-xs green" onclick="GiftList.ChangeRank(@gift.ID,@gift.OrderRank,'@gname',1)"><i class="icon-edit icon-white"></i>@gift.OrderRank</a></td>
+                        <td>@gift.GiftCategoryName</td>
+                        <td>@(gift.IsNotShowInGiftList ? "隐藏" : "展示")</td>
+                        <td>@(gift.IsMPGift ? "是" : "否")</td>
+                        <td><a class="btn btn-xs green" onclick="GiftList.ChangeRank(@gift.ID,@gift.CouponCount,'@gname',2)"><i class="icon-edit icon-white"></i>@gift.CouponCount</a></td>
+                        <td>@DataDict.GiftTypeDict[gift.GiftType]</td>
+                        @if (isMixdPay)
+                        {
+                            <td>@gift.PayType.Description()</td>
+                        }
+                        @if (gift.Status == GiftStatus.Freezed && gift.GiftType == GiftType.MallCooGift)
+                        {
+                            <td><a class="btn btn-xs green" onclick="GiftList.ChangeBonus(@gift.ID,@gift.Bonus,'@gname')"><i class="icon-edit icon-white"></i>@gift.Bonus</a></td>
+                        }
+                        else
+                        {
+                            <td>@gift.Bonus</td>
+                        }
+                        @if (isMixdPay)
+                        {
+                            if (gift.PayType == GiftPayType.BonusPayment)
+                            {
+                                <td>--</td>
+                            }
+                            else if (gift.Status == GiftStatus.Freezed)
+                            {
+                                <td><a class="btn btn-xs green" onclick="GiftList.ChangePayMoney(@gift.ID,'@(gift.PayMoney.ToString("F2"))','@gname')"><i class="icon-edit icon-white"></i>@gift.PayMoney.ToString("F2")</a></td>
+                            }
+                            else
+                            {
+                                <td>@gift.PayMoney.ToString("F2")</td>
+                            }
+                        }
+                        @if (ViewBag.IsSupportExpress)
+                        {
+                            <td>
+                                @if (gift.ExpressType == ExpressType.Express)
+                                {
+                                    @:快 递
+                                }
+                                else
+                                {
+                                    @: 自 提
+                                }
+
+                            </td>
+                        }
+                        <td><span class="label label-sm @(CommonBLL.GetStatusExtCss((gift.OfflineTime.Value< DateTime.Now&& gift.Status == GiftStatus.Normal)?-2: (int)gift.Status))">@((gift.OfflineTime.Value< DateTime.Now&& gift.Status == GiftStatus.Normal) ?  "已过期" : Mc.Gift.MP.Business.DataDict.GiftStatusVDict[gift.Status])</span></td>
+                        <td>
+                            @if (HasPMS_GiftEdit)
+                            {
+                                <div class="btn-group">
+                                    <a class="btn default btn-xs blue" target="_blank" data-href="@Url.Action("Edit","Gift",new { mallID = ViewBag.MallID ,ID = gift.ID})" href="#" onclick="return false"><i class="icon-edit"></i>编辑</a>
+                                    @if (gift.Status == GiftStatus.Freezed)
+                                    {
+                                        <a class="btn default btn-xs blue" href="javascript:void(0);" onclick="GiftList.UpdateStatus(1,@gift.ID)"><i class="icon-ok"></i>启用</a>
+                                        <a class="btn default btn-xs blue" href="javascript:void(0);" onclick="GiftList.UpdateStatus(-1,@gift.ID)"><i class="icon-remove"></i>删除</a>
+                                    }
+                                    else if (gift.OfflineTime.Value > DateTime.Now && gift.OnlineTime.Value <= DateTime.Now)
+                                    {
+                                        <a class="btn default btn-xs blue" href="javascript:void(0);" onclick="GiftList.UpdateStatus(0,@gift.ID)"><i class="icon-trash"></i>冻结</a>
+                                    }
+                                    else
+                                    {
+                                        <a class="btn default btn-xs blue" href="javascript:void(0);" onclick="GiftList.UpdateStatus(0,@gift.ID)"><i class="icon-trash"></i>冻结</a>
+                                        <a class="btn default btn-xs blue" href="javascript:void(0);" onclick="GiftList.UpdateStatus(-1,@gift.ID)"><i class="icon-remove"></i>删除</a>
+                                    }
+                                    <a class="btn default btn-xs blue" data-href="@Url.Action("List","GiftOrder",new { mallID = ViewBag.MallID,GID = gift.ID })" target="_blank" href="#" onclick="return false"><i class="icon-eye-open"></i>兑换记录</a>
+                                    <a class="btn default btn-xs blue" data-href="@Url.Action("Edit","Gift",new { mallID = ViewBag.MallID ,ID = gift.ID,p=1 })" target="_blank" href="#" onclick="return false"><i class="icon-copy"></i>复制礼品</a>
+                                </div>
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+@Html.Raw(ViewBag.pager)
+

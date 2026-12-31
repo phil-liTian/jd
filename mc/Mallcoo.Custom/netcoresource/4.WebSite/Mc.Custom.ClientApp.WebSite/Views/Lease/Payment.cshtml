@@ -1,0 +1,227 @@
+﻿@{
+    ViewBag.Title = "支付选择页";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+@section styles
+{
+    <link href="@StyleUrl("~/assets/Lease/css/rentservice.css?v=1.2")" rel="stylesheet" type="text/css" />
+}
+
+<div class="wrap">
+    
+</div>
+
+
+
+<script type="text/x-dot-template" id="domTem">
+    {{if(it!= null){}}
+    <div class="pay-choose" data-lid="{{=it.LID}}" data-num="{{=it.Num}}">
+       {{var cname = ""; }}
+        {{if(it.OverTime > 0){}}
+       {{ cname = "overtime"; }}
+        {{}}}
+
+        <div class="usetime {{=cname}}">
+            <p>您已使用该商品{{=it.UseTime.toFixed(2)}}小时</p>
+            <p class="time">超时{{=it.OverTime}}小时</p>
+        </div>
+
+        <div class="common-box">
+            <div class="item dis_flex">
+                <div>使用费</div>
+                <div class="item-info">
+                    <div class="money" id="usemoney" data-money="{{=it.UseMoney.toFixed(2)}}">{{=it.UseMoney.toFixed(2)}}元</div>
+                    <div class="deposit">已付押金{{=it.Amount}}元</div>
+                </div>
+            </div>
+            <!--已超时 显示超时费-->
+            <div class="item dis_flex">
+                <div>超时费</div>
+                <div class="item-info">
+                    <div class="money" id="overmoney" data-money="{{=it.OverMoney.toFixed(2)}}">{{=it.OverMoney.toFixed(2)}}元</div>
+                </div>
+            </div>
+        </div>
+
+        {{if(it.IsOpenBonusExchange){}}
+            {{var pname = ""; }}
+            {{if(it.AvailableBonus < it.TotleBonus){}}
+            {{ pname = "disable"; }}
+            {{}}}
+        <!-- 正常积分选择 -->
+        <div class="common-box use-point {{=pname}}">
+            <div class="item dis_flex">
+                <div>
+                    <div>使用积分</div>
+                    <div class="point-rule">*{{=it.BonusExchange}}积分=1元</div>
+                </div>
+            {{if(it.AvailableBonus > it.TotleBonus){}}
+                <div class="no-point">
+                    <div>积分不足</div>
+                    <div class="point-rule">可用积分：{{=it.TotleBonus}}</div>
+                </div>
+            {{ }else {}}
+                <div class="progress-box">
+                    <div class="point"><span id="progressPoint">0</span>积分</div>
+                    <div class="progress">
+                        <div id="progressInner" class="inner"></div>
+                        <div id="progressButton" class="button"></div>
+                    </div>
+                    <div class="info dis_flex">
+                        <div>0</div>
+                        <div><span>最多可用</span>{{=it.AvailableBonus}}</div>
+                    </div>
+                </div>
+            {{}}}
+            </div>
+        </div>
+        {{}}}
+
+        <div class="pay-button" onclick="basicPage.getLeasePayUseFee()">支付 {{=it.TotalMoney.toFixed(2)}}元</div>
+    </div>
+
+    {{}else{}}
+
+    {{}}}
+</script>
+@section scripts{
+    <script src="@(BasicWebConfig.SiteDomain_Res)libs/zepto/1.1.6/zepto.min.js"></script>
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script>
+        //$SiteDomain_API = "https://m-t.mallcoo.cn/api/custom/";
+
+        var basicPage = {
+            isBookLease:false,
+            init: function () {
+                var self = this;
+                $("#goOrderPage").click(function () {
+                    app.gotoPage($SiteDomain + $mid + "/Lease/LeaseOrdersList");
+                })
+                self.getLeaseOrderDetail();
+
+            },
+            getLeaseOrderDetail: function () {
+                var postData = {
+                    MallID: $mid,//商场ID
+                    OrderNo: util.getQueryString("orderno")
+                }
+                invokeAPI($SiteDomain_API + "Lease/GetPayLeaseItemInfo", postData, {
+                    successCallback: function (res) {
+                        var result = res.d;
+                        var dot = doT.template($('#domTem').html());
+                        str = dot(result);
+                        console.log(result);
+                        $(".wrap").html(str);
+
+                        if (result.IsOpenBonusExchange) {
+            
+                            const point = result.AvailableBonus; // 对应用户积分
+                            const bonusEx = point / result.BonusExchange.toFixed(0);//兑换比例
+                            const progressOffset = $('.use-point .progress').offset()
+                            let progressLeft = progressOffset.left, progressWidth = progressOffset.width
+
+                            $('#progressButton').on('touchmove', function (e) {
+                                e.preventDefault()
+                                let offset = e.targetTouches[0].clientX - progressLeft
+                                let percent = Math.round(offset / progressWidth * bonusEx)
+                                //console.log('percent=' + percent)
+                                //console.log('offset=' + offset)
+                                if (percent < 0) {
+                                    percent = 0;
+                                }
+                                if (percent > bonusEx) {
+                                    percent = bonusEx;
+                                }
+                                debugger;
+                                $('#progressInner').css('width', `${percent * (100 / bonusEx)}%`)
+                                $('#progressButton').css('left', percent === 0 ? `0%` : `calc(${percent * (100 / bonusEx)}% - 1px)`)
+                                $('#progressPoint').text((percent / bonusEx * point).toFixed(0))
+                                $('.pay-button').text("支付 " + (result.UseMoney + result.OverMoney - percent).toFixed(2) + "元")
+                                
+                            })
+                        }
+                    },
+                    errorCallback: function (err) {
+                        ui_ctrl.showError(err.e || "网络出现异常,请重试");
+                    }
+                }, 1)
+            },
+            getLeasePayUseFee: function () {
+                var self = this;
+                if (self.isBookLease) {
+                    return;
+                }
+                self.isBookLease = true;
+
+                var postData = {
+                    MallID: $mid,//商场ID
+                    OrderNo: util.getQueryString("orderno"),
+                    UseMoney: $("#usemoney").data("money"),
+                    OverMoney: $("#overmoney").data("money"),
+                    UseBonus: $("#progressPoint").text(),
+                    AddressId: util.getQueryString("fid"),
+                    LID: $(".pay-choose").data("lid"),
+                    CallbackUrl: $SiteDomain + $mid + "/Lease/PaymentResult?orderNo=",
+                    Count: $(".pay-choose").data("num"),
+                }
+                invokeAPI($SiteDomain_API + "Lease/PayUseFee", postData, {
+                    successCallback: function (res) {
+                        var resultData = res.d;
+                        if (resultData.PayOrderID != "" && resultData.PayOrderID != null) {
+
+                            if (!util.isNullOrEmpty(resultData.e)) {
+                                ui_ctrl.showError(resultData.e);
+                            }
+                            setTimeout(function () {
+                                app.gotoPage($SiteDomain_PayCenter + $mid + "/pay/payorder?id=" + resultData.PayOrderID);
+                            }, 300);
+
+                        } else if (resultData.PaySuccess == 1) {
+                            app.gotoPage($SiteDomain + $mid + "/Lease/PaymentResult?orderNo=" + resultData.OrderNo);
+                        }
+                        self.isBookLease = false;
+                    },
+                    errorCallback: function (err) {
+                        self.isBookLease = false;
+                        ui_ctrl.showError(err.e || "网络出现异常,请重试");
+                    }
+                }, 1)
+            },
+            countdown: function (end) {
+                var _this = this;
+                end = end.replace(/-/g, "/")
+                var now = +new Date();
+                var endTime = +new Date(end);
+                var leftTime = parseInt((endTime - now) / 1000);
+                var s = leftTime % 60;
+                var m = parseInt(leftTime / 60 % 60);
+                var h = parseInt(leftTime / 3600 % 24);
+
+                _this.abc('#h').innerHTML = h
+                _this.abc('#m').innerHTML = m
+                _this.abc('#s').innerHTML = s
+
+                setTimeout(function () {
+                    _this.countdown(end);
+                }, 1000);
+            },
+            abc: function (s) {
+                return document.querySelector(s)
+            }
+        };
+        //弹框
+        app.onReady(function () {
+            //basicPage.init();
+            var userid = util.getCookie("_uid");
+            if (util.isNullOrEmpty(userid)) {//判断是否登录，增加开卡来源
+                var regparam = "_ops_id=24&_ops_data=" + encodeURIComponent("物品租借") + "&";
+                let loginUrl = $SiteDomain_UserCenter_WebSite + $mid + '/login/?' + regparam + 'redirectUrl=' + encodeURIComponent(window.location.href);
+                app.gotoPage(loginUrl);
+            } else {
+                basicPage.init();
+            }
+
+        });
+    </script>
+}
+

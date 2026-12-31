@@ -1,0 +1,401 @@
+﻿@using Mc.Mall.Entity;
+@using Mc.Mall.Enum;
+@using Mc.Mall.MP.WebSite.Util;
+
+@{
+    ViewBag.Title = "业态列表";
+
+    var parentMallCategoryList = ViewBag.ParentMallCategoryList as List<MallCategory>;
+    bool isHas = Mc.Mall.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(Mc.Mall.MP.WebSite.Util.PermissionList.MallCategoryEdit);
+    bool isHasExport = Mc.Mall.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(Mc.Mall.MP.WebSite.Util.PermissionList.ExportMallCategoryList);
+}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>查询
+                </div>
+                @*<div class="tools">
+                    <a class="collapse" href="javascript:;"></a>
+                </div>*@
+            </div>
+            <div class="portlet-body form">
+                <form role="form" class="form-horizontal">
+                    <div class="form-body">
+                        <input id="mallID" name="MallID" type="hidden" value="@ViewBag.mallID" />
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">业态级别</label>
+                                    <div class="col-md-9">
+                                        <select id="categorylevel" name="categorylevel" class="form-control input-medium" data-placeholder="全部">
+                                            <option value="">全部</option>
+                                            <option value="1">一级</option>
+                                            <option value="2">二级</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">父业态</label>
+                                    <div class="col-md-9">
+                                        <select id="level1" name="Level1" class="form-control input-medium" data-placeholder="全部">
+                                            <option value="">全部</option>
+                                            @if (parentMallCategoryList != null)
+                                            {
+                                                foreach (var pmc in parentMallCategoryList)
+                                                {
+                                                    <option value="@pmc.Code">@pmc.Name</option>
+                                                }
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">业态名称</label>
+                                    <div class="col-md-9">
+                                        <input id="name" name="Name" type="text" placeholder="业态名称" class="form-control input-medium">
+                                    </div>
+                                </div>
+                            </div>
+                            
+                        </div>
+						<div class="row">
+							<div class="col-md-4">
+								<div class="form-group">
+									<label class="col-md-3 control-label">状态</label>
+									<div class="col-md-9">
+										<select id="status" name="Status" class="form-control input-medium" data-placeholder="请选择">
+											<option value="">全部</option>
+											@{
+												var statusDict = Mc.Mall.MP.Business.DataDict.StatusDictSimple;
+												if (statusDict != null)
+												{
+													foreach (var dict in statusDict)
+													{
+														<option value="@((int)dict.Key)" @(dict.Key == Status.Normal ? "selected" : "")>@dict.Value</option>
+													}
+												}
+											}
+										</select>
+									</div>
+								</div>
+							</div>
+						</div>
+
+						<div class="row">
+							<div class="form-actions fluid">
+								<div class="col-md-offset-1 col-md-11">
+									<button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+								</div>
+							</div>
+						</div>
+
+                    </div>
+
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-reorder"></i>业态列表
+                </div>
+                <div class="actions">
+                    <a href="/Templet/业态模板.zip" class="btn green btn-sm"><i class="icon-arrow-down"></i>下载模板</a>
+                    @if (isHasExport)
+                    {
+                        <a id="btnExport" class="btn green btn-sm"><i class="icon-arrow-down"></i>Excel导出业态列表</a>
+                    }
+                    @if (isHas)
+                    {
+                        <a href="@Url.Action("Excel", "MallCategory", new { mallID = ViewBag.mallID })" target="_blank" class="btn green btn-sm"><i class="icon-arrow-up"></i>批量导入业态</a>
+                        <a href="javascript:void(0);" class="btn green btn-sm" onclick="List.editAllIcon();"><i class="icon-cog"></i>配置【全部】图标</a>
+                        <a href="@Url.Action("Edit", "MallCategory", new { mallID = ViewBag.mallID, groupID = ViewBag.groupID })" class="btn green btn-sm" target="_blank"><i class="icon-plus"></i>新增</a>
+                    }
+                    <a href="javascript:void(0);" class="btn green btn-sm" onclick="List.getMallCategoryList();"><i class="icon-refresh"></i>刷新</a>
+                </div>
+            </div>
+            <div class="portlet-body" id="divList">
+              
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<div id="divShowCopy" aria-hidden="true" tabindex="-1" class="modal fade" style="display: none;">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 id="hxTitles" class="modal-title">复制猫酷业态</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="formRank" role="form" class="form-horizontal">
+                            <div class="form-body">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">该商场已有业态数据：</label>
+                                            <div class="col-md-9">
+                                                <label class="radio-inline">
+                                                    <input type="radio" checked name="RdCopy" value="0" id="rd_retain">
+                                                    保留现有业态
+                                                </label>
+                                                <label class="radio-inline">
+                                                    <input type="radio" name="RdCopy" value="1" id="rd_delete">
+                                                    删除现有业态
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button data-dismiss="modal" class="btn default" type="button">取消</button>
+                <button id="btnPostCopy" class="btn blue" type="button">确认</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="divEditAllIcon" aria-hidden="true" tabindex="-99" class="modal fade" style="display: none;">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 id="hxTitles" class="modal-title">配置【全部】图标</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="portlet-body form">
+                            <!-- BEGIN FORM-->
+                            <form id="formTheAllCategory" class="form-horizontal" action="#">
+                                <input id="c_ID" name="c_ID" type="hidden" />
+                                <div class="form-body">
+                                    <div class="row" style="display:none;">
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">父业态：<span class="tooltips" data-placement="bottom" data-original-title="父业态新增后不能修改"><img src="/assets/img/help.png" alt="" /></span><span class="required">*</span></label>
+                                                <div class="col-md-9">
+                                                    <input id="c_ParentID" name="c_ParentID" type="hidden" value="-1" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row" id="divCategoryTag" style="display:none;">
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">所属品类：</label>
+                                                <div class="col-md-9">
+                                                    <input id="c_CategoryTag" name="c_CategoryTag" type="hidden" value="0" />
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row" style="display: none;">
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">显示名称：<span class="required">*</span></label>
+                                                <div class="col-md-9">
+                                                    <input id="c_Name" name="c_Name" type="text" placeholder="" class="form-control">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">
+                                                    图标：
+                                                </label>
+                                                <div class="col-md-9">
+                                                    <div class="fileupload fileupload-new" style="margin-bottom: 9px;" data-provides="fileupload">
+                                                        <div class="fileupload-new thumbnail" style="width: 100px; margin-bottom: 5px;overflow:hidden;">
+                                                            @{
+                                                                var defaultSrc = CommonBLL.DynamicImagePath +  WebConfig.img_folder + WebConfig.DefaultSrc;
+
+                                                                //var src = Mallcoo.Core.Util.ImageUtility.GetPhotoByUrl(mallCategory.Icon, 80, 1, Mallcoo.Core.Util.PhotoResizeTypeEnum.WidthBase);
+                                                                var src = defaultSrc;
+                                                            }
+                                                            <img id="photoUrl" style="width: 290px;" defaultsrc="@defaultSrc" src="@src" alt="" />
+                                                        </div>
+                                                        <div>
+                                                            <input type="file" style="display: none;" id="photoUploadify" name="Uploadify" />
+                                                            <button class="btn " id="btnRemovePhoto" style="width:56px;height:25px; margin:5px 0 0 2px;">删除</button>
+                                                            <input type="hidden" class="m-wrap" id="c_Icon" name="c_Icon">
+                                                        </div>
+                                                        <div id="divQueueForUploadify" style="margin-top:5px;"></div>
+                                                    </div>
+                                                    
+                                                    <span style="margin:10px auto;" id="spanTips_photoUrl"></span><br/>
+                                                    <span style="margin:10px auto;" >2.此图标用于用户端商户列表页分类中的“全部”筛选项。</span><br /><br />
+                                                    <a href="~/assets/img/u397.png" target="_blank">示例下载</a>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                    </div>
+                                    <div class="row" style="display:none;">
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">
+                                                    颜色：
+                                                </label>
+                                                <div class="col-md-9">
+                                                    <input type="text" class="form-control" name="c_Color" id="c_Color">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row" style="display:none;">
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">显示顺序：</label>
+                                                <div class="col-md-9">
+                                                    <input id="c_Order" name="c_Order" type="hidden" value="0">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <!--/row-->
+                                </div>
+                            </form>
+                            <!-- END FORM-->
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button data-dismiss="modal" class="btn default" type="button">取消</button>
+                <button id="btnPostEditAllIcon" class="btn blue" type="button">确认</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 是否启用-->
+<div id="divEnabled" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div class="modal-body">
+                <p><span>确认要启用</span><span style="color:red" id="enabletip"></span><span>吗？</span></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">取消</button>
+                <button type="button" data-dismiss="modal" class="btn green" id="btnEnabled">确认</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 是否禁用-->
+<div id="divDisabled" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div class="modal-body">
+                <p><span>确认要禁用</span><span style="color:red" id="disabletip"></span><span>吗？</span></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">取消</button>
+                <button type="button" data-dismiss="modal" class="btn green" id="btnDisabled">确认</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- BEGIN DELETE CONFIRM-->
+<div id="divConfirm" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div class="modal-body">
+                <p><span>确认要删除</span><span style="color:red" id="deletetip"></span><span>吗？</span></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">取消</button>
+                <button type="button" data-dismiss="modal" class="btn green" id="btnConfirm">确认</button>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- END DELETE CONFIRM-->
+
+<!--弹出层[修改权重]-->
+<div id="divShowRank" aria-hidden="true" tabindex="-1" class="modal fade" style="display: none;">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 id="hxTitles" class="modal-title">修改排序权重</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="formOrder" role="form" class="form-horizontal">
+                            <div class="form-body">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>排序权重：</label>
+                                            <div class="col-md-9">
+                                                <input id="Rank" name="Rank" type="text" class="form-control" style="width:90px !important;" placeholder="" value="0" maxlength="9">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button data-dismiss="modal" class="btn default" type="button">取消</button>
+                <button id="btnPostRank" class="btn blue" type="button">确认</button>
+            </div>
+        </div>
+        <!-- /.modal-content -->
+    </div>
+    <!-- /.modal-dialog -->
+</div>
+
+@section scripts
+{
+    <script type="text/javascript">
+        Window.appInit = function () {
+            Tools.CreateJs(Menu.siteUrl + 'assets/scripts/mallcategory/list.js', function () {
+                List.init();
+            });
+        }
+    </script>
+}

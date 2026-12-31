@@ -1,0 +1,227 @@
+﻿@{
+    //Layout = "~/Views/Shared/_LayoutV2.cshtml";
+    Layout = ""; // bj skp center 会员码弹框 插入
+
+}
+
+@section styles{
+
+    <style>
+
+
+        /*个人中心弹框*/
+        /*.cardcdpop{position:fixed;top: 50%;left: 50%;width:100%;transform: translate(-50%, -50%);z-index:100;}
+        .cardcdpop .inner{padding:32px 0;width:85%;margin:0 auto;background:#fff;border-radius:16px;text-align:center;}
+        .freshbtn{display:inline-block;padding:4px 12px;background: #FD8524;border-radius: 14px;text-align:center;color:#fff;font-size:14px;}
+        .countnum{display:inline-block;margin:0 auto;color:#FD8524;background: #FFEBD4;border-radius: 6px;font-size:14px;text-align:center;padding:4px 10px;}
+        .cdbox{font-size:16px;color:#000;margin-top:26px;}
+        .codebox{position:relative;}
+        .shadowmask{display:none;position:absolute;top:0;left:0;right:0;width:100%;padding-top:80px;z-index:1;background:rgba(255,255,255,0.95);height:250px;}
+        .shadowmask .spic{width:65px;height:65px;display:block;margin:0 auto;}
+        .shadowmask .state{color:#999;font-size:14px;font-weight:bold;margin-top:10px;}
+        .codebox .pic1{height:64px;margin-top:12px;}
+        .codebox .pic2{width:150px;height:150px;margin-top:16px;}
+        .tex1{color:#333;font-size:14px;margin:12px 0 6px;padding:0 20px;}
+        .tex2{color:#999;font-size:13px;line-height:17px;padding:0 20px;}*/
+
+    </style>
+}
+
+
+@*<div class="wrap">*@
+@*<div class="mask dis_block"></div>*@
+<div class="cardcdpop dis_none">
+    <div class="inner">
+        <div class="freshbtn dis_none">点击刷新</div>
+        <div class="countnum"></div>
+        <div class="cdbox">
+            <span class="num" id="qrCardNo"></span>
+            <span id="qrCardTitle"></span>
+        </div>
+        <div class="codebox">
+            <img class="pic1" id="qrTwo"
+                 src="https://m.mallcoo.cn/a/home/10000/service/CreateBarCode?code=1234567890&w=710&h=140"
+                 width="100%" />
+            <img class="pic2" id="qrSquare"
+                 src="https://m.mallcoo.cn/a/home/10000/service/CreateQrCode?code=1234567890&w=440&h=440"
+                 width="100%" />
+            <div class="shadowmask dis_block">
+                <img src="https://i1.mallcoo.cn/sp_mall/7754h957-4b5c-48e1-a643-514fc930743c.png" class="spic" />
+                <p class="state">二维码已失效</p>
+            </div>
+        </div>
+        <p class="tex1">使用时请将此页面出示给工作人员</p>
+        <p class="tex2">您已确认您在本平台登陆的会员卡身份信息是您本人／非本人情况下您已得到卡主本人授权同意，并确认通过扫描此码使用该会员卡内的电子礼金／优惠券，经扫码即为已使用。</p>
+    </div>
+    <div class="Sicon-close-wrap">
+        <div class="Sicon-close"></div>
+    </div>
+</div>
+@*</div>*@
+
+
+@*@section scripts{*@
+
+<script>
+     var $SiteDomain_Home_WebSite = '@BasicWebConfig.SiteDomain_Home';
+
+     var $SiteDomain_Custom_API = '@BasicWebConfig.SiteDomain_Custom_API';
+     var customtoken = util.getQueryString($TokenName) || util.getCookie($TokenName);
+
+    $(document).ready(function () {
+        debugger;
+        page.init();
+        //if (util.isNullOrEmpty(customtoken)) {
+        //} else {
+        //    page.CGetUserAndMallCard();
+        //}
+    })
+
+
+    var page = {
+        IsFresh: false,
+        skpTimeOut:null,
+        countdown: function (end) { //obj:dom对象 end:过期时间
+            var self = this;
+            var now = +new Date();
+            if (now < end) {
+                var leftTime = Math.round((end - now) / 1000);
+                var s = leftTime % 60; //秒
+
+                var html = leftTime + ' S';
+                $('.countnum').html(html);
+
+                $('.freshbtn').addClass('dis_none');
+                $('.countnum').removeClass('dis_none');
+                $('.shadowmask').removeClass('dis_block');
+
+                self.skpTimeOut = setTimeout(function () {
+                    self.countdown(end);
+                    //console.log("skp 倒计时");
+                }, 1000);
+            } else {
+                $('.freshbtn').removeClass('dis_none');
+                $('.countnum').addClass('dis_none');
+                $('.shadowmask').addClass('dis_block');
+            }
+        },
+        init: function () {
+            var self = this;
+            $(document).delegate(".freshbtn", 'click', function () {
+                self.CGetUserAndMallCard();
+            });
+
+            //使用会员卡
+            $(document).tapDelegate('#use_card,#cardPhoto', function () {
+                self.CGetUserAndMallCard();
+            });
+
+            //关闭弹框
+            $(document).delegate('.Sicon-close-wrap','click', function () {
+                //$('.mask').removeClass('dis_block')
+                //console.log("skp关闭弹框000");
+                $('.cardcdpop').addClass('dis_none');
+                $('.shadowmask').addClass('dis_block');
+                //$(".codebox").addClass("dis_none");
+                if (self.skpTimeOut != null) {
+                    clearTimeout(self.skpTimeOut);
+                }
+                if (usercenter_t != null) {
+                    clearTimeout(usercenter_t)
+                }
+                $('.mask').removeClass('fix-top');
+                $('.mask').hide();
+                $('.card-QRCode').hide();
+            })
+
+
+        },
+        //分割卡号
+        splitCardNumber: function (cardnoArr) {
+            var cardnoformat = "";
+            for (var i = 0; i < cardnoArr.length; i++) {
+                if ((i + 1) % 4 != 0) {
+                    if (cardnoArr.length > i) {
+                        cardnoformat += cardnoArr[i];
+                    }
+                } else {
+                    if (cardnoArr.length > i) {
+                        cardnoformat += (cardnoArr[i] + " ");
+                    }
+                }
+            }
+            return cardnoformat;
+        },
+        //获取用户信息及卡信息
+        CGetUserAndMallCard: function (isReal) {
+            let self = this;
+            var postData = {
+                MallId: $mid,
+            }
+            if (self.IsFresh) {
+                return false;
+            }
+            self.IsFresh = true;
+
+            invokeAPI($SiteDomain_Custom_API + 'BJSKP/GetQrCode', postData, {
+                successCallback: function (res) {
+                    self.IsFresh = false;
+                    $(".cardcdpop").removeClass("dis_none");
+                    $('.shadowmask').addClass('dis_block');
+                    if (res.d !== null) {
+                        //会员卡卡号
+                        var cardnoArr = res.d.CardNo.split("");
+                        var cardnoformat = self.splitCardNumber(cardnoArr);
+                        $("#qrCardNo").text("No." + cardnoformat);
+                        $("#qrCardTitle").text(res.d.CardTitle);
+
+                        if (!util.isNullOrEmpty(res.d.QRCode)) {
+                            var qrTwourl = $SiteDomain_Home_WebSite + $mid + "/service/CreateBarCode?code=" + res.d.QRCode + "&w=710&h=140";
+                            $("#qrTwo").attr("src", qrTwourl);
+
+                            var qrurl = $SiteDomain_Home_WebSite + $mid + "/service/CreateQrCode?code=" + res.d.QRCode + "&w=440&h=440";
+                            $("#qrSquare").attr("src", qrurl);
+
+                            //倒计时2分钟
+                            var end = +new Date() + res.d.ValidityTime * 1000;
+                            self.countdown(end);
+
+                        } else {
+                            //倒计时不开，放出刷新按钮
+                            $(".countnum").addClass("dis_none");
+                            $('.freshbtn').removeClass('dis_none');
+                        }
+                    } else {
+                        $(".countnum").addClass("dis_none");
+                        $('.freshbtn').removeClass('dis_none');
+                    }
+                },
+                errorCallback: function (res) {
+                    self.IsFresh = false;
+                    $(".cardcdpop").removeClass("dis_none");
+                    $(".countnum").addClass("dis_none");
+                    $('.shadowmask').addClass('dis_block');
+                    $('.freshbtn').removeClass('dis_none');
+                }
+            });
+        },
+
+    }
+
+            //app.onReady(function () {
+            //    if ($IsLogin) {
+            //         page.CGetUserAndMallCard();
+            //    } else {
+            //        //page.gotoLogin();
+            //    }
+            //})
+            //app.onAction(function () {
+            //    page.init();
+            //  })
+
+
+
+
+</script>
+
+@*}*@

@@ -1,0 +1,350 @@
+﻿@{
+    ViewBag.Title = "积分抵现";
+    ViewBag.ParentMenuName = "营销活动";
+    var id = ViewBag.Id;
+    var type = ViewBag.Type;
+    bool AuthEdit = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.PointsCashEdit);
+}
+<style>
+    [v-cloak] {
+        display: none;
+    }
+
+    .line_height {
+        line-height: 33px;
+    }
+
+    .seller_SelShopCss, .card-level-config {
+        color: #3d95e1;
+        cursor: pointer;
+    }
+
+    .modal-backdrop {
+        z-index: 0 !important;
+    }
+
+    #seller_DivModal {
+        margin-left: 20px;
+        font-size: 13px;
+    }
+
+    #operate_budget {
+        color: #3d95e1;
+        cursor: pointer;
+        margin-left: 20px;
+    }
+</style>
+@Html.Partial("BreadCrumb")
+
+<div id="app" v-cloak>
+    <form id="form1" action="" class="form-horizontal customizeStyle">
+        <input id="MallID" name="MallID" type="hidden" value="@ViewBag.MallID" />
+        <div class="portlet green box">
+            <div class="portlet-body">
+                <div class="portlet">
+                    <div class="portlet">
+                        <div class="portlet-title">
+                            <div class="caption">活动设置</div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="portlet-body form">
+                    <div class="form-group">
+                        <label class="col-md-2 control-label"><span class="required">*</span>活动名称：</label>
+                        <div class="col-md-6">
+                            <input id="ActiveName" name="ActiveName" v-model="formData.name" type="text" class="form-control" maxlength="20" placeholder="请输入活动名称，限20个字" autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="col-md-2 control-label"><span class="required">*</span>活动有效期：</label>
+                        <div class="col-md-3">
+                            <div class="input-group date form_datetime">
+                                <input id="StartTime" name="StartTime" type="text" size="16" readonly="" class="form-control" placeholder="开始时间" autocomplete="off" data-date-format="yyyy-mm-dd hh:ii:00">
+                                <span class="input-group-btn">
+                                    <button type="button" class="btn default date-reset" @@click="clearTime('StartTime')"><i class="fa fa-times"></i></button>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="input-group date form_datetime">
+                                <input id="EndTime" name="EndTime" type="text" size="16" readonly="" class="form-control" placeholder="结束时间" autocomplete="off" data-date-format="yyyy-mm-dd hh:ii:59">
+                                <span class="input-group-btn">
+                                    <button type="button" class="btn default date-reset" @@click="clearTime('EndTime')"><i class="fa fa-times"></i></button>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div itemIndex="0" name="Item_0">
+                        <div class="form-group">
+                            <label class="col-md-2 control-label"><span class="required">*</span>参与方式：</label>
+                            <div class="col-md-3 line_height">
+                                按业态/商户
+                            </div>
+                        </div>
+                        <div class="form-group shopDiv_0">
+                            <label class="col-md-2 control-label"><span class="required">*</span>参与业态/商户：</label>
+                            <div class="col-md-5 line_height">
+                                <div class="radio-list">
+                                    <label class="radio-inline">
+                                        <input type="radio" value="1" name="joinType" v-model="formData.joinType" />
+                                        全部
+                                    </label>
+                                    <label class="radio-inline">
+                                        <input type="radio" value="2" name="joinType" v-model="formData.joinType" />
+                                        按业态/商户选择
+                                        <span class="seller_SelShopCss" type="button" id="seller_DivModal" style="">
+                                            <span id="seller_Choose" @@click="sellerChoose">已选择<span class="has-Business-Select-Num">{{formData.shopIDList.length}}</span>家商户,点击修改></span>
+                                        </span>
+                                    </label>
+
+                                </div>
+
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">活动预算：</label>
+                            <div class="col-md-6">
+                                <input type="checkbox" id="OpenBudget" name="OpenBudget" class="make-switch" data-on="success" data-off="warning" />
+                            </div>
+                        </div>
+
+                        <div class="form-group budgetDiv" style="display:none;">
+                            <label class="col-md-2 control-label"><span class="required">*</span>活动总预算（元）：</label>
+                            <div class="col-md-6" style="display: flex;">
+                                <input id="TotalBudget" style="width:50%;" v-model="formData.totalBudget" name="TotalBudget" type="number" min="0" class="form-control" maxlength="20" placeholder="活动总预算" autocomplete="off" :disabled="viewType!=1" @@input="formatToTwoDecimalPlaces('formData','totalBudget')">
+                                <span style="display: flex; align-items: center; ">
+                                    &nbsp; &nbsp; 剩余可用预算（元）：<span id="totalRemainBudget">
+                                        {{formData.remainBudget}}
+                                    </span>
+                                </span>
+                                @if (type != 1 && AuthEdit)
+                                {
+                                    <span id="operate_budget" class="line_height" @@click="adjustBudget()">
+                                        调整预算
+                                    </span>
+                                }
+                            </div>
+                        </div>
+                        <div class="form-group budgetDiv" style="display:none;">
+                            <label class="col-md-2 control-label"><span class="required">*</span>活动预算说明：</label>
+                            <div class="col-md-6">
+                                <textarea id="BudgetDesc" v-model="formData.budgetDesc" rows="5" maxlength="30" name="BudgetDesc" type="text" class="form-control" placeholder="请填写活动预算说明，譬如：活动预算有限，先到先得。预算使用完毕后，将不再参与优惠。" autocomplete="off"></textarea>
+                            </div>
+                        </div>
+
+                        @*        <div class="form-group">
+                        <label class="col-md-2 control-label"><span class="required">*</span>优惠规则：</label>
+                        <div class="col-md-6">
+                        <div class="">
+                        <label style="float: left;" class="line_height">积分兑换比例:</label>
+                        <input style="width: 100px;float: left;margin-left:10px;" v-model="formData.ratePoints" type="number" min="0" placeholder="" class="form-control cRequired cNumber" value="" maxlength="30" @@input="formatToNumberPlaces('formData','ratePoints')">
+                        <label style="float: left;margin-left:10px;" class="line_height">积分抵现</label>
+                        <input style="width: 100px;float: left;margin-left:10px;" v-model="formData.rateMoney" type="number" min="0" placeholder="" class="form-control cRequired cNumber" value="" @@input="formatToTwoDecimalPlaces('formData','rateMoney')">
+                        <label style="float: left;margin-left:10px;" class="line_height">元</label>
+                        </div>
+                        <label style="margin-left:20px;font-size:13px;" class="line_height card-level-config" @@click="showCardLevelConfig()">按会员卡级配置 ></label>
+                        </div>
+                        </div> *@
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">优惠规则：</label>
+                            <div class="col-md-6">
+                                <div class="">
+                                    <label style="float: left;" class="line_height">订单优惠占比:</label>
+                                    <input style="width: 100px;float: left;margin-left:10px;" type="number" min="0" max="100" v-model="formData.discountRate" placeholder="" class="form-control cRequired cNumber" value="" maxlength="30" @@input="formatToNumberPlaces('formData','discountRate')">
+                                    <label style="float: left;margin-left:10px;" class="line_height">%</label>
+                                </div>
+                                <div style="font-size:13px;clear:both;margin-left:95px;">按商户订单实付金额的占比来计算积分抵现优惠，不填则按照100%计算</div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label"></label>
+                            <div class="col-md-6">
+                                <div class="">
+                                    <label style="float: left;" class="line_height">单笔最高优惠:</label>
+                                    <input style="width: 100px;float: left;margin-left:10px;" type="number" min="0" placeholder="" v-model="formData.singleOrderMax" class="form-control cRequired cNumber" value="" maxlength="3" @@input="formatToTwoDecimalPlaces('formData','singleOrderMax')">
+                                    <label style="float: left;margin-left:10px;" class="line_height">元，</label>
+                                    <label style="float: left;" class="line_height">单日最高优惠:</label>
+                                    <input style="width: 100px;float: left;margin-left:10px;" type="number" min="0" placeholder="" v-model="formData.singleDayMax" class="form-control cRequired cNumber" value="" maxlength="30" @@input="formatToTwoDecimalPlaces('formData','singleDayMax')">
+                                    <label style="float: left;margin-left:10px;" class="line_height">元，</label>
+                                    <label style="float: left;" class="line_height">活动期间最高优惠:</label>
+                                    <input style="width: 100px;float: left;margin-left:10px;" type="number" min="0" placeholder="" v-model="formData.activityMax" class="form-control cRequired cNumber" value="" maxlength="30" @@input="formatToTwoDecimalPlaces('formData','activityMax')">
+                                    <label style="float: left;margin-left:10px;" class="line_height">元</label>
+                                </div>
+                                <label style="font-size:13px;margin-left:95px;">不填则按订单优惠占比计算</label>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label"></label>
+                            <div class="col-md-6">
+                                <div class="">
+                                    <label style="float: left;" class="line_height">优惠每日限次:</label>
+                                    <input style="width: 100px;float: left;margin-left:10px;" type="number" min="0" placeholder="" v-model="formData.dailyLimit" class="form-control cRequired cNumber" value="" maxlength="30">
+                                    <label style="float: left;margin-left:10px;" class="line_height">笔，</label>
+                                    <label style="float: left;" class="line_height">活动期间限次:</label>
+                                    <input style="width: 100px;float: left;margin-left:10px;" type="number" min="0" placeholder="" v-model="formData.activityLimit" class="form-control cRequired cNumber" value="" maxlength="30">
+                                    <label style="float: left;margin-left:10px;" class="line_height">笔</label>
+                                </div>
+                                <div style="font-size:13px;margin-left:100px;clear:both;">不填则不限制</div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label"></label>
+                            <div class="col-md-6">
+                                <div class="">
+                                    <label style="float: left;" class="line_height">订单实付金额满:</label>
+                                    <input style="width: 100px;float: left;margin-left:10px;" type="number" min="0" placeholder="" v-model="formData.orderThreshold" class="form-control cRequired cNumber" value="" maxlength="30" @@input="formatToTwoDecimalPlaces('formData','orderThreshold')">
+                                    <label style="float: left;margin-left:10px;" class="line_height">元可参与活动</label>
+                                </div>
+                                <div style="font-size:13px;margin-left:110px;clear:both;">不填则无消费门槛</div>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">优惠叠加配置：</label>
+                            <div class="col-md-6 checkbox-list">
+                                <label class="checkbox-inline"><input type="checkbox" v-model="formData.foldConfigList" class="" value="101" />满减与积分抵现</label>
+                                <label class="checkbox-inline"><input type="checkbox" v-model="formData.foldConfigList" class="" value="102" />券与积分抵现</label>
+                                <label class="checkbox-inline"><input type="checkbox" v-model="formData.foldConfigList" class="" value="103" />勋章与积分抵现</label>
+                                <label class="checkbox-inline"><input type="checkbox" v-model="formData.foldConfigList" class="" value="104" />秒杀与积分抵现</label>
+                                <label class="checkbox-inline"><input type="checkbox" v-model="formData.foldConfigList" class="" value="105" />拼团与积分抵现</label>
+                                <label class="checkbox-inline"><input type="checkbox" v-model="formData.foldConfigList" class="" value="106" />会员权益与积分抵现</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+
+        <div style="background-color: #f5f5f5; border-top: 1px solid #e5e5e5; padding: 20px 10px;" v-if="viewType!=3">
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="col-md-6">
+                        <div class="col-md-offset-7 col-md-9">
+
+                            <input type="button" id="btnSave" @@click="save()" class="btn light green" value="保存" />
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+
+
+    <div id="cardLevelConfig" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false" aria-hidden="false">
+        <div class="modal-dialog" style="margin-top:20px !important;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                    <h4 class="modal-title">会员积分兑换比例<span style="font-size:14px;color:red;">（不配置则统一按默认积分抵现比例计算）</span></h4>
+                </div>
+                <div class="modal-body" style="padding-right: 50px;max-height: 500px; overflow: hidden; overflow-y: auto;">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <form>
+                                <div class="form-body">
+                                    <div class="form-group" v-for="item in cardLevelList">
+                                        <label class="control-label" style="margin-bottom:10px;font-size:13px;">
+                                            {{item.name}}
+                                        </label>
+                                        <div style="display:flex;">
+                                            <div> <input type="text" style="" v-model="item.ratePoints" id="" placeholder="" class="form-control" autocomplete="off"></div>
+                                            <div class="line_height" style="margin-left:10px;margin-right:10px;">积分抵现</div>
+                                            <div><input type="text" style="" v-model="item.rateMoney" id="" placeholder="" class="form-control" autocomplete="off"></div>
+                                            <div class="line_height" style="margin-left:10px;margin-right:10px;">元</div>
+                                        </div>
+                                    </div>
+                                    <div class="form-group" v-for="item in preCardLevelList">
+                                        <label class="control-label" style="margin-bottom:10px;font-size:13px;">{{item.name}}（{{plusCardName}}）</label>
+                                        <div style="display:flex;">
+                                            <div> <input type="text" style="" v-model="item.ratePoints" id="" placeholder="" class="form-control" autocomplete="off"></div>
+                                            <div class="line_height" style="margin-left:10px;margin-right:10px;">积分抵现</div>
+                                            <div><input type="text" style="" v-model="item.rateMoney" id="" placeholder="" class="form-control" autocomplete="off"></div>
+                                            <div class="line_height" style="margin-left:10px;margin-right:10px;">元</div>
+                                        </div>
+                                    </div>
+
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button data-dismiss="modal" class="btn default" type="button">取消</button>
+                    <button id="btnLingConfig" class="btn blue" @@click="contrimConfig()" v-if="viewType != 3" type="button">确认</button>
+                </div>
+            </div>
+            <!-- /.modal-content -->
+        </div>
+    </div>
+
+    @* 修改预算 *@
+    <form role="form" class="form-horizontal">
+        <div id="adjust_budget" class="modal fade" tabindex="-1" aria-hidden="true">
+            <div class="modal-dialog modal-wide" style="width:35% !important">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                        <h4 class="modal-title"><span style="color:red;">修改预算</span></h4>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-4">当前剩余预算/总预算：</label>
+                                    <div class="col-md-6" style="margin-top: 8px;">
+                                        <span id="oldStoreCount">
+                                            {{formData.remainBudget}}/{{formData.totalBudget}}
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <div class="radio-list col-md-6" style=" margin-left: 32px;">
+                                        <label class="radio-inline">
+                                            <input type="radio" name="adjustType" value="1" v-model="adjustBudgetForm.adjustType"> 增加预算
+                                        </label>
+                                        <label class="radio-inline">
+                                            <input type="radio" name="adjustType" value="-1" v-model="adjustBudgetForm.adjustType">减少预算
+                                        </label>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <input id="newStoreCount" name="newStoreCount" type="number" v-model="adjustBudgetForm.adjustBudget" min="0" step="0" max="10" placeholder="请输入预算" class="form-control input-small stock">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button id="btnSend" class="btn blue" type="button" @@click="updateBudget()">确定</button>
+                            <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">关闭</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+</div>
+
+
+<div id="seller_Modal" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialogShop">
+        <div class="modal-content" id="seller_Content">
+        </div>
+    </div>
+</div>
+@section scripts {
+    <script src="~/assets/plugins/vue/vue.js"></script>
+    <script>
+        var mallId = "@ViewBag.MallID";
+        var id = "@id";
+        var type = "@type";
+    </script>
+    <script src="~/assets/scripts/pointscash/edit.js?v=@DateTime.Now.ToString("yyyyMMddHHmmss")"></script>
+}

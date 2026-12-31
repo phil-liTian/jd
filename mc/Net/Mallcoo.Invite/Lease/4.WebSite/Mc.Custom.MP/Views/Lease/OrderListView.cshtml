@@ -1,0 +1,148 @@
+﻿@using Mc.Custom.MP.WebSite.Util;
+@using Mc.Mall.Code;
+@{
+    Layout = null;
+    var DataList = ViewBag.DataList as List<Mc.Custom.Entity.Lease.LeaseOrder>;
+    //int SortType = ViewBag.sortType;
+    var HasPMS_ConfigEdit = CheckLoginUtil.IsHasPermission(Mc.Custom.MP.WebSite.Util.PermissionList.LeaseOrderEdit);
+}
+
+<div class="tableinner fixed_table">
+    <table class="table table-bordered table-hover">
+        <thead>
+            <tr>
+                <th width="100">订单号</th>
+                <th width="200">租借物品名称</th>
+                <th width="80">手机号</th>
+                <th width="200">会员卡号</th>
+                <th width="60">租借数量</th>
+                <th width="60">押金金额</th>
+                <th width="100">预约时间</th>
+                <th width="100">押金付款时间</th>
+                <th width="60">押金支付方式</th>
+                <th width="100">租借时间</th>
+                <th width="100">租借点</th>
+                <th width="100">归还时间</th>
+                <th width="100">退款时间</th>
+                <th width="100">归还点</th>
+                <th width="100">服务费</th>
+                <th width="60">服务费支付方式</th>
+                <th width="60">订单状态</th>
+                <th></th>
+                <th class="text-right">操作</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @if (DataList != null && DataList.Count() > 0)
+            {
+                foreach (var item in DataList)
+                {
+            <tr>
+                <td>@item.OrderNo</td>
+                <td>@item.LName</td>
+                <td>@item.Mobile</td>
+                <td>@item.CardNo</td>
+                <td>@item.Num</td>
+                <td>@item.Amount.ToString("F2")</td>
+                <td>@(item.ReservationTime.HasValue ? item.ReservationTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : "")</td>
+                <td>@(item.PayTime.HasValue ? item.PayTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : "")</td>
+                <td>
+                    @switch (item.PayType)
+                    {
+                        case Mc.Mall.Enum.PayType.NoSelect:
+                            <span>——</span>
+                            break;
+                        default:
+                            <span>@Mc.Mall.Enum.EnumExt.Description(item.PayType)</span>
+                            break;
+                    }
+                </td>
+                <td>@(item.LeaseTime.HasValue ? item.LeaseTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : "")</td>
+                <td>@(item.ReceivekAddress != null ? item.ReceivekAddress.Address : "")</td>
+                @if (item.Status == Mc.Custom.Enum.Lease.LeaseOrderStatus.Success && !item.LeaseTime.HasValue && item.RemandTime.HasValue)
+                {
+                    <td></td>
+                    <td>@item.UpdateTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</td>
+                }
+                else if (item.Status == Mc.Custom.Enum.Lease.LeaseOrderStatus.Close && !item.LeaseTime.HasValue && item.RemandTime.HasValue)//提货超时，刷完数据，历史数据就是这个
+                {
+                    <td></td>
+                    <td>@item.UpdateTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</td>
+                }
+                else//新如表数据
+                {
+                    <td>@(item.RemandTime.HasValue ? item.RemandTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : "")</td>
+                    <td>@(item.RefundTime.HasValue ? item.RefundTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : "")</td>
+                }
+                <td>@(item.RemandAddress != null ? item.RemandAddress.Address : "")</td>
+                <td>@(item.UFAmount>0?item.UFAmount.ToString("F2"):"")</td>
+                <td>
+                    @switch (item.UFPayType)
+                    {
+                        case Mc.Mall.Enum.PayType.NoSelect:
+                            <span>——</span>
+                            break;
+                        default:
+                            <span>@item.UFPayType.GetDesc()</span>
+                            break;
+                    }
+                </td>
+                <td>
+                    @switch (item.Status)
+                    {
+                        case Mc.Custom.Enum.Lease.LeaseOrderStatus.RefundFailed:
+                            <span class="text-danger">退款中</span>
+                            break;
+                        case Mc.Custom.Enum.Lease.LeaseOrderStatus.Success:
+                            <span class="text-success">@item.Status.GetDesc()</span>
+                            break;
+                        case Mc.Custom.Enum.Lease.LeaseOrderStatus.TimeOutWaitRemand:
+                            <span>待归还<span class="text-danger">(已超时)</span></span>
+                            break;
+                        default:
+                            <span>@item.Status.GetDesc()</span>
+                            break;
+                    }
+                </td>
+                <td>
+                    @if (HasPMS_ConfigEdit)
+                    {
+                        switch (item.Status)
+                        {
+                            case Mc.Custom.Enum.Lease.LeaseOrderStatus.Reservation:
+                            case Mc.Custom.Enum.Lease.LeaseOrderStatus.WaitLend:
+                                <a class="label label-radius label-warning2" href="javascript:List.leaseModal('@item.OrderNo','@item.LeaseTimeLimit',@item.LeaseTimeLimitNear);">确认出借</a>
+                                break;
+                            case Mc.Custom.Enum.Lease.LeaseOrderStatus.WaitRemand:
+                            case Mc.Custom.Enum.Lease.LeaseOrderStatus.TimeOutWaitRemand:
+                                <a class="label label-radius label-primary" href="javascript:List.remandModal('@item.OrderNo','@item.LID');">确认归还</a>
+                                <a class="label label-radius label-primary" href="javascript:List.lossItemModal('@item.OrderNo');">物品遗失</a>
+                                break;
+                            case Mc.Custom.Enum.Lease.LeaseOrderStatus.WaitUFPay:
+                                <a class="label label-radius label-primary" href="javascript:List.remandModal('@item.OrderNo','@item.LID');">确认归还</a>
+                                break;
+                            case Mc.Custom.Enum.Lease.LeaseOrderStatus.RefundFailed:
+                                <a class="label label-radius label-default" href="javascript:List.manualRefund('@item.OrderNo');">手动处理</a>
+                                break;
+                        }
+                    }
+                </td>
+                <td>
+                    @*<a href="@Url.Action("ItemDetail", "Lease",new { mallId = item.MallID , id = item.ID })" target="_blank" class="btn default btn-xs blue"><i class="icon-eye-open"></i>查看</a>*@
+                    <a href="javascript:List.logModal('@item.OrderNo');" class="btn default btn-xs blue">查看日志</a>
+                </td>
+            </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="16" style="text-align: center;">暂无数据</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+@* 分页*@
+@Html.Raw(ViewBag.pager)

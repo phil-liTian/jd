@@ -1,0 +1,173 @@
+{% extends "base/layout.njk" %}
+
+{% block title %}积分清零提示{% endblock %}
+
+{% block css %}
+<style>
+    #uniform-chkYes, #uniform-chkNo {
+        padding-top: 0px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="tabbable-line">
+            <ul class="nav nav-tabs ">
+                <li>
+                    <a data-toggle="tab" id="tab1" data-href="/a/user/Consume/BonusConfig?mallID=" href="javascript:void(0)">
+                        <b>C端自助积分页</b>
+                    </a>
+                </li>
+                <li id="tab2Container" style="display:none;">
+                    <a data-toggle="tab" id="tab2" data-href="/a/user/Consume/BonusConfig?mallID=&ShowTabType=2" href="javascript:void(0)">
+                        <b>消费积分设置</b>
+                    </a>
+                </li>
+                <li>
+                    <a data-toggle="tab" id="tab3" data-href="/a/user/Consume/BonusConfig?mallID=&ShowTabType=3" href="javascript:void(0)">
+                        <b>客服台积分&拍照积分</b>
+                    </a>
+                </li>
+                <li class="active">
+                    <a data-toggle="tab" id="tab4">
+                        <b>积分清零提示</b>
+                    </a>
+                </li>
+                <li id="tab5Container" style="display:none;">
+                    <a data-toggle="tab" id="tab5" data-href="/a/user/BaseConfig/BonusRemarkConfig?mallID=" href="javascript:void(0)">
+                        <b>调整积分</b>
+                    </a>
+                </li>
+                <li id="tab6Container" style="display:none;">
+                    <a data-toggle="tab" id="tab6" data-href="/a/user/Consume/AdvancedBonusConfig?mallID=" href="javascript:void(0)">
+                        <b>高级配置</b>
+                    </a>
+                </li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<!-- BEGIN FORM-->
+<form id="formBonusClearConfig" class="form-horizontal" action="#" style="margin-top:10px;">
+    <input id="MallID" name="MallID" type="hidden" value="" />
+    <input type="hidden" id="ID" name="ID" value="" />
+    <div class="row">
+        <div class="col-md-12">
+            <div class="portlet box green">
+                <div class="portlet-title" style="margin-bottom:10px">
+                    <div class="caption"><i class="icon-user"></i>积分清零提示</div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-2">C端积分清零显示：</label>
+                            <label style="text-align:left;width:100px;min-width:100px;" class="control-label col-md-1">最多显示</label>
+                            <div class="col-md-1" style="padding-left:0px;">
+                                <input style="min-width:65px; text-align:center;" id="DisplayMonthCount" name="DisplayMonthCount" type="text" placeholder="" class="form-control" tabindex="101" value="">
+                            </div>
+                            <label style="text-align:left;width:200px;" class="control-label col-md-1">月&nbsp;内即将清零积分</label>
+                            <div class="col-md-offset-2 col-md-10" style="margin-top:6px;"><span style="color:#cccccc;">不填写或填写0表示不限制</span></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+<!-- END FORM-->
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="form-group">
+            <label class="control-label col-md-2"></label>
+            <div class="col-md-4">
+                <button id="btnSave" class="btn green" type="button" style="margin-left:-10px;">保存</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="text/javascript">
+    Window.appInit = function () {
+        var mallID = Menu.mallID;
+        
+        // 设置隐藏字段
+        $('#MallID').val(mallID);
+        
+        // 更新 Tab 链接中的 mallID
+        updateTabLinks(mallID);
+        
+        // 加载配置数据和权限信息
+        loadClearConfig();
+        
+        // 加载 JS 脚本
+        Tools.CreateJs(Menu.siteUrl + 'assets/scripts/bonus/bonusclearconfig.js', function () {
+            Edit.init();
+        });
+    }
+    
+    // 更新 Tab 链接
+    function updateTabLinks(mallID) {
+        $('#tab1').attr('data-href', '/a/user/Consume/BonusConfig?mallID=' + mallID);
+        $('#tab2').attr('data-href', '/a/user/Consume/BonusConfig?mallID=' + mallID + '&ShowTabType=2');
+        $('#tab3').attr('data-href', '/a/user/Consume/BonusConfig?mallID=' + mallID + '&ShowTabType=3');
+        $('#tab5').attr('data-href', '/a/user/BaseConfig/BonusRemarkConfig?mallID=' + mallID);
+        $('#tab6').attr('data-href', '/a/user/Consume/AdvancedBonusConfig?mallID=' + mallID);
+    }
+    
+    // 加载积分清零配置
+    function loadClearConfig() {
+        var mallID = $('#MallID').val();
+        
+        MpService.Bonus.getClearConfig({ mallID: mallID })
+            .then(function(res) {
+                if (res.Code === 1 && res.Data) {
+                    var data = res.Data;
+                    var config = data.BonusClearConfig || {};
+                    
+                    // 填充 ID
+                    $('#ID').val(config.Id || 0);
+                    
+                    // 填充显示月数
+                    if (config.DisplayMonthCount !== undefined && config.DisplayMonthCount > 0) {
+                        $('#DisplayMonthCount').val(config.DisplayMonthCount);
+                    }
+                    
+                    // 处理权限和 Tab 显示
+                    handlePermissionAndTabs(data);
+                }
+            })
+            .catch(function(err) {
+                App.showTips('加载配置失败');
+            });
+    }
+    
+    // 处理权限和 Tab 显示
+    function handlePermissionAndTabs(data) {
+        var crmType = data.CRMType || 0;
+        var isInnerUser = data.IsInnerUser || 0;
+        var isHasBonusRemarkConfig = data.isHasBonusRemarkConfig || false;
+        var isHasAdvancedBonusConfig = data.isHasAdvancedBonusConfig || false;
+        
+        // Tab2: 消费积分设置 - crmType != 6 时显示
+        if (crmType != 6) {
+            $('#tab2Container').show();
+        }
+        
+        // Tab5: 调整积分 - 需要权限 BonusRemarkConfig 或内部用户
+        if (isHasBonusRemarkConfig || isInnerUser == 1) {
+            $('#tab5Container').show();
+        }
+        
+        // Tab6: 高级配置 - 需要权限 AdvancedBonusConfig 且是内部用户
+        if (isHasAdvancedBonusConfig && isInnerUser == 1) {
+            $('#tab6Container').show();
+        }
+    }
+</script>
+{% endblock %}

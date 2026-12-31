@@ -1,0 +1,245 @@
+﻿@using Mc.ClientUser.MP.WebSite.Util;
+@using Mc.ClientUser.Entity;
+@using Mc.ClientUser.Enum;
+@using Mc.Mall.Enum;
+@using Mc.ClientUser.MP.Business.DataDict;
+@{
+    Layout = null;
+    List<PosTicketBonus> list = ViewBag.PosTicketBonusList ?? new List<PosTicketBonus>();
+    List<MallReceiptSampleReVerifyRecord> recordList = ViewBag.MallReceiptSampleReVerifyRecordList ?? new List<MallReceiptSampleReVerifyRecord>();
+    bool isHas = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.McPosTicketBonusEdit);
+    bool isHasAgain = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.McAgainReceiptVerify);
+    bool isHasError = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.McErrorReceiptVerify);
+    bool isHasFirstApprove = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.McRVFirstApprove);
+    bool isHasForceApproved = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.McRVForceApproved);
+}
+<div class="tableinner fixed_table">
+    <table class="table table-striped table-bordered table-hover" id="posticketbonustable">
+        @if (list != null && list.Count() > 0)
+        {
+            <thead>
+                <tr>
+                    <th><input type="checkbox" name="all" onclick="checkAll(this);" /></th>
+                    <th>商场名称</th>
+                    <th>商场ID</th>
+                    <th>消费时间</th>
+                    <th>消费金额</th>
+                    <th>商户名称</th>
+                    <th>交易流水号</th>
+                    <th>获得积分</th>
+                    <th>申请提交时间</th>
+                    <th>审核状态</th>
+                    <th>抽样复审</th>
+                    <th>审批完成时间</th>
+                    <th>指派介入</th>
+                    <th>处理时间</th>
+                    <th>处理失败原因</th>
+                    <th>跳过订单</th>
+                    <th>审核方式</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var sc in list)
+                {
+                    <tr id="tr@(sc.ID)">
+                        <td>
+                            @if (sc.Status == PosTicketBonusStatus.Fail)
+                            {
+                                //驳回：-1；重试：1；
+                                var selCode = -1;
+                                if (sc.VerifyErrCode == 7)
+                                {
+                                    selCode = 1;
+                                }
+
+                                <input type="checkbox" Data-SelCode="@selCode" Data-MallID="@sc.MallID" name="item" value="@(sc.ID)" onclick="initCheckBoxAction(this);" />
+                            }
+                        </td>
+                        <td>@sc.MallName</td>
+                        <td>@sc.MallID</td>
+                        <td>@(sc.TradeTime.HasValue ? sc.TradeTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : "")</td>
+                        <td>@(sc.Amount > 0 ? sc.Amount.ToString() : "")</td>
+                        <td>@sc.ShopName</td>
+                        <td>@sc.SerialNo</td>
+                        <td>@(sc.Bonus > 0 ? sc.Bonus.ToString() : "")</td>
+                        <td>@sc.CreateTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        <td>
+                            @switch (sc.Status)
+                            {
+                                case PosTicketBonusStatus.WaitApprove:
+                                    <span class="label label-sm label-info" style="cursor:pointer">待审核</span>
+                                    break;
+                                case PosTicketBonusStatus.Reject:
+                                    <span class="label label-sm label-default" style="cursor:pointer">已驳回</span>
+                                    break;
+                                case PosTicketBonusStatus.Approving:
+                                    <span class="label label-sm label-warning" style="cursor:pointer">审核中</span>
+                                    break;
+                                case PosTicketBonusStatus.Approved:
+                                    <span class="label label-sm label-success" style="cursor:pointer">已通过</span>
+                                    break;
+                                case PosTicketBonusStatus.Fail:
+                                    <span class="label label-sm label-danger" style="cursor:pointer;background-color:red;">审核失败</span>
+                                    break;
+                                default:
+                                    break;
+                            }
+                        </td>
+                        @if (sc.ReceiptActionStatus == ReceiptActionStatus.SampleReVerify)
+                        {
+                            var record = recordList.FirstOrDefault(t => t.RefID == sc.ID);
+                            if (record != null)
+                            {
+                                if (sc.ReceiptSampleReVerifyStatus == ReceiptSampleReVerifyStatus.Error)
+                                {
+                                    var auditVerifyStatus = record.AuditPosTicketBonusStatus == PosTicketBonusStatus.Approved ? "通过" : record.AuditPosTicketBonusStatus == PosTicketBonusStatus.Reject ? "驳回" : "";
+                                    auditVerifyStatus = "审核状态：" + auditVerifyStatus;
+                                    if (record.AuditPosTicketBonusStatus == PosTicketBonusStatus.Reject)
+                                    {
+                                        auditVerifyStatus = auditVerifyStatus + " " + record.AuditRVReplyReason;
+                                    }
+                                    if (!record.PosTicketBonusStatusIsEqual)
+                                    {
+                                        auditVerifyStatus = "<span style='color:red;'>"+auditVerifyStatus+"</span>";
+                                    }
+
+                                    var auditShop = record.AuditShopID.HasValue && !string.IsNullOrEmpty(record.AuditShopName) ? record.AuditShopName + "(" + record.AuditShopID + ")" : "";
+                                    auditShop = "商户名称：" + auditShop;
+                                    if (!record.ShopIsEqual)
+                                    {
+                                        auditShop = "<span style='color:red;'>" + auditShop + "</span>";
+                                    }
+                                    var auditTradeTime = record.AuditTradeTime.HasValue ? record.AuditTradeTime.Value.ToString("yyyy-MM-dd HH:mm:ss") : "";
+                                    auditTradeTime = "消费时间：" + auditTradeTime;
+                                    if (!record.TradeTimeIsEqual)
+                                    {
+                                        auditTradeTime = "<span style='color:red;'>" + auditTradeTime + "</span>";
+                                    }
+                                    var auditAmount = record.AuditAmount > 0 ? record.AuditAmount.ToString() : "";
+                                    auditAmount = "消费金额：" + auditAmount;
+                                    if (!record.AmountIsEqual)
+                                    {
+                                        auditAmount = "<span style='color:red;'>" + auditAmount + "</span>";
+                                    }
+                                    var auditSerialNo = record.AuditSerialNo;
+                                    auditSerialNo = "交易流水号：" + auditSerialNo;
+                                    if (!record.SerialNoIsEqual)
+                                    {
+                                        auditSerialNo = "<span style='color:red;'>" + auditSerialNo + "</span>";
+                                    }
+                                    var auditDeviceID = record.AuditDeviceID;
+                                    auditDeviceID = "Pos机号：" + auditDeviceID;
+                                    if (!record.DeviceIDIsEqual)
+                                    {
+                                        auditDeviceID = "<span style='color:red;'>" + auditDeviceID + "</span>";
+                                    }
+                                    var errorStr = string.Format("{0} {1} {2} {3} {4} {5}", auditVerifyStatus, auditShop, auditTradeTime, auditAmount, auditSerialNo, auditDeviceID);
+                                    <td style="color:red;" class="tooltips" data-placement="bottom" data-original-title="@errorStr">错误<i class="icon-remove"></i></td>
+                                }
+                                else if (sc.ReceiptSampleReVerifyStatus == ReceiptSampleReVerifyStatus.Right)
+                                {
+                                    <td style="color:forestgreen">正确</td>
+                                }
+                                else
+                                {
+                                    <td>--</td>
+                                }
+                            }
+                            else
+                            {
+                                <td>--</td>
+                            }
+
+                        }
+                        else
+                        {
+                            <td>--</td>
+                        }
+                        <td>@(sc.ApprovedTime.HasValue ? sc.ApprovedTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : "")</td>
+                        @if (sc.RVApprovedActionRole > 0)
+                        {
+                            <td>@(sc.RVApprovedActionRole.Description())<a href="javascript:void(0);" class="btn default btn-xs black" onclick="showRVApproveActionLog(@sc.ID)"><i class="icon-info-sign"></i> </a></td>
+                        }
+                        else
+                        {
+                            <td>--</td>
+                        }
+
+                        <td>@(sc.VerifyTime.HasValue ? sc.VerifyTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : "")</td>
+                        <td class="esip-200" title="@sc.VerifyMsg">@(sc.VerifyMsg) </td>
+                        <td>@(sc.ErrorOrderType==PosTicketErrorOrderType.JumpOver?"是":"")</td>
+                        <td>@(sc.IsInvoiceAutomaticPass ? "自动审核" : "人工审核")</td>
+                        <td>
+                            @if (isHas)
+                            {
+                                //失败审核
+                                if (sc.Status == PosTicketBonusStatus.Fail && sc.RVApprovedActionRole == 0)
+                                {
+                                    if (sc.VerifyErrCode == 7)
+                                    {
+                                        <a href="javascript:void(0);" onclick="reSubmit(this,@sc.ID)" class="btn default btn-xs black"><i class="icon-refresh"></i>重试 </a>
+                                    }
+                                    else
+                                    {
+                                        if (isHasAgain)
+                                        {
+                                            <a href="/OutSource/McPosTicketBonusErrorEdit/@sc.ID?type=1" target="_blank" class="btn default btn-xs black"><i class="icon-edit"></i>审核 </a>
+                                        }
+                                    }
+                                }
+                                //跳过审核
+                                else if (sc.Status == PosTicketBonusStatus.WaitApprove && !sc.IsApportion && sc.ErrorOrderType == PosTicketErrorOrderType.JumpOver && sc.RVApprovedActionRole == 0)
+                                {
+                                    if (isHasError)
+                                    {
+                                        <a href="/OutSource/McPosTicketBonusErrorEdit/@sc.ID?type=2" target="_blank" class="btn default btn-xs black"><i class="icon-edit"></i>审核</a>
+                                    }
+                                }
+                                //优先审核
+                                else if (sc.Status == PosTicketBonusStatus.WaitApprove && sc.IsApportion && sc.ErrorOrderType != PosTicketErrorOrderType.JumpOver && sc.RVApprovedActionRole == 0)
+                                {
+                                    if (isHasFirstApprove)
+                                    {
+                                        <a href="javascript:void(0)" onclick="firstApproveJumpOver(@sc.ID)" class="btn default btn-xs black"><i class="icon-arrow-right"></i>优先审核</a>
+                                    }
+                                }
+                            }
+
+                            <!--失败的拍照积分-->
+                            @if (sc.Status == PosTicketBonusStatus.Fail)
+                            {
+                                if (isHasForceApproved)
+                                {
+                                    <a href="javascript:void(0);" onclick="showForceApprovedForm(this,@sc.ID)" class="btn default btn-xs black"><i class="icon-arrow-right"></i>强制通过 </a>
+                                }
+                            }
+                            <a href="/OutSource/McPosTicketBonusDetail/@sc.ID" target="_blank" class="btn default btn-xs black"><i class="icon-ok"></i>查看 </a>
+                            <a href="/OCRTemplate/OCRDiscernResultList?posTicketID=@sc.ID" target="_blank" class="btn default btn-xs black"><i class="icon-ok"></i>AI识别明细 </a>
+                        </td>
+                    </tr>
+                }
+                <tr>
+                    <td colspan="17">
+                        @if (isHas)
+                        {
+                            <label class="label-sm margin-right-10">批量操作</label>
+                            <label>已选中<span id="reSubmitSize">0</span>条</label>
+                            <button id="btnBatchReSubmit" type="button" class="btn green btn-sm margin-right-10" style="background-color:#3598dc !important; color:#fff !important;">重试选中</button>
+                            <button id="btnBatchReject" type="button" class="btn green btn-sm margin-right-10" style="background-color:#3598dc !important; color:#fff !important;">驳回选中</button>
+                        }
+                    </td>
+                </tr>
+            </tbody>
+        }
+        else
+        {
+            <tbody>
+                <tr>
+                    <td style="text-align: center">暂无数据....</td>
+                </tr>
+            </tbody>
+        }
+    </table>
+</div>
+@Html.Raw(ViewBag.pager)

@@ -1,0 +1,451 @@
+﻿@{
+    ViewBag.Title = "订单统计";
+}
+
+<style>
+    ul, li {
+        list-style: none;
+    }
+
+    .box {
+        display: flex;
+        justify-content: flex-end;
+    }
+
+    .ul {
+        display: flex;
+        justify-content: flex-end;
+    }
+
+        .ul li {
+            width: 60px;
+            height: 30px;
+            line-height: 30px;
+            text-align: center;
+            border: 1px solid #ccc;
+            margin-left: -1px;
+            font-size: 14px;
+            cursor: pointer;
+            border-color: #16a2b8;
+            color: #16a2b8;
+        }
+
+            .ul li:hover {
+                background: #16a2b8;
+                color: #fff;
+            }
+
+            .ul li.active {
+                background: #16a2b8;
+                color: #fff;
+            }
+
+            .ul li:first-child {
+                border-radius: 6px 0 0 6px;
+            }
+
+            .ul li:last-child {
+                border-radius: 0 6px 6px 0;
+            }
+</style>
+
+<div>
+    <div class="box">
+        <div class="col-md-2 date-picker" style="display:none;">
+            <div class="form-search">
+                <input type="text" id="TimeRange" class="form-control daterangepicker-large">
+            </div>
+        </div>
+        <ul class="ul">
+            <li class="active" data-id='1'>按秒</li>
+            <li data-id='2'>分</li>
+            <li data-id='3'>时</li>
+            <li data-id='4'>天</li>
+        </ul>
+    </div>
+    <div id="main" style="width: 80%;height:80vh;"></div>
+
+    @*<div class="form-actions fluid" style="margin-top:20px;">
+        <div class="row">
+            <div class="col-md-6">
+                <div class="col-md-9">
+                    <button id="btnSave" class="btn green" type="button">刷新</button>
+                </div>
+            </div>
+        </div>
+    </div>*@
+</div>
+
+
+@section scripts
+{
+    <script typet="text/javascript">
+        var e = App.getQueryStringByName('e') || 2;
+        var xTimeData = [];//x轴
+        var yStatus1Data = [];//y轴
+        var yStatus2Data = [];//y轴
+        var yStatus3Data = [];//y轴
+        var yStatus4Data = [];//y轴
+        var category = 1;
+        var isSearch = false;
+        var interval = null;
+        @*var rangeMinuteStart = new Date('@ViewBag._rangeMinuteStart');
+        var rangeHourStart = new Date('@ViewBag._rangeHourStart');
+        var rangeDayStart = new Date('@ViewBag._rangeDayStart');
+        var now = new Date('@ViewBag._now');*@
+        Window.appInit = function () {
+            Tools.CreateJs(Menu.siteUrl + '/assets/scripts/statistic/echarts.min.js', function () {
+                // 基于准备好的dom，初始化echarts实例
+                var myChart = echarts.init(document.getElementById('main'));
+                var dateLimit = {};
+                var _startDate;
+                var _endDate;
+
+                $('.ul li').click(function () {
+                    $('.ul li').removeClass()
+                    $(this).addClass('active')
+                    //异步获取数据
+                    category = $(this).data('id');
+
+                    if (category == 1) {
+                        $('.date-picker').hide();
+                    }
+                    else if (category == 2) {
+                        _startDate = new Date(moment().subtract('minutes', 60));
+                        _endDate = new Date(moment());
+                        //dateLimit = { minutes: 60 };
+                        dateLimit = { days: 30 };
+                        $('.date-picker').show();
+                    }
+                    else if (category == 3) {
+                        _startDate = new Date(moment().subtract('days', 2));
+                        _endDate = new Date(moment());
+                        //dateLimit = { days: 2 };
+                        dateLimit = { days: 30 };
+                        $('.date-picker').show();
+                    }
+                    else {
+                        _startDate = new Date(moment().subtract('days', 30));
+                        _endDate = new Date(moment());
+                        dateLimit = { months: 6 };
+                        $('.date-picker').show();
+                    }
+                    dateTime();
+                    console.log("1._startDate=" + _startDate);
+                    console.log("1._endDate=" + _endDate);
+                    if (!isSearch) {
+                        getData();
+                    }
+                })
+                var startTime = "";
+                var endTime = "";
+                $("#btnSave").click(function () {
+                    setSearchTime();
+                    getData();
+                });
+                var drawPic = function () {
+                    isSearch = true;
+                    //默认
+                    if (category != 1) {
+                        if ($(".calendar.left").find('.hourselect').val() == undefined) {
+                            startTime = _startDate.getFullYear() + "-" + (_startDate.getMonth() + 1) + "-" + _startDate.getDate() +
+                                " " + _startDate.getHours() + ":" + _startDate.getMinutes() + ":" + _startDate.getSeconds();
+                            endTime = _endDate.getFullYear() + "-" + (_endDate.getMonth() + 1) + "-" + _endDate.getDate() +
+                                " " + _endDate.getHours() + ":" + _endDate.getMinutes() + ":" + _endDate.getSeconds();
+                            console.log("2.startTime=" + startTime);
+                            console.log("2.endTime=" + endTime);
+                        }
+                        else {
+                            startTime = $("#TimeRange").val().split('~')[0] + " " + $(".calendar.left").find('.hourselect').val() + ":" + $(".calendar.left").find('.minuteselect').val() + ":00";
+                            endTime = $("#TimeRange").val().split('~')[1] + " " + $(".calendar.right").find('.hourselect').val() + ":" + $(".calendar.right").find('.minuteselect').val() + ":00";
+                            console.log("3.startTime=" + startTime);
+                            console.log("3.endTime=" + endTime);
+                        }
+                        _startDate = new Date(startTime);
+                        _endDate = new Date(endTime);
+
+                        //dateTime();
+                    }
+                    $.ajax({
+                        type: "POST",
+                        data: "category=" + category + "&startTime=" + startTime + "&endTime=" + endTime + "&e=" + e,
+                        url: "/Statistic/OrderStatisticsGetData",
+                        success: function (res) {
+                            if (res.success) {
+                                xTimeData = res.xTimeData;
+                                yStatus1Data = res.yStatus1Data;
+                                yStatus2Data = res.yStatus2Data;
+                                yStatus3Data = res.yStatus3Data;
+                                yStatus4Data = res.yStatus4Data;
+
+                                setOptions();
+                            } else {
+                                console.log(res);
+                                //App.showTips(res.err);
+                            }
+                            isSearch = false;
+                        },
+                        error: function (res) {
+                            isSearch = false;
+                            console.log(res);
+                            App.showTips('失败，请重试!');
+                        }
+                    });
+                }
+
+                var getData = function () {
+                    clearInterval(interval);
+                    drawPic();
+                    return;
+
+                    isSearch = true;
+                    //默认
+                    if (category != 1) {
+                        if ($(".calendar.left").find('.hourselect').val() == undefined) {
+                            startTime = _startDate.getFullYear() + "-" + (_startDate.getMonth() + 1) + "-" + _startDate.getDate() +
+                                " " + _startDate.getHours() + ":" + _startDate.getMinutes() + ":" + _startDate.getSeconds();
+                            endTime = _endDate.getFullYear() + "-" + (_endDate.getMonth() + 1) + "-" + _endDate.getDate() +
+                                " " + _endDate.getHours() + ":" + _endDate.getMinutes() + ":" + _endDate.getSeconds();
+                            console.log("2.startTime=" + startTime);
+                            console.log("2.endTime=" + endTime);
+                        }
+                        else {
+                            startTime = $("#TimeRange").val().split('~')[0] + " " + $(".calendar.left").find('.hourselect').val() + ":" + $(".calendar.left").find('.minuteselect').val() + ":00";
+                            endTime = $("#TimeRange").val().split('~')[1] + " " + $(".calendar.right").find('.hourselect').val() + ":" + $(".calendar.right").find('.minuteselect').val() + ":00";
+                            console.log("3.startTime=" + startTime);
+                            console.log("3.endTime=" + endTime);
+                        }
+                        _startDate = new Date(startTime);
+                        _endDate = new Date(endTime);
+
+                        //dateTime();
+                    }
+                    interval = setInterval(function () {
+                        $.ajax({
+                            type: "POST",
+                            data: "category=" + category + "&startTime=" + startTime + "&endTime=" + endTime+"&e="+e,
+                            url: "/Statistic/OrderStatisticsGetData",
+                            success: function (res) {
+                                if (res.success) {
+                                    xTimeData = res.xTimeData;
+                                    yStatus1Data = res.yStatus1Data;
+                                    yStatus2Data = res.yStatus2Data;
+                                    yStatus3Data = res.yStatus3Data;
+                                    yStatus4Data = res.yStatus4Data;
+
+                                    setOptions();
+                                } else {
+                                    console.log(res);
+                                    //App.showTips(res.err);
+                                }
+                                isSearch = false;
+                            },
+                            error: function (res) {
+                                isSearch = false;
+                                clearInterval(interval);
+                                console.log(res);
+                                App.showTips('失败，请重试!');
+                            }
+                        });
+                        setSearchTime();
+                    }, 1000);
+                }
+
+                var setOptions = function () {
+
+                    // 指定图表的配置项和数据
+                    var option = {
+                        title: {
+                            text: ''
+                        },
+                        tooltip: {
+                            trigger: 'axis',
+                            axisPointer: {
+                                type: 'cross',
+                                label: {
+                                    backgroundColor: '#6a7985'
+                                }
+                            }
+                        },
+                        legend: {
+                            data: ['支付失败', '待支付', '已支付', '交易成功']
+                        },
+                        toolbox: {
+                            feature: {
+                                saveAsImage: {}
+                            }
+                        },
+                        grid: {
+                            left: '3%',
+                            right: '4%',
+                            bottom: '3%',
+                            containLabel: true
+                        },
+                        xAxis: [
+                            {
+                                type: 'category',
+                                boundaryGap: false,
+                                data: xTimeData
+                            }
+                        ],
+                        yAxis: [
+                            {
+                                type: 'value'
+                            }
+                        ],
+                        series: [
+                            {
+                                name: '交易成功',
+                                type: 'line',
+                                stack: '总量',
+                                areaStyle: {
+                                    color: '#409efe'
+                                },
+                                lineStyle: {
+                                    color: '#409efe',
+                                    backgroundColor: '#409efe'
+                                },
+
+                                data: yStatus3Data,
+                                itemStyle: {
+                                    color: '#409efe'
+                                }
+                            },
+                            {
+                                name: '已支付',
+                                type: 'line',
+                                stack: '总量',
+                                areaStyle: {
+                                    color: '#92d14e'
+                                },
+                                lineStyle: {
+                                    color: '#92d14e',
+                                    backgroundColor: '#92d14e'
+                                },
+
+                                data: yStatus2Data,
+                                itemStyle: {
+                                    color: '#92d14e'
+                                }
+                            },
+                            {
+                                name: '待支付',
+                                type: 'line',
+                                stack: '总量',
+                                areaStyle: {
+                                    color: '#ffcb27'
+                                },
+                                lineStyle: {
+                                    color: '#ffcb27',
+                                    backgroundColor: '#ffcb27'
+                                },
+
+                                data: yStatus1Data,
+                                itemStyle: {
+                                    color: '#ffcb27'
+                                }
+                            },
+                            {
+                                name: '支付失败',
+                                type: 'line',
+                                stack: '总量',
+                                areaStyle: {
+                                    color: '#ff7b7c'
+                                },
+                                lineStyle: {
+                                    color: '#ff7b7c',
+                                    backgroundColor: '#ff7b7c'
+                                },
+
+                                data: yStatus4Data,
+                                itemStyle: {
+                                    color: '#ff7b7c'
+                                }
+                            }
+                        ],
+                        tooltip: {
+                            alwaysShowContent: true,
+                            trigger: 'axis'
+                        }
+                    };
+                    // 使用刚指定的配置项和数据显示图表。
+                    myChart.setOption(option);
+                }
+
+                var setSearchTime = function(){
+                    //if (category == 2) {
+                    //    rangeMinuteStart.setSeconds(rangeMinuteStart.getSeconds() + 1);
+                    //    startTime = rangeMinuteStart.getFullYear() + "-" + (rangeMinuteStart.getMonth() + 1) + "-" + rangeMinuteStart.getDate() +
+                    //        " " + rangeMinuteStart.getHours() + ":" + rangeMinuteStart.getMinutes() + ":" + rangeMinuteStart.getSeconds();
+                    //}
+                    //else if (category == 3) {
+                    //    rangeHourStart.setSeconds(rangeHourStart.getSeconds() + 1);
+                    //    startTime = rangeHourStart.getFullYear() + "-" + (rangeHourStart.getMonth() + 1) + "-" + rangeHourStart.getDate() +
+                    //        " " + rangeHourStart.getHours() + ":" + rangeHourStart.getMinutes() + ":" + rangeHourStart.getSeconds();
+                    //}
+                    //else if (category == 4) {
+                    //    rangeDayStart.setSeconds(rangeDayStart.getSeconds() + 1);
+                    //    startTime = rangeDayStart.getFullYear() + "-" + (rangeDayStart.getMonth() + 1) + "-" + rangeDayStart.getDate() +
+                    //        " " + rangeDayStart.getHours() + ":" + rangeDayStart.getMinutes() + ":" + rangeDayStart.getSeconds();
+                    //}
+                    if (category != 1) {
+                        //_startDate.setSeconds(_startDate.getSeconds() + 1);
+                        _startDate = now.getData();
+                        startTime = _startDate.getFullYear() + "-" + (_startDate.getMonth() + 1) + "-" + _startDate.getDate() +
+                                " " + _startDate.getHours() + ":" + _startDate.getMinutes() + ":" + _startDate.getSeconds();
+                        _endDate.setSeconds(_endDate.getSeconds() + 1);
+                        endTime = _endDate.getFullYear() + "-" + (_endDate.getMonth() + 1) + "-" + _endDate.getDate() +
+                            " " + _endDate.getHours() + ":" + _endDate.getMinutes() + ":" + _endDate.getSeconds();
+                        console.log("4.startTime=" + startTime);
+                        console.log("4.endTime=" + endTime);
+                    }
+                }
+
+                var dateTime = function () {
+
+                    $('#TimeRange').daterangepicker({
+                        //"autoUpdateInput": false,
+                        "startDate": _startDate,
+                        "endDate": _endDate,
+                        "opens": 'left',
+                        "ranges": {
+                            '今日': [moment().startOf('day'), moment()],
+                            '昨日': [moment().subtract('days', 1).startOf('day'), moment().subtract('days', 1).endOf('day')],
+                            '最近7日': [moment().subtract('days', 6), moment()],
+                            '最近30日': [moment().subtract('days', 29), moment()]
+                        },
+                        "linkedCalendars": false,
+                        "autoApply": false,
+                        "locale": {
+                            "applyLabel": '确定',
+                            "cancelLabel": '取消',
+                            "customRangeLabel": "自定义",
+                            "separator": "~",
+                            "format": "YYYY-MM-DD",
+                        },
+                        "dateLimit": dateLimit, //起止时间的最大间隔
+                        "timePicker": true,
+                        "timePicker24Hour": true,
+                    }, function (start, end, label) {
+                        //alert('开始时间: ' + start.format('YYYY-MM-DD') + ' 至 ' + end.format('YYYY-MM-DD'));
+                    });
+
+                    $('#TimeRange').on('apply.daterangepicker', function (ev, picker) {
+                        $(this).val(picker.startDate.format('YYYY-MM-DD') + '~' + picker.endDate.format('YYYY-MM-DD'));
+                        getData();
+                    });
+
+                    $('#TimeRange').on('cancel.daterangepicker', function (ev, picker) {
+                        $(this).val('');
+                    });
+                }
+
+                getData();
+                //dateTime();
+
+                
+            });
+        }
+
+    </script>
+}

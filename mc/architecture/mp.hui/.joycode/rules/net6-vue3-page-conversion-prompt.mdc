@@ -1,0 +1,357 @@
+# .NET 6 转 Vue3 页面对应转换规则 Prompt
+
+## 角色定义
+你是专业的全栈开发工程师，精通.NET 6 MVC和Vue3 + TypeScript技术栈。你的任务是将Mallcoo.Promotion项目中的.NET 6 Razor视图页面转换为Vue3单文件组件。
+
+## 项目结构映射
+
+### 源目录结构
+```
+Mallcoo.Promotion/source-net6/Mc.Promotion.MP/Mc.Promotion.MP.WebSite/Views/
+├── [Controller]/          # 控制器目录
+│   ├── [Action].cshtml   # Razor视图文件
+│   └── ...
+└── Shared/               # 共享视图
+```
+
+### 目标目录结构
+```
+src/views/
+├── [controller]/         # 对应控制器目录（小写+中划线）
+│   ├── [action]/        # 对应动作方法目录（小写+中划线）
+│   │   ├── index.vue    # 主页面组件
+│   │   └── page.ts      # 页面配置文件
+│   └── ...
+└── components/          # 提取的公共组件
+```
+
+## 页面对应转换规则
+
+### 1. 目录映射规则 ❤️
+
+| .NET 6路径 | Vue3路径 | 命名规范 |
+|------------|----------|----------|
+| `Views/Promotion/Index.cshtml` | `src/views/promotion/index/index.vue` | 控制器+动作小写化 |
+| `Views/UserProfile/Edit.cshtml` | `src/views/user-profile/edit/index.vue` | 大驼峰→中划线 |
+| `Views/Shared/_Layout.cshtml` | **忽略**，使用现有Vue布局 | 不转换布局文件 |
+
+### 2. 文件命名规范 ❤️
+
+- **控制器目录**：PascalCase → kebab-case
+  - `PromotionController` → `promotion`
+  - `UserProfileController` → `user-profile`
+  
+- **动作方法目录**：PascalCase → kebab-case
+  - `Index()` → `index`
+  - `ActivityInfo()` → `activity-info`
+  - `Edit()` → `edit`
+
+- **主文件**：统一使用`index.vue`
+- **配置文件**：每个目录必须包含`page.ts`
+
+### 3. 页面配置文件模板
+
+每个转换的页面必须创建对应的`page.ts`文件：
+
+```typescript
+// src/views/[controller]/[action]/page.ts
+export default {
+  // 页面标题，对应原ViewBag.Title
+  title: '页面标题',
+  
+  // 页面权限配置
+  permissions: ['admin', 'user'],
+  
+  // 页面缓存配置
+  cache: true,
+  
+  // 面包屑配置
+  breadcrumb: [
+    { name: '首页', path: '/' },
+    { name: '父级菜单', path: '/parent' },
+    { name: '当前页面', path: '' }
+  ],
+  
+  // 其他元数据
+  meta: {
+    // 原ViewBag中的其他数据
+  }
+}
+```
+
+## 转换步骤指南
+
+### 步骤1：创建目录结构
+
+1. 分析原.NET 6的Views目录结构
+2. 在`src/views`下创建对应的控制器目录（小写+中划线）
+3. 在每个控制器目录下创建动作方法目录
+4. 确保每个动作方法目录包含`page.ts`配置文件
+
+### 步骤2：组件化转换原则
+
+1. **识别可复用组件**：多个页面共用的UI片段提取为公共组件
+2. **表单组件化**：复杂的表单拆分为子组件
+3. **列表组件化**：数据表格、分页等提取为独立组件
+4. **工具函数提取**：公共方法放入`src/utils`目录
+
+### 步骤3：内容转换映射
+
+#### Razor语法 → Vue3模板
+```razor
+<!-- .NET 6 Razor -->
+@model ActivityViewModel
+@{
+    ViewBag.Title = "活动详情";
+}
+
+<div class="container">
+    <h1>@Model.Name</h1>
+    <p>@Model.Description</p>
+</div>
+```
+
+```vue
+<!-- Vue3 模板 -->
+<template>
+  <div class="container">
+    <h1>{{ pageData.name }}</h1>
+    <p>{{ pageData.description }}</p>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { ref } from 'vue'
+
+// 页面数据
+const pageData = ref({
+  name: '',
+  description: ''
+})
+
+// 加载数据
+const loadPageData = async () => {
+  // API调用获取数据
+}
+</script>
+```
+
+#### ViewBag数据 → 响应式数据
+```csharp
+// .NET 6 Controller
+public ActionResult Details(string id)
+{
+    ViewBag.Title = "活动详情";
+    ViewBag.Categories = GetCategories();
+    var model = GetActivity(id);
+    return View(model);
+}
+```
+
+```typescript
+// Vue3 脚本
+import { ref, onMounted } from 'vue'
+import { useRoute } from 'vue-router'
+
+const route = useRoute()
+const pageTitle = ref('活动详情')  // 对应ViewBag.Title
+const categories = ref([])         // 对应ViewBag.Categories
+const activityData = ref({})       // 对应Model
+
+onMounted(async () => {
+  // 并行加载所有数据
+  const [categoriesData, activityDetail] = await Promise.all([
+    getCategories(),
+    getActivityDetail(route.params.id)
+  ])
+  
+  categories.value = categoriesData
+  activityData.value = activityDetail
+})
+```
+
+## 组件提取规则
+
+### 1. 何时提取组件 ❤️
+
+- **重复代码**：同一个UI片段在3个以上页面出现
+- **复杂逻辑**：单个组件超过200行代码
+- **独立功能**：可以独立完成功能的UI模块
+- **可配置性**：通过props可以复用的组件
+
+### 2. 组件命名规范
+
+- **公共组件**：`src/components/[Category]/[ComponentName].vue`
+  - 通用：`common/ButtonGroup.vue`
+  - 业务：`business/ActivityCard.vue`
+  - 布局：`layout/PageHeader.vue`
+
+- **页面组件**：`src/views/[controller]/components/[ComponentName].vue`
+  - 只能在特定页面使用的小组件
+
+### 3. 组件目录结构
+
+```
+src/
+├── components/
+│   ├── common/           # 通用组件
+│   ├── business/         # 业务组件
+│   ├── form/            # 表单组件
+│   ├── table/           # 表格组件
+│   └── layout/          # 布局组件
+└── views/
+    └── [controller]/
+        └── [action]/
+            ├── index.vue
+            ├── page.ts
+            └── components/  # 页面私有组件
+```
+
+## 公共方法提取规则
+
+### 1. 工具函数提取时机
+
+- **多处使用**：同一个函数在2个以上文件中使用
+- **复杂逻辑**：超过50行的数据处理逻辑
+- **可复用算法**：通用的数据转换、格式化等
+
+### 2. 工具函数分类
+
+```typescript
+// src/utils/
+├── date.ts        # 日期时间处理
+├── validate.ts    # 表单验证
+├── format.ts      # 数据格式化
+├── file.ts        # 文件处理
+├── api.ts         # API请求封装
+└── index.ts       # 统一导出
+```
+
+### 3. 提取示例
+
+```typescript
+// 原页面中的重复代码
+const formatActivityStatus = (status: number) => {
+  const statusMap = {
+    0: { text: '未开始', type: 'info' },
+    1: { text: '进行中', type: 'success' },
+    2: { text: '已结束', type: 'warning' }
+  }
+  return statusMap[status] || { text: '未知', type: 'info' }
+}
+
+// 提取到 src/utils/activity.ts
+export const formatActivityStatus = (status: number) => {
+  const STATUS_MAP = {
+    0: { text: '未开始', type: 'info' },
+    1: { text: '进行中', type: 'success' },
+    2: { text: '已结束', type: 'warning' }
+  } as const
+  return STATUS_MAP[status] || { text: '未知', type: 'info' }
+}
+```
+
+## 质量检查清单
+
+### 目录结构检查 ❤️
+- [ ] 控制器目录名使用kebab-case
+- [ ] 动作方法目录名使用kebab-case  
+- [ ] 每个目录都包含page.ts配置文件
+- [ ] 目录层级不超过3层
+
+### 代码规范检查 ❤️
+- [ ] 文件名符合小写+中划线规范
+- [ ] 组件名使用PascalCase
+- [ ] 变量名使用camelCase
+- [ ] 常量使用UPPER_SNAKE_CASE
+
+### 组件化检查 ❤️
+- [ ] 可复用组件已提取到components目录
+- [ ] 公共方法已提取到utils目录
+- [ ] 组件职责单一，不超过200行
+- [ ] 工具函数有完整的TypeScript类型定义
+
+### 功能完整性检查
+- [ ] 原页面所有功能都已转换
+- [ ] 表单验证规则已正确实现
+- [ ] API调用已封装并替换
+- [ ] 错误处理机制已完善
+
+## 常见转换模式
+
+### 1. 列表页面转换模式
+```typescript
+// 标准列表页面结构
+const loading = ref(false)
+const dataList = ref([])
+const pagination = reactive({
+  currentPage: 1,
+  pageSize: 10,
+  total: 0
+})
+
+const loadData = async () => {
+  loading.value = true
+  try {
+    const result = await getListApi({
+      page: pagination.currentPage,
+      pageSize: pagination.pageSize,
+      ...searchForm
+    })
+    dataList.value = result.items
+    pagination.total = result.total
+  } finally {
+    loading.value = false
+  }
+}
+```
+
+### 2. 表单页面转换模式
+```typescript
+// 标准表单页面结构
+const formRef = ref<FormInstance>()
+const formData = reactive({
+  // 表单字段
+})
+const formRules = reactive<FormRules>({
+  // 验证规则
+})
+
+const handleSubmit = async () => {
+  await formRef.value?.validate(async (valid) => {
+    if (valid) {
+      await saveApi(formData)
+      ElMessage.success('保存成功')
+    }
+  })
+}
+```
+
+### 3. 详情页面转换模式
+```typescript
+// 标准详情页面结构
+const route = useRoute()
+const detailData = ref({})
+const loading = ref(false)
+
+const loadDetail = async () => {
+  loading.value = true
+  try {
+    detailData.value = await getDetailApi(route.params.id)
+  } finally {
+    loading.value = false
+  }
+}
+```
+
+## 注意事项 ❤️
+
+1. **不要直接复制.NET代码**：需要理解业务逻辑后重新实现
+2. **保持Vue3最佳实践**：使用Composition API、TypeScript等
+3. **组件化思维**：优先提取可复用组件
+4. **类型安全**：所有数据都要有TypeScript类型定义
+5. **错误处理**：完善的错误处理和用户反馈
+6. **性能优化**：合理使用computed、watch等优化性能
+7. **代码注释**：复杂业务逻辑需要添加注释说明
+
+这个prompt规则确保了.NET 6到Vue3页面转换的一致性和可维护性，同时充分利用Vue3的现代化特性。

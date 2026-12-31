@@ -1,0 +1,1 @@
+该组件弹窗弹窗的时候,底下的页面滚动可能依然会,解决方案是根据bindshow,去加class, position:fixed;  

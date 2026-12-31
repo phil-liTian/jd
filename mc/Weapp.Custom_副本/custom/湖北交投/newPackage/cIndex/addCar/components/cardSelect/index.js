@@ -1,0 +1,28 @@
+Component({
+    properties:{
+        list:{
+            type:Array,
+            value:[]
+        },
+        value:{
+            type:String,
+            value:'黄色'
+        },
+        type:{
+            type:String,
+            value:''
+        },
+        typeKey:{
+            type:String,
+            value:''
+        }
+    },
+    lifetimes:{
+    },
+    methods:{
+        selectItem(e){
+            const item = e.currentTarget.dataset.item
+            this.triggerEvent('click',{...item,$key:this.data.typeKey})
+        }
+    }
+})

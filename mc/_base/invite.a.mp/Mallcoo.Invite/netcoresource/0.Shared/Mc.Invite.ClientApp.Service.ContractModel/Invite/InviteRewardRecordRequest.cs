@@ -1,0 +1,20 @@
+﻿using Mc.Invite.Enum;
+using Raven.Rpc.IContractModel;
+
+namespace Mc.Invite.ClientApp.Service.ContractModel.Invite
+{
+    public class InviteRewardRecordRequest : RequestModel, ISearchKey
+    {
+        public long MallID { get; set; }
+        public long UID { get; set; }
+        public long? ActivityID { get; set; }
+        public RewardType? Type { get; set; }
+        public int PageIndex { get; set; }
+        public int PageSize { get; set; }
+
+        public string GetSearchKey()
+        {
+            return $"mid:{MallID},uid:{UID}";
+        }
+    }
+}

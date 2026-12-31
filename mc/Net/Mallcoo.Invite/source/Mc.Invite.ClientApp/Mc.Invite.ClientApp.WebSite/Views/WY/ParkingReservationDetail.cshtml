@@ -1,0 +1,220 @@
+﻿
+@{
+    ViewBag.Title = "预约信息";
+    Layout = "~/Views/Shared/_LayoutAppJS103.cshtml";
+}
+
+@section styles{
+    <link rel="stylesheet" href="../../assets/wy/tn/css/index.css" />
+    <style type="text/css">
+        /*.bookrule { position: initial; }*/
+        .bookrule { z-index: 2; }
+    </style>
+}
+
+
+<div class="wrap" id="wrap">
+</div>
+
+<script type="text/x-dot-template" id="wrap_temp">
+    {{?it!=null}}
+    <div class="reserveinfor">
+        <!--卡样-->
+        <div class="cardinfor">
+            <div class="cbg2"></div>
+            <div class="carditems">
+                <div class="bar"><i class="cicon1"></i>{{=it.Time.toDate().format('Day日（Week） hh:mm')}}前入场</div>
+                <div class="bar"><i class="cicon2"></i>{{=it.Plate.substring(0,2)}}·{{=it.Plate.substring(2)}}</div>
+                {{?it.PayMethod==='金额'}}
+                <div class="bar"><i class="cicon3"></i>{{=it.Amount}}元</div>
+                {{??}}
+                <div class="bar"><i class="cicon3"></i>{{=it.Bonus}}积分</div>
+                {{?}}
+            </div>
+        </div>
+        <div class="bookrule dis_none" id="bookRule" data-href="{{=it.RuleLink}}">预约规则</div>
+
+        <!--停车详情-->
+        <div class="parkdetail">
+            <div class="tit">停车详情</div>
+            <div class="con">
+                <p><label>订单号</label>{{=it.OrderNo}}</p>
+                <p><label>创建时间</label>{{=it.CreateTime}}</p>
+                <p><label>是否入场</label>{{=it.ParkingStatus}}</p>
+                {{?it.PayMethod == '金额'}}
+
+                {{?it.PayType.indexOf('支付宝')>-1}}
+                <p><label>支付方式</label>支付宝</p>
+                {{??it.PayType.indexOf('微信')>-1}}
+                <p><label>支付方式</label>微信</p>
+                {{??}}
+                <p><label>支付方式</label>{{=it.PayType}}</p>
+                {{?}}
+
+                {{??}}
+                <p><label>支付方式</label>积分</p>
+                {{?}}
+                <p class="areabox"><label>预约区域</label><a href="javascript:;"><img src="../../assets/wy/tn/images/area.png" width="14px" />VIP停车区域<i class="arrow-r"></i></a></p>
+            </div>
+        </div>
+
+        <!--固底按钮-->
+        <div class="fixed_d_btns">
+            <div class="cancelword"><span class="f-blue">{{=it.Time.toDate().addMinute(-it.ReservationTimeLimitNear).format('hh:mm')}}</span> 前可取消预约</div>
+            <div class="btns">
+                <button id="cancelBtn">取消预约</button>
+                <button id="submitBtn">延长预留时长</button>
+            </div>
+        </div>
+    </div>
+    <!--已超过提示-->
+    <div class="commontip dis_none" id="outlimitTip"><img src="../../assets/wy/tn/images/warn.png" width="14px" />已超过可取消预约时间</div>
+
+    <!--已延长提示-->
+    <div class="commontip dis_none" id="isRenewTip"><img src="../../assets/wy/tn/images/warn.png" width="14px" />每次预约只能延长一次</div>
+
+    <!--停车区弹框-->
+    <div class="mask dis_none"></div>
+    <div class="parkvip_pop">
+        <h3>VIP停车区</h3>
+        <!--插入地图-->
+        <div style="text-align:center;">
+            <img src="{{=util.formatImgUrl(it.Image,300,300)}}" />
+        </div>
+        <button class="confirm">确认</button>
+    </div>
+    {{?}}
+</script>
+
+@section scripts{
+    <script type="text/javascript" src="../../assets/js/datetimeformat.js"></script>
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script type="text/javascript">
+        var orderNo = 0;
+        var orderInfo;
+        var isLoading = false;
+        var isWaitPay = false;
+        //window.$mcMoveIcon = { hasHome: false, hasRefresh: false, hasTop: true };
+        app.onAction(function () {
+            orderNo = util.getQueryString('orderno');
+            isWaitPay = util.getQueryString('waitpay') == '1';
+            //if (!util.isNullOrEmpty(orderNo)) {
+            //获取订单信息
+
+            //}
+            load();
+        });
+        app.onReady(function () {
+        });
+
+        function load() {
+            invokeAPI($SiteDomain_API + "Parking/ParkingReservationOrderDetail", { MallID: $mid, OrderNo: orderNo }, {
+                successCallback: function (res) {
+                    orderInfo = res.d;
+                    switch (res.d.Status) {
+                        case 6:
+                            if (isWaitPay == true) {
+                                ui_ctrl.showLoading();
+                                setTimeout(load, 1000);
+                            } else {
+                                app.gotoPage($SiteDomain + $mid + '/wy/parkingreservationorderlist');
+                            }
+                            return;
+                        case 7:
+                        case 8:
+                        case 9:
+                        case 13:
+                        case 10: break;
+                        default:
+                            //跳转到订单列表
+                            app.gotoPage($SiteDomain + $mid + '/wy/parkingreservationorderlist');
+                            break;
+                    }
+                    var str = doT.template($('#wrap_temp').html())(res.d);
+                    $("#wrap").html(str);
+                    bindData();
+                },
+                errorCallback: function (res) {
+                    lib.showError(res.e);
+                }
+            })
+        }
+
+        function bindData() {
+            $('#bookRule').removeClass('dis_none');
+            $(".areabox").click(function () {
+                $(".mask").removeClass("dis_none").addClass("dis_block");
+                $(".parkvip_pop").removeClass("dis_none").addClass("dis_block");
+                $(".confirm").click(function () {
+                    $(".mask").removeClass("dis_block").addClass("dis_none");
+                    $(".parkvip_pop").addClass("dis_none");
+                })
+            })
+
+            //弹框
+            $('#submitBtn').click(function () {
+                if (orderInfo.Status === 10) {
+                    lib.showError('车辆已入场，无法延长预约');
+                    return false;
+                }
+                if (orderInfo.IsRenew) {
+                    showTip('#isRenewTip');
+                } else {
+                    lib.mcDialogNoBold('延长' + orderInfo.RenewMinute + '分钟预留时长', '确定延长', function () {
+                        app.gotoPage($SiteDomain + $mid + '/WY/ParkingReservationRenewOrder');
+                    }, '取消', function () { });
+                }
+            })
+
+            $('#cancelBtn').click(function () {
+                if (orderInfo.Status === 10) {
+                    lib.showError('车辆已入场，无法延长预约');
+                    return false;
+                }
+                if (orderInfo.Time.toDate().addMinute(-orderInfo.ReservationTimeLimitNear) < new Date()) {
+                    showTip('#outlimitTip');
+                } else {
+                    lib.mcDialogNoBold('取消后，预约的车位将不在保留', '确定取消', function () {
+                        if (isLoading == true) {
+                            return false;
+                        } else {
+                            isLoading = true;
+                        }
+                        //取消预约
+                        invokeAPI($SiteDomain_API + "Parking/ParkingReservationCancel", { MallID: $mid, OrderNo: orderInfo.OrderNo }, {
+                            successCallback: function (res) {
+                                orderInfo = res.d;
+                                //跳转到订单列表
+                                app.gotoPage($SiteDomain + $mid + '/wy/parkingreservationorderlist');
+                                isLoading = false;
+                            },
+                            errorCallback: function (res) {
+                                if (res.m === 2) {
+                                    showTip('#outlimitTip');
+                                } else {
+                                    lib.showError(res.e);
+                                }
+                                isLoading = false;
+                            }
+                        })
+                    }, '暂不取消', function () {
+                    });
+                }
+            })
+
+            if ($('.cardinfor').height() > 192) {
+                $('#bookRule').css('top', '243px');
+            }
+        }
+
+        function showTip(id, time) {
+            if (time == undefined) {
+                time = 2000;
+            }
+            $(id).removeClass('dis_none');
+            setTimeout(function () {
+                $(id).addClass('dis_none');
+            }, time)
+        }
+    </script>
+}

@@ -1,0 +1,141 @@
+﻿using Mc.ClientUser.Business.MemberOpenCenter;
+using Mc.ClientUser.Entity.OutSourcing;
+using Mc.ClientUser.Enum;
+using Mc.ClientUser.Repository;
+using Mc.ClientUser.Service.ContractModel;
+using Mc.ClientUser.Util;
+using Mc.Mall.Enum;
+using MongoDB.Driver;
+using MongoDB.Repository;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace Mc.ClientUser.Service.TaskService.ReceiptVerifyTask
+{
+    public class RVTaskAddService
+    {
+        #region repository
+        private static ReceiptVerifyTaskRepo receiptVerifyTaskRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<ReceiptVerifyTaskRepo>();
+            }
+        }
+        private static ReceiptVerifyRuleConfigRepo receiptVerifyRuleConfigRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<ReceiptVerifyRuleConfigRepo>();
+            }
+        }
+        private static ReceiptVerifyRecordRepo receiptVerifyRecordRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<ReceiptVerifyRecordRepo>();
+            }
+        }
+        private static AutoIncrementedRepo autoIncrementedRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<AutoIncrementedRepo>();
+            }
+        }
+        private static PosTicketBonusRepo posTicketBonusRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<PosTicketBonusRepo>();
+            }
+        }
+        private static MallConfigRepo mallConfigRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<MallConfigRepo>();
+            }
+        }
+
+        #endregion
+
+        /// <summary>
+        /// 众包单审核作业
+        /// </summary>
+        /// <returns></returns>
+        public static async Task RVTaskAddJob()
+        {
+            try
+            {
+                //开启配置的商场
+                var mallConfigList = await mallConfigRepo.GetListAsync(t => t.IsOpenInvoiceDiscern && t.IsMallcooOutSource);
+                if (mallConfigList == null && mallConfigList.Count == 0)
+                {
+                    return;
+                }
+                var mallIDList = mallConfigList.Select(t => t.MallID).ToList();
+                //获取小票审核记录集合（未生成任务单）
+                var rvRecordList = await receiptVerifyRecordRepo.GetListAsync(t => mallIDList.Contains(t.MallID) && (t.ReceiptVerifyStatus == ReceiptVerifyStatus.Approved || t.ReceiptVerifyStatus == ReceiptVerifyStatus.Reject) && t.TaskNO <= 0, readPreference: ReadPreference.PrimaryPreferred);
+                if (rvRecordList == null || rvRecordList.Count == 0)
+                {
+                    return;
+                }
+
+                foreach (var item in rvRecordList)
+                {
+                    var posTicketBonus = await posTicketBonusRepo.GetAsync(t => t.ID == item.PosTicketBonusID && t.DelStatus == Status.Normal);
+                    if (posTicketBonus == null)
+                    {
+                        continue;
+                    }
+
+                    var rvTask = await receiptVerifyTaskRepo.GetAsync(t => t.RefID == posTicketBonus.ID, readPreference: ReadPreference.PrimaryPreferred);
+                    if (rvTask == null)
+                    {
+                        var taskno = await autoIncrementedRepo.GetIncValue(0, "ReceiptVerifyTask", "TaskNO");
+                        var rvt = new Entity.Task.ReceiptVerifyTask()
+                        {
+                            MallID = posTicketBonus.MallID,
+                            ReceiptVerifyNumber = 1,
+                            RefID = posTicketBonus.ID,
+                            TaskNO = taskno
+                        };
+                        try
+                        {
+<<<<<<< HEAD
+                            await receiptVerifyTaskRepo.InsertAsync(rvt);
+                            await receiptVerifyRecordRepo.UpdateOneAsync(t => t.ID == item.ID, ReceiptVerifyRecordRepo.Update.Set(t => t.TaskNO, rvt.TaskNO), writeConcern: WriteConcern.Acknowledged);
+
+=======
+                            await receiptVerifyRecordRepo.UpdateOneAsync(t => t.ID == item.ID, ReceiptVerifyRecordRepo.Update.Set(t => t.TaskNO, rvt.TaskNO), writeConcern: WriteConcern.Acknowledged);
+                            await receiptVerifyTaskRepo.InsertAsync(rvt);
+>>>>>>> master
+                        }
+                        catch (Exception ex)
+                        {
+                            Loger.GetInstance.LogError(ex,ex.Message);
+<<<<<<< HEAD
+=======
+                            await receiptVerifyRecordRepo.UpdateOneAsync(t => t.ID == item.ID, ReceiptVerifyRecordRepo.Update.Set(t => t.TaskNO, 0), writeConcern: WriteConcern.Acknowledged);
+>>>>>>> master
+                        }
+                    }
+                    else
+                    {
+                        await receiptVerifyRecordRepo.UpdateOneAsync(t => t.ID == item.ID, ReceiptVerifyRecordRepo.Update.Set(t => t.TaskNO, rvTask.TaskNO), writeConcern: WriteConcern.Acknowledged);
+                        rvTask.ReceiptVerifyNumber++;
+                        await receiptVerifyTaskRepo.UpdateOneAsync(t => t.ID == rvTask.ID, ReceiptVerifyTaskRepo.Update.Set("ReceiptVerifyNumber", rvTask.ReceiptVerifyNumber).Set("SyncTimes", 0).Set("LockSate", 0).Set("RunNumber", 0).Set("SyncState", SyncState.Processing));
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Loger.GetInstance.LogError(ex, ex.Message);
+            }
+        }
+    }
+}

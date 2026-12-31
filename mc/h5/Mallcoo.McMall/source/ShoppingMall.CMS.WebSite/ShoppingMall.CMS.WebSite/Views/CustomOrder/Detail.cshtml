@@ -1,0 +1,364 @@
+﻿@using ShoppingMall.Web.Util.Custom
+@model ShoppingMall.CMS.BusinessModel.Custom.Response.CustomOrderRoot
+
+@{
+    ViewBag.Title = "定制订单详情";
+    ViewBag.ParentMenuName = "定制订单";
+}
+
+@Html.Partial("ShopBreadCrumb")
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>订单详情
+                </div>
+            </div>
+            <div class="portlet-body">
+                <table class="table table-striped table-bordered">
+                    <tbody>
+                        <tr>
+                            <td style="width:200px;">订单编号</td>
+                            <td style="width:150px;">商品是否寄存</td>
+                            <td style="width:150px;">订单总价</td>
+                        </tr>
+                        <tr>
+                            <td>@Model.CustomOrder.OrderNo</td>
+                            <td>
+                                @if (Model.CustomOrder.DeliverType == ShoppingMall.Enum.Custom.CDeliverTypeEnum.Deposit)
+                                {
+                                    @:是
+                                }
+                                else
+                                {
+                                    @:否
+                                }
+                            </td>
+                            <td>@Model.CustomOrder.SubTotalPrice 元</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>定制项清单
+                </div>
+            </div>
+            <div class="portlet-body">
+                <table class="table table-striped table-bordered">
+                    <thead>
+                        <tr>
+                            <td style="text-align:center">商品名称</td>
+                            <td style="text-align:center">SKU编码</td>
+                            <td style="text-align:center">酒体</td>
+                            <td style="text-align:center">风味</td>
+                            <td style="text-align:center">酒标（酒标背景）</td>
+                            <td style="text-align:center">私定人姓名</td>
+                            <td style="text-align:center">私定人姓名字体</td>
+                            <td style="text-align:center">寄语</td>
+                            <td style="text-align:center">寄语字体（字体大小）</td>
+                            <td style="text-align:center">定制数量</td>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{
+                            var orderDetailList = Model.CustomOrderDetails;
+                        }
+                        @for (int i = 0; i < orderDetailList.Count; i++)
+                        {
+                            var orderDetailS = orderDetailList[i];
+
+                            var propertyValueNameList = orderDetailS.PropertyValueNames.Split(',').ToList();
+                            var propertyValueName1 = propertyValueNameList[0];
+                            var propertyValueName2 = propertyValueNameList.Count == 2 ? propertyValueNameList[1] : "未知风味";
+
+                            var customDetails = Model.OrderCustomizeDetails.Where(x => x.COrderDetailID == orderDetailS.ID).ToList();
+
+                            //酒标
+                            var wineLabel = customDetails.FirstOrDefault(x => x.Type == ShoppingMall.Enum.Custom.CustomConfigType.WineLabel);
+                            var wineLabelStr = wineLabel != null ? wineLabel.Property2 : "--";
+
+                            //酒标
+                            var wineLabelBack = customDetails.FirstOrDefault(x => x.Type == ShoppingMall.Enum.Custom.CustomConfigType.WineLabelBack);
+                            var wineLabelBackStr = wineLabelBack != null ? wineLabelBack.Property2 : "--";
+
+                            //寄语
+                            var wishes = customDetails.FirstOrDefault(x => x.Type == ShoppingMall.Enum.Custom.CustomConfigType.Wishes);
+                            var wishesStr = wishes != null ? ("主标题定制：" + wishes.Property1 + "; 副标题定制：" + wishes.Property2) : "--";
+                            var customPhoto1 = Model.CustomPhotos.FirstOrDefault(x => x.RID == orderDetailS.ID && x.Type == ShoppingMall.Enum.Custom.CustomPhotoType.Order_WishTitle);
+                            var wishTitleImg = Model.CustomOrder.ActType == ShoppingMall.Enum.Custom.ActTypeEnum.Creation ? wishes.Photo1 : customPhoto1.Url;
+                            var customPhoto2 = Model.CustomPhotos.FirstOrDefault(x => x.RID == orderDetailS.ID && x.Type == ShoppingMall.Enum.Custom.CustomPhotoType.Order_WishContent);
+                            var wishContentImg = Model.CustomOrder.ActType == ShoppingMall.Enum.Custom.ActTypeEnum.Creation ? wishes.Photo2 : customPhoto2.Url;
+                            var wtFont = wishes.FontAttr.FirstOrDefault(x => x.Type == ShoppingMall.Enum.Custom.ColorTypeEnum.MainTitle);
+                            var wcFont = wishes.FontAttr.FirstOrDefault(x => x.Type == ShoppingMall.Enum.Custom.ColorTypeEnum.Wishes);
+                            <tr>
+                                <td style="text-align:center">@orderDetailS.ProductName</td>
+                                <td style="text-align:center">@orderDetailS.ProductSpecCode</td>
+                                <td style="text-align:center">@propertyValueName1</td>
+                                <td style="text-align:center">@propertyValueName2</td>
+                                <td style="text-align:center">@wineLabelStr  （@wineLabelBackStr）</td>
+                                <td style="text-align:center;cursor:pointer" onclick="preImg('@wishTitleImg',450)">
+                                    <img src="@wishTitleImg" width="100" />
+                                </td>
+                                <td style="text-align:center">@wtFont.Typeface</td>
+                                <td style="text-align: center; cursor: pointer" onclick="preImg('@wishContentImg',350)">
+                                    <img src="@wishContentImg" width="100" />
+                                </td>
+                                <td style="text-align:center">@wcFont.Typeface  (@CustomHelper.GetContentSize(wcFont.Size))</td>
+                                <td style="text-align:center">@(orderDetailS.Quantity - orderDetailS.BackQuantity)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+@if (Model.CustomOrder.DeliverType == ShoppingMall.Enum.Custom.CDeliverTypeEnum.Logistics)
+{
+    var express = Model.Expresses.FirstOrDefault();
+    string expressCompany = "";
+    string expressNbr = "";
+    if (express != null)
+    {
+        expressCompany = express.CompanyName;
+        expressNbr = string.Join(";", Model.Expresses.Select(x => x.ExpressNumber).ToList());
+    }
+    <div class="row">
+        <div class="col-md-12">
+            <div class="portlet box green">
+                <div class="portlet-title">
+                    <div class="caption"><i class="icon-reorder"></i>收件人信息</div>
+                </div>
+                <div class="portlet-body">
+                    <div class="table-responsive" id="divList" style="position: relative; zoom: 1;">
+                        <table class="table table-striped table-bordered table-hover">
+                            <thead>
+                                <tr>
+                                    <th style="text-align:center">收件人</th>
+                                    <th style="text-align:center">联系方式</th>
+                                    <th style="text-align:center">收货地址</th>
+                                    <th style="text-align:center">发货时间</th>
+                                    <th style="text-align:center">快递方式</th>
+                                    <th style="text-align:center">快递单号</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr>
+                                    <td style="text-align:center">@Model.CustomOrder.Receiver</td>
+                                    <td style="text-align:center">@Model.CustomOrder.ReceiverPhone</td>
+                                    @{
+                                        var addr = Model.CustomOrder.Province + Model.CustomOrder.City + Model.CustomOrder.District + Model.CustomOrder.Town + Model.CustomOrder.ReceiveAddress;
+                                    }
+                                    <td style="text-align:center">@addr</td>
+
+                                    <td style="text-align:center">@(Model.CustomOrder.ShipTime.HasValue ? Model.CustomOrder.ShipTime.ToString("yyyy-MM-dd HH:mm:ss") : "")</td>
+                                    <td style="text-align:center">@expressCompany</td>
+                                    <td style="text-align:center">@expressNbr</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+}
+else
+{
+    <div class="row">
+        <div class="col-md-12">
+            <div class="portlet box green ">
+                <div class="portlet-title">
+                    <div class="caption">
+                        <i class="icon-search"></i>寄送清单
+                    </div>
+                </div>
+                <div class="portlet-body">
+                    <table class="table table-striped table-bordered">
+                        <thead>
+                            <tr>
+                                <td style="text-align:center">单号</td>
+                                <td style="text-align:center">商品名称</td>
+                                <td style="text-align:center">SKU编码</td>
+                                <td style="text-align:center">酒体</td>
+                                <td style="text-align:center">风味</td>
+                                <td style="text-align:center">酒标（酒标背景）</td>
+                                <td style="text-align:center">私定人姓名</td>
+                                <td style="text-align:center">私定人姓名字体</td>
+                                <td style="text-align:center">寄语</td>
+                                <td style="text-align:center">寄语字体（字体大小）</td>
+                                <td style="text-align:center">寄送数量</td>
+                            </tr>
+                        </thead>
+                        <tbody>
+
+                            @foreach (var deliveryDetail in Model.CellarDeliveryDetails)
+                            {
+                                var orderDetailS = orderDetailList.FirstOrDefault(x => x.ID == deliveryDetail.COrderDetailID);
+
+                                var propertyValueNameList = orderDetailS.PropertyValueNames.Split(',').ToList();
+                                var propertyValueName1 = propertyValueNameList[0];
+                                var propertyValueName2 = propertyValueNameList.Count == 2 ? propertyValueNameList[1] : "未知风味";
+
+                                var customDetails = Model.CellarCustomizeDetails.Where(x => x.RID == deliveryDetail.ID).ToList();
+
+                                //酒标
+                                var wineLabel = customDetails.FirstOrDefault(x => x.Type == ShoppingMall.Enum.Custom.CustomConfigType.WineLabel);
+                                var wineLabelStr = wineLabel != null ? wineLabel.Property2 : "--";
+
+                                //酒标
+                                var wineLabelBack = customDetails.FirstOrDefault(x => x.Type == ShoppingMall.Enum.Custom.CustomConfigType.WineLabelBack);
+                                var wineLabelBackStr = wineLabelBack != null ? wineLabelBack.Property2 : "--";
+
+                                //寄语
+                                var wishes = customDetails.FirstOrDefault(x => x.Type == ShoppingMall.Enum.Custom.CustomConfigType.Wishes);
+                                var wishesStr = wishes != null ? ("主标题定制：" + wishes.Property1 + "; 副标题定制：" + wishes.Property2) : "--";
+                                var customPhoto1 = Model.CellarPhotos.FirstOrDefault(x => x.RID == deliveryDetail.ID && x.Type == ShoppingMall.Enum.Custom.CustomPhotoType.Delivery_WishTitle);
+                                var wishTitleImg = Model.CustomOrder.ActType == ShoppingMall.Enum.Custom.ActTypeEnum.Creation ? wishes.Photo1 : customPhoto1.Url;
+                                var customPhoto2 = Model.CellarPhotos.FirstOrDefault(x => x.RID == deliveryDetail.ID && x.Type == ShoppingMall.Enum.Custom.CustomPhotoType.Delivery_WishContent);
+                                var wishContentImg = Model.CustomOrder.ActType == ShoppingMall.Enum.Custom.ActTypeEnum.Creation ? wishes.Photo2 : customPhoto2.Url;
+                                var wtFont = wishes.FontAttr.FirstOrDefault(x => x.Type == ShoppingMall.Enum.Custom.ColorTypeEnum.MainTitle);
+                                var wcFont = wishes.FontAttr.FirstOrDefault(x => x.Type == ShoppingMall.Enum.Custom.ColorTypeEnum.Wishes);
+                                <tr>
+                                    <td style="text-align: center; width: 200px; ">@deliveryDetail.DeliveryNo</td>
+                                    <td style="text-align:center">@orderDetailS.ProductName</td>
+                                    <td style="text-align:center">@orderDetailS.ProductSpecCode</td>
+                                    <td style="text-align:center">@propertyValueName1</td>
+                                    <td style="text-align:center">@propertyValueName2</td>
+                                    <td style="text-align:center">@wineLabelStr  （@wineLabelBackStr）</td>
+                                    <td style="text-align:center;cursor:pointer" onclick="preImg('@wishTitleImg',450)">
+                                        <img src="@wishTitleImg" width="100" />
+                                    </td>
+                                    <td style="text-align:center">@wtFont.Typeface</td>
+                                    <td style="text-align: center; cursor: pointer" onclick="preImg('@wishContentImg',350)">
+                                        <img src="@wishContentImg" width="100" />
+                                    </td>
+                                    <td style="text-align:center">@wcFont.Typeface  (@CustomHelper.GetContentSize(wcFont.Size))</td>
+                                    <td style="text-align:center">@(deliveryDetail.Quantity)</td>
+                                </tr>
+                            }
+
+                            @if (Model.CellarDeliveryDetails.Count == 0)
+                            {
+                                <tr>
+                                    <td colspan="11" style="text-align:center">暂无数据</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-12">
+            <div class="portlet box green">
+                <div class="portlet-title">
+                    <div class="caption"><i class="icon-reorder"></i>收件人信息</div>
+                </div>
+                <div class="portlet-body">
+                    <div class="table-responsive" id="divList" style="position: relative; zoom: 1;">
+                        <table class="table table-striped table-bordered table-hover">
+                            <thead>
+                                <tr>
+                                    <th style="text-align:center">寄送单号</th>
+                                    <th style="text-align:center">收件人</th>
+                                    <th style="text-align:center">联系方式</th>
+                                    <th style="text-align:center">收货地址</th>
+                                    <th style="text-align:center">发货时间</th>
+                                    <th style="text-align:center">快递方式</th>
+                                    <th style="text-align:center">快递单号</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model.CellarDeliveryDetails)
+                                {
+                                    var express = Model.Expresses.Where(x => x.OrderID == item.ID).FirstOrDefault();
+                                    string expressCompany = "";
+                                    string expressNbr = "";
+                                    if (express != null)
+                                    {
+                                        expressCompany = express.CompanyName;
+                                        expressNbr = string.Join(";", Model.Expresses.Where(x => x.OrderID == item.ID).Select(x => x.ExpressNumber).ToList());
+                                    }
+                                    <tr>
+                                        <td style="text-align:center;width:200px;">@item.DeliveryNo</td>
+                                        <td style="text-align:center">@item.Receiver</td>
+                                        <td style="text-align:center">@item.ReceiverPhone</td>
+                                        @{
+                                            var addr = item.Province + item.City + item.District + item.Town + item.ReceiveAddress;
+                                        }
+                                        <td style="text-align:center">@addr</td>
+
+                                        <td style="text-align:center">@(item.ShipTime.HasValue ? item.ShipTime.ToString("yyyy-MM-dd HH:mm:ss") : "")</td>
+                                        <td style="text-align:center">@expressCompany</td>
+                                        <td style="text-align:center">@expressNbr</td>
+                                    </tr>
+                                }
+                                @if (Model.CellarDeliveryDetails.Count == 0)
+                                {
+                                    <tr>
+                                        <td colspan="7" style="text-align:center">
+                                            暂无记录
+                                        </td>
+                                    </tr>
+                                }
+
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </div>
+
+}
+
+<div class="modal fade" id="img_pre" tabindex="-1" role="dialog" aria-labelledby="myModalLabel" aria-hidden="true">
+    <div class="modal-dialog" style="width:40%; height:100%;position: absolute;left: 0%;right:0%;margin: 0px !important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true">
+                    &times;
+                </button>
+                <h4 class="modal-title" id="myModalLabel"> 预览</h4>
+            </div>
+            <div class="modal-body text-center">
+                <span id="myImg">
+                    <img src="" class="img-thumbnail" style="width: 350px;">
+                </span>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn default">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+@section scripts
+{
+    <script>
+        function preImg(url, w) {
+            $("#myImg img").attr("src", url)
+            $("#myImg img").css("width", w + "px")
+            $("#img_pre").modal("show");
+        }
+
+    </script>
+
+}

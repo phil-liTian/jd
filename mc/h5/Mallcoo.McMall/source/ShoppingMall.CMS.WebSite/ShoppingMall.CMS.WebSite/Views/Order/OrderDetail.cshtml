@@ -1,0 +1,479 @@
+﻿@model ShoppingMall.CMS.BusinessModel.OrderRoot
+@{
+    ViewBag.Title = "订单详情";
+    ViewBag.ParentMenuName = "订单管理";
+}
+
+@Html.Partial("ShopBreadCrumb")
+<div class="row">
+    <div class="col-md-12 margin-bottom-10">
+        <button type="button" class="btn btn-default" id="printBtn" aria-label="Left Align" style="float: right;border: 1px solid green; border-radius: 4px !important;">
+            <img src="/assets/img/print/printicon.svg" /> 打印订单
+        </button>
+    </div>
+    <div class="col-md-12">
+        <div class="portlet box green ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>订单详情
+                </div>
+            </div>
+            <div class="portlet-body">
+                <table class="table table-striped table-bordered">
+                    <tbody>
+                        <tr>
+                            <td style="width:200px;">订单编号</td>
+                            <td style="width:150px;">创建时间</td>
+                            <td style="width:150px;">付款时间</td>
+                            <td style="width:80px;">运费</td>
+                            <td style="width:80px;">包装费</td>
+                            <td style="width:100px;">运输方式</td>
+                            <td style="width:150px;">运单号码</td>
+                            <td style="width:200px;">收货地址</td>
+                            @if (!string.IsNullOrWhiteSpace(Model.Order.InvoiceTitle))
+                            {
+                                <td>发票</td>
+                            }
+                            <td style="width:90px;">备注1</td>
+                            <td style="width: 90px;">备注2</td>
+                        </tr>
+                        <tr>
+                            <td>@Model.Order.OrderNo</td>
+                            <td>@Model.Order.CreateTime.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                            <td>
+                                @if (Model.Order.PayTime.HasValue)
+                                {
+                                    @Model.Order.PayTime.Value.ToString("yyyy-MM-dd HH:mm:ss")
+                                }
+                            </td>
+                            <td>@Model.Order.PostFee 元</td>
+                            <td>@Model.Order.ParkingFee 元</td>
+                            <td>
+                                @(Model.Order.DeliverType == ShoppingMall.Enum.DeliverType.StorePickup ? "自提" : "物流")
+                            </td>
+                            <td>
+                                @if (Model.Order.HasExpress() && !string.IsNullOrWhiteSpace(Model.Order.ExpressNumber))
+                                {
+                                    @Model.Order.ExpressNumber
+                                    <a href="/Order/OrderExpress?mallID=@Model.Order.MallID&orderId=@Model.Order.ID&expressNumber=@Model.Order.ExpressNumber" target="_blank" class="link">查看物流信息</a>
+                                }
+                            </td>
+                            <td>@Model.Order.Address()</td>
+                            @if (!string.IsNullOrWhiteSpace(Model.Order.InvoiceTitle))
+                            {
+                                <td>
+                                    @Model.Order.InvoiceTitle
+                                </td>
+                            }
+                            <td>@Model.Order.ClientRemark</td>
+                            <td>@Model.Order.UserRemark</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>订单明细列表
+                </div>
+            </div>
+            <div class="portlet-body">
+                @{
+                    var promotionCategoryList = ProductHelper.GetPromotionCatetoryList();
+                }
+                <table class="table table-striped table-bordered">
+                    <thead>
+                        <tr>
+                            <td style="text-align:center">商品名称</td>
+                            <td style="text-align:center">规格</td>
+                            <td style="text-align:center">价格</td>
+                            <td style="text-align:center">下单数量</td>
+                            <td style="text-align:center">退款数量(含退款中)</td>
+                            <td style="text-align:center">剩余数量</td>
+                            @foreach (var item in promotionCategoryList)
+                            {
+                                <td style="text-align:center">@ProductHelper.GetPromotionTypeDesc(item)</td>
+                            }
+                            <td style="text-align:center">包装费</td>
+                            <td style="text-align:center">总计金额</td>
+                            <td style="text-align:center">合计金额</td>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @{
+                            var orderDetailList = Model.OrderDetails.Where(r => r.OrderMode == ShoppingMall.Enum.OrderMode.Order && r.Status == Mallcoo.Lib.Enum.Status.Normal).ToList();
+                            var total_PromotionList = new List<Tuple<ShoppingMall.Enum.PromotionCatetory, decimal, decimal, decimal>>();
+                        }
+                        @for (int i = 0; i < orderDetailList.Count; i++)
+                        {
+                            var orderDetailS = orderDetailList[i];
+                            decimal detailTotalDiscountPrice = orderDetailS.DiscountPrice * (orderDetailS.Quantity - orderDetailS.BackQuantity);
+                            decimal detailTotalDiscountPoints = orderDetailS.DiscountPoints * (orderDetailS.Quantity - orderDetailS.BackQuantity);
+                            var promotionDetail = Model.OrderPromotionDetails.FirstOrDefault(o => o.OrderDetailId == orderDetailS.ID);
+
+                            var promotionList = new List<Tuple<ShoppingMall.Enum.PromotionCatetory, decimal, decimal, decimal>>();
+                            if (promotionDetail != null && promotionDetail.PromotionItems != null)
+                            {
+                                promotionList = ProductHelper.GetPromotion(promotionDetail.PromotionItems, orderDetailS);
+                                total_PromotionList.AddRange(promotionList);
+                            }
+
+                            <tr>
+                                <td style="text-align:center">@orderDetailS.ProductName</td>
+                                <td style="text-align:center">@orderDetailS.PropertyValueNames</td>
+                                <td style="text-align:center">@ProductHelper.GetPriceDesc(orderDetailS.SalePrice, orderDetailS.Points)</td>
+                                <td style="text-align:center">@orderDetailS.Quantity</td>
+                                <td style="text-align:center">@orderDetailS.BackQuantity</td>
+                                <td style="text-align:center">@(orderDetailS.Quantity - orderDetailS.BackQuantity)</td>
+                                @foreach (var item in promotionCategoryList)
+                                {
+                                    var info = promotionList.FirstOrDefault(o => o.Item1 == item);
+                                    <td style="text-align:center">
+                                        @if (info != null)
+                                        {
+                                            @ProductHelper.GetPriceDesc(info.Item2, info.Item3)
+                                            if (info.Item1 == ShoppingMall.Enum.PromotionCatetory.Member)
+                                            {
+                                                <br />
+                                                <span style="color:gray">(会员折扣)</span>
+                                            }
+                                        }
+
+                                    </td>
+                                }
+                                <td style="text-align:center">@(orderDetailS.ParkingFee) 元</td>
+                                <td style="text-align:center">@ProductHelper.GetPriceDesc(Convert.ToDecimal(orderDetailS.SubTotalPrice2), Convert.ToDecimal(orderDetailS.SubTotalPoints2))</td>
+                                @if (i == 0)
+                                {
+                                    <td rowspan="@orderDetailList.Count" align="center" valign="middle" style="text-align:center">
+                                        @{
+                                            //注：不能直接用orderDomain.Order.TotalPrice3，因为在退款时，里面的运费没有去掉
+                                            decimal orderTotalPrice = (Model.Order.TotalPrice + Model.Order.PostFee) - Model.Order.BackTotalPrice;
+                                        }
+                                        @ProductHelper.GetPriceDesc(orderTotalPrice, Model.Order.TotalPoints3.Value)
+                                        <br>
+                                        @if (Model.Order.DeliverType == ShoppingMall.Enum.DeliverType.Logistics)
+                                        {
+                                            @:(运费 :
+                                            @Model.Order.PostFee
+                                            @:元)
+                                        }
+                                    </td>
+                                }
+                            </tr>
+                                            }
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>订单日志</div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList" style="position: relative; zoom: 1;">
+                    <table class="table table-striped table-bordered table-hover">
+                        <thead>
+                            <tr>
+                                <th style="text-align:center">创建时间</th>
+                                <th style="text-align:center">类型</th>
+                                <th style="text-align:center">退款状态</th>
+                                <th style="text-align:center">商品名称</th>
+                                <th style="text-align:center">规格</th>
+                                <th style="text-align:center">下单数量（<span style="color:red">退单数量</span>）</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @for (int i = 0; i < Model.OrderDetails.Count; i++)
+                            {
+                                var orderDetail = Model.OrderDetails[i];
+                                var quantiy = orderDetail.Quantity;
+                                var color = "color:red;";
+                                <tr>
+                                    @if (orderDetail.OrderMode == ShoppingMall.Enum.OrderMode.Order)
+                                    {
+                                        color = "";
+                                        quantiy = orderDetail.Quantity;
+                                    }
+                                    else
+                                    {
+                                        color = "color:red;";
+                                        quantiy = orderDetail.BackQuantity;
+
+                                    }
+                                    <td style="text-align:center">@orderDetail.CreateTime</td>
+                                    <td style="text-align:center;@color">
+                                        @orderDetail.OrderMode.GetDescription()
+                                    </td>
+                                    <td style="text-align:center">
+                                        @orderDetail.OrderDetailStatus.GetDescription()
+                                    </td>
+                                    <td style="text-align:center">@orderDetail.ProductName</td>
+                                    <td style="text-align:center">@orderDetail.PropertyValueNames</td>
+                                    <td style="text-align:center; @color">@quantiy</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="footer" style="text-align:right;padding-right:100px;">
+                <span style="font-size:large">
+                    订单合计：@ProductHelper.GetPriceDesc(Model.Order.TotalPrice3, Model.Order.TotalPoints3.Value) (包含运费)
+                    @if (Model.OrderDetails.Where(r => r.OrderMode == ShoppingMall.Enum.OrderMode.ReplenishOrder && r.Status == Mallcoo.Lib.Enum.Status.Normal).Count() > 0)
+                    {
+                        var returnOrderDetail = Model.OrderDetails.Where(r => r.OrderMode == ShoppingMall.Enum.OrderMode.ReplenishOrder && r.Status == Mallcoo.Lib.Enum.Status.Normal);
+                        var refundedBackList = returnOrderDetail.Where(r => r.OrderDetailStatus == ShoppingMall.Enum.OrderDetailStatus.Refunded);
+                        var refundedBackPrice = refundedBackList.Sum(r => r.BackPrice);
+                        var refundedBackPoint = refundedBackList.Sum(r => r.BackPoints);
+                        var refundingBackList = returnOrderDetail.Where(r => r.OrderDetailStatus == ShoppingMall.Enum.OrderDetailStatus.RefundAudited || r.OrderDetailStatus == ShoppingMall.Enum.OrderDetailStatus.Refunding);
+                        var refundingBackPrice = refundingBackList.Sum(r => r.BackPrice);
+                        var refundingBackPoint = refundingBackList.Sum(r => r.BackPoints);
+                        if (Model.Order.DeliverType == ShoppingMall.Enum.DeliverType.Logistics && string.IsNullOrWhiteSpace(Model.Order.ExpressNumber) && Model.Order.PostFee > 0 && Model.Order.IsAllRefund)
+                        {
+                            refundedBackPrice += Convert.ToDouble(Model.Order.PostFee);
+                        }
+                        @:&nbsp; &nbsp; &nbsp; &nbsp;
+                        @:已退 @ProductHelper.GetPriceDesc((decimal)refundedBackPrice, (decimal)refundedBackPoint)
+                        @:&nbsp;&nbsp;&nbsp;&nbsp;
+                        @:剩余可退 @ProductHelper.GetPriceDesc((decimal)refundingBackPrice, (decimal)refundingBackPoint)
+                        @:&nbsp; &nbsp; &nbsp; &nbsp;
+                    }
+                </span>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+
+<!-- 订单打印成小票样式 -->
+<div style="display:none;">
+    <div class="printArea">
+        @* 80的html宽度要做到288px *@
+        @* 58 的 html到192px    *@
+
+        @{
+            //实际需要打印的订单明细信息
+            var orderDetailPrintList = orderDetailList.Where(x => x.BackQuantity < x.Quantity).ToList();
+            //含运费描述
+            string deliverTypeDesc = Model.Order.DeliverType == ShoppingMall.Enum.DeliverType.Logistics ? "含运费" : "自提";
+        }
+
+        <div style="font-family: 宋体; font-size: 12px; width: 288px;padding:24px 16px;">
+            <div style="font-size: 20px;text-align:center;"><b>商户联</b></div>
+            <div style="margin-top: 16px;">
+                <div>
+                    订单编号:@Model.Order.OrderNo
+                </div>
+                <div>
+                    运输方式:@(Model.Order.DeliverType == ShoppingMall.Enum.DeliverType.StorePickup ? "自提" : "物流")
+                </div>
+            </div>
+            <div style="margin-top: 15px; height: 1px; border-top: 1px solid black;"></div>
+            <div style="margin-top: 3px; height: 1px; border-top: 1px solid black;"></div>
+            <div style="font-size:16px;margin-top: 17px;text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow : hidden; word-break: break-all;">
+                <img src="/assets/img/print/collect_ico.png" /> <b>@Model.Order.Address()</b>
+            </div>
+            <div style="margin-top: 17px; height: 1px; border-top: 1px solid black;"></div>
+            <div style="margin-top: 17px;">
+                收货人:@Common.ReplaceWithSpecialChar(Model.Order.Receiver, 1, ((Model.Order.Receiver == null ? 0 : Model.Order.Receiver.Length) > 2 ? 1 : 0))
+            </div>
+            <div style="margin-top: 10px;">
+                联系电话：@(Common.ReplaceWithSpecialChar(Model.Order.ReceiverPhone, 3, 4))
+            </div>
+            <div style="margin-top: 17px; height: 1px; border-top: 1px solid black;"></div>
+
+            @for (int i = 0; i < orderDetailPrintList.Count; i++)
+            {
+                var orderDetailInfo = orderDetailPrintList[i];
+                //商品实际数量（剔除了退款的商品数量）
+                int reallyQuantity = orderDetailInfo.Quantity - orderDetailInfo.BackQuantity;
+
+
+                <div style="margin-top:15px;">
+                    <div style="font-size:14px;overflow: hidden; white-space: nowrap;text-overflow:ellipsis;">
+                        <b> @orderDetailInfo.ProductName</b>
+                    </div>
+                    <div style="margin-top:8px;">
+                        <table style="width: 100%;">
+                            <tbody>
+                                <tr>
+                                    <td style="width: 30%;text-align:left;">
+                                        规格
+                                    </td>
+                                    <td style="width: 30%;text-align:right;">
+                                        下单数量
+                                    </td>
+                                    <td style="width: 40%;text-align:right;">
+                                        价格
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td style="width: 30%;text-align:left;">
+                                        <b> @orderDetailInfo.PropertyValueNames</b>
+                                    </td>
+                                    <td style="width: 30%;text-align:right;">
+                                        <b> @reallyQuantity </b>
+                                    </td>
+                                    <td style="width: 40%;text-align:right;">
+                                        <b>@ProductHelper.GetPriceDesc((orderDetailInfo.SalePrice + orderDetailInfo.DiscountPrice), (orderDetailInfo.Points + orderDetailInfo.DiscountPoints))</b>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            }
+            <div style="margin-top: 20px; height: 1px; border-top: 1px dashed black;"></div>
+
+            @foreach (var item in promotionCategoryList)
+            {
+                decimal price = total_PromotionList.Where(o => o.Item1 == item).Sum(o => o.Item2);
+                decimal points = total_PromotionList.Where(o => o.Item1 == item).Sum(o => o.Item3);
+                if (price > 0 || points > 0)
+                {
+            <div style="font-size:14px;margin-top: 15px;text-align:right;">
+                @ProductHelper.GetPromotionTypeDesc(item)：@ProductHelper.GetPriceDesc(price, points)
+            </div>
+                }
+            }
+
+            <div style="font-size:14px;margin-top: 12px;text-align:right;">
+                总计金额 ： @ProductHelper.GetPriceDesc((Model.Order.TotalPrice2 + total_PromotionList.Sum(o => o.Item2)), (Model.Order.TotalPoints2 + total_PromotionList.Sum(o => o.Item3)))
+            </div>
+            <div style="font-size:14px;margin-top: 12px; text-align:right;">
+                <b>
+                    合计金额(@deliverTypeDesc)：@ProductHelper.GetPriceDesc(Model.Order.TotalPrice3, Model.Order.TotalPoints3.Value)
+                </b>
+            </div>
+            <div style="margin-top: 15px; height: 1px; border-top: 1px solid black;"></div>
+            <div style="margin-top:15px;text-align:left;">
+                创建时间：@Model.Order.CreateTime.ToString("yyyy-MM-dd HH:mm:ss")
+            </div>
+            <div style="margin-top:8px;text-align:left;">
+                付款时间：@(Model.Order.PayTime.HasValue ? Model.Order.PayTime.Value.ToString("yyyy-MM-dd HH:mm:ss") : "")
+            </div>
+
+            <div style="margin-top:48px;font-size: 20px;text-align:center;"><b>顾客联</b></div>
+            <div style="margin-top: 16px;">
+                <div>
+                    订单编号:@Model.Order.OrderNo
+                </div>
+                <div>
+                    运输方式:@(Model.Order.DeliverType == ShoppingMall.Enum.DeliverType.StorePickup ? "自提" : "物流")
+                </div>
+            </div>
+            <div style="margin-top: 15px; height: 1px; border-top: 1px solid black;"></div>
+            <div style="margin-top: 3px; height: 1px; border-top: 1px solid black;"></div>
+            <div style="font-size:16px;margin-top: 17px;text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow : hidden; word-break: break-all;">
+                <img src="/assets/img/print/collect_ico.png" /> <b>@Model.Order.Address()</b>
+            </div>
+            <div style="margin-top: 17px; height: 1px; border-top: 1px solid black;"></div>
+            <div style="margin-top: 17px;">
+                收货人:@Common.ReplaceWithSpecialChar(Model.Order.Receiver, 1, ((Model.Order.Receiver == null ? 0 : Model.Order.Receiver.Length) > 2 ? 1 : 0))
+            </div>
+            <div style="margin-top: 10px;">
+                联系电话：@(Common.ReplaceWithSpecialChar(Model.Order.ReceiverPhone, 3, 4))
+            </div>
+            <div style="margin-top: 17px; height: 1px; border-top: 1px solid black;"></div>
+
+            @for (int i = 0; i < orderDetailPrintList.Count; i++)
+            {
+                var orderDetailInfo = orderDetailPrintList[i];
+                int reallyQuantity = orderDetailInfo.Quantity - orderDetailInfo.BackQuantity;
+
+                <div style="margin-top:15px;">
+                    <div style="font-size:14px;overflow: hidden; white-space: nowrap;text-overflow:ellipsis;">
+                        <b> @orderDetailInfo.ProductName</b>
+                    </div>
+                    <div style="margin-top:8px;">
+                        <table style="width: 100%;">
+                            <tbody>
+                                <tr>
+                                    <td style="width: 30%;text-align:left;">
+                                        规格
+                                    </td>
+                                    <td style="width: 30%;text-align:right;">
+                                        下单数量
+                                    </td>
+                                    <td style="width: 40%;text-align:right;">
+                                        价格
+                                    </td>
+                                </tr>
+                                <tr>
+                                    <td style="width: 30%;text-align:left;">
+                                        <b> @orderDetailInfo.PropertyValueNames</b>
+                                    </td>
+                                    <td style="width: 30%;text-align:right;">
+                                        <b> @reallyQuantity </b>
+                                    </td>
+                                    <td style="width: 40%;text-align:right;">
+                                        <b>@ProductHelper.GetPriceDesc((orderDetailInfo.SalePrice + orderDetailInfo.DiscountPrice), (orderDetailInfo.Points + orderDetailInfo.DiscountPoints))</b>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            }
+            <div style="margin-top: 20px; height: 1px; border-top: 1px dashed black;"></div>
+            @foreach (var item in promotionCategoryList)
+            {
+                decimal price = total_PromotionList.Where(o => o.Item1 == item).Sum(o => o.Item2);
+                decimal points = total_PromotionList.Where(o => o.Item1 == item).Sum(o => o.Item3);
+                if (price > 0 || points > 0)
+                {
+            <div style="font-size:14px;margin-top: 15px;text-align:right;">
+                @ProductHelper.GetPromotionTypeDesc(item)：@ProductHelper.GetPriceDesc(price, points)
+            </div>
+                }
+            }
+
+            <div style="font-size:14px;margin-top: 12px;text-align:right;">
+                总计金额：  @ProductHelper.GetPriceDesc((Model.Order.TotalPrice2 + total_PromotionList.Sum(o => o.Item2)), (Model.Order.TotalPoints2 + total_PromotionList.Sum(o => o.Item3)))
+            </div>
+            <div style="font-size:14px;margin-top: 12px; text-align:right;">
+                <b>
+                    合计金额(@deliverTypeDesc)：@ProductHelper.GetPriceDesc(Model.Order.TotalPrice3, Model.Order.TotalPoints3.Value)
+                </b>
+            </div>
+            <div style="margin-top: 15px; height: 1px; border-top: 1px solid black;"></div>
+            <div style="margin-top:15px;text-align:left;">
+                创建时间：@Model.Order.CreateTime.ToString("yyyy-MM-dd HH:mm:ss")
+            </div>
+            <div style="margin-top:8px;text-align:left;margin-bottom:24px;">
+                付款时间：@(Model.Order.PayTime.HasValue ? Model.Order.PayTime.Value.ToString("yyyy-MM-dd HH:mm:ss") : "")
+            </div>
+        </div>
+
+    </div>
+</div>
+
+
+
+@section scripts
+{
+    @*<script src="~/assets/scripts/printareajs/jquery.printarea.js"></script>*@
+    <script src="~/assets/scripts/printareajs/printThis.js"></script>
+    <script>
+        $("#printBtn").click(function () {
+            $('.printArea').printThis();
+        });
+
+    </script>
+
+}

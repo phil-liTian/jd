@@ -1,0 +1,205 @@
+{% extends "base/layout.njk" %}
+{% block title %}每日上限配置{% endblock %}
+
+{% block css %}
+<style>
+    #formEdit .radio-inline > input {
+        width: 90px;
+        margin-right: 8px;
+        text-indent: 8px;
+    }
+
+    #formEdit input {
+        /*padding: 0 5px;*/
+        width: 100px;
+        display: inline-block;
+        border-radius: 5px;
+    }
+
+    #formEdit .tips {
+        display: inline-block;
+    }
+
+    #formEdit .radio-inline {
+        padding-top: 0;
+        padding-left: 8px;
+    }
+    .mgtop{
+        margin-top:15px;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row" id="a-container">
+    <script type="text/template" id="a-template">
+        {% raw %}
+        <div class="col-md-12">
+            <div class="portlet box green">
+                <div class="portlet-title">
+                    <div class="caption"><i class="icon-user"></i>每日上限配置</div>
+                </div>
+                <div class="portlet-body form">
+                    <!-- BEGIN FORM-->
+                    <form id="formEdit" class="form-horizontal" action="#" novalidate="novalidate">
+                        <input id="mallID" name="MallID" type="hidden" value="{{ mallID }}" />
+                        <input id="parkID" name="ParkID" type="hidden" value="{{ parkID }}" />
+                        <input id="id" name="ID" type="hidden" value="{{ itemModel.ID }}" />
+                        <div class="form-body">
+                            <ul class="nav nav-tabs custom_nav" id="tabs-container">
+                                <li><a href="javascript:void(0);" data-href="{{ url1 }}">权益配置</a></li>
+                                {% for setItem in parkDiscountSetting %}
+                                    {% if setItem.BackUrl.indexOf('?') > -1 %}
+                                        {% set url = setItem.BackUrl + '&ParkID=' + parkID + '&groupID='+ groupID + '&MallID=' + mallID %}
+                                    {% else %}
+                                        {% set url = setItem.BackUrl + '?ParkID=' + parkID + '&groupID='+ groupID + '&MallID=' + mallID %}
+                                    {% endif %}
+                                    {% if url.toUpperCase().indexOf('/DISCOUNTCORE/DAYLIMITDISCOUNTEDIT') > -1 %}
+                                        <li class="active"><a href="javascript:void(0);" data-href="{{ url }}">{{ setItem.DiscountName }}</a></li>
+                                    {% else %}
+                                        <li><a href="javascript:void(0);" data-href="{{ url }}">{{ setItem.DiscountName }}</a></li>
+                                    {% endif %}
+                                {% endfor %}
+                            </ul>
+                            <div class="row" style="margin:15px 0;">
+                                <div class="col-md-12" style="display: flex;align-items: center;">
+                                    <label class="control-label col-md-2" style="padding-top:0;">项目停车券：</label>
+                                    <div class="col-md-10">
+                                        <div class="from-group">
+                                            <div class="tips">同一车牌每日可抵扣金额上限</div>
+                                            <label class="radio-inline">
+                                                <input id="CouponAmount" name="CouponAmount" type="text" placeholder="" value="{{ itemModel.DayLimitSets.CouponAmount / 100 }}">元
+                                                <span for="CouponAmount" class="help-block"></span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-12 mgtop" style="display: flex;align-items: center;">
+                                    <label class="control-label col-md-2" style="padding-top:0;">项目积分抵扣Pro：</label>
+                                    <div class="col-md-10">
+                                        <div class="from-group">
+                                            <div class="tips">同一车牌每日可抵扣金额上限</div>
+                                            <label class="radio-inline">
+                                                <input id="ProBonusAmount" name="ProBonusAmount" type="text" placeholder="" value="{{ itemModel.DayLimitSets.ProBonusAmount / 100 }}">元
+                                                <span for="ProBonusAmount" class="help-block"></span>
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-actions fluid">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="col-md-offset-3 col-md-9">
+                                            <button id="btnSave" class="btn green" type="button">保存</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                    <!-- END FORM-->
+                </div>
+            </div>
+        </div>
+        {% endraw %}
+    </script>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/assets/datePicker/WdatePicker.js"></script>
+<script type="text/javascript">
+    var mallID = Tools.GetParam('mallID');
+    var parkID = Tools.GetParam('ParkID');
+    var groupID = Tools.GetParam('GroupID');
+
+    // Mock 数据（直接在 njk 文件中生成）
+    var mockData = {
+        // 基础参数
+        mallID: mallID,
+        parkID: parkID,
+        groupID: groupID,
+
+        // 数据模型
+        itemModel: {
+            ID: 1,
+            DayLimitSets: {
+                CouponAmount: 5000,  // 50元 * 100
+                ProBonusAmount: 3000 // 30元 * 100
+            }
+        },
+        
+        // 优惠设置列表
+        parkDiscountSetting: [],
+        url1: '/ParkExtend/ParkFeeEdit?ids=' + parkID + '&mallID=' + mallID + '&groupID=' + groupID,
+    };
+
+    function loadData(callback) {
+        function getDiscountCoreDiscountCoreConfig() {
+            var deferred = $.Deferred();
+            $.ajax({
+                type: "POST",
+                url: mpGlobalUtils.createRequestPath("/DiscountCore/GetDiscountCoreConfig"),
+                data: {
+                    parkID: parkID,
+                    mallID: mallID
+                },
+                success: function(res) {
+                    mockData.parkDiscountSetting = res.d || [];
+                    deferred.resolve(res);
+                },
+                error: function(xhr, status, error) {
+                    deferred.reject(error);
+                }
+            });
+            return deferred.promise();
+        }
+
+        function getDiscountCoreDayLimitDiscountEdit() {
+            var deferred = $.Deferred();
+            $.ajax({
+                type: "POST",
+                url: mpGlobalUtils.createRequestPath("/DiscountCore/DayLimitDiscountEdit?mallID=" + mallID + "&parkID=" + parkID ),
+                data: JSON.stringify({}),
+                success: function(res) {
+                    deferred.resolve(res);
+                },
+                error: function(xhr, status, error) {
+                    deferred.reject(error);
+                }
+            });
+            return deferred.promise();
+        }
+
+        $.when(getDiscountCoreDiscountCoreConfig(), getDiscountCoreDayLimitDiscountEdit()).done(function(res1, res) {
+            if(res.e == 'success'){
+                mockData.itemModel = res.d.Model
+                if(res.d?.ParkDiscountSetting){
+                    mockData.parkDiscountSetting = res.d?.ParkDiscountSetting
+                }
+                // 渲染搜索表单区域
+                mpGlobalUtils.renderNjkTemplate({
+                    containerId: 'a-container',
+                    templateId: 'a-template',
+                    data: mockData
+                });
+
+                callback();
+            }
+
+        }).fail(function(error) {
+            console.error('请求失败:', error);
+        });
+    }
+
+    window.appInit = function () {
+        loadData(function (){
+            Tools.CreateJs('/assets/scripts/discountcore/DayLimitDiscountEdit.js', function () {
+                Edit.init();
+            });
+        });
+    }
+</script>
+{% endblock %}

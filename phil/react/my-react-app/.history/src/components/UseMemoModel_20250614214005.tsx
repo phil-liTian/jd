@@ -1,0 +1,36 @@
+/*
+ * @Author: phil
+ * @Date: 2025-06-14 21:32:02
+ */
+import { useMemo, useState } from "react";
+export function UseMemoModel() {
+  const [list, setList] = useState([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+  let [num, setNum] = useState(0);
+  return (
+    <div>
+      <div>useMemo model: {num}</div>
+      <button onClick={() => setNum(++num)}>change num</button>
+      <DetailList items={list} />
+    </div>
+  );
+}
+
+function DetailList({ items }) {
+  const list = useMemo(() => {
+    console.log("useMemo 执行了");
+
+    return [...items].map((item) => {
+      return <div key={item}>{item}</div>;
+    });
+  }, [items]);
+
+  const list1 = () => {
+    console.log("list1 执行了");
+
+    return [...items].map((item) => {
+      return <div key={item}>{item}</div>;
+    });
+  };
+
+  return <div>{list1()}</div>;
+}

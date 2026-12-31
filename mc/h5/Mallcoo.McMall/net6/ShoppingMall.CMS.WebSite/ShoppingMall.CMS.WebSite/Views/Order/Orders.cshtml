@@ -1,0 +1,1094 @@
+﻿@using ShoppingMall.Entity
+@using Newtonsoft.Json;
+@model OrdersModel
+@using ShoppingMall.CMS.WebSite;
+@using ShoppingMall.Web.Util;
+@{
+    /**/
+
+    Layout = null;
+    bool IsOrderDetail = false;
+    bool IsOrderAccept = false;
+    bool IsOrderComment = false;
+    bool IsOrderExpress = false;
+    bool IsOrderSend = false;
+    bool IsOrderAcceptAll = false;
+    if (ViewBag.groupID > 0)
+    {
+        IsOrderDetail = IsOrderAccept = IsOrderComment = IsOrderExpress = IsOrderSend = IsOrderAcceptAll = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.GroupOrder);
+    }
+    else
+    {
+        IsOrderDetail = ViewBag.IsPCL == 0 ? ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.OrderDetail) : ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.PCL_OrderList);
+        IsOrderAccept = ViewBag.IsPCL == 0 ? ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.OrderAccept) : ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.PCL_OperateTool);
+        IsOrderComment = ViewBag.IsPCL == 0 ? ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.OrderComment) : ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.PCL_OperateTool);
+        IsOrderExpress = ViewBag.IsPCL == 0 ? ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.OrderExpress) : ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.PCL_OrderList);
+        IsOrderSend = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.OrderSend);
+        IsOrderAcceptAll = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.OrderAcceptAll);
+    }
+    var OrderDetailChannel = Model.OrderDomain.OrderDetailChannel;
+
+    //可否查询分佣信息
+    var canRebateView = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.TradeRebateView);
+    var OrderPickUpTimes = Model.OrderDomain.OrderPickUpTimes;
+    var promotionCategoryList = ProductHelper.GetPromotionCatetoryList();
+    var configs = Model.OrderDomain.MallConfigs == null ? new List<MallConfig>() : Model.OrderDomain.MallConfigs;
+    var invoices = Model.OrderDomain.Invoices;
+}
+<div style="overflow-x:auto;">
+    <table class="table table-striped table-bordered table-hover table-full-width" id="orderTableInfo">
+        <thead>
+            <tr role="row">
+                @if (ViewBag.IsPCL == 0 || ViewBag.groupID > 0)
+                {
+                    <td></td>
+                }
+                <th style="text-align:center;">订单编号/支付流水号</th>
+                <th style="text-align:center;">生成时间</th>
+                <th style="text-align:center;min-width: 80px;">支付时间</th>
+                <th style="text-align:center;">用户确认收货时间</th>
+                <th style="text-align:center;">商品名称</th>
+                <th style="text-align:center;">商品规格</th>
+                @if (ViewBag.IsPCL == 1)
+                {
+                    <th style="text-align:center;">商场名称</th>
+                    <th style="text-align:center;">商铺名称</th>
+                    <th style="text-align:center;">所属渠道</th>
+                }
+                <th style="text-align:center">价格</th>
+                <th style="text-align:center">数量</th>
+                <th style="text-align:center;min-width: 80px;">支付方式</th>
+                <th style="text-align:center;">下单人ID/名字/手机</th>
+                <th style="text-align:center">订单状态</th>
+                <th style="text-align:center">发券状态</th>
+                <th style="text-align:center">拼单状态</th>
+                <th style="text-align:center">是否需要发票</th>
+                @*<th style="text-align:center">拼团单号</th>*@
+                <th style="text-align:center">第三方订单状态</th>
+                <th style="text-align:center">用户留言</th>
+                <th style="text-align:center">用户期望配送时段</th>
+                <th style="text-align:center">商家预约提货时间</th>
+                <th style="text-align:center">用户预约提货时间</th>
+                <th style="text-align:center">提货地点</th>
+                <th style="text-align:center">退款状态</th>
+                <th style="text-align:center">退款数量</th>
+                <th style="text-align:center">退款金额</th>
+                <th style="text-align:center">订单小计</th>
+                @foreach (var item in promotionCategoryList)
+                {
+                    if (item == ShoppingMall.Enum.PromotionCatetory.PointsCashForPoints || item == ShoppingMall.Enum.PromotionCatetory.MemberPromoton) { continue; }
+                    <th style="text-align:center">@ProductHelper.GetPromotionTypeDesc(item)</th>
+                    if (item == ShoppingMall.Enum.PromotionCatetory.PointsCash)
+                    {
+                        <th style="text-align:center">积分抵现消耗积分</th>
+                    }
+                }
+
+                <th style="text-align:center">订单总价格</th>
+                @*<th style="text-align:center">订单分佣</th>*@
+                <th style="text-align:center">收货信息</th>
+                <th style="text-align:center">评价</th>
+                <th style="text-align:center">核销状态</th>
+                <th style="text-align:center">姓名</th>
+                <th style="text-align:center">身份证</th>
+                <th style="text-align:center">备注</th>
+            </tr>
+        </thead>
+        <tbody role="alert" aria-live="polite" aria-relevant="all">
+            @foreach (var orderDomain in Model.OrderDomain.OrderRoots)
+            {
+                //PCL地址前缀
+                var pclPrex = ViewBag.IsPCL == 1 ? "/PCL" : "";
+
+                //查看订单详情跳转链接
+                string orderDetailUrl = string.Format("/Order/OrderDetail/{0}?mallID={1}", orderDomain.Order.ID, orderDomain.Order.MallID);
+
+                ///物流信息地址
+                var orderExpressURL = string.Format("/Order/OrderExpress?orderId={0}&mallID={1}&shopID={2}", orderDomain.Order.ID, orderDomain.Order.MallID, orderDomain.Order.ShopID);
+
+                if (orderDomain.Order.ShopID == ShoppingMall.CMS.WebSite.Core.WebConfig.VirtulShopID)
+                {
+                    orderExpressURL = string.Format("/Order/OrderExpress?orderId={0}&mallID={1}", orderDomain.Order.ID, orderDomain.Order.MallID);
+                }
+
+
+                //当当前订单是虚拟商户的订单时，跳转到公共商品层的订单详情页
+                if (orderDomain.Order.ShopID == ShoppingMall.CMS.WebSite.Core.WebConfig.VirtulShopID)
+                {
+                    orderDetailUrl = string.Format("{0}/Order/OrderDetail/{1}?mallID={2}", pclPrex, orderDomain.Order.ID, orderDomain.Order.MallID);
+                    orderExpressURL = string.Format("{0}/Order/OrderExpress?orderId={1}&mallID={2}", pclPrex, orderDomain.Order.ID, orderDomain.Order.MallID);
+                }
+                if (ViewBag.IsPCL == 1)
+                {
+                    orderDetailUrl = string.Format("/PCL/Order/OrderDetailPCL/{0}?mallID={1}", orderDomain.Order.ID, orderDomain.Order.MallID);
+                    orderExpressURL = string.Format("/PCL/Order/OrderExpressPCL?orderId={0}&mallID={1}", orderDomain.Order.ID, orderDomain.Order.MallID);
+                }
+                if (ViewBag.groupID > 0)
+                {
+                    orderDetailUrl = string.Format("/PCL/Order/OrderDetailGroup/{0}?mallID={1}&mgroupID={2}", orderDomain.Order.ID, orderDomain.Order.MallID, ViewBag.groupID);
+                    orderExpressURL = string.Format("/PCL/Order/OrderExpressGroup?orderId={0}&mallID={1}&mgroupId={2}", orderDomain.Order.ID, orderDomain.Order.MallID, ViewBag.groupID);
+                }
+                //拼单
+                var groupOrderStatusDec = "";
+                var groupOrderNo = "";
+                if (orderDomain.GroupOrder != null)
+                {
+                    groupOrderStatusDec = orderDomain.GroupOrder.GroupOrderStatus.GetDescription();
+                    groupOrderNo = orderDomain.GroupOrder.GroupOrderNo;
+                }
+
+                var count = orderDomain.OrderDetails.Count;
+                for (int i = 0; i < count; i++)
+                {
+                    var orderDetail = orderDomain.OrderDetails[i];
+                    var promotionDetail = new ShoppingMall.Entity.OrderPromotionDetail();
+                    if (orderDomain.OrderPromotionDetails != null)
+                    {
+                        promotionDetail = orderDomain.OrderPromotionDetails.FirstOrDefault(o => o.OrderDetailId == orderDetail.ID && o.OrderID == orderDetail.OrderID);
+                    }
+
+                    //订单明细优惠
+                    //decimal detailTotalDiscountPrice = orderDetail.DiscountPrice * (orderDetail.Quantity - orderDetail.BackQuantity);
+                    //decimal detailTotalDiscountPoints = orderDetail.DiscountPoints * (orderDetail.Quantity - orderDetail.BackQuantity);
+                    //优惠券优惠
+
+                    var promotionList = new List<Tuple<ShoppingMall.Enum.PromotionCatetory, decimal, decimal, decimal>>();
+                    if (promotionDetail != null && promotionDetail.PromotionItems != null)
+                    {
+                        promotionList = ProductHelper.GetPromotion(promotionDetail.PromotionItems, orderDetail);
+                    }
+                    //订单明细小计
+                    decimal detailTotalPriceAndDiscount = (decimal)orderDetail.SubTotalPrice2 + promotionList.Sum(o => o.Item2);
+                    decimal detailTotalPointsAndDiscount = (decimal)orderDetail.SubTotalPoints2 + promotionList.Sum(o => o.Item3);
+
+                    //拼团订单，积分不计入小计
+                    if (orderDomain.Order.OrderType == ShoppingMall.Enum.OrderType.Group)
+                    {
+                        detailTotalPointsAndDiscount = 0;
+                    }
+
+                    var shop = Model.OrderDomain.Shops.FirstOrDefault(r => r.ShopID == orderDetail.ShopID && r.MallID == orderDetail.MallID);
+                    var MallName = shop != null ? shop.MallName : "";
+                    var ShopName = shop != null ? shop.ShopName : "";
+                    var ChannelName = OrderDetailChannel != null && OrderDetailChannel.Count > 0 && OrderDetailChannel.ContainsKey(orderDetail.ID) && string.IsNullOrEmpty(OrderDetailChannel[orderDetail.ID]) == false ? OrderDetailChannel[orderDetail.ID] : "自建";
+
+                    var pickupStartTime = OrderPickUpTimes != null && OrderPickUpTimes.Count > 0 && OrderPickUpTimes.ContainsKey(orderDomain.Order.ID) ? OrderPickUpTimes[orderDomain.Order.ID].ToString("yyyy-MM-dd HH:mm:ss") : "";
+
+                    //兼容老数据，降级过滤,如果存在orderID可以匹配上，OrderDetailID为0的returnOrder
+                    Tuple<bool, ShoppingMall.Entity.ReturnOrder> IsOldReturnDataTup = OrderHelper.IsOldReturnData(orderDetail.OrderID, orderDetail.ID, orderDomain.ReturnOrders);
+                    var isOldData = IsOldReturnDataTup.Item1;
+                    var returnOrder = IsOldReturnDataTup.Item2;
+                    if (orderDomain.orderDetailPickUps == null) { orderDomain.orderDetailPickUps = new List<OrderDetailPickUp>(); }
+                    var orderPickUp = orderDomain.orderDetailPickUps.FirstOrDefault(x => x.OrderDetailID == orderDetail.ID);
+                    string pickUpAddr = "";
+                    string periodDesc = "";
+                    if (orderPickUp != null && (orderPickUp.TimeType == ShoppingMall.Enum.PickUpTimeType.PreBookDayToShop || orderPickUp.TimeType == ShoppingMall.Enum.PickUpTimeType.PreBookHourToShop || orderPickUp.TimeType == ShoppingMall.Enum.PickUpTimeType.PreBookDay || orderPickUp.TimeType == ShoppingMall.Enum.PickUpTimeType.PreBookHour))
+                    {
+                        pickUpAddr = orderDomain.orderPickUpDict.ContainsKey(orderDetail.ID) ? orderDomain.orderPickUpDict[orderDetail.ID] : "";
+                      @*   periodDesc = orderPickUp.PrePickUpDate.Value.ToString("MM月dd日") + ShoppingMall.Web.Util.TimeHelper.GetWeek(orderPickUp.PrePickUpDate.Value);
+                        periodDesc += ShoppingMall.Web.Util.TimeHelper.GetTimeSpan2Str(orderPickUp.PrePickUpStart.Value) + "-" + ShoppingMall.Web.Util.TimeHelper.GetTimeSpan2Str(orderPickUp.PrePickUpEnd.Value); *@
+                    }
+                    if (i == 0)
+                    {
+                        bool isApplyOnSale = true;
+                        if (orderDomain.Order.OrderStatus == ShoppingMall.Enum.OrderStatus.Payed && !orderDomain.Order.IsAllRefund && !orderDomain.Order.IsRefunding)
+                        {
+                            isApplyOnSale = false;
+                        }
+
+
+                        <tr>
+                            @if (ViewBag.IsPCL == 0 || ViewBag.groupID > 0)
+                            {
+                                <td style="vertical-align: middle; text-align: center;" rowspan="@count">
+                                    @if (orderDomain.Order.DeliverType == ShoppingMall.Enum.DeliverType.Logistics)
+                                    {
+                                        if (ViewBag.groupID > 0 && orderDomain.Order.SourceMallID > 0)
+                                        {
+
+                                        }
+                                        else
+                                        {
+                                            <div class="customCheckBox">
+                                                <input onclick="List.checkboxOne(this)" data-id="@orderDomain.Order.ID" type="checkbox" name="chk_CheckProduct" id="markcheckbox_@orderDomain.Order.ID" disabled="@isApplyOnSale" />
+                                                <label class="customMark" for="markcheckbox_@orderDomain.Order.ID" disabled="@isApplyOnSale"></label>
+                                            </div>
+                                        }
+                                    }
+                                </td>
+                            }
+                            <td rowspan="@count" align="center" valign="middle">
+                                @if (ViewBag.groupID > 0)
+                                {
+
+                                    <a href="@pclPrex/Order/HistoryGroup?orderID=@orderDomain.Order.ID&mallID=@orderDomain.Order.MallID&mgroupId=@ViewBag.groupID" target="_blank" title="变更记录">@orderDomain.Order.OrderNo</a>
+                                }
+                                else if (ViewBag.IsPCL == 1)
+                                {
+                                    <a href="@pclPrex/Order/HistoryPCL?orderID=@orderDomain.Order.ID&mallID=@orderDomain.Order.MallID" target="_blank" title="变更记录">@orderDomain.Order.OrderNo</a>
+                                }
+                                else
+                                {
+                                    <a href="@pclPrex/Order/History?orderID=@orderDomain.Order.ID&mallID=@orderDomain.Order.MallID" target="_blank" title="变更记录">@orderDomain.Order.OrderNo</a>
+                                }
+                                <br />
+                                @if (orderDomain.OrderTrade != null && string.IsNullOrWhiteSpace(orderDomain.Order.TradeRebateNo))
+                                {
+                                    @orderDomain.OrderTrade.OrderTradeNo
+                                }
+                                else
+                                {
+                                    @orderDomain.Order.TradeRebateNo
+                                }
+                            </td>
+                            <td rowspan="@count" align="center" valign="middle">
+                                @orderDomain.Order.CreateTime.ToString("yyyy-MM-dd HH:mm:ss")
+                            </td>
+                            <td rowspan="@count" align="center" valign="middle">
+                                @(orderDomain.Order.PayTime?.ToString("yyyy-MM-dd HH:mm:ss") ?? "")
+                            </td>
+                            <td rowspan="@count" style="white-space: normal;min-width: 110px;">
+                                @if (orderDomain.Order.ReceiptTime.HasValue)
+                                {
+                                    @orderDomain.Order.ReceiptTime.ToString("yyyy-MM-dd HH:mm:ss")
+                                }
+                            </td>
+                            <td style="white-space: normal;min-width: 110px;">@orderDetail.ProductName</td>
+                            <td align="center" valign="middle">@orderDetail.PropertyValueNames </td>
+                            @if (ViewBag.IsPCL == 1)
+                            {
+                                <td style="white-space: normal;min-width: 110px;">@MallName</td>
+                                <td style="white-space: normal;min-width: 110px;">@ShopName</td>
+                                <td style="white-space: normal;min-width: 110px;">@ChannelName</td>
+                            }
+                            <td>@ProductHelper.GetPriceDesc(orderDetail.SalePrice, orderDetail.Points)</td>
+                            <td style="min-width: 50px;" align="center" valign="middle">@orderDetail.Quantity</td>
+                            <td rowspan="@count" align="center" valign="middle">
+                                @OrderHelper.GetPayDesc(orderDomain.Order.OrderPayStatus, orderDomain.Order.PayType, orderDomain.Order.MemberPay)
+                            </td>
+                            <td rowspan="@count" align="center" valign="middle">
+                                @orderDomain.Order.UID <br />
+                                @orderDomain.Order.UserName
+                                <br />
+                                @orderDomain.Order.Mobile
+                            </td>
+                            <td rowspan="@count" align="center" valign="middle">
+                                @if (orderDomain.Order.TransportFormType == ShoppingMall.Enum.TransportFormType.JDSend && orderDomain.Order.OrderStatus == ShoppingMall.Enum.OrderStatus.Send)
+                                {
+                                    //下单失败时提示
+                                    if (orderDomain.Order.JDSendStatus == ShoppingMall.Enum.JDSendStatus.CreateFail)
+                                    {
+                                        <a title="@orderDomain.Order.JDSendMark">@orderDomain.Order.JDSendStatus.GetDescription()</a>
+                                    }
+                                    else
+                                    {
+                                        @orderDomain.Order.JDSendStatus.GetDescription()
+                                        ;
+                                    }
+                                }
+                                else
+                                {
+                                    if (orderDomain.Order.ProductSource3TP == ShoppingMall.Enum.ProductSource3TP.AllinPay)
+                                    {
+                                        @DataDict.OrderStatusDictForAllinPay.GetValue(orderDomain.Order.OrderStatus)
+                                    }
+                                    else if (orderDomain.IsCouponOrder == false && orderDomain.Order.TransportFormType == 0 && orderDomain.Order.OrderStatus == ShoppingMall.Enum.OrderStatus.Accepted)
+                                    {
+                                        @:已备货
+                                    }
+                                    else
+                                    {
+                                        @orderDomain.Order.OrderStatus.GetDescription()
+                                        ;
+                                    }
+                                }
+                                <br />
+                                @if (IsOrderDetail)
+                                {
+                                    <a href="@orderDetailUrl" target="_blank" class="btn default btn-xs purple">详情</a>
+                                }
+                                @{
+                                    bool showBtn = (ViewBag.groupID == 0 && (orderDomain.Order.ShopID == ViewBag.ShopID || orderDomain.Order.SourceShopID == ViewBag.ShopID))
+                                    || (ViewBag.groupID > 0 && orderDomain.Order.GroupID > 0 && orderDomain.Order.SourceShopID == 0);
+                                }
+                                @if (orderDomain.Order.ProductSource3TP != ShoppingMall.Enum.ProductSource3TP.AllinPay && orderDomain.Order.ProductSource3TP != ShoppingMall.Enum.ProductSource3TP.XKCUN
+                               && orderDomain.Order.ProductSource3TP != ShoppingMall.Enum.ProductSource3TP.JD && orderDomain.Order.ProductSource3TP != ShoppingMall.Enum.ProductSource3TP.JDCPT
+                               && orderDomain.Order.ProductSource3TP != ShoppingMall.Enum.ProductSource3TP.JDWorldwide && orderDomain.Order.ProductSource3TP != ShoppingMall.Enum.ProductSource3TP.JDVOP
+                               && orderDomain.Order.ProductSource3TP != ShoppingMall.Enum.ProductSource3TP.JDInternational && orderDomain.Order.ProductSource3TP != ShoppingMall.Enum.ProductSource3TP.JDWorldwide
+                               && orderDomain.Order.OrderStatus == ShoppingMall.Enum.OrderStatus.Payed
+                               && (orderDomain.Order.JDSendStatus == ShoppingMall.Enum.JDSendStatus.None || orderDomain.Order.JDSendStatus == ShoppingMall.Enum.JDSendStatus.Canceled)
+                               && IsOrderAccept && orderDomain.Order.IsRefunding == false && orderDomain.Order.IsAllRefund == false)
+                                {
+                                    if (orderDomain.Order.DeliverType == ShoppingMall.Enum.DeliverType.Logistics && showBtn)
+                                    {
+                                        <a class="btn default btn-xs purple" onclick="Order.accept(@orderDomain.Order.ID)">受理 </a>
+                                    }
+                                    else if (orderDomain.Order.DeliverType == ShoppingMall.Enum.DeliverType.StorePickup && orderDomain.Order.IsOpenStockUp && showBtn)
+                                    {
+
+                                        <a class="btn default btn-xs purple" onclick="Order.accept(@orderDomain.Order.ID)">备货</a>
+                                    }
+                                }
+                                @if (orderDomain.Order.ProductSource3TP != ShoppingMall.Enum.ProductSource3TP.ChengQuan && orderDomain.Order.ProductSource3TP != ShoppingMall.Enum.ProductSource3TP.AllinPay && orderDomain.IsCouponOrder == false && orderDomain.Order.OrderStatus == ShoppingMall.Enum.OrderStatus.Accepted && orderDomain.Order.HasExpress() == true && IsOrderSend && orderDomain.Order.IsRefunding == false && orderDomain.Order.IsAllRefund == false)
+                                {
+                                    if (orderDomain.Order.OrderStatus == ShoppingMall.Enum.OrderStatus.Accepted && orderDomain.Order.ProductSource3TP != ShoppingMall.Enum.ProductSource3TP.XKCUN && orderDomain.Order.ProductSource3TP != ShoppingMall.Enum.ProductSource3TP.JDInternational && orderDomain.Order.ProductSource3TP != ShoppingMall.Enum.ProductSource3TP.JDWorldwide)
+                                    {
+                                        //当订单为公告库商品订单，或者订单对应的配送方式非等于京东速配时，只能走常规发货
+                                        if (orderDomain.Order.TransportFormType != ShoppingMall.Enum.TransportFormType.JDSend || orderDomain.Order.ShopID == ShoppingMall.CMS.WebSite.Core.WebConfig.VirtulShopID)
+                                        {
+                                            //VOP、CPT订单不需要发货
+                                            if (orderDomain.Order.ProductSource3TP != ShoppingMall.Enum.ProductSource3TP.JDVOP && orderDomain.Order.ProductSource3TP != ShoppingMall.Enum.ProductSource3TP.JDCPT)
+                                            {
+                                                if (orderDomain.Order.DeliveryMethod == ShoppingMall.Enum.DeliveryMethodEnum.Normal && showBtn)
+                                                {
+
+                                                    <a id="fahuo_btn" href="javascript:;" class="btn default btn-xs purple" onclick="FaHuo(@orderDomain.Order.MallID,@orderDomain.Order.ShopID,@orderDomain.Order.ID)">发货</a>
+                                                }
+                                            }
+                                        }
+                                        else if (showBtn)
+                                        {
+                                            <a data-toggle="modal" href="#jdfahuo" class="btn default btn-xs purple" onclick="JDFaHuo(@orderDomain.Order.ID,'@orderDomain.Order.SBDTimeStart.ToString("yyyy-MM-dd HH:mm:ss")','@orderDomain.Order.SBDTimeEnd.ToString("yyyy-MM-dd HH:mm:ss")')">京东速配</a>
+                                        }
+                                        if (orderDomain.CanOrderAcceptReset && showBtn)
+                                        {
+                                            <a href="javascript:;" onclick="return Order.informUserToReturn(@orderDomain.Order.ID,'确定重置订单状态为未受理状态吗')" class="btn default btn-xs purple">重置受理</a>
+                                        }
+                                    }
+                                    else if (orderDomain.Order.OrderStatus == ShoppingMall.Enum.OrderStatus.Send && showBtn)
+                                    {
+                                        if (orderDomain.Order.TransportFormType == ShoppingMall.Enum.TransportFormType.JDSend)
+                                        {
+                                            //未创建，抢单成功，取货失败，超时未抢单，骑士到店，已创建京东速配单 时支持取消订单
+                                            if (orderDomain.Order.JDSendStatus == ShoppingMall.Enum.JDSendStatus.None || orderDomain.Order.JDSendStatus == ShoppingMall.Enum.JDSendStatus.Created ||
+                                            orderDomain.Order.JDSendStatus == ShoppingMall.Enum.JDSendStatus.Graped || (orderDomain.Order.JDSendStatus == ShoppingMall.Enum.JDSendStatus.TimeOut && orderDomain.Order.JDSendRetryCount >= 3) ||
+                                            orderDomain.Order.JDSendStatus == ShoppingMall.Enum.JDSendStatus.OnShop || orderDomain.Order.JDSendStatus == ShoppingMall.Enum.JDSendStatus.PickUpFailed)
+                                            {
+                                                <a href="#" onclick="return Order.cancelJDSendOrder(@orderDomain.Order.ID,'取消京东速配，将重置订单为已受理未发货状态')" class="btn default btn-xs purple">取消京东速配单</a>
+                                            }
+                                            if (orderDomain.Order.JDSendStatus == ShoppingMall.Enum.JDSendStatus.CreateFail || orderDomain.Order.JDSendStatus == ShoppingMall.Enum.JDSendStatus.PickUpFailed
+                                            || (orderDomain.Order.JDSendStatus == ShoppingMall.Enum.JDSendStatus.TimeOut && orderDomain.Order.JDSendRetryCount >= 3))
+                                            {
+                                                //创建京东速配单失败、骑手取货失败、超时未接单(已重试三次)时，可以选择重新下单或通知用户退款
+                                                <a data-toggle="modal" href="#jdfahuo" class="btn default btn-xs purple" onclick="JDFaHuo(@orderDomain.Order.ID,'@orderDomain.Order.SBDTimeStart.ToString("yyyy-MM-dd HH:mm:ss")','@orderDomain.Order.SBDTimeEnd.ToString("yyyy-MM-dd HH:mm:ss")')">重试下单</a>
+                                                <a href="#" onclick="return Order.informUserToReturn(@orderDomain.Order.ID,'系统多次尝试下单均失败，确定通知用户申请退款(含运费)吗？')" class="btn default btn-xs purple">通知用户退款</a>
+                                                if (ViewBag.IsPCL == 1)
+                                                {
+                                                    <a href="javascript:;" onclick="Order.JDSendToOrdinary(@orderDomain.Order.ID)" class="btn default btn-xs purple">转普通物流</a>
+                                                }
+                                            }
+                                            if (orderDomain.Order.JDSendStatus == ShoppingMall.Enum.JDSendStatus.Refused)
+                                            {
+                                                //用户拒收时，骑手将货物带回门店后，需要商家确认收货
+                                                <a href="#" onclick="return Order.InboundOrder(@orderDomain.Order.ID)" class="btn default btn-xs purple">确认收货</a>
+                                            }
+
+                                        }
+                                    }
+
+                                }
+                                @if ((orderDomain.Order.ProductSource3TP == ShoppingMall.Enum.ProductSource3TP.JDCPT || orderDomain.Order.ProductSource3TP == ShoppingMall.Enum.ProductSource3TP.JDWorldwide || orderDomain.Order.ProductSource3TP == ShoppingMall.Enum.ProductSource3TP.JDVOP) && orderDomain.Order.OrderStatus == ShoppingMall.Enum.OrderStatus.Accepted)
+                                {
+                                    <a style="display: none;" href="javascript:;" onclick="return Order.jdcptManulSend(@orderDomain.Order.ID,'确定将该笔订单状态置为已发货状态吗')" class="btn default btn-xs purple">京东订单一键发货</a>
+                                }
+                                @if (orderDomain.Order.DeliveryMethod == ShoppingMall.Enum.DeliveryMethodEnum.Online_WxMini && showBtn)
+                                {
+                                    <br />
+                                    <span style=" color: #079be2;">@orderDomain.OrderOnlineDelivery.DeliveryStatusDesc </span>
+
+                                    if (IsOrderSend && orderDomain.OrderOnlineDelivery.CanDelivery)
+                                    {
+                                        <a href="javascript:;" onclick="FaHuo(@orderDomain.Order.MallID,@orderDomain.Order.ShopID,@orderDomain.Order.ID)">重试</a>
+                                    }
+                                    if (IsOrderSend && orderDomain.OrderOnlineDelivery.CanCancel)
+                                    {
+
+                                        <a href="javascript:;" onclick="Order.onlieDeliveryCancel(@orderDomain.Order.MallID,@orderDomain.Order.ShopID,@orderDomain.Order.ID)"> 取消 </a>
+
+                                    }
+                                    <br />
+                                    <span>@orderDomain.OrderOnlineDelivery.WaybillID</span>
+                                }
+                            </td>
+                            <!--券发放状态-->
+                            <td rowspan="@count" align="center" valign="middle">
+                                @if (orderDomain.SendCouponTask != null)
+                                {
+                                    if (orderDomain.SendCouponTask.IsSuccess == false)
+                                    {
+                                        if (orderDomain.SendCouponTask.ExcuteCount >= 2 && showBtn)
+                                        {
+
+                                            @:发券失败
+
+                                            <a class="btn default btn-xs purple" onclick="Order.retrySendCoupon(@orderDomain.Order.ID)">重试</a>
+                                        }
+                                        else
+                                        {
+                                            @:发券中
+                                        }
+                                    }
+                                    else
+                                    {
+                                        @:发券成功
+                                    }
+                                    <br />
+                                    <a data-toggle="modal" class="btn default btn-xs purple" href="#couponDetailListView" onclick="Order.getCouponDetailList(@orderDomain.Order.ID)">券明细</a>
+                                    bool tiktokRefund = orderDomain.Order.DataSource == Mc.Mall.Enum.DataSource.TiktokApplet && orderDomain.CouponOrderDetails.Exists(x => x.CancelSyncStatus == 1 && x.CODetailStatus == ShoppingMall.Enum.CODetailStatus.Sent);
+                                    @if (tiktokRefund)
+                                    {
+                                        <a class="btn default btn-xs purple" onclick="Order.refundByForce(@orderDomain.Order.ID,@orderDomain.Order.MallID)">强制退款</a>
+                                    }
+                                }
+                                else if (orderDomain.Order.OrderType == ShoppingMall.Enum.OrderType.TiktokCode && orderDomain.Order.OrderPayStatus == ShoppingMall.Enum.OrderPayStatus.Payed)
+                                {
+                                    <a data-toggle="modal" class="btn default btn-xs purple" href="#couponDetailListView" onclick="Order.getCouponDetailList(@orderDomain.Order.ID)">券明细</a>
+                                    bool tiktokRefund = orderDomain.Order.DataSource == Mc.Mall.Enum.DataSource.TiktokApplet && orderDomain.CouponOrderDetails.Exists(x => x.CancelSyncStatus == 1 && x.CODetailStatus == ShoppingMall.Enum.CODetailStatus.Used);
+                                    @if (tiktokRefund)
+                                    {
+                                        <a class="btn default btn-xs purple" onclick="Order.refundByForce(@orderDomain.Order.ID,@orderDomain.Order.MallID)">强制退款</a>
+                                    }
+                                }
+                                else if (orderDomain.Order.ProductSource3TP == ShoppingMall.Enum.ProductSource3TP.XKCUN)
+                                {
+                                    if (orderDomain.Order.OrderStatus == ShoppingMall.Enum.OrderStatus.Accomplished)
+                                    {
+                                        @:发券成功
+                                        <br />
+                                        <a data-toggle="modal" class="btn default btn-xs purple" href="#couponDetailListView" onclick="Order.getCouponDetailList(@orderDomain.Order.ID)">券明细</a>
+                                    }
+                                    else if (orderDomain.Order.OrderStatus == ShoppingMall.Enum.OrderStatus.Payed)
+                                    {
+                                        @:发券中
+                                    }
+
+                                }
+                            </td>
+                            <td rowspan="@count" style="min-width: 170px;word-break:break-all" align="center" valign="middle">
+                                <span style="white-space:normal;">@groupOrderStatusDec</span>
+                                @if (!string.IsNullOrEmpty(groupOrderNo))
+                                {
+                                    <br />
+                                    if (ViewBag.IsPCL == 1)
+                                    {
+                                        if (ViewBag.groupID > 0)
+                                        {
+                                            <a href="/PCL/GroupOrder/GroupIndex?groupOrderNo=@groupOrderNo&mgroupId=@orderDomain.Order.GroupID" target="_blank" class="btn default btn-xs purple">详情</a>
+                                        }
+                                        else
+                                        {
+                                            <a href="/PCL/GroupOrder/PCLIndex?shopID=@orderDomain.Order.ShopID &groupOrderNo=@groupOrderNo&mallID=@orderDomain.Order.MallID" target="_blank" class="btn default btn-xs purple">详情</a>
+                                        }
+                                    }
+                                    else
+                                    {
+                                        <a href="/GroupOrder?shopID=@orderDomain.Order.ShopID &groupOrderNo=@groupOrderNo&mallID=@orderDomain.Order.MallID" target="_blank" class="btn default btn-xs purple">详情</a>
+                                    }
+
+                                }
+                            </td>
+                            <td rowspan="@count" style="min-width: 170px;word-break:break-all" align="center" valign="middle">
+
+                                @{
+                                    var config = configs.FirstOrDefault(x => x.MallID == orderDomain.Order.MallID) ?? new MallConfig();
+                                    var invoice = invoices.FirstOrDefault(x => x.OrderTradeID == orderDomain.Order.OrderTradeID);
+                                }
+                                @if (invoice != null)
+                                {
+                                    <span>
+                                        是
+                                        <br />
+                                        <a href="javascript:;" class="btn default btn-xs purple" onclick="showInvoice(@JsonConvert.SerializeObject(invoice))">详情</a>
+                                    </span>
+                                }
+                                else if (!config.IsSupportInvoice)
+                                {
+                                    <span>--</span>
+                                }
+                                else
+                                {
+                                    <span>否</span>
+                                }
+
+
+                            </td>
+
+                            @*<td rowspan="@count" style="min-width: 170px;word-break:break-all" align="center" valign="middle">
+                <span style="white-space:normal;">@groupOrderNo</span>
+                </td>*@
+
+                            <!--第三方订单状态-->
+                            <td rowspan="@count" align="center" valign="middle">
+                                @if (orderDomain.Order.ProductSource3TP == ShoppingMall.Enum.ProductSource3TP.AllinPay)
+                                {
+                                    <span>@DataDict.ThirdPartyOrderStatusDictForAllinPay.GetValue(orderDomain.Order.ThirdPartyOrderStatus)</span>
+                                }
+                                else
+                                {
+                                    <span>
+                                        @DataDict.ThirdPartyOrderStatusDict.GetValue(orderDomain.Order.ThirdPartyOrderStatus)
+
+                                        @if (orderDomain.Order.ThirdPartyOrderStatus != ShoppingMall.Enum.ThirdPartyOrderStatus.None && !string.IsNullOrWhiteSpace(orderDomain.Order.ThirdPartyOrderStatusMsg))
+                                        {
+                                            @:（@orderDomain.Order.ThirdPartyOrderStatusMsg）
+                                        }
+                                    </span>
+                                }
+                                <br />
+                                @if (orderDomain.Order.ThirdPartyOrderStatus == ShoppingMall.Enum.ThirdPartyOrderStatus.CreateFailed || orderDomain.Order.ThirdPartyOrderStatus == ShoppingMall.Enum.ThirdPartyOrderStatus.PayFailed)
+                                {
+                                    if (orderDomain.Order.IsAllRefund)
+                                    {
+                                        @:已全额退款
+                                    }
+                                    else if (orderDomain.Order.IsRefunding)
+                                    {
+                                        @:退款中
+                                    }
+                                    else if (orderDomain.Order.ProductSource3TP != ShoppingMall.Enum.ProductSource3TP.RMIS && orderDomain.Order.ProductSource3TP != ShoppingMall.Enum.ProductSource3TP.XKCUN)
+                                    {
+                                        //昂捷订单不支持重试
+                                        <a class="btn default btn-xs purple" onclick="Order.retry3TPPay(@orderDomain.Order.ID)">重试</a>
+                                    }
+                                    if (orderDomain.Order.ProductSource3TP == ShoppingMall.Enum.ProductSource3TP.JDCPT || orderDomain.Order.ProductSource3TP == ShoppingMall.Enum.ProductSource3TP.JDVOP)
+                                    {
+                                        <a class="btn default btn-xs purple" onclick="Order.refundByHand(@orderDomain.Order.ID)">手动退款</a>
+                                    }
+                                }
+                                @if (ViewBag.IsPCL == 1)
+                                {
+                                    <br />
+                                    @orderDomain.ThirdPartyOrderNo
+                                }
+                            </td>
+
+                            <td rowspan="@count" style="min-width: 170px;word-break:break-all" align="center" valign="middle">
+                                <span style="white-space:normal;">@orderDomain.Order.ClientRemark</span>
+                            </td>
+                            <td rowspan="@count" style="min-width: 70px;" align="center" valign="middle">
+                                @OrderHelper.GetSBDTimeDesc(orderDomain.Order.SBDTimeStart, orderDomain.Order.SBDTimeEnd)
+                            </td>
+                            <td rowspan="@count" style="min-width: 70px;" align="center" valign="middle">
+                                @pickupStartTime
+                            </td>
+                            <td style="min-width: 70px;" align="center" valign="middle">
+                                @periodDesc
+                            </td>
+                            <td style="min-width: 70px;" align="center" valign="middle">
+                                @pickUpAddr
+                            </td>
+                            @if (returnOrder != null && returnOrder.ReturnOrderStatus != ShoppingMall.Enum.ReturnOrderStatus.Reject && returnOrder.ReturnOrderStatus != ShoppingMall.Enum.ReturnOrderStatus.Canceled)
+                            {
+                                <td style="min-width: 80px;" align="center" valign="middle">
+                                    @DataDict.ReturnOrderStatusSumDict.GetValue(returnOrder.ReturnOrderStatus)
+                                </td>
+                                var backQuantity = isOldData ? orderDetail.Quantity : orderDetail.BackQuantity;
+                                var backPrice = isOldData ? orderDetail.SubTotalPrice : returnOrder.ReturnAmount;
+                                var backPoints = isOldData ? orderDetail.SubTotalPoints : returnOrder.ReturnBonus;
+                                <td style="min-width: 80px;" align="center" valign="middle">
+                                    @backQuantity
+                                </td>
+                                <td style="min-width: 80px;" align="center" valign="middle">
+                                    @ProductHelper.GetPriceDesc(backPrice, backPoints)
+                                </td>
+                            }
+                            else
+                            {
+                                <td style="min-width: 80px;" align="center" valign="middle"></td>
+                                <td style="min-width: 80px;" align="center" valign="middle"></td>
+                                <td style="min-width: 80px;" align="center" valign="middle"></td>
+                            }
+                            <td align="center" valign="middle">
+                                @ProductHelper.GetPriceDesc(detailTotalPriceAndDiscount, detailTotalPointsAndDiscount)
+                            </td>
+                            @foreach (var item in promotionCategoryList)
+                            {
+                                if (item == ShoppingMall.Enum.PromotionCatetory.PointsCashForPoints || item == ShoppingMall.Enum.PromotionCatetory.MemberPromoton) { continue; }
+                                var info = promotionList.FirstOrDefault(o => o.Item1 == item);
+                                if (item == ShoppingMall.Enum.PromotionCatetory.Member && info == null)
+                                {
+                                    info = promotionList.FirstOrDefault(o => o.Item1 == ShoppingMall.Enum.PromotionCatetory.MemberPromoton);
+                                }
+                                <td align="center" valign="middle" style="min-width: 110px;">
+                                    @if (info != null)
+                                    {
+                                        var pPrice = info.Item2;
+                                        var pPoint = info.Item3;
+                                        //秒杀与拼图同逻辑
+                                        if (info.Item1 == ShoppingMall.Enum.PromotionCatetory.Group || info.Item1 == ShoppingMall.Enum.PromotionCatetory.Seckill)
+                                        {
+                                            var ppointValue = ProductHelper.GetPriceByPoint(promotionDetail.ProductMoney, promotionDetail.ProductBonus, info.Item3);
+                                            pPrice += ppointValue;//拼团优惠金额需要加上拼团优惠的积分价值（负数）
+                                            pPoint = 0;//拼团优惠积分为0
+                                        }
+                                        else if (info.Item1 == ShoppingMall.Enum.PromotionCatetory.PointsCash)
+                                        {
+                                            pPoint = 0;
+                                        }
+
+                                        @ProductHelper.GetPriceDesc(pPrice, pPoint)
+                                        if (info.Item1 == ShoppingMall.Enum.PromotionCatetory.Member)
+                                        {
+                                            <br />
+                                            <span style="color:gray">(会员折扣)</span>
+                                        }
+
+                                    }
+
+                                </td>
+                                if (item == ShoppingMall.Enum.PromotionCatetory.PointsCash)
+                                {
+                                    <td align="center" valign="middle" style="min-width: 110px;">@Math.Abs(info?.Item3 ?? 0)</td>
+                                }
+                            }
+                            <td rowspan="@count" align="center" valign="middle">
+                                @{
+                                    //注：不能直接用orderDomain.Order.TotalPrice3，因为在退款时，里面的运费没有去掉
+                                    decimal orderTotalPrice = (orderDomain.Order.TotalPrice + orderDomain.Order.PostFee) - orderDomain.Order.BackTotalPrice;
+                                }
+                                @ProductHelper.GetPriceDesc(orderTotalPrice, orderDomain.Order.TotalPoints3.Value)
+                                <br />
+                                @if (orderDomain.Order.HasExpress())
+                                {
+                                    if (!string.IsNullOrWhiteSpace(orderDomain.Order.ExpressNumber))
+                                    {
+                                        @:物流单号: @orderDomain.Order.ExpressNumber <br />
+                                    }
+                                    <span style="color:gray">(含快递费：@(orderTotalPrice > 0 ? orderDomain.Order.PostFee : 0) 元)</span>
+
+                                    <br />
+                                    if (!string.IsNullOrWhiteSpace(orderDomain.Order.ExpressNumber))
+                                    {
+                                        if (IsOrderExpress)
+                                        {
+                                            <a href="@orderExpressURL" target="_blank" class="link">查看物流信息</a>
+                                        }
+                                    }
+                                }
+                                else
+                                {
+                                    if (orderDomain.Order.OrderType == ShoppingMall.Enum.OrderType.TakeOut && orderPickUp != null)
+                                    {
+                                        if (orderPickUp.TimeType == ShoppingMall.Enum.PickUpTimeType.DineIn)
+                                        {
+                                            @:堂食
+                                        }
+                                        else if (orderPickUp.TimeType == ShoppingMall.Enum.PickUpTimeType.PreBookDay || orderPickUp.TimeType == ShoppingMall.Enum.PickUpTimeType.PreBookHour)
+                                        {
+                                            @:及时送
+                                        }
+                                        else if (orderPickUp.TimeType == ShoppingMall.Enum.PickUpTimeType.PreBookDayToShop || orderPickUp.TimeType == ShoppingMall.Enum.PickUpTimeType.PreBookHourToShop)
+                                        {
+
+
+                                            @:到店自提
+                                        }
+                                        else
+                                        {
+                                            @:自提
+                                        }
+                                    }
+                                    else
+                                    {
+                                        @:自提
+                                    }
+                                }
+                            </td>
+
+                            @*订单分佣*@
+                            @*<td  rowspan="@count" align="center" valign="middle">
+                <a data-toggle="modal" href="#orderRebateView" onclick="ViewOrderRebate(@orderDomain.Order.ID)">查看分佣</a>
+                </td>*@
+
+                            <td rowspan="@count" align="center" valign="middle">
+                                @if (!string.IsNullOrWhiteSpace(orderDomain.Order.ReceiveAddress))
+                                {
+                                    @orderDomain.Order.Address()
+                                    <br />
+                                }
+
+                                @if (!string.IsNullOrWhiteSpace(orderDomain.Order.Receiver))
+                                {
+                                    @orderDomain.Order.Receiver
+                                    <br />
+                                }
+                                @if (!string.IsNullOrWhiteSpace(orderDomain.Order.ReceiverPhone))
+                                {
+                                    @orderDomain.Order.ReceiverPhone
+                                    <br />
+                                }
+                            </td>
+                            <td rowspan="@count" align="center" valign="middle" style="text-align:center">
+                                @if (orderDomain.Order.IsComment)
+                                {
+                                    if (IsOrderComment)
+                                    {
+                                        if (orderDomain.Order.ShopID == ShoppingMall.CMS.WebSite.Core.WebConfig.VirtulShopID)
+                                        {
+                                            <a href="/PCL/Order/OrderCommentPCL?orderId=@orderDomain.Order.ID&mallID=@orderDomain.Order.MallID" target="_blank" class="btn default btn-xs purple">评价</a>
+                                        }
+                                        else
+                                        {
+                                            <a href="/Order/OrderComment?orderId=@orderDomain.Order.ID&mallID=@orderDomain.Order.MallID&shopID=@orderDomain.Order.ShopID" target="_blank" class="btn default btn-xs purple">评价</a>
+                                        }
+                                    }
+                                }
+                            </td>
+                            <td rowspan="@count" align="center" valign="middle" style="text-align:center">
+                                @if (orderDomain.IsCouponOrder)
+                                {
+                                    int couponOrderDetailCount = orderDomain.CouponOrderDetails.Count;
+                                    if (couponOrderDetailCount > 0)
+                                    {
+                                        if (couponOrderDetailCount == orderDomain.CouponOrderDetails.Count(x => x.CODetailStatus == ShoppingMall.Enum.CODetailStatus.Used))
+                                        {
+                                            @:已核销
+                                        }
+                                        else if (couponOrderDetailCount == orderDomain.CouponOrderDetails.Count(x => x.CODetailStatus != ShoppingMall.Enum.CODetailStatus.Used))
+                                        {
+                                            @:未核销
+                                        }
+                                        else
+                                        {
+                                            @:部分核销
+                                        }
+                                    }
+                                }
+                                else if (orderDomain.Order.DeliverType == ShoppingMall.Enum.DeliverType.Logistics)
+                                {
+                                    @*@(orderDomain.Order.OrderStatus == ShoppingMall.Enum.OrderStatus.Accomplished ? "已核销" : "未核销")*@
+                                    @:--
+                                }
+                                else
+                                {
+                                    string statusStr = "";
+                                    statusStr = orderDomain.DeliveryCoupon != null && orderDomain.DeliveryCoupon.UseStatus == ShoppingMall.Enum.DeliveryCouponUseStatus.Used ? "已核销" : "未核销";
+                                    var pickUps = orderDomain.orderDetailPickUps;
+                                    if (pickUps.Count == 0)
+                                    {
+                                        @statusStr
+                                    }
+                                    else
+                                    {
+                                        if (pickUps.Sum(x => x.Quantity) == 0)
+                                        {
+                                            statusStr = "未核销";
+                                        }
+                                        else if (pickUps.Sum(x => x.Quantity) == pickUps.Where(x => x.PickUpStatus == ShoppingMall.Enum.PickUpStatusEnum.Used || x.PickUpStatus == ShoppingMall.Enum.PickUpStatusEnum.ExpirePartRefound || x.PickUpStatus == ShoppingMall.Enum.PickUpStatusEnum.ExpireRefound).Sum(x => x.PickUpQuantity))
+                                        {
+                                            statusStr = "已核销";
+                                        }
+                                        else if (pickUps.Count(x => x.PickUpStatus == ShoppingMall.Enum.PickUpStatusEnum.ExpirePartComplete || x.PickUpStatus == ShoppingMall.Enum.PickUpStatusEnum.PartUsed) > 0)
+                                        {
+                                            statusStr = "部分核销";
+                                        }
+                                        else if (pickUps.Count(x => x.PickUpStatus == ShoppingMall.Enum.PickUpStatusEnum.Used) > 0 && pickUps.Count(x => x.PickUpStatus == ShoppingMall.Enum.PickUpStatusEnum.ExpirePartComplete || x.PickUpStatus == ShoppingMall.Enum.PickUpStatusEnum.PartUsed) == 0)
+                                        {
+                                            statusStr = "部分核销";
+                                        }
+                                        else if (pickUps.Count == pickUps.Count(x => x.PickUpStatus == ShoppingMall.Enum.PickUpStatusEnum.UnUse || x.PickUpStatus == ShoppingMall.Enum.PickUpStatusEnum.NoUse || x.PickUpStatus == ShoppingMall.Enum.PickUpStatusEnum.ExpirePartRefound || x.PickUpStatus == ShoppingMall.Enum.PickUpStatusEnum.ExpireRefound))
+                                        {
+                                            statusStr = "未核销";
+                                        }
+                                        @statusStr
+                                    }
+
+                                }
+
+                            </td>
+                            <td rowspan="@count" align="center" valign="middle" style="text-align:center">@orderDomain.Order.IdentityName</td>
+                            <td rowspan="@count" align="center" valign="middle" style="text-align:center">@orderDomain.Order.IdentityNo</td>
+                            <td rowspan="@count" align="center" valign="middle" style="text-align:center">
+                                @if (ViewBag.GetProperty == 0)
+                                {
+                                    if (string.IsNullOrEmpty(orderDomain.Order.Note))
+                                    {
+                                        <a data-toggle="modal" href="#orderNote" style="color:black" data-icon="&#xe02c;" class="default btn-xs" onclick="OrderNote(@orderDomain.Order.ID,'@orderDomain.Order.Note')"></a>
+                                    }
+                                    else
+                                    {
+                                        <a data-toggle="modal" href="#orderNote" style="color:#cc0000" data-icon="&#xe02c;" onclick="OrderNote(@orderDomain.Order.ID,'@orderDomain.Order.Note')"></a>
+                                    }
+                                }
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        <tr>
+                            <td style="white-space: normal;min-width: 110px;">@orderDetail.ProductName</td>
+                            <td align="center" valign="middle">@orderDetail.PropertyValueNames </td>
+                            @if (ViewBag.IsPCL == 1)
+                            {
+                                <td style="white-space: normal;min-width: 110px;">@MallName</td>
+                                <td style="white-space: normal;min-width: 110px;">@ShopName</td>
+                                <td style="white-space: normal;min-width: 110px;">@ChannelName</td>
+                            }
+                            <td>@ProductHelper.GetPriceDesc(orderDetail.SalePrice, orderDetail.Points)</td>
+                            <td align="center" valign="middle">
+                                @orderDetail.Quantity
+                            </td>
+                            <td align="center" valign="middle">
+                                @periodDesc
+                            </td>
+                            <td align="center" valign="middle">
+                                @pickUpAddr
+                            </td>
+                            @if (returnOrder != null && returnOrder.ReturnOrderStatus != ShoppingMall.Enum.ReturnOrderStatus.Reject && returnOrder.ReturnOrderStatus != ShoppingMall.Enum.ReturnOrderStatus.Canceled)
+                            {
+                                <td style="min-width: 80px;" align="center" valign="middle">
+                                    @DataDict.ReturnOrderStatusSumDict.GetValue(returnOrder.ReturnOrderStatus)
+                                </td>
+                                var backQuantity = isOldData ? orderDetail.Quantity : orderDetail.BackQuantity;
+                                var backPrice = isOldData ? orderDetail.SubTotalPrice : returnOrder.ReturnAmount;
+                                var backPoints = isOldData ? orderDetail.SubTotalPoints : returnOrder.ReturnBonus;
+                                <td style="min-width: 80px;" align="center" valign="middle">
+                                    @backQuantity
+                                </td>
+                                <td style="min-width: 80px;" align="center" valign="middle">
+                                    @ProductHelper.GetPriceDesc(backPrice, backPoints)
+                                </td>
+                            }
+                            else
+                            {
+                                <td style="min-width: 80px;" align="center" valign="middle"></td>
+                                <td style="min-width: 80px;" align="center" valign="middle"></td>
+                                <td style="min-width: 80px;" align="center" valign="middle"></td>
+                            }
+                            <td align="center" valign="middle">
+                                @ProductHelper.GetPriceDesc(detailTotalPriceAndDiscount, detailTotalPointsAndDiscount)
+                            </td>
+                            @foreach (var item in promotionCategoryList)
+                            {
+                                if (item == ShoppingMall.Enum.PromotionCatetory.PointsCashForPoints || item == ShoppingMall.Enum.PromotionCatetory.MemberPromoton) { continue; }
+                                var info = promotionList.FirstOrDefault(o => o.Item1 == item);
+                                if (item == ShoppingMall.Enum.PromotionCatetory.Member && info == null)
+                                {
+                                    info = promotionList.FirstOrDefault(o => o.Item1 == ShoppingMall.Enum.PromotionCatetory.MemberPromoton);
+                                }
+                                <td align="center" valign="middle" style="min-width: 110px;">
+                                    @if (info != null)
+                                    {
+
+                                        var pPrice = info.Item2;
+                                        var pPoint = info.Item3;
+                                        //秒杀与拼团同逻辑
+                                        if (info.Item1 == ShoppingMall.Enum.PromotionCatetory.Group || info.Item1 == ShoppingMall.Enum.PromotionCatetory.Seckill)
+                                        {
+                                            var ppointValue = ProductHelper.GetPriceByPoint(promotionDetail.ProductMoney, promotionDetail.ProductBonus, info.Item3);
+                                            pPrice += ppointValue;//拼团优惠金额需要加上拼团优惠的积分价值（负数）
+                                            pPoint = 0;//拼团优惠积分为0
+                                        }
+                                        else if (info.Item1 == ShoppingMall.Enum.PromotionCatetory.PointsCash)
+                                        {
+                                            pPoint = 0;
+                                        }
+
+                                        @ProductHelper.GetPriceDesc(pPrice, pPoint)
+                                        if (info.Item1 == ShoppingMall.Enum.PromotionCatetory.Member)
+                                        {
+                                            <br />
+                                            <span style="color:gray">(会员折扣)</span>
+                                        }
+                                    }
+
+                                </td>
+                                if (item == ShoppingMall.Enum.PromotionCatetory.PointsCash)
+                                {
+                                    <td align="center" valign="middle" style="min-width: 110px;">@Math.Abs(info?.Item3 ?? 0)</td>
+                                }
+                            }
+                        </tr>
+                    }
+                }
+            }
+        </tbody>
+    </table>
+    <div id="batchOnSaleUpdateDiv" class="customCheckBox">
+        <input type="checkbox" class="allCheck" onclick="checkboxAll(this)" id="chk_allCheck" />
+        <label class="customMark" for="chk_allCheck">全选</label>
+        @if (ViewBag.IsPCL != 1)
+        {
+
+
+            <a href="javascript:;" onclick="Order.OrderAcceptBatch()">批量受理</a>
+            if (IsOrderAcceptAll)
+            {
+                <a href="javascript:;" onclick="Order.OrderAcceptAll()">一键受理</a>
+            }
+        }
+        else if (ViewBag.groupID > 0)
+        {
+            <a href="javascript:;" onclick="Order.OrderAcceptBatch()">批量受理</a>
+        }
+    </div>
+</div>
+@Html.Raw(Model.Page)
+
+
+<div id="div_showInvoice" class="modal fade" aria-hidden="true">
+    <div class="modal-dialog" style="width:30%; margin: 30px auto!important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title">
+                    发票详情
+                    <span style="padding: 1px 30px; border: 1px dashed; border-radius: 10px !important; margin-left: 10px;">可根据自身情况为用户邮寄电子发票或纸质发票</span>
+                </h4>
+            </div>
+
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row">
+                    <div class="form-group">
+                        <div class="control-label col-md-3" id="divTitleType" style="margin-top:10px">发票类型：</div>
+                        <div class="col-md-8" style="margin-top:10px">
+                            <div id="labTitleType"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group">
+                        <div class="control-label col-md-3" id="labelChannelToChange" style="margin-top:10px">发票抬头：</div>
+                        <div class="col-md-8" style="margin-top:10px">
+                            <div id="invoiceTitle"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group">
+                        <div class="control-label col-md-3" id="labelChannelToChange" style="margin-top:10px">税号：</div>
+                        <div class="col-md-8" style="margin-top:10px">
+                            <div id="invoiceTaxNo"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group">
+                        <div class="control-label col-md-3" id="labelChannelToChange" style="margin-top:10px">Email：</div>
+                        <div class="col-md-8" style="margin-top:10px">
+                            <div id="invoiceEmail"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="form-group">
+                        <div class="control-label col-md-3" id="divCompanyAddr" style="margin-top:10px">企业地址：</div>
+                        <div class="col-md-8" style="margin-top:10px">
+                            <div id="labCompanyAddr"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group">
+                        <div class="control-label col-md-3" id="divMobile" style="margin-top:10px">电话号码：</div>
+                        <div class="col-md-8" style="margin-top:10px">
+                            <div id="labMobile"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group">
+                        <div class="control-label col-md-3" id="divBank" style="margin-top:10px">开户银行：</div>
+                        <div class="col-md-8" style="margin-top:10px">
+                            <div id="labBank"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group">
+                        <div class="control-label col-md-3" id="divAccount" style="margin-top:10px">银行账户：</div>
+                        <div class="col-md-8" style="margin-top:10px">
+                            <div id="labAccount"></div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group">
+                        <div class="control-label col-md-3" id="labelChannelToChange" style="margin-top:10px">邮寄地址：</div>
+                        <div class="col-md-8" style="margin-top:10px">
+                            <div>
+                                <span id="invoiceReceiver"></span>
+                                &nbsp;&nbsp;&nbsp;
+                                <span id="invoiceReceiverTel"></span>
+
+                            </div>
+                            <div id="invoiceAddress"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn default" style="" data-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<div id="div_orderRefundByHand" class="modal fade" aria-hidden="true">
+    <div class="modal-dialog" style="width:30%; margin: 30px auto!important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h4 class="modal-title" style="text-align:center;font-weight:600;">
+                    确定主动为用户进行退款么？
+                </h4>
+            </div>
+            <input id="inputOrderID" name="orderId" hidden />
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row">
+                    <div class="col-md-12">
+                        请在下方输入框填写退款说明
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="form-group">
+                        <div class="col-md-12">
+                            <textarea id="txtRefundReason" name="RefundReason" rows="4" type="text" class="form-control" placeholder="" autocomplete="off"></textarea>
+                        </div>
+                    </div>
+
+                </div>
+                <div class="row" style="color:red;">
+                    <div class="col-md-12">
+                        强烈建议为用户退款前与用户进一步沟通，获得授权后再进行处理
+                    </div>
+                </div>
+
+
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn blue" style="" onclick="Order.confirmRefundByHand()">保存</button>
+                <button type="button" class="btn default" style="" data-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+<script>
+    var showInvoice = function (obj) {
+        $("#invoiceTitle").html(obj.Title);
+        $("#invoiceTaxNo").html(obj.TaxNO);
+        $("#invoiceEmail").html(obj.Email);
+        $("#invoiceReceiver").html(obj.Receiver);
+        $("#invoiceReceiverTel").html(obj.ReceiverTel);
+        $("#invoiceAddress").html(obj.Address);
+        if (obj.InvoiceType == 2) {
+            $("#labTitleType").html("增值税发票")
+        } else {
+            $("#labTitleType").html(obj.TitleType == 1 ? "普通发票(个人)" : "普通发票(企业)");
+        }
+
+        $("#labCompanyAddr").html(obj.CompanyAddress);
+        $("#labMobile").html(obj.CompanyMobile);
+        $("#labBank").html(obj.CompanyBank);
+        $("#labAccount").html(obj.BackAccount);
+        $("#div_showInvoice").modal("show");
+
+
+    }
+
+    var checkboxAll = function (e) {
+        $.each($("#orderTableInfo tbody input[type='checkbox']:not(:disabled)"), function (index, item) {
+            $(item).prop("checked", $(e).prop("checked"));
+        });
+    }
+</script>

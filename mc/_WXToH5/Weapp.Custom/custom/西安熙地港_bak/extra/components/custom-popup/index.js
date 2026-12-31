@@ -1,0 +1,32 @@
+import common from '../../../utils/common.js'
+Component({
+  /**
+   * 组件的属性列表
+   */
+  properties: {
+    isShow:{
+      type:Boolean,
+      value:false
+    },
+    actRule:{
+      type:String,
+      value:''
+    }
+  },
+
+  /**
+   * 组件的初始数据
+   */
+  data: {
+   
+  },
+  ready() {},
+  /**
+   * 组件的方法列表
+   */
+  methods: {
+    closeClick () {
+      this.triggerEvent('closeCallback')
+    }
+  },
+})

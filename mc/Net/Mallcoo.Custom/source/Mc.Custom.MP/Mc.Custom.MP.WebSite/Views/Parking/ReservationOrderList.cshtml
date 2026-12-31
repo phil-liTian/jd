@@ -1,0 +1,729 @@
+﻿@using Mc.Mall.Code;
+@using Mc.Mall.GeneralEntity;
+@using Mc.Custom.MP.WebSite.Util;
+@{
+    ViewBag.Title = "车位预约订单列表";
+    //var HasPMS_ConfigEdit = CheckLoginUtil.IsHasPermission(Mc.Custom.MP.WebSite.Util.PermissionList.LeaseOrderList);
+}
+
+@section css{
+    <style type="text/css">
+        .table thead > tr > th.text-right, .table tbody > tr > td.text-right { text-align: right; }
+        .table thead > tr > th.text-center, .table tbody > tr > td.text-center { text-align: center; }
+        /*.table tbody > tr > td > span { padding: 0 10px; }*/
+        .form-horizontal .control-label.text-left { text-align: left; }
+        .label-radius { border-radius: .25em !important; }
+        .label-warning2 { background-color: #ff6400; }
+    </style>
+}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>查询
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formList" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">预约时间</label>
+                            <div class="col-md-3">
+                                <input type="text" class="form-control daterangepicker-biglarge" readonly>
+                                <input name="reservationTimeStart" type="hidden" size="16" value="" readonly class="form-control" placeholder="开始时间">
+                                <input name="reservationTimeEnd" type="hidden" size="16" readonly value="" class="form-control" placeholder="结束时间">
+                            </div>
+                            <label class="col-md-2 control-label">支付时间</label>
+                            <div class="col-md-3">
+                                <input type="text" class="form-control daterangepicker-biglarge" readonly>
+                                <input name="payTimeStart" type="hidden" size="16" value="" readonly class="form-control" placeholder="开始时间">
+                                <input name="payTimeEnd" type="hidden" size="16" readonly value="" class="form-control" placeholder="结束时间">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">入场时间</label>
+                            <div class="col-md-3">
+                                <input type="text" class="form-control daterangepicker-biglarge" readonly>
+                                <input name="enterTimeStart" type="hidden" size="16" value="" readonly class="form-control" placeholder="开始时间">
+                                <input name="enterTimeEnd" type="hidden" size="16" readonly value="" class="form-control" placeholder="结束时间">
+                            </div>
+                            <label class="col-md-2 control-label">出场时间</label>
+                            <div class="col-md-3">
+                                <input type="text" class="form-control daterangepicker-biglarge" readonly>
+                                <input name="leaveTimeStart" type="hidden" size="16" value="" readonly class="form-control" placeholder="开始时间">
+                                <input name="leaveTimeEnd" type="hidden" size="16" readonly value="" class="form-control" placeholder="结束时间">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">订单号：</label>
+                            <div class="col-md-2">
+                                <input name="orderNo" type="text" placeholder="请输入订单号" class="form-control">
+                            </div>
+                            <label class="control-label col-md-2">手机号：</label>
+                            <div class="col-md-2">
+                                <input name="mobile" type="text" placeholder="请输入手机号" class="form-control">
+                            </div>
+                            <label class="control-label col-md-1">会员卡号：</label>
+                            <div class="col-md-2">
+                                <input name="cardNo" type="text" placeholder="请输入会员卡号" class="form-control">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="control-label col-md-2">车牌号：</label>
+                            <div class="col-md-2">
+                                <input name="plateNo" type="text" placeholder="车牌号" class="form-control">
+                            </div>
+                            <label class="control-label col-md-2">预约区域名称：</label>
+                            <div class="col-md-2">
+                                <input name="areaName" type="text" placeholder="预约区域名称" class="form-control">
+                            </div>
+                            <label class="col-md-1 control-label">订单状态：</label>
+                            <div class="col-md-2">
+                                <select name="status" class="form-control select2me">
+                                    <option value="" selected="selected">全部</option>
+                                    @foreach (Mc.Custom.Enum.Parking.ParkingReservationOrderStatus _e in Enum.GetValues(typeof(Mc.Custom.Enum.Parking.ParkingReservationOrderStatus)))
+                                    {
+                                        <option value="@((int)_e)">@_e.GetDesc()</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">支付类型：</label>
+                            <div class="col-md-2">
+                                <select name="payMethod" class="form-control select2me">
+                                    <option value="" selected="selected">全部</option>
+                                    <option value="1">金额</option>
+                                    <option value="2">积分</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-2 col-md-9">
+                            <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>订单列表</div>
+                <div class="actions">
+                    @*@if (HasPMS_ConfigEdit)
+                        {*@
+                    @*<a data-href="@Url.Action("Import", "QROpenMallCard",new { mallid=ViewBag.MallID })" href="javascript:void(0);" class="btn green btn-sm"><i class="icon-plus"></i>导入</a>*@
+                    @*<a href="javascript:List.showSysFuncModal();" class="btn green btn-sm"><i class="icon-plus"></i>导入</a>*@
+                    @*}*@
+                    <a href="javascript:void(0);" class="btn green btn-sm" onclick="List.getList();"><i class="icon-refresh"></i>刷新</a>
+                    <a href="javascript:void(0);" class="btn green btn-sm" onclick="List.exportList();"><i class="icon-arrow-down"></i>导出</a>
+                    @*<a href="javascript:List.exportZip();" class="btn green btn-sm" data-target="modal"><i class="icon-plus"></i>导出二维码文件</a>*@
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList" style="overflow: hidden !important">
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 日志Modal -->
+<div class="modal fade" id="logModal" tabindex="-1" role="dialog" aria-labelledby="logModalTitle">
+    <div class="modal-dialog modal-wide" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true"></span></button>
+                <h4 class="modal-title" id="logModalTitle">订单日志</h4>
+            </div>
+            <div class="modal-body form-horizontal">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>序号</th>
+                            @*<th>ID</th>*@
+                            @*<th>操作人</th>*@
+                            <th>操作内容</th>
+                            <th>时间</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logModalContent"></tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 确认借出Modal -->
+<div class="modal fade" id="leaseModal" tabindex="-1" role="dialog" aria-labelledby="leaseModalTitle">
+    <div class="modal-dialog" role="document" style="width:300px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true"></span></button>
+                <h4 class="modal-title" id="leaseModalTitle">提示</h4>
+            </div>
+            <div class="modal-body form-horizontal">
+                <h4 id="leaseModalContent">确定顾客已经提货？</h4>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" onclick="List.leaseFunc();">确定</button>
+                <button type="button" class="btn btn-default" data-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 确认离场Modal -->
+<div class="modal fade" id="leaveModal" tabindex="-1" role="dialog" aria-labelledby="leaveModalName">
+    <div class="modal-dialog" role="document" style="width:300px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true"></span></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div class="modal-body form-horizontal">
+                <h4>确定车辆已离场？</h4>
+            </div>
+            <div class="modal-footer">
+                <input type="hidden" id="rankModalID" />
+                <button type="button" class="btn btn-primary" onclick="List.leaveFunc();">确定</button>
+                <button type="button" class="btn btn-default" data-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 库存Modal -->
+<div class="modal fade" id="inventoryModal" tabindex="-1" role="dialog" aria-labelledby="inventoryModalName">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true"></span></button>
+                <h4 class="modal-title">修改库存</h4>
+            </div>
+            <div class="modal-body form-horizontal">
+                <div class="form-group">
+                    <label class="col-md-4 control-label">租借物品名称：</label>
+                    <label class="col-md-4 control-label text-left" id="inventoryModalName"></label>
+                </div>
+                <div class="form-group">
+                    <label class="col-md-4 control-label">调整库存：</label>
+                    <div class="col-md-4">
+                        <input class="form-control" id="inventoryModalValue" placeholder="正数为增加数量，负数为减少数量" type="number" />
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <input type="hidden" id="inventoryModalID" />
+                <input type="hidden" id="inventoryModalInventory" />
+                <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
+                <button type="button" class="btn btn-primary" onclick="List.changeInventoryFunc();">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts
+{
+    <script type="text/javascript">
+        var mallID = '@ViewBag.MallID';
+        //var uploadFileInit = ;
+        var List = function () {
+            var pageContent = $('#divList');
+            var _pageIndex = 1;
+            var _sortType;
+            var _id = 0;
+            var getList = function (pageIndex) {
+                if (typeof pageIndex !== "undefined") {
+                    _pageIndex = pageIndex;
+                }
+                var postData = $('#formList').serializeObject();
+                postData.mallId = mallID;
+                postData.pageIndex = _pageIndex || 1;
+                postData.pageSize = 10;
+                postData.jsFunc = "List.getList";
+                App.blockUI(pageContent, false);
+
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    async: false,
+                    url: "/parking/reservationorderlistview",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+
+                        if (res != null && res != "") {
+                            $("#divList").html(res);
+                        }
+                        fixedTableColumn(false,false,2);
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            };
+
+            var sort = function (type) {
+                //偶数倒序，奇数正序
+                _sortType = type % 2 == 1 ? type - 1 : type + 1;
+                getList();
+            }
+
+            var logModal = function (no) {
+                $logContent = $('#logModalContent');
+                $logContent.html('');
+                App.blockUI(pageContent, false);
+                $.ajax({
+                    type: "POST",
+                    data: { mallId: mallID, orderNo: no },
+                    async: false,
+                    url: Menu.siteUrl + "parking/reservationorderlog",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+
+                        if (res != null && res != "") {
+                            console.log(res);
+                            //$logContent.html(res);
+                            $.each(res.data, function (i) {
+                                $_tr = $('<tr>');
+                                $_tr.append($('<td>').html(i + 1));
+                                //$_tr.append($('<td>').html(this.UpdatorID));
+                                //$_tr.append($('<td>').html(this.Updator));
+                                $_tr.append($('<td>').html(this.Operation));
+                                $_tr.append($('<td>').html(this.UpdateTime));
+                                $logContent.append($_tr);
+                            });
+                            $('#logModal').modal('show');
+                        }
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            }
+
+            var leaseModal = function (id, enterTimeLimit, enterTimeLimitNear) {
+                _id = id;
+                var _msg = "确定顾客已经提货？";
+                $('#leaseModal').children().first().width(300);
+
+                var now = new Date(new Date().toDateString());
+                if (enterTimeLimit.indexOf('.') === -1) {
+                    //判断时间
+                    var limitTs = enterTimeLimit.split(':');
+                    var tagt = new Date(now.setHours(limitTs[0]));
+                    tagt = new Date(tagt.setMinutes(Number(limitTs[1]) - enterTimeLimitNear));
+                    if (tagt <= new Date()) {
+                        _msg = "该物品即将到达租借期限，是否确定出借？";
+                        $('#leaseModal').children().first().width(500);
+                    }
+                }
+                $('#leaseModalContent').html(_msg);
+                $('#leaseModal').modal('show');
+            }
+            var leaseFunc = function () {
+                App.blockUI(pageContent, false);
+
+                $.ajax({
+                    type: "POST",
+                    data: {
+                        mallId: mallID,
+                        orderNo: _id,
+                    },
+                    async: false,
+                    url: Menu.siteUrl + "lease/leaseitem",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res.success) {
+                            getList(_pageIndex);
+                        } else {
+                            App.showTips('操作失败，'+res.msg);
+                        }
+                        $('#leaseModal').modal('hide');
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        $('#leaseModal').modal('hide');
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            }
+
+            var leaveModal = function (id) {
+                _id = id;
+                $('#leaveModal').modal('show');
+            }
+            var leaveFunc = function () {
+                App.blockUI(pageContent, false);
+
+                $.ajax({
+                    type: "POST",
+                    data: {
+                        mallId: mallID,
+                        orderNo: _id,
+                    },
+                    async: false,
+                    url: Menu.siteUrl + "Parking/AdminCarLeave",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res.success) {
+                            getList(_pageIndex);
+                        } else {
+                            App.showTips('操作失败，' + res.msg, 2000, function () {
+                                getList(_pageIndex);
+                            });
+                        }
+                        $('#leaveModal').modal('hide');
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                        $('#leaveModal').modal('hide');
+                    }
+                });
+            }
+
+            var manualRefund = function (orderNo) {
+                App.blockUI(pageContent, false);
+                $.ajax({
+                    type: "POST",
+                    data: {
+                        MallID: mallID,
+                        orderNo: orderNo,
+                    },
+                    async: false,
+                    url: Menu.siteUrl + "lease/refund",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res.success) {
+                            getList(_pageIndex);
+                        } else {
+                            App.showTips('操作失败，' + res.msg);
+                        }
+                        $('#deleteModal').modal('hide');
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        $('#deleteModal').modal('hide');
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            }
+
+
+            var deleteFunc = function () {
+                App.blockUI(pageContent, false);
+
+                $.ajax({
+                    type: "POST",
+                    data: {
+                        MallID: mallID,
+                        ID: _id,
+                    },
+                    async: false,
+                    url: Menu.siteUrl + "lease/itemdelete",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res.success) {
+                            getList(_pageIndex);
+                        } else {
+                            App.showTips('操作失败，' + res.msg);
+                        }
+                        $('#deleteModal').modal('hide');
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        $('#deleteModal').modal('hide');
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            }
+
+            var edit = function (id) {
+
+            }
+
+            var changeRankModal = function (id, name, rank) {
+                $('#rankModalID').val(id);
+                $('#rankModalName').html(name);
+                $('#rankModalValue').val(rank);
+                $('#rankModal').modal('show');
+            }
+
+            var changeRankFunc = function () {
+                var _rank = Number($('#rankModalValue').val());
+                var _id = $('#rankModalID').val();
+                if (isNaN(_rank) || _rank !== _rank/1) {
+                    App.showTips('权重应为整数');
+                    return false;
+                }
+                App.blockUI(pageContent, false);
+                $.ajax({
+                    type: "POST",
+                    data: {
+                        mallId: mallID,
+                        id: _id,
+                        rank: _rank
+                    },
+                    async: false,
+                    url: Menu.siteUrl + "lease/itemchangerank",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res.success) {
+                            getList(_pageIndex);
+                        } else {
+                            App.showTips('操作失败，' + res.msg);
+                        }
+                        $('#rankModal').modal('hide');
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                        $('#rankModal').modal('hide');
+                    }
+                });
+            }
+
+            var changeInventoryModal = function (id, name, inventory) {
+                $('#inventoryModalID').val(id);
+                $('#inventoryModalName').html(name);
+                $('#inventoryModalValue').val(inventory);
+                $('#inventoryModalInventory').val(inventory);
+                $('#inventoryModal').modal('show');
+            }
+            var isChangeInventoryNow = false;
+            var changeInventoryFunc = function () {
+                if (isChangeInventoryNow) {
+                    return;
+                } else {
+                    isChangeInventoryNow = true;
+                }
+                var _inventory = Number($('#inventoryModalInventory').val());
+                var _num = Number($('#inventoryModalValue').val());
+                var _id = $('#inventoryModalID').val();
+                if (isNaN(_num) || _num !== _num / 1) {
+                    App.showTips('库存调整的值应为整数');
+                    isChangeInventoryNow = false;
+                    return false;
+                }
+                if ((_num + _inventory) < 0) {
+                    App.showTips('减少的库存数不能大于现有库存');
+                    isChangeInventoryNow = false;
+                    return false;
+                }
+                App.blockUI(pageContent, false);
+                $.ajax({
+                    type: "POST",
+                    data: {
+                        mallId: mallID,
+                        id: _id,
+                        num: _num
+                    },
+                    async: false,
+                    url: Menu.siteUrl + "lease/itemchangeinventory",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res.success) {
+                            getList(_pageIndex);
+                        } else {
+                            App.showTips('操作失败，' + res.msg);
+                        }
+                        $('#inventoryModal').modal('hide');
+                        isChangeInventoryNow = false;
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                        $('#inventoryModal').modal('hide');
+                        isChangeInventoryNow = false;
+                    }
+                });
+            }
+
+            var form = $("#formList");
+            var handleForm = function () {
+                $('.daterangepicker-biglarge').daterangepicker({
+                    "timePicker": true,
+                    "timePicker24Hour": true,
+                    "timePickerSeconds": true,
+                    "autoUpdateInput": false,
+                    "locale": {
+                        "separator": "~",
+                        "applyLabel": "确认",
+                        "cancelLabel": "删除",
+                        "format": "YYYY-MM-DD HH:mm:ss"
+                    },
+                }
+                    //, function(start, end, label) {
+                    //alert('开始时间: ' + start.format('YYYY-MM-DD HH:mm:ss') + ' 至 ' + end.format('YYYY-MM-DD HH:mm:ss'));
+                    //}
+                );
+
+                $('.daterangepicker-biglarge').on('apply.daterangepicker', function (ev, picker) {
+                    $this = $(this);
+                    $this.next().val(picker.startDate.format('YYYY-MM-DD HH:mm:ss'));
+                    $this.next().next().val(picker.endDate.format('YYYY-MM-DD HH:mm:ss'));
+                    $this.val(picker.startDate.format('YYYY-MM-DD HH:mm:ss') + ' ~ ' + picker.endDate.format('YYYY-MM-DD HH:mm:ss'));
+                });
+
+                $('.daterangepicker-biglarge').on('cancel.daterangepicker', function (ev, picker) {
+                    $this = $(this);
+                    $(this).val('');
+                    $this.next().val('');
+                    $this.next().next().val('');
+                });
+
+                $('#Keyword').keypress(function (e) {
+                    if (e.which == 13) {
+                        getList();
+                    }
+                });
+
+                $("#btnSearch").click(function () {
+                    getList(1);
+                });
+            }
+            function importMallCard() {
+
+            }
+
+            function hideSysFuncModal() {
+                //$('#modal_custom_name').val('');
+                //$('#sysfunc_Modal').emptyCommonSysfunction();
+                $('#sysfuncModal').modal('hide');
+            }
+            function showSysFuncModal() {
+                $('#sysfuncModal').modal('show');
+                //$('#sysfunc_Modal').data('obj', obj);
+            }
+            function exportList() {
+                var rqData = "";
+                var formJson = $('#formSearch').serializeObject();
+                formJson.mallId = mallID;
+                formJson.pageIndex = 1;
+                formJson.pageSize = 10000;
+                //if (!valid(formJson)) {
+                //    return false;
+                //}
+                $.each(formJson, function (i, v) {
+                    rqData += i + "=" + v + "&";
+                });
+                rqData += Math.random();
+                location.href = "/parking/ExportOrderList?" + rqData;
+            }
+            return {
+                init: function () {
+                    handleForm();
+                    getList();
+                },
+                pageIndex: _pageIndex,
+                getList: getList,
+                sort: sort,
+                logModal: logModal,
+                leaseModal: leaseModal,
+                leaseFunc: leaseFunc,
+                leaveModal: leaveModal,
+                leaveFunc: leaveFunc,
+                manualRefund: manualRefund,
+                exportList: exportList
+            };
+        }();
+
+        Window.appInit = function () {
+            List.init();
+            $('#btnSearch').click(function () {
+                List.getList();
+            });
+            $('#modal_mallcardType').change(function () {
+                $('#modal_file').uploadifive('destroy');
+                uploadifive({ cardType: $('#modal_mallcardType').val() });
+            })
+            uploadifive({ cardType: $('#modal_mallcardType').val() });
+        };
+
+        function uploadifive(formData) {
+            $('#modal_file').uploadifive({
+                'auto': true,
+                'multi': false,
+                'buttonText': "选择Excel文件并导入",
+                'buttonClass': 'button-size',//自定义样式
+                'width': 135,
+                'height': 38,
+                //'queueID': ,
+                //'fileType':'*.xls',
+                'removeCompleted': true,
+                'formData': formData,
+                'uploadScript': '@Url.Action("Import", "QROpenMallCard",new { ViewBag.MallID })',
+                'onSelect': function () {
+                },
+                'onError': function () {
+                    if (arguments[3] != null) {
+                        window.alert('上传错误请重试，代码：' + arguments[3].info);
+                    }
+                },
+                'onUploadComplete': function (file, data) {
+                    if (data != null) {
+                        data = JSON.parse(data);
+                        if (data.IsSuccess) {
+                            if (data.err) {
+                                App.showTips("导入失败-" + data.err, 5000);
+                                var html = "";
+                                $(data.data).each(function () {
+                                    html += this + "<br />";
+                                })
+                                $('#modal_err').html(html);
+                            }
+                            else {
+
+                                App.showTips("导入成功", 3000, List.hideSysFuncModal());
+
+                            }
+                            List.getList();
+                        }
+                        else {
+                            App.showTips("导入失败-" + data.err, 5000);
+                        }
+                    }
+                }
+            });
+        }
+
+        Date.prototype.format = function (fmt) {
+            var week = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+            var o = {
+                "M+": this.getMonth() + 1,                 //月份
+                "d+": this.getDate(),                    //日
+                "h+": this.getHours(),                   //小时
+                "m+": this.getMinutes(),                 //分
+                "s+": this.getSeconds(),                 //秒
+                "q+": Math.floor((this.getMonth() + 3) / 3), //季度
+                "S": this.getMilliseconds(),             //毫秒
+                "Week": week[this.getDay()]
+            };
+            if (/(y+)/.test(fmt)) {
+                fmt = fmt.replace(RegExp.$1, (this.getFullYear() + "").substr(4 - RegExp.$1.length));
+            }
+            for (var k in o) {
+                if (new RegExp("(" + k + ")").test(fmt)) {
+                    fmt = fmt.replace(RegExp.$1, (RegExp.$1.length == 1) ? (o[k]) : (("00" + o[k]).substr(("" + o[k]).length)));
+                }
+            }
+            return fmt;
+
+        };
+    </script>
+}

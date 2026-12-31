@@ -1,0 +1,418 @@
+﻿@using ShoppingMall.Entity;
+@using ShoppingMall.Web.Util;
+@using ShoppingMall.CMS.WebSite.Core.Util;
+
+@{
+    var focusPhotos = ViewBag.FocusPhotos == null ? new FocusPhotos() : ViewBag.FocusPhotos as FocusPhotos;
+    var ChoseCategoryList = ViewBag.customerCatoryList ?? new List<CustomerCategory>();
+    ViewBag.Title = "列表滚动屏";
+    ViewBag.ParentMenuName = "模版";
+    var mallId = ViewBag.mallID;
+    var mallName = ViewBag.mall_Name;
+    var shopID = ViewBag.shopID;
+    var sDynamicImagePath = ShoppingMall.CMS.WebSite.Core.WebConfig.DynamicImagePath;
+    bool IsEdit = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.FocusPhotosEdit);
+}
+
+@Html.Partial("BreadCrumb")
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-user"></i>@ViewBag.Title <span class="tooltips" data-placement="bottom" data-original-title="APP首页顶部滚动屏，可放置近期重要活动，没有放置任何内容的时候会显示APP功能简介">
+                        <img src="/assets/img/help.png" alt="" />
+                    </span>
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form id="formInfo" action="#" class="form-horizontal">
+                    <input type="hidden" name="FocusPhotosType" id="FocusPhotosType" value="2"/>
+                    <div class="form-body">
+                        <div class="row">
+                            <div style="width: 1000px;">
+                                <div style="width: 400px; float: left;">
+                                    <div class="picks_container" id="pickslist">
+                                        @{
+                                            int totalCount = 10, needCount = 10;
+
+                                            if (focusPhotos != null && focusPhotos.PhotoInfoList != null && focusPhotos.PhotoInfoList.Count > 0)
+                                            {
+                                                needCount = totalCount - focusPhotos.PhotoInfoList.Count;
+
+                                                foreach (var photo in focusPhotos.PhotoInfoList)
+                                                {
+                                                    <div class="first">
+                                                        <div class="photo">
+                                                            @{
+                                                    var defaultSrc = sDynamicImagePath + "mc/35cab87c-dd16-4cca-8890-1d3f12ccd7f8_500x1_3_0_0.jpg";
+
+                                                    var src = ImageUtility.GetPhotoByUrl(photo.Photo, 300, 1, PhotoResizeTypeEnum.WidthBase);
+                                                    src = string.IsNullOrEmpty(src) ? defaultSrc : src;
+                                                            }
+                                                            <img src="@src" srcvalue="@photo.Photo">
+                                                        </div>
+                                                        <h4 data-needlogin="@photo.NeedLogin.ToString()" data-categoryid="@photo.CategoryID" data-rank="@photo.Rank" data-category="@((int)photo.TargetPageType)" data-type="@((int)photo.Type)" data-id="@photo.ActivityID" data-url="@(!string.IsNullOrEmpty(photo.Url) ? photo.Url : "")" data-offlinetime="@(photo.OfflineTime.HasValue ? photo.OfflineTime.Value.ToString("yyyy-MM-dd HH:mm:ss") : "")" data-starttime="@(photo.StartTime.HasValue ? photo.StartTime.Value.ToString("yyyy-MM-dd HH:mm:ss") : "")" data-endtime="@(photo.EndTime.HasValue ? photo.EndTime.Value.ToString("yyyy-MM-dd HH:mm:ss") : "")" data-content="@photo.Content" class="photo_bottom">@photo.ActivityName</h4>
+                                                        <div class="item_mask">
+                                                            <a href="javascript:;" class="btn" onclick="edit(this)"><i class="icon-edit"></i>编辑 </a>
+                                                            <a href="javascript:;" class="btn" onclick="delPhoto(this)"><i class="icon-trash"></i>删除 </a>
+                                                        </div>
+                                                        <!-- fl web图片路径保存 -->
+                                                        <input type="hidden" name="hidWebImg" value="@photo.PhotoForWeb" />
+                                                    </div>
+                                                }
+                                            }
+
+                                            for (int i = 0; i < needCount; i++)
+                                            {
+                                                <div class="first">
+                                                    <div class="photo">
+                                                        <img src="@(sDynamicImagePath)mc/35cab87c-dd16-4cca-8890-1d3f12ccd7f8_500x1_3_0_0.jpg">
+                                                    </div>
+                                                    <h4 data-needlogin="False" data-rank="0" data-category="1" data-type="1" data-id="0" class="photo_bottom">活动名称</h4>
+                                                    <div class="item_mask">
+                                                        <a href="javascript:;" class="btn" onclick="edit(this)"><i class="icon-edit"></i>编辑 </a>
+                                                        <a href="javascript:;" class="btn" onclick="delPhoto(this)"><i class="icon-trash"></i>删除 </a>
+                                                    </div>
+                                                    <input type="hidden" name="hidWebImg" value="" />
+                                                </div>
+                                            }
+                                        }
+                                    </div>
+
+                                </div>
+                                <div style="width: 600px; float: right;">
+                                    <div class="row" id="editPanel" style="position: relative">
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">
+                                                    标题
+                                                </label>
+                                                <div class="col-md-9">
+                                                    <div class="input-group">
+                                                        <input class="form-control" type="text" id="title" autofocus="" style="width:380px" />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">
+                                                    类别
+                                                </label>
+                                                <div class="col-md-9">
+                                                    <div class="input-group">
+                                                        <select id="Category" name="Category" class="form-control input-small inline" data-placeholder="请选择">
+                                                            @{
+                                                                var targetPageTypeDict = ShoppingMall_DataDict.TargetPageTypeDict;
+                                                                foreach (var dict in targetPageTypeDict)
+                                                                {
+                                                                    <option value="@((int)dict.Key)">@dict.Value</option>
+                                                                }
+                                                            }
+                                                        </select>
+                                                        <select id="listType" name="Type" class="form-control input-small inline" data-placeholder="请选择">
+                                                            @{
+                                                                var listActivityTypeDict = ShoppingMall_DataDict.ActivityTypeDict;
+                                                                foreach (var dict in listActivityTypeDict)
+                                                                {
+                                                                    <option value="@((int)dict.Key)">@dict.Value</option>
+                                                                }
+                                                            }
+                                                        </select>
+                                                        @*增加列表二级分类*@
+                                                        <select id="CategoryID" name="CategoryID" class="form-control input-small inline" data-placeholder="请选择">
+                                                            @{
+                                                                <option value="0">请选择</option>
+                                                                if (ChoseCategoryList.Count > 0)
+                                                                {
+                                                                    foreach (var item in ChoseCategoryList)
+                                                                    {
+                                                                        <option value="@item.ID">@item.Name</option>
+                                                                    }
+                                                                }
+                                                            }
+                                                        </select>
+                                                        <input type="hidden" id="CategoryName" name="CategoryName" />
+
+                                                        <span id="spDetail" style="display:none">
+                                                            <a class="btn green" data-toggle="modal" href="#activityModal">选择</a>
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-12" style="display:none;">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">
+                                                    是否要登录
+                                                    <span class="tooltips" data-placement="bottom" data-original-title="是否只有登录用户才允许跳转，默认为“否”">
+                                                        <img src="/assets/img/help.png" alt="" />
+                                                    </span>
+                                                </label>
+
+                                                <div class="col-md-9">
+                                                    <div class="input-group">
+                                                        <select id="NeedLogin" name="NeedLogin" class="form-control input-small inline" data-placeholder="请选择">
+                                                            <option value="False">否</option>
+                                                            <option value="True">是</option>
+                                                        </select>
+                                                    </div>
+                                                </div>
+
+                                            </div>
+                                        </div>
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">
+                                                    下线时间
+                                                </label>
+                                                <div class="col-md-9">
+                                                    <div class="input-group">
+                                                        <input id="OfflineTime" type="text" size="16" class="form-control" onchange="changeOfflineTime()" placeholder="下线时间" autocomplete="off" data-date-format="yyyy-mm-dd">
+                                                        <span class="input-group-btn">
+                                                            <button type="button" class="btn default date-reset" onclick="ClearOfflineTime()"><i class="fa fa-times"></i></button>
+                                                        </span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">
+                                                    排序权重
+                                                </label>
+                                                <div class="col-md-9">
+                                                    <div class="input-group">
+                                                        <input type="text" class="form-control" id="Rank" autocomplete="off" placeholder="请输入整数">
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">
+                                                    图片
+                                                </label>
+                                                <div class="col-md-8">
+                                                    <span>
+                                                        <input type="file" style="display: none;" id="photoUploadify" />
+                                                    </span>
+                                                    <div style="float: left; width: 100%">
+                                                        <span class="label label-danger">注意!</span>
+
+                                                        <span>图片尺寸限制：1280*570；最大支持4M</span>
+
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-3 col-md-9">
+                            <input type="hidden" id="ID" name="ID" value="@focusPhotos.ID" />
+                            <input type="hidden" id="MallID" name="MallID" value="@(focusPhotos.MallID == 0 ? mallId : focusPhotos.MallID)" />
+                            <input type="hidden" id="ShopID" name="ShopID" value="@shopID" />
+                            @if (IsEdit)
+                            {
+                                <button class="btn green" type="button" id="btnSave"><i class="icon-pencil"></i>保存</button>
+                            }
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="activityModal" class="modal fade" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-wide" style="margin:0 auto!important">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">优惠活动绑定</h4>
+            </div>
+            <div class="modal-body">
+                <form id="activityformInfo" action="#" class="horizontal-form">
+                    <div class="form-body" data-always-visible="1" data-rail-visible1="1">
+                        <div class="row">
+                            <div class="form-group col-md-12">
+                                <select id="type" name="Type" class="form-control input-small inline" data-placeholder="请选择">
+                                    @{
+                                        var activityTypeDict = ShoppingMall_DataDict.ActivityTypeDict;
+                                        foreach (var dict in activityTypeDict)
+                                        {
+                                            <option value="@((int)dict.Key)">@dict.Value</option>
+                                        }
+                                    }
+                                </select>
+                                <input type="text" id="keyword" class="form-control input-medium inline" />
+                                <button id="btnSearch" class="btn blue" type="button"><i class="icon-search"></i>搜索</button>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="portlet box">
+                                    <div class="portlet-body">
+                                        <div class="table-responsive" id="list">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn default">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="htmlModal" class="modal fade" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-wide">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">绑定HTML页面</h4>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="htmlformInfo" role="form" class="form-horizontal">
+                            <div class="form-body">
+                                <div class="form-group">
+                                    <label class="col-md-2 control-label">标题</label>
+                                    <div class="col-md-8">
+                                        <input type="text" class="form-control" id="title2" autocomplete="off" placeholder="标题">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="control-label col-md-2">图片</label>
+                                    <div class="col-md-8">
+                                        <div class="fileupload fileupload-new" data-provides="fileupload">
+                                            <div class="fileupload-new thumbnail" style="width: 300px; height: 160px; overflow: hidden">
+                                                <img id="Img2" srcvalue="" style="width: 300px;" defaultsrc="@(sDynamicImagePath)mc/35cab87c-dd16-4cca-8890-1d3f12ccd7f8_500x1_3_0_0.jpg" src="@(sDynamicImagePath)mc/35cab87c-dd16-4cca-8890-1d3f12ccd7f8_500x1_3_0_0.jpg" />
+                                            </div>
+                                            <div style="height:30px;">
+                                                <input id="photoUploadify2" type="file" style="width: 100px; display: none;" />
+                                                <a style="float: left; background-color: #e5e5e5; color: #333; width: 56px; height: 25px; text-align: center; line-height: 25px; vertical-align: middle; margin: 5px 10px; text-decoration: none; cursor: pointer; " onclick="delHTMLPhoto();">删除</a>
+                                            </div>
+                                            <div id="divQueueForUploadify" style="margin-top: 5px;"></div>
+                                        </div>
+                                        <span class="label label-danger">注意!</span>
+                                        <span style="margin: 10px auto;">图片尺寸限制：1280*570；图片格式支持：PNG、JPG、GIF、JPEG、BMP；最大支持4M</span>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="col-md-2 control-label">链接地址</label>
+                                    <div class="col-md-8">
+                                        <input type="text" class="form-control" id="url" autocomplete="off">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="col-md-2 control-label">时间</label>
+                                    <div class="col-md-8">
+                                        <div class="input-group input-large date-picker input-daterange" data-date="10/11/2012" data-date-format="mm/dd/yyyy">
+                                            <input type="text" class="form-control" id="startDate">
+                                            <span class="input-group-addon">至</span>
+                                            <input type="text" class="form-control" id="endDate">
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="col-md-2 control-label">说明</label>
+                                    <div class="col-md-8">
+                                        <textarea id="content" rows="3" class="form-control" placeholder="说明"></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <a class="btn blue" onclick="saveHTMLPick();">确定</a>
+                <button type="button" class="btn default" data-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="webModal" class="modal fade" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-wide">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">绑定官网首页滚动屏图片</h4>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="dycformInfo" role="form" class="form-horizontal">
+                            <div class="form-body">
+                                <div class="form-group">
+                                    <label class="col-md-2 control-label">标题</label>
+                                    <div class="col-md-8">
+                                        <input type="text" class="form-control" id="titleWeb" autocomplete="off" readonly="true" placeholder="标题">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="control-label col-md-2">图片</label>
+                                    <div class="col-md-8">
+                                        <div class="fileupload fileupload-new" data-provides="fileupload">
+                                            <div class="fileupload-new thumbnail" style="width: 300px; height: 160px; overflow: hidden">
+                                                <img id="ImgWeb" srcvalue="" style="width: 300px;" defaultsrc="@(sDynamicImagePath)mc/35cab87c-dd16-4cca-8890-1d3f12ccd7f8_500x1_3_0_0.jpg" src="@(sDynamicImagePath)mc/35cab87c-dd16-4cca-8890-1d3f12ccd7f8_500x1_3_0_0.jpg" />
+                                            </div>
+                                            <div style="height:30px;">
+                                                <input id="photoWebUploadify" type="file" style="width: 100px; display:none;" />
+                                                <a style="float: left; background-color: #e5e5e5; color: #333; width: 56px; height: 25px; text-align: center; line-height: 25px; vertical-align: middle; margin: 5px 10px; text-decoration: none; cursor: pointer; " onclick="delWebPhoto();">删除</a>
+                                            </div>
+                                            <div id="divWebQueueForUploadify" style="margin-top: 5px;"></div>
+                                        </div>
+                                        <span class="label label-danger">注意!</span>
+                                        <span class="btn" style="margin: 10px auto;">图片尺寸限制：813*360；图片格式支持：PNG、JPG、GIF、JPEG、BMP；最大支持4M</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <a class="btn blue" onclick="saveWebPick();">确定</a>
+                <button type="button" class="btn default" data-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+@section scripts
+{
+    <script src="~/assets/scripts/focusphotos/shopfocusphotosedit.js?v=@ShoppingMall.CMS.WebSite.Core.WebConfig.JS_VERSION"></script>
+    <script type="text/javascript">
+        function ClearOfflineTime() {
+            $("#OfflineTime").val("");
+        }
+
+        jQuery(document).ready(function () {
+            $('#OfflineTime').datetimepicker({
+                language: 'zh-CN',
+                todayBtn: 1,
+                autoclose: 1,
+                todayHighlight: 1,
+                startView: 1,
+                minView: 2,
+                forceParse: 0,
+                format: 'yyyy-mm-dd hh:ii:00'
+            });
+            Edit.init();
+        });
+    </script>
+}

@@ -1,0 +1,117 @@
+﻿@using Mall.Entity
+@using ShoppingMall.Entity;
+@using ShoppingMall.CMS.WebSite.Core;
+@using ShoppingMall.Web.Util;
+@using ShoppingMall.CMS.BusinessModel;
+@using ShoppingMall.Enum;
+@using Mc.Mall.Service.ContractModel;
+@{
+    Layout = null;
+    var itemList = ViewBag.itemList == null ? new List<Product>() : ViewBag.itemList as List<Product>;
+    var photoList = ViewBag.photoList == null ? new List<Photo>() : ViewBag.photoList as List<Photo>;
+    var productSpecList = ViewBag.ProductSpecList == null ? new List<ProductSaleDesc>() : ViewBag.ProductSpecList as List<ProductSaleDesc>;
+    var productSpecExpensesList = ViewBag.ProductSpecExpensesList == null ? new List<ProductSpecExpenses>() : ViewBag.ProductSpecExpensesList as List<ProductSpecExpenses>;
+    var channelList = ViewBag.ChannelList == null ? new List<ProductChannelMapDomain>() : ViewBag.ChannelList as List<ProductChannelMapDomain>;
+    var shopList = ViewBag.ShopList == null ? new List<ShopInfoModel>() : ViewBag.ShopList as List<ShopInfoModel>;
+    var photourl = "";
+    var url = "";
+
+    ProductSource productSource = ViewBag.IsPCL == 1 ? ProductSource.PublicProduct : ProductSource.SelfCreated;
+}
+<table id="table_selectProduct" class="table table-striped table-bordered table-hover">
+    <thead>
+        <tr>
+            <th style="text-align: center"><input type="checkbox" onclick="checkboxAll(this)" id="chk_allCheck" /></th>
+            <th style="text-align: center">图片</th>
+            <th style="text-align: center">商品编码</th>
+            @if (productSource == ProductSource.SelfCreated)
+            {
+                <th style="text-align: center">商户名</th>
+            }
+            <th style="text-align: center">商品库</th>
+            <th style="text-align: center">商品名称</th>
+            <th style="text-align: center">价格</th>
+            <th style="text-align: center">积分</th>
+            <th style="text-align: center">创建时间</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        @if (itemList != null && itemList.Count() > 0)
+        {
+            foreach (var item in itemList)
+            {
+                <tr>
+                    @foreach (var photo in photoList)
+                    {
+                        if (item.ID == photo.RID)
+                        {
+                            var defaultSrc = WebConfig.DynamicImagePath + "mc/35cab87c-dd16-4cca-8890-1d3f12ccd7f8_50x50_3_0_0.jpg";
+                            photourl = ImageUtility.GetPhotoByUrl(photo.Url, photo.Width, photo.Height, PhotoResizeTypeEnum.Scaling);
+                            photourl = string.IsNullOrEmpty(photourl) ? defaultSrc : photourl;
+                            url = photo.Url;
+                            break;
+                        }
+                    }
+                    @{
+                        var productSpec = productSpecList.FirstOrDefault(x => x.ProductID == item.ID && x.IsDefault);
+                        if (productSpec == null)
+                        {
+                            productSpec = productSpecList.FirstOrDefault(x => x.ProductID == item.ID);
+                        }
+                        var pse = productSpecExpensesList.FirstOrDefault(x => x.ProductID == item.ID && x.ProductSpecID == productSpec.ID);
+                       
+                        var price = pse!=null? pse.Price.ToString("N2"):"";
+                        var priceActual = pse != null ? pse.Price : 0;
+                        var point = pse != null ? pse.Points.ToString("N0"):"";
+                        var pointActual = pse != null ? pse.Points : 0;
+                        var marketPrice = item.MarketPrice.ToString("N2");
+                    }
+                    <td style="vertical-align: middle; text-align: center;">
+                        <input onclick="checkboxOne(this)" data-id="@item.ID" data-code="@item.Code" data-name="@HttpUtility.JavaScriptStringEncode(item.Name)" data-marketprice="@item.MarketPrice"
+                               data-price="@priceActual" data-points="@pointActual" data-photourl="@photourl" data-url="@url" data-productsource="@productSource" type="checkbox" name="chk_CheckProduct" />
+                    </td>
+                    <td onclick="checkboxOne(this)" style="vertical-align: middle; text-align: center;">
+                        <img style="width:80px;" src="@photourl" alt="" />
+                    </td>
+                    <td onclick="checkboxOne(this)" style="vertical-align:middle;">@item.Code</td>
+
+                    @if (productSource == ProductSource.SelfCreated)
+                    {
+                        if (shopList != null)
+                        {
+                            var _shopInfo = shopList.Where(r => r.ShopID == item.ShopID).FirstOrDefault();
+                            var shopName = _shopInfo == null ? "" : _shopInfo.ShopName;
+                            <td onclick="checkboxOne(this)" style="vertical-align:middle;">@shopName</td>
+                        }
+                        else
+                        {
+                            <td onclick="checkboxOne(this)" style="vertical-align:middle;"></td>
+                        }
+                    }
+                    @if (channelList.Where(r => r.ProductID == item.ID).FirstOrDefault().ProductChannel != null)
+                    {
+                        <td onclick="checkboxOne(this)" style="vertical-align:middle;max-width: 150px;min-width: 100px;">公共商品库<br />-@channelList.Where(r => r.ProductID == item.ID).FirstOrDefault().ProductChannel.Name</td>
+                    }
+                    else
+                    {
+                        <td onclick="checkboxOne(this)" style="vertical-align:middle;">自建</td>
+                    }
+
+                    <td onclick="checkboxOne(this)" style="vertical-align:middle;" name="td_ProductName">@item.Name</td>
+                    <td onclick="checkboxOne(this)" style="vertical-align:middle;">@price</td>
+                    <td onclick="checkboxOne(this)" style="vertical-align:middle;">@point</td>
+                    <td onclick="checkboxOne(this)" style="vertical-align:middle;">@(item.CreateTime.ToString("yyyy-MM-dd HH:mm:ss"))</td>
+                </tr>
+            }
+        }
+        else
+        {
+            <tr>
+                <td colspan="99" style="text-align: center;">暂无数据</td>
+            </tr>
+        }
+    </tbody>
+</table>
+@*分页*@
+@Html.Raw(ViewBag.pager)

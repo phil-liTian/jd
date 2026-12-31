@@ -1,0 +1,237 @@
+﻿
+@{
+    ViewBag.Title = "自助积分";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+
+}
+
+@section styles{
+    <link href="../../assets/XTD/css/new_world.min.css?v=1.03" rel="stylesheet" />
+    <style type="text/css">
+        #wrap .con { width: 80%; margin: 0 auto; }
+    </style>
+}
+
+<div class="wrap" id="wrap" style="display:none;">
+    <!--失败时加这个wrapfail-->
+    <div class="xf-infor">
+        <i class="sucicon"></i> <!--failicon-->
+        <p class="tit">积分领取成功</p>
+        <p class="con">积分用途：抵扣停车时长、兑换优惠券</p>
+        <button id="showPhoto" class="sm-btn" style="display:none;">试试拍照积分</button>
+    </div>
+    <div class="xfclist" id="tag" style="display:none;">
+    </div>
+    <!--推荐位-->
+    <div class="picadver padlr10" id="qr_ad">
+        @*<img src="../../assets/XTD/imgs/qradpic.png" width="100%" />*@
+    </div>
+</div>
+
+
+<script type="text/x-dot-template" id="tagHtml">
+    {{?it!=null}}
+    <p class="xf-title">消费信息</p>
+    <div class="xf-list">
+        <div class="xf-item dis_flex">
+            <span>消费金额</span>
+            <p class="word fc_default">{{=it.Money}}</p>
+        </div>
+        <div class="xf-item dis_flex">
+            <span>消费商户</span>
+            <p class="word fc_default">{{=it.ShopName}}</p>
+        </div>
+        <div class="xf-item dis_flex">
+            <span>消费时间</span>
+            <p class="word fc_default">{{=it.Time}}</p>
+        </div>
+        {{?it.Point!=undefined}}
+        <div class="xf-item dis_flex">
+            <span>已领取积分</span>
+            <p class="word fc_default"><span>{{=it.Point}}</span>积分</p>
+        </div>
+        {{?}}
+    </div>
+    {{?it.Success==true}}
+
+    {{??}}
+
+    {{?}}
+
+    {{?}}
+</script>
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script type="text/javascript">
+        var $uid =@ViewBag.UID;
+        var needlogin = util.getQueryString('_needLogin');
+        function gotoPhotoPoint() {
+            app.gotoPage('https://m.mallcoo.cn/a/user/' + $mid + '/selfIntegral');
+        }
+        function gotoPointShop() {
+            app.gotoPage('https://m.mallcoo.cn/a/custom/' + $mid + '/xtd/giftlist');
+        }
+        app.onReady(function () {
+        });
+        app.onAction(function () {
+            if (needlogin === null) {
+                var url = window.location.href.replace('?', '?_needLogin=true&');
+                if (window.IsWXminiprogramEnv && wx.miniProgram) {
+                    wx.miniProgram.redirectTo({
+                        url: '/pages/index/index?q=' + encodeURIComponent(url)
+                    });
+                } else {
+                    app.gotoPage(url);
+                }
+                return;
+            }
+            //if ($uid === 0) {
+            //    //尝试自动登录
+            //    app.gotoPage($SiteDomain_UserCenter_WebSite + $mid + "/Login?redirectUrl=" + encodeURIComponent(window.location.href));
+            //    return false;
+            //}
+            //2020年9月2日  去掉默认跳转积分商城
+            //$('#qr_ad').click(function () {
+            //    gotoPointShop();
+            //});
+            $('#showPhoto').click(function () {
+                gotoPhotoPoint();
+            });
+            var data = {
+                MallID: $mid,
+                //UID:$uid,
+                a: util.getQueryString('a'),
+                b: util.getQueryString('b'),
+                c: util.getQueryString('c'),
+                d: util.getQueryString('d'),
+                e: util.getQueryString('e'),
+                f: decodeURIComponent(util.getQueryString('f')),
+                g: decodeURIComponent(util.getQueryString('g')),
+                h: util.getQueryString('h'),
+                s: decodeURIComponent(util.getQueryString('s'))
+            };
+            if (!util.isNullOrEmpty(util.getQueryString('z'))) {
+                data.z = decodeURIComponent(util.getQueryString('z'));
+            }
+            invokeAPI($SiteDomain_Custom_API + "Point/XTDQRCode", data, {
+
+                successCallback: function (res) {
+                    var data = res.d;
+                    data.Success = true;
+                    var html = doT.template($('#tagHtml').html())(data);
+                    $("#tag").html(html);
+                    $('#tag').show();
+                    //GetWeiXinQR();
+                    $('#wrap').show();
+                },
+                errorCallback: function (res) {
+                    $('#wrap .tit:first').html('积分领取失败');
+                    $('#wrap i.sucicon').removeClass('sucicon').addClass('failicon');
+                    $('#wrap').show();
+                    var errmsg = "";
+                    if (res.m > 0) {
+
+
+                        var data = res.d;
+                        var html = doT.template($('#tagHtml').html())(data);
+                        $("#tag").html(html);
+                        $('#tag').show();
+                        //GetWeiXinQR();
+
+                        switch (res.m) {
+                            case 3:
+                                errmsg = "该小票已被积分";
+                                //重复提交
+                                break;
+                            case 8:
+                                //已被使用
+                                errmsg = "该小票已被积分";
+                                break;
+                            case 9:
+                                //金额为0
+                                break;
+                            case 2003:
+                                errmsg = "今日自助积分已达上限可凭个人真实消费小票及支付凭证前往客服台检验和积分";
+                                break;
+                            default:
+                                //errmsg = "积分领取失败，请至服务台向工作人员寻求帮助<br />(" + res.e + ")";
+                                break;
+                        }
+                        if (!util.isNullOrEmpty(errmsg)) {
+                            $('#wrap .con:first').html(errmsg);
+                        }
+                    } else {
+                        if (res.m == null) {
+                            res.m = 0;
+                        }
+                        $('#showPhoto').show();
+                        switch (res.m) {
+                            case 0:
+                                $('#wrap').addClass('wrapfail');
+                                errmsg = "积分领取失败，请至服务台向工作人员寻求帮助";
+                                break;
+                            //case -2:
+                            //    //过期
+                            //    //errmsg = "积分领取失败，该小票已过期";
+                            //    break;
+                            default:
+                                var data = res.d;
+                                var html = doT.template($('#tagHtml').html())(data);
+                                $("#tag").html(html);
+                                $('#tag').show();
+                                errmsg = "积分领取失败，请至服务台向工作人员寻求帮助";
+                                break;
+                        }
+                        $('#wrap .con:first').html(errmsg);
+                    }
+                    if (errmsg.length > 0) {
+                        $('#error_msg').html(errmsg);
+                    }
+                    $('#qr_error').show();
+                },
+                showLoadingFun: function () {
+                    lib.showLoading();
+                },
+                hideLoadingFun: function () {
+                    lib.hideLoading();
+                }
+            });
+            getRecommend();
+        });
+
+        function getRecommend() {
+            var postData = {
+                MallID: $mid,
+                ModuleID: 6,
+                SubModuleID:61
+            }
+            invokeAPI($ContentServiceUrl + "Recommend/GetRecommend", postData, {
+                successCallback: function (res) {
+                    var data = res.d;
+                    var urls = data.ResUrl.split('#|#');
+                    var img = $('<img src="' + util.formatImgUrl(data.Photo, 710, 120) + '" width="100%" />');
+                    $('#qr_ad').append(img).click(function () {
+                        qrGotoPage(urls);
+                    });
+                },
+                errorCallback: function (err) {
+                }
+            });
+        }
+
+        function qrGotoPage(urls) {
+            if (window.IsWXminiprogramEnv && wx.miniProgram) {
+                wx.miniProgram.navigateTo({
+                    url: '/pages/index/index?q=' + encodeURIComponent(urls[0])
+                });
+            } else {
+                if (urls.length == 2) {
+                    app.gotoPage(urls[1]);
+                } else {
+                    app.gotoPage(urls[0]);
+                }
+            }
+        }
+    </script>
+}

@@ -1,0 +1,248 @@
+﻿
+@{
+    ViewBag.Title = "券包";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+
+@section styles{
+    <link rel="stylesheet" href="https://res.mallcoo.net/libs/mobiscroll/3.0/mobiscroll.custom-3.0.0-beta2.min.css?v=1">
+    <link rel="stylesheet" href="@StyleUrl("~/assets/ws/css/index.css?v=1")">
+}
+
+<header class="hd_nav">
+    <a href="#" class="icon-back_previous"></a>
+    <h3 class="tit">券包</h3>
+</header>
+
+<div class="wrap wrap_arch">
+    <!--筛选条-->
+    <div class="archtype_menu dis_flex">
+        <div class="archsele">
+            <select id="archselect">
+                <option value="" data-id="">所有券</option>
+                <option value="02" data-id="02">面值券</option>
+                <option value="03" data-id="03">礼品券</option>
+                <option value="04" data-id="04">折扣券</option>
+                <option value="05" data-id="05">满减券</option>
+            </select>
+        </div>
+        <div class="box_flex tabs">
+            <span class="cur" data-id="1">可用券</span><span data-id="2">历史券</span>
+        </div>
+    </div>
+
+    <!--券列表-->
+    <div class="purchaselist">
+  
+    </div>
+</div>
+
+
+<div class="nodatas" style="display:none">
+    <img src="../../assets/yl/images/nodata.png" width="100%" />
+    @*<p class="tip font14" style="width: 220px;">哎呀，暂时还没有券哦！</p>*@
+</div>
+
+<div class="loadnew" id="loadmsg" style="display:none">以上为全部</div>
+
+
+
+<script type="text/x-dot-template" id="couponList">
+    {{if(it!=null && it.length>0){}}
+    {{for(i=0;i<it.length;i++){}}
+    {{ var item = it[i]; var imgUrl = page.option.mallLogo; }}
+    {{ if(!util.isNullOrEmpty(item.coupon_pic_url) && !util.isNullOrEmpty(page.option.imgIpUrl)) { imgUrl = page.option.imgIpUrl + item.coupon_pic_url; } }}
+
+    <div class="item" data-href="{{=$SiteDomain}}{{=$mid}}/WS/TicketDetail?tid={{=item.coupon_no}}">
+        <div class="pic">
+            <img src="{{=imgUrl}}" />
+        </div>
+        <div class="inner">
+            <div class="event_title">{{=item.coupon_name}}</div>
+            <div class="event_sub">生效日期：{{=util.dateFormat(item.eff_date, "yyyy-MM-dd")}}</div>
+            <div class="event_sub">失效日期：{{=util.dateFormat(item.exp_date, "yyyy-MM-dd")}}</div>
+        </div>
+        @*<div class="ptag-6">{{=item}}停车券</div>*@
+    </div>
+
+    {{}}}
+    {{}}}
+</script>
+
+
+
+
+@section scripts {
+    <script src="https://res.mallcoo.net/libs/jquery/1.10.2/jquery.min.js"></script>
+    <script src="https://res.mallcoo.net/libs/mobiscroll/3.0/mobiscroll.custom-3.0.0-beta2.min.js?v=1"></script>
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+
+    <script>
+        //选择券类型
+        $('#archselect').mobiscroll().select({
+            theme: 'ios',
+            display: 'bottom',
+            lang: "zh",
+            headerText: '券类型',
+        });
+        $('#archselect').change(function () {
+            if (!page.option.loading) {
+                $('.nodatas').hide();
+                $('#loadmsg').hide();
+                page.option.couponType = $(this).val();
+                page.option.over = false;
+                page.GetGouponsList();
+            }
+
+        });
+
+        $(".archsele input").attr("disabled", "disabled");
+        $(".archtype_menu .tabs span").click(function () {
+            if (!page.option.loading) {
+                $('.nodatas').hide();
+                $('#loadmsg').hide();
+                $(this).addClass("cur").siblings().removeClass("cur");
+                page.option.status = $(this).data("id");
+                page.option.over = false;
+                page.GetGouponsList();
+            }
+        })
+    </script>
+
+    <script>
+        var page = {
+            option: { pageIndex: 1, pageSize: 20, over: false, loading: false, status: "1", couponType: "",mallLogo:"", imgIpUrl:"" },
+
+            init: function () {
+            },
+               // 获取商场Logo信息
+            getMallLogo: function () {
+                var that = this;
+                var postData = {
+                    MallID: $mid,
+                    ConfigKey: "WS_CustomTicketIconConfig"
+                }
+                invokeAPI($SiteDomain_API + "MallExtentionConfig/GetMallExtentionConfig", postData, {
+                    successCallback: function (res) {
+                        that.option.mallLogo = "https://res.mallcoo.net/img/noimage1.png";
+                        if (res.d) {
+                            var ConfigValue = res.d.ConfigValue;
+                            if (ConfigValue != null) {
+                                var configData = JSON.parse(ConfigValue);
+                                that.option.mallLogo = configData.logo;
+                                that.option.imgIpUrl = configData.ipUrl;
+                            }
+                        }
+                        page.GetGouponsList();
+
+                    }, errorCallback: function (res) {
+                        that.option.mallLogo = "https://res.mallcoo.net/img/noimage1.png";
+                        page.GetGouponsList();
+                    }
+                });
+
+            },
+            GetGouponsList: function (isAppend) {
+
+                var that = this;
+                if (that.option.loading) {
+                    return;
+                }
+
+                that.option.loading = true;
+                if (!isAppend) {
+                    that.option.pageIndex = 1;
+                    that.option.over = false;
+                    $('.purchaselist').html("");
+                }
+                if (that.option.over) {
+                    return;
+                }
+
+                var postData = {
+                    MallID: $mid,
+                    PageIndex: that.option.pageIndex,
+                    PageSize: that.option.pageSize,
+                    Status: that.option.status,
+                    CouponType: that.option.couponType,
+                }
+                invokeAPI($SiteDomain_API + "WS/WSGetCouponsList", postData, {
+                    successCallback: function (res) {
+                        var Data = res.d.datalist;
+                        // 最后一页
+                        if (Data != null) {
+                            if (Data.length < that.option.pageSize) {
+                                that.option.over = true;
+                                if (that.option.pageIndex != 1 && Data.length == 0) {
+                                    $("#loadmsg").show();
+                                    return;
+                                }
+                            }
+                        }
+                        else {
+                            that.option.over = true;
+                            $("#loadmsg").show();
+                            return;
+                        }
+
+                        that.option.pageIndex += 1;
+                        var str = '';
+                        if (Data != null && Data.length > 0) {
+                            $(".nodatas").hide();
+                            var list = doT.template($('#couponList').html());
+                            str = list(Data);
+                        }
+                        else {
+                            $(".nodatas").show();
+                            $("#loadmsg").hide();
+                        }
+                        $('.purchaselist').append(str);
+
+                        // 加载结束
+                        that.option.loading = false;
+                        if (that.option.over && $(".nodatas").css("display") == "none") {
+                            $("#loadmsg").show();
+                        }
+
+                    },
+                    errorCallback: function (res) {
+                        lib.showError(res.e);
+                    }
+                });
+            },
+        }
+        app.onReady(function () {
+            page.init();
+
+            var userid = util.getCookie("_uid");
+            if (util.isNullOrEmpty(userid)) {
+                var regparam = "_ops_id=20000&_ops_data=" + encodeURIComponent("定制券包") + "&";
+                let loginUrl = $SiteDomain_UserCenter_WebSite + $mid + '/login/?' + regparam + 'redirectUrl=' + encodeURIComponent(window.location.href);
+                app.gotoPage(loginUrl);
+                return;
+            }
+            page.getMallLogo();
+            // 继续加载
+            window.addEventListener('scroll', loadNewList, false);
+
+        })
+        app.onAction(function () {
+
+        })
+
+
+        var loadNewList = function () {
+            var h = document.documentElement.clientHeight;
+            var h1 = document.documentElement.scrollHeight;
+            var h2 = document.body.scrollTop || document.documentElement.scrollTop;
+            // 离底部100px && 非加载中状态
+            if (h2 >= h1 - h - 400 && !page.option.loading && !page.option.over) {
+                page.GetGouponsList(true);
+            }
+        }
+    </script>
+
+
+
+
+}

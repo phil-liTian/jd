@@ -1,0 +1,129 @@
+﻿
+@{
+    ViewBag.Title = "现金券";
+    if (ViewBag.Type == 1)
+    {
+        ViewBag.Title = "礼品券";
+    }
+    ViewBag.BodyClass = "bodyClass";
+}
+
+@section styles{
+    <link href="@StyleUrl("~/assets/hx/css/arch.css")" rel="stylesheet" />
+}
+
+<div class="wrap">
+    <header class="hd_nav">
+        <a href="javascript:void(0);" class="icon-back_previous" data-back></a>
+        <h3 class="tit font18">@ViewBag.Title</h3>
+    </header>
+    <!--全部-->
+    <div id="list">
+    </div>
+</div>
+
+
+<script type="text/x-dot-template" id="tempList">
+    {{if(it!=null && it.length>0){}}
+    {{  for(i=0;i<it.length;i++){}}
+    {{ var item = it[i];}}
+    <div class="archlist mart10" onclick="page.detail('{{=item.CERTINO==null?item.CERTICODE:item.CERTINO}}')">
+        <div class="architem">
+            <div class="event_bar">
+                <div class="event_icon icobg6">
+                    <div class="cv">
+                        <div class="event_box">
+                            <i class="Sicon-arch"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="event_line">
+                    <div class="border-dashed"></div>
+                </div>
+                <div class="inner">
+                    {{if(cardType=="0"){}}
+                    <div class="event_title font16">{{=item.CERTINAME}}</div>
+                    {{  }else{ }}
+                    <div class="event_title font16">{{=item.ZPNAME}}</div>
+                    {{  } }}
+                    {{if(cardType=="0"){}}
+                    <div class="event_time font14"><span class="marr10">面值：{{=item.CERTIME}}元</span><span>余额：{{=parseFloat(item.CERTIME)-parseFloat(item.USETOTAL)}}元</span></div>
+                    {{  } }}
+                    {{var date = (item.USENDDATE || item.ENDDATE).split('-');}}
+                    <div class="event_time">有效期至：{{=date[0]}}年{{=date[1]}}月{{=date[2]}}日</div>
+                </div>
+            </div>
+        </div>
+    </div>
+    {{  } }}
+    {{} }}
+</script>
+
+
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script>
+        var cardType = "@ViewBag.Type";
+        function Page() { }
+
+        Page.prototype = {
+            cards: [],
+            getList: function () {
+                var _this = this;
+                var postData = {
+                    MallID: $mid,
+                    Type: cardType
+                }
+
+                invokeAPI($SiteDomain_API + "hx/GetCard", postData, {
+                    successCallback: function (res) {
+                        //var data = [{ "CERTINO": 1112311, "CERTINAME": "LV抵用券", "CERTIME": "1000", "USETOTAL": "200", "USENDDATE": "2017-02-20", "CXREMARK": "使用规22222则","CHECKCODE":"13433333" }];
+                        //res.d = JSON.stringify(data);
+                        _this.cards = JSON.parse(res.d);
+                        var str = doT.template($('#tempList').html())(_this.cards);
+                        if (str.trim() == "") {
+                            str = '<div class="nodata">暂无数据</div>';
+                        }
+                        $("#list").html(str);
+                    },
+                    errorCallback: function (res) {
+                        if (res.m == 320) { app.gotoPage($login_url); return false; }
+                        lib.showError(res.e);
+
+                        var str = '<div class="nodata">暂无数据</div>';
+                        $("#list").html(str);
+                    },
+                    showLoadingFun: function () {
+                        lib.showLoading();
+                    },
+                    hideLoadingFun: function () {
+                        lib.hideLoading();
+                    }
+                }, 1);
+            },
+            detail: function (no) {
+                var _this = this;
+                if (cardType == 0) {
+                    app.gotoPage($SiteDomain + $mid + "/hx/CashCard?d=" + encodeURIComponent(JSON.stringify(_this.cards.filter(function (item) {
+                        return item.CERTINO == no;
+                    })[0])));
+                }
+                else {
+                    app.gotoPage($SiteDomain + $mid + "/hx/LotteryCard?d=" + encodeURIComponent(JSON.stringify(_this.cards.filter(function (item) {
+                        return item.CERTICODE == no;
+                    })[0])));
+                }
+            }
+        }
+        var page = new Page();
+
+        app.onAction(function () {
+            page.getList();
+        })
+
+        app.onReady(function () {
+
+        })
+    </script>
+}

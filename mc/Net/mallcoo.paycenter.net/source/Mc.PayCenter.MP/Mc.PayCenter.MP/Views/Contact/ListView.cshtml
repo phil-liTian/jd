@@ -1,0 +1,106 @@
+﻿@using Mc.PayCenter.Entity.ContactConfig
+@using Mc.MPUserIdentity.ContractModel;
+@{
+    Layout = null;
+    //通知配置
+    List<NotifyConfig> notifyList = ViewBag.NotifyConList ?? new List<NotifyConfig>();
+    //联系人
+    List<Contact> list = ViewBag.ContactList ?? new List<Contact>();
+    //商场
+    Dictionary<long, string> mallNameList = ViewBag.MallNameList ?? new Dictionary<long, string>();
+    //当前登录用户
+    CMSUserSModel currentUser = ViewBag.user ?? new CMSUserSModel();
+}
+
+
+<table id="table_PageData" class="table table-bordered table-hover dataTable no-footer">
+    <thead>
+        <tr>
+            <th style="text-align: left;width:80px;">ID</th>
+            <th style="text-align: left;width:120px;">昵称</th>
+            <th style="text-align: left;width:120px;">手机号</th>
+            <th style="text-align: left">管理商场</th>
+            <th style="text-align: left;width:120px;">通知时段</th>
+            <th style="text-align: left;width:120px;">通知频率</th>
+            <th style="text-align: left;width:120px;">通知次数</th>
+            <th style="text-align: left;width:120px;">操作</th>
+        </tr>
+    </thead>
+    <tbody>
+        @{
+            if (list.Count > 0)
+            {
+                foreach (var item in list)
+                {
+                    var mallName = mallNameList[item.ID];
+                    var tzsd = ""; var tzpl = ""; var tzcs = "";
+                    var notifyCEN = notifyList.Find(x => x.ContactId == item.ID);
+                    if (notifyCEN != null)
+                    {
+                        tzsd = notifyCEN.NotifyHour;
+
+                        if(!string.IsNullOrEmpty(notifyCEN.NotifyInterval))
+                        {
+                            var dw = "";
+                            if (notifyCEN.NotifyInterval.LastIndexOf('h') > 0){
+                                dw = "时";
+                            }else if (notifyCEN.NotifyInterval.LastIndexOf('m') > 0){
+                                dw = "分";
+                            }else if(notifyCEN.NotifyInterval.LastIndexOf('s') > 0){
+                                dw = "秒";
+                            }
+                            tzpl = notifyCEN.NotifyInterval.Substring(0, notifyCEN.NotifyInterval.Length - 1) + " " + dw;
+
+                        }
+                        tzcs = notifyCEN.TotalCount + " 次";
+                    }
+
+                    //判断用户是否有操作该记录的权限
+                    bool isModify = true;
+                    if(currentUser.IdentityType== Mc.MPUserIdentity.Enum.CMSUserType.OperatingUser)
+                    {
+                        //判断商场 
+                        var searList = currentUser.MallIDList.Intersect(item.MallIDList);
+                        if(searList.Count()!=item.MallIDList.Count)
+                        {
+                            isModify = false;
+                        }
+                    }
+
+                    <tr>
+                        <td style="text-align: left;width:80px;">@item.ID</td>
+                        <td style="text-align: left;width:120px;">@item.NickName</td>
+                        <td style="text-align: left;width:120px;">@item.Phone</td>
+                        <td style="max-width: 300px;min-width: 100px;white-space: normal;word-break: break-all;">@mallName</td>
+                        <td style="text-align: left;width:120px;">@tzsd</td>
+                        <td style="text-align: left;width:120px;">@tzpl</td>
+                        <td style="text-align: left;width:120px;">@tzcs</td>
+                        @if (isModify)
+                        {
+                            <td style="width:120px;text-align: left">
+                                <a href="/Contact/Edit?id=@item.ID" class="btn default btn-xs purple "><i class="icon-edit"></i>编辑</a>
+                                <a href="javascript:;" class="btn default btn-xs purple " onclick="List.deleteById('@item.ID');"><i class="icon-trash"></i>删除</a>
+                            </td>
+                        }
+                        else
+                        {
+                            <td style="width:120px;text-align: left">--</td>
+                        }
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="999" style="text-align: center;">暂无数据</td>
+                </tr>
+            }
+        }
+    </tbody>
+</table>
+
+@Html.Raw(ViewBag.pager)
+<script type="text/javascript" src="~/assets/scripts/listview.js"></script>
+<script>
+    listview.init();
+</script>

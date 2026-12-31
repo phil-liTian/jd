@@ -1,0 +1,180 @@
+﻿@using Mc.Mall.Code;
+@using Mc.Mall.GeneralEntity;
+@using Mc.Custom.MP.WebSite.Util;
+@{
+    ViewBag.Title = "券兑换列表";
+}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>@ViewBag.Title
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formList" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-5">
+                                <div class="form-group">
+                                    <input id="MallID" name="MallID" type="hidden" value="@ViewBag.mallID" />
+                                    <label class="control-label col-md-3">会员手机号：</label>
+                                    <div class="col-md-8">
+                                        <input id="Mobile" name="Mobile" type="text" placeholder="会员手机号" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-5">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">会员卡号：</label>
+                                    <div class="col-md-8">
+                                        <input id="CardNo" name="CardNo" type="text" placeholder="会员卡号" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-5">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">券兑换结果：</label>
+                                    <div class="col-md-8">
+                                        <select id="ExchangeResult" name="ExchangeResult" type="text" class="form-control">
+                                            <option value="">请选择</option>
+                                            <option value="1">成功</option>
+                                            <option value="0">失败</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-5">
+                                <div class="form-group">
+                                    <div class="col-md-3 control-label">券兑换时间：</div>
+                                    <div class="col-md-9">
+                                        <div class="input-group input-daterange">
+                                            <input type="text" id="ExchangeTimeStart" name="ExchangeTimeStart" class="form-control date-picker" value="" readonly="" autocomplete="off">
+                                            <span class="input-group-addon" style="width:40px;height:34px;">至</span>
+                                            <input type="text" id="ExchangeTimeEnd" name="ExchangeTimeEnd" class="form-control date-picker" value="" readonly="" autocomplete="off">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-2 col-md-9">
+                            <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>@ViewBag.Title</div>
+                <div class="actions">
+                    <a href="javascript:void(0);" class="btn green btn-sm" onclick="Page.getList();"><i class="icon-refresh"></i>刷新</a>
+                    <a href="/ZhongDaGuoJi/CouponExchangeRule?mallID=@ViewBag.MallID" class="btn green btn-sm"><i class="icon-plus"></i>券兑换规则</a>
+                    <a id="exportexcel" class="btn green btn-sm" onclick="Page.logListExport();"><i class="icon-arrow-down"></i>Excel券兑换列表</a>
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList" style="overflow: hidden !important">
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+@section scripts
+{
+    <script type="text/javascript">
+        var Page = function () {
+            var pageContent = $('#divList');
+            var _pageIndex = 1;
+            var getList = function (pageIndex) {
+                if (typeof pageIndex !== "undefined") {
+                    _pageIndex = pageIndex;
+                }
+                var postData = $('#formList').serializeObject();
+                postData.pageIndex = _pageIndex || 1;
+                postData.pageSize = 10;
+                postData.jsFunc = "Page.getList";
+                App.blockUI(pageContent, false);
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    async: false,
+                    url: "/ZhongDaGuoJi/CouponExchangeView",
+                    success: function (res) {
+                        if (res != null && res != "") {
+                            $("#divList").html(res);
+                        }
+                        fixedTableColumn();
+                    },
+                    error: function (res) {
+                        App.showTips('操作失败，请重试！');
+                    },
+                    complete: function () {
+                        App.unblockUI(pageContent);
+                    }
+                });
+            };
+
+            var Initial = function () {
+                $('[data-toggle="tooltip"]').tooltip();
+                var datenow = new Date();
+                $(".date-picker").datetimepicker({
+                    format: 'yyyy-mm-dd hh:ii',
+                    todayHighlight: true,
+                    //initialDate: datenow,
+                    autoclose: true,
+                    forceParse: true,
+                    /* minView: "month",  *///选择日期后，不会再跳转去选择时分秒
+                    language: 'cn',
+                    dateFormat: 'yyyy-mm-dd',//日期显示格式
+                    timeFormat: 'hh:ii',//时间显示格式
+                    todayBtn: 1,
+                    minView: 0,  //0表示可以选择小时、分钟   1只可以选择小时
+                    minuteStep: 1//分钟间隔1分钟
+                });
+            };
+
+            var logListExport = function () {
+                var rqData = "";
+                var formJson = $('#formList').serializeObject();
+                console.info(formJson);
+                $.each(formJson, function (i, v) {
+                    rqData += i + "=" + v + "&";
+                });
+                rqData += Math.random();
+                location.href = "/ZhongDaGuoJi/Export?" + rqData;
+            };
+
+            return {
+                init: function () {
+                    Initial();
+                    getList();
+                },
+                pageIndex: _pageIndex,
+                getList: getList,
+                logListExport: logListExport
+            };
+        }();
+
+        Window.appInit = function () {
+            Page.init();
+            $('#btnSearch').click(function () {
+                Page.getList();
+            });
+        };
+    </script>
+}

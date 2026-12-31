@@ -1,0 +1,359 @@
+﻿
+@{
+    ViewBag.Title = "注册";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+
+}
+
+@section styles{
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)2.0.0/smc_user/css/smc_user.css">
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)libs/mobiscroll/2.1.7/mobiscroll.min.css">
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)libs/keyboard-plate/keyboard.css">
+    <link href="../../assets/hlha/css/css.css?v=1.01" rel="stylesheet" />
+    <style type="text/css">
+        /*.ZebraDialog .ZebraDialog_ButtonsOuter .ZebraDialog_Buttons .ZebraDialog_Button_0 { border-color: #e5e5e5; background-color: #f9f9f9; }
+        .ZebraDialog .ZebraDialog_ButtonsOuter .ZebraDialog_Buttons .ZebraDialog_Button_1 { background-color: #2674AB; color: #fff; border-color: #2674AB; }
+        .ZebraDialog .ZebraDialog_ButtonsOuter .ZebraDialog_Buttons .ZebraDialog_Button_1 span { color: #fff !important; }*/
+
+
+    </style>
+}
+
+<div class="wrap">
+    <div class="registerpg" id="registerpg">
+        <div id="steps">
+            <!--验证手机-->
+            <div id="step1">
+                <div class="r_content">
+                    @*<h3 class="font16 taC">注册需要验证您的手机号码</h3>*@
+                    <div class="inforbox">
+                        <div class="enterbar">
+                            <span class="type"><i class="slicon-Mobile"></i></span>
+                            <input type="tel" class="sm-input font16" id="input_mobile" name="mobile" placeholder="手机号" value="">
+                        </div>
+                        <div class="enterbar" style="display:none;">
+                            <span class="type"><i class="slicon-icode"></i></span>
+                            <input type="num" class="sm-input font16" placeholder="右侧验证符">
+                            <div class="codepic">
+                                <img id="icode" src="" alt="验证码" class="icodeimg">
+                                <span class="slicon-flush"></span>
+                            </div>
+                        </div>
+
+                        <div class="enterbar">
+                            <span class="type"><i class="slicon-vefify"></i></span>
+                            <input id="input_code" type="num" name="vcode" class="sm-input font16" placeholder="手机验证码" autocomplete="off">
+                            <button id="get_code" class="getcode font16">获取验证码</button>
+                        </div>
+                    </div>
+                    @*<div class="isagree font14 cur"><i class="Sicon-nocheck"></i><em>注册成功即代表您同意<a href="javascript:page.agreement();">用户注册协议</a></em></div>*@
+                    <p class="memoword font14 mart20"></p>
+                </div>
+                <!-- 填写完成后button新加一个class-> 'cur' -->
+                <div class="fixed_rec_btn"><button id="btn_step1" class="acct-btn font16 cur">下一步</button></div>
+            </div>
+
+            <!-- 设置密码 -->
+            <div id="step2" style="display: none;">
+                <div class="r_content">
+                    <h3 class="font16 taC">请设置您的账户登录密码</h3>
+                    <div class="inforbox">
+                        <div class="enterbar">
+                            <span class="type"><i class="slicon-lock"></i></span>
+                            <input id="password" type="password" class="sm-input font16" placeholder="登录密码" />
+                            <i class="slicon-invisible" id="pwdIcon"></i>
+                            @*<i class="slicon-visible" style="display: none;"></i>*@
+                        </div>
+                        <p class="tipword font14">密码设置成功后，会员卡的密码也将同步更新</p>
+                    </div>
+                </div>
+                <!-- 填写完成后button新加一个class-> 'cur' -->
+                <div class="fixed_rec_btn"><button id="btn_submit" class="acct-btn font16 cur">完成</button></div>
+            </div>
+
+        </div>
+    </div>
+    <div id="agreementpg" style="display:none;">
+        <div class="all-scroll padlr10 xheditorReset" id="agreement_div" style="padding-bottom:48px;"></div>
+        <div class="fixed_rec_btn"><button onclick="history.go(-1);" class="acct-btn font16 cur">返回</button></div>
+    </div>
+</div>
+
+@section scripts{
+    <script type="text/javascript">
+        $mcMoveIcon = false;
+        var q = decodeURIComponent(util.getQueryString('q'));
+        var uData = {};
+        var $OpenIDCookieName = "@SiteCommon.Cookie_WxAuthID";
+        var $MIDCookieName = "@SiteCommon.Cookie_MID";
+        var $Cookie_UserInfo = '@SiteCommon.Cookie_UserInfo';
+        var $Cookie_UID = "@SiteCommon.Cookie_UID";
+        var openid = util.getCookie($OpenIDCookieName) || '';
+        var page = {
+            init: function () {
+                var _this = this;
+                $(document).delegate("#get_code", "click", function () {
+                    if ($(this).hasClass("disabled"))
+                        return !1;
+                    if (mobile = $("#input_mobile").val().trim(),
+                        uData.mobile = mobile,
+                        util.isNullOrEmpty(mobile) || !util.isMobile(mobile))
+                        return lib.showError("请输入正确的手机号"),
+                            $("#input_mobile").parent().addClass("errorbor"),
+                            !1;
+                    $("#input_mobile").parent().removeClass("errorbor");
+                    _this.checkUserByMobileForSendCode()
+                });
+                $(document).delegate("#btn_step1", "click", function () {
+                    if (mobile = $("#input_mobile").val().trim(),
+                        uData.mobile = mobile,
+                        util.isNullOrEmpty(mobile) || !util.isMobile(mobile))
+                        return lib.showError("请输入正确的手机号"),
+                            $("#input_mobile").parent().addClass("errorbor"),
+                            !1;
+                    $("#input_mobile").parent().removeClass("errorbor");
+
+                    if (code = $("#input_code").val().trim(),
+                        util.isNullOrEmpty(code))
+                        return ui_ctrl.showTip("请输入正确的手机验证码"),
+                            $("#input_code").parent().addClass("errorbor"),
+                            !1;
+                    $("#input_code").parent().removeClass("errorbor");
+
+                    _this.checkUserByMobileForCheckCode();
+
+                    //if (!uitl.isNullOrEmpty(openid)) {
+                    //    _this.wxLogin();
+                    //}
+                });
+                /*密码可见*/
+                $(document).delegate('#pwdIcon', 'click', function () {
+                    if ($(this).hasClass('slicon-invisible')) {
+                        $(this).removeClass('slicon-invisible').addClass('slicon-visible');
+                        $('#password').attr('type', 'text');
+                    }
+                    else {
+                        $(this).removeClass('slicon-visible').addClass('slicon-invisible');
+                        $('#password').attr('type', 'password');
+                    }
+                });
+                //设置密码的注册按钮
+                $(document).delegate('#btn_submit', 'click', function () {
+                    pwd = $('#password').val();
+                    if (!util.isPwd(pwd)) {
+                        ui_ctrl.showTip("请输入 6-20 位数字与字母组合的密码。");
+                        return false;
+                    }
+                    //提交
+                    _this.register(pwd);
+                });
+
+                //用户协议
+                var url = $SiteDomain_User_API + "mallcardsetting/GetForOpenCard";
+                var data = { MallID: $mid };
+                invokeAPI(url, data, {
+                    successCallback: function (data) {
+                        var userAgreementVer = data.d.UserAgreementVer; //用户协议版本 0：不展示用户协议；1：标准版用户协议；2：自定义文案
+                        var userAgreementDiyDesc = data.d.UserAgreementDiyDesc;
+                        var userAgreementContent = data.d.UserAgreementContent;
+                        $('#agreement_div').html(userAgreementContent);
+                    }
+                });
+            },
+            checkUserByMobileForSendCode: function () {
+                var _this = this;
+                var mobile = $.trim($("#input_mobile").val());
+                var t = $SiteDomain_API + "Common/SendRegVCode",
+                    i = {
+                        Mobile: mobile,
+                        MallID: $mid
+                    };
+
+                invokeAPI(t, i, {
+                    successCallback: function (n) {
+                        _this.countdown();
+                        lib.showError("验证码发送成功");
+
+                    },
+                    errorCallback: function (res) {
+                        if (res.m === 314) {
+                            ui_ctrl.mcDialog('该手机号已注册，请直接登录使用。', "确定", function () {
+                                app.gotoPage($LoginUrl);
+                            }, "取消");
+                        } else {
+                            lib.showError(res.e ? res.e : "加载失败，请稍后重试");
+                        }
+                    }
+                })
+            },
+            checkUserByMobileForCheckCode: function () {
+                var _this = this;
+                var mobile = $.trim($("#input_mobile").val());
+                var code = $.trim($("#input_code").val());
+                var t = $SiteDomain_API + "Common/VerifyVCode",
+                    i = {
+                        Mobile: mobile,
+                        MallID: $mid,
+                        SMSType: 1,
+                        Code: code
+                    };
+
+                invokeAPI(t, i, {
+                    successCallback: function (n) {
+
+                        uData.code = code;
+                        //_this.gotoStep2();
+                        _this.register();
+
+                    },
+                    errorCallback: function (res) {
+                        lib.showError(res.e ? res.e : "加载失败，请稍后重试");
+                    }
+                })
+            },
+            gotoStep2: function () {
+                var _this = this;
+                $('#step1').hide();
+                $('.r_step a').removeClass('cur').last().addClass('cur');
+                $('#step2').show();
+                //document.title = "设置密码";
+            },
+            agreement: function () {
+
+                $('#registerpg').hide();
+                $('#agreementpg').show();
+                //function pushHistory() {
+                    var state = {
+                        title: "注册",
+                        url: ""
+                    };
+                    window.history.pushState(state, "注册", "");
+                //}
+                //pushHistory();
+                window.addEventListener("popstate", function (e) {
+                    //后退时
+                    $('#agreementpg').hide();
+                    $('#registerpg').show();
+                    //if ($IsFromMp) {
+                    //    wx.closeWindow();
+                    //}
+                }, false);
+            },
+            isRegNow: false,
+            //提交注册
+            register: function (pwd) {
+                if (this.isRegNow) {
+                    return;
+                }
+                else {
+                    this.isRegNow = true;
+                }
+                var _this = this;
+                var url = $SiteDomain_User_API + "user/Register";
+                //var postData = { Mobile: mobile, SNSType: 1, VCode: code, MallID: $mid, NewPwd: pwd, IsHavePwd: true, DataSource: 3, OpenID: openid, Keyword: util.getLocalData('GraphicVcodeKeyword_' + $mid), Scene: 1, GraphicType: 2, GraphicVCode: "" };
+                var postData = { Mobile: mobile, SNSType: 3, VCode: code, MallID: $mid, IsHavePwd: false, DataSource: 3, OpenID: openid, Keyword: util.getLocalData('GraphicVcodeKeyword_' + $mid), Scene: 1, GraphicType: 2, GraphicVCode: "" };
+                invokeAPI(url, postData, {
+                    successCallback: function (res) {
+                        ////将用户登录信息保存在token中
+                        //SetAuthCookie(res.d.UID, res.d.Token, res.d.ProjectType);
+                        //util.setCookie($MIDCookieName, _mid, $CookieExpiresDays, "/", $CookieCommonDomain);
+                        uData.id = res.d.UID;
+                        uData.token = res.d.Token;
+                        uData.pt = res.d.ProjectType;
+                        uData.b = res.d.Bonus;
+
+                        _this.setInfoCookie();//将用户信息存入cookie中
+
+                        //注册完成
+                        app.gotoPage($SiteDomain + $mid + "/hlha/openmallcard" );
+                        page.isRegNow = false;
+                    },
+                    errorCallback: function (res) {
+                        console.log(res);
+                        app.showError(res.e);
+                        page.isRegNow = false;
+                    }
+                });
+            },
+            //将用户信息存入cookie中
+            setInfoCookie: function () {
+                //将用户登录信息保存在cookie中
+                this.SetAuthCookie(uData.id, uData.token, uData.pt);
+                util.setCookie($MIDCookieName, $mid, $CookieExpiresDays, "/", $CookieCommonDomain);
+                this.setUserInfoCookie('mobile', mobile);
+                //util.setCookie($Cookie_UserInfo, 'mobile=' + mobile, $CookieExpiresDays, "/", $CookieCommonDomain);
+                appNative.onUserLogin(uData.token + ',' + uData.pt);//APP用
+                //appNative.onUserLoginV2({ UserToken: uData.token + ',' + uData.pt, UID: uData.id });//APP用
+            },
+            setUserInfoCookie: function (key, value) {
+                var arrInfo = util.queryStringToObj(util.getCookie($Cookie_UserInfo));
+                if (key && value) {
+                    if (arrInfo) {
+                        arrInfo[key] = value;
+                        util.setCookie($Cookie_UserInfo, util.objToQueryString(arrInfo), $CookieExpiresDays, "/", $CookieCommonDomain);
+                    }
+                    else {
+                        util.setCookie($Cookie_UserInfo, key + '=' + value, $CookieExpiresDays, "/", $CookieCommonDomain);
+                    }
+                }
+            },
+            //登陆成功后保存用户cookie相关信息
+            SetAuthCookie: function (uid, token, projectType) {
+                //用户Token+ProjectType单独存储（存储方式为：Token;ProjectType（中间用分号分割））
+                if (util.isNullOrEmpty(projectType) || typeof (projectType) == "undefined") {
+                    projectType = "";
+                    return false;
+                }
+                if (util.isNullOrEmpty(token) || typeof (token) == "undefined") {
+                    token = '';
+                    return false;
+                }
+                //token = encodeURIComponent(token + "," + projectType);
+
+                token = token + "," + projectType;
+                util.setCookie($TokenName, token, $CookieExpiresDays, "/", $CookieCommonDomain);
+                util.setCookie($Cookie_UID, uid, $CookieExpiresDays, "/", $CookieCommonDomain);
+            },
+            //倒计时（登陆、注册）
+            countdown: function () {
+                var n = 60;
+                lib.hideError();
+                $("#input_mobile").parent().removeClass("errorbor");
+                $('#get_code').addClass('disabled');
+                var t = setInterval(function () {
+                    if (n == 0) {
+                        clearInterval(t);
+                        $('#get_code').html('获取验证码');
+                        $('#get_code').removeClass('disabled');
+                        n = 60;
+                        return false;
+                    }
+                    $('#get_code').html(' ' + n-- + ' 秒后重试');
+                }, 1000);
+            },
+        }
+
+        app.onAction(function () {
+            page.init();
+
+
+        })
+
+        app.onReady(function () {
+            var postData = {
+                MallID: $mid,
+                q: q,
+                //a: util.getQueryString('a')
+            };
+            //invokeAPI($SiteDomain_API + "MemberCard/QROpenByCardCheck", postData, {
+            //    timeout: 12000,
+            //    successCallback: function (res) {
+            //        app.gotoPage($SiteDomain + $mid + "/");
+            //    },
+            //    errorCallBack: function (res) {
+
+            //    }
+            //});
+        })
+    </script>
+}

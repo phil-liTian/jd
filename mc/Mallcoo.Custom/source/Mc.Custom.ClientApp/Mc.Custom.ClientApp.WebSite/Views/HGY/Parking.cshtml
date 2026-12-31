@@ -1,0 +1,126 @@
+﻿
+@{
+    //花果园停车场定制
+    ViewBag.Title = "停车场";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+
+@section styles{
+    <link href="../../assets/HGY/css/index.css" rel="stylesheet" />
+    <style>
+        body {
+            background: #fff;
+        }
+    </style>
+}
+<div class="wrap">
+    <header class="header-main">
+        <img id="indexPhoto" src="" alt="">
+        <div class="title">
+            <div class="left">
+                <div class="img"><img src="//i1.mallcoo.cn/sp_mall/68h240d4-b9a1-4c09-bb2b-519e9a963f01.png" alt=""></div>
+                <div class="text1" id="parkName">停车场</div>
+            </div>
+            <div class="right" id="parkFeeDetail"><a href="#" class="fc_default">缴费说明</a></div>
+        </div>
+    </header>
+    <div class="t_center">
+        <p class="tit">输手机号缴费</p>
+        <div class="ipt"><label class="areabox">+86</label><input type="text" id="phontNo" placeholder="请输入手机号"></div>
+        <div class="btn" id="parkFee" onclick="page.parkFeeClick">查缴停车费</div>
+    </div>
+    <!--固底-->
+    <div class="cofco-footer_fixContent">
+        <div class="cofco-menu cofco-menu_bottom">
+            <ul class="clearfixed" id="homeMenu">
+             </ul>
+        </div>
+    </div>
+</div>
+
+
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script type="text/x-dot-template" id="homeMenuTemp">
+        {{?it!=null}}
+        {{for(let i = 0;i<it.length;i++){}}
+        <li class="footer_href {{?i==0}}cur{{?}}" data-href="{{=it[i].ButtonUrl}}">{{?it[i].ButtonIcon}}<i style="background-image:url({{=util.formatImgUrl(it[i].ButtonIcon, 640, 320)}});"></i>{{?}}<p class="tit">{{=it[i].ButtonShowName}}</p></li>
+        {{} }}
+        {{?}}
+    </script>
+    <script>
+        var page = {
+            init: function () {
+                var parkid = util.getQueryString('pid');
+                $("#parkFeeDetail").on('click', function () {
+                    var url = $SiteDomain_Parking + $mid + '/home/FeeDetails?pid=' + parkid;
+                    app.gotoPage(url);
+                });
+                $("#phontNo").keyup(function () {
+                    page.initCon();
+                });
+                setTimeout(page.initCon, 100);
+            },
+            ParkBaseInfo: function () {
+                var parkid = util.getQueryString('pid');
+                var postData = {
+                    ParkID: parkid
+                }
+                invokeAPI($SiteDomain_Park_API + 'Park/ParkBaseInfo', postData, {
+                    successCallback: function (res) {
+                        if (res.d != null) {
+                            if (!util.isNullOrEmpty(res.d.MallName)) {
+                                document.title = res.d.MallName + "停车场";
+                            }
+                            if (!util.isNullOrEmpty(res.d.ParkName)) {
+                                $('#parkName').text(res.d.ParkName);
+                            }
+
+                            var photo = util.formatImageUrl(res.d.ParkIndexLogo, 750, 240, 0, 80);
+                            $('#indexPhoto').attr('src', photo);
+                            var str = doT.template($('#homeMenuTemp').html())(res.d.ParkingButtonList.filter(x => { if (x.IsUsed) { return x } }));
+                            $('#homeMenu').html(str);
+                        }
+
+                    }, errorCallback: function (err) {
+                        lib.showError(err.e);
+                    }
+                })
+            },
+            parkFeeClick: function () {
+                var phontNo = $("#phontNo").val();
+                if (util.isNullOrEmpty(phontNo)) {
+                    lib.showError("请输入手机号！");
+                    return false;
+                }
+                var parkid = util.getQueryString('pid');
+                var url = $SiteDomain_Parking + $mid + '/ParkFee/FeeDetails?pid=' + parkid + '&plate=' + phontNo + '&barcode=' + phontNo;
+                app.gotoPage(url);
+            },
+            initCon: function () {
+                if ($("#phontNo").val().trim() == "") {
+                    $("#parkFee").addClass("disabled")
+                    $("#parkFee")[0].onclick = null;
+                } else {
+                    $("#parkFee").removeClass("disabled")
+                    $("#parkFee")[0].onclick = page.parkFeeClick;
+                }
+            }
+        }
+        app.onAction(function () {
+        })
+        app.onReady(function () {
+            var parkid = util.getQueryString('pid');
+            if (util.isNullOrEmpty(parkid)) {
+                lib.showError("车场地址不正确！");
+                return false;
+            }
+            page.init();
+            page.ParkBaseInfo();
+
+        })
+
+    </script>
+
+}

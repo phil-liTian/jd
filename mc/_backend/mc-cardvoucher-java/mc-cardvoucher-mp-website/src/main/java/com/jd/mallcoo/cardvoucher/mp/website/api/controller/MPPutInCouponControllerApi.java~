@@ -1,0 +1,816 @@
+package com.jd.mallcoo.cardvoucher.mp.website.api.controller;
+
+
+import com.jd.mallcoo.cardvoucher.client.coupon.CouponClient;
+import com.jd.mallcoo.cardvoucher.client.coupon.dto.request.GetPutListByIDsRequest;
+import com.jd.mallcoo.cardvoucher.contract.MPResponse;
+import com.jd.mallcoo.cardvoucher.contract.dto.api.couponsstatechange.param.GetCouponRuleStateParam;
+import com.jd.mallcoo.cardvoucher.contract.dto.mp.mpputincoupon.*;
+import com.jd.mallcoo.cardvoucher.coupon.CouponResult;
+import com.jd.mallcoo.cardvoucher.dto.v1.putin.model.GetPutListByIDsModel;
+import com.jd.mallcoo.cardvoucher.entity.sendcoupon.MPPutInCouponInfo;
+import com.jd.mallcoo.cardvoucher.entity.sendcoupon.MPPutInCouponRule;
+import com.jd.mallcoo.cardvoucher.entity.task.UserExportTask;
+import com.jd.mallcoo.cardvoucher.enums.Client.Code;
+import com.jd.mallcoo.cardvoucher.enums.CommonEnum;
+import com.jd.mallcoo.cardvoucher.enums.SendCoupon.MPPutInState;
+import com.jd.mallcoo.cardvoucher.enums.SendCoupon.MpPutInCouponType;
+import com.jd.mallcoo.cardvoucher.enums.SendCoupon.MpSendCouponObject;
+import com.jd.mallcoo.cardvoucher.enums.Task.ExportTaskStatus;
+import com.jd.mallcoo.cardvoucher.enums.Task.ExportTaskType;
+import com.jd.mallcoo.cardvoucher.mp.service.basic.CardVoucherRuleService;
+import com.jd.mallcoo.cardvoucher.mp.service.basic.UserExportTaskService;
+import com.jd.mallcoo.cardvoucher.mp.service.common.FieldHandle;
+import com.jd.mallcoo.cardvoucher.mp.service.sendcoupon.MPPutInCouponService;
+import com.jd.mallcoo.cardvoucher.mp.website.PermissionList;
+import com.jd.mallcoo.mall.enums.Status;
+import com.jd.mallcoo.mp.user.auth.filters.CheckPermission;
+import com.jd.mallcoo.mp.user.auth.utils.AuthContextUtil;
+import com.jd.mallcoo.mp.user.contract.dto.CMSUserDTO;
+import org.apache.commons.lang3.StringUtils;
+import org.bson.*;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+/**
+ * 后台发券接口控制器
+ */
+@RestController
+@RequestMapping("/api/MPPutInCoupon")
+public class MPPutInCouponController extends BaseController {
+
+    // 初始化
+    @Autowired
+    private MPPutInCouponService mppicService;
+    @Autowired
+    private UserExportTaskService uetService;
+    @Autowired
+    private CardVoucherRuleService cvrService;
+
+
+    @Value("${search_minute}")
+    private String search_minute;
+
+    @Autowired
+    private CouponClient couponClient;
+
+    // 后台发券模板分页查询接口
+    @CheckPermission(PermissionList.CV_MP_PUT_IN_COUPON_LIST)
+    @PostMapping("/GetMPPutInCouponRulePageList")
+    public MPResponse<List<MPPutInCouponRule>> getMPPutInCouponRulePageList(@RequestBody GetMPPutInCouponRulePageListParam param) {
+        MPPutInCouponRule mppicr = new MPPutInCouponRule();
+        mppicr.setMallID(param.getMallID());
+        mppicr.setTitle(param.getTitle() == null ? null : param.getTitle().trim());
+        mppicr.setPutInState(param.getPutInState());
+        mppicr.setThirdType(param.getThirdType());
+
+        MPResponse<List<MPPutInCouponRule>> result = mppicService.getMPPutInCouponRulePageList(
+                mppicr,
+                LocalDateTime.MIN,
+                LocalDateTime.MIN,
+                param.getCouponName() == null ? null : param.getCouponName().trim(),
+                param.getCouponRuleNo() == null ? null : param.getCouponRuleNo().trim(),
+                param.getPutInTimeEndBegin(),
+                param.getPutInTimeEndEnd(),
+                param.getPageSize(),
+                param.getPageIndex()
+        );
+//        result.setPage(new Pager().getJumperForAjax(param.getPageIndex(), param.getPageSize(), result.getCount(), "Index.PageSelect({0})"));
+        return result;
+    }
+
+    // 获取后台发券任务将要发放的券数量
+    @CheckPermission(PermissionList.CV_MP_PUT_IN_COUPON_EDIT)
+    @PostMapping("/GetCouponCountByMPPICR")
+    public MPResponse<Integer> getCouponCountByMPPICR(@RequestBody GetCouponCountByMPPICRParam request) {
+        return mppicService.getCouponCountByMPPICR(request);
+    }
+
+    // 把任务加入开始投放的队列接口
+    @CheckPermission(PermissionList.CV_MP_PUT_IN_COUPON_EDIT)
+    @PostMapping("/JoinQueue")
+    public MPResponse joinQueue(@RequestBody JoinQueueParam param) {
+        CMSUserDTO currentUser = AuthContextUtil.getCurrentUser();
+        return mppicService.joinQueue(
+                param.getMppicrid(),
+                currentUser.getId(),
+                currentUser.getName(),
+                param.getMallID()
+        );
+    }
+
+    // 后台发券详情集合分页查询接口
+    @CheckPermission(PermissionList.CV_MP_PUT_IN_COUPON_EDIT)
+    @PostMapping("/GetByMPPutInCouponInfoPageList")
+    public MPResponse<List<MPPutInCouponInfo>> getByMPPutInCouponInfoPageList(@RequestBody GetByMPPutInCouponInfoPageListParam param) {
+        MPPutInCouponInfo mppici = new MPPutInCouponInfo();
+        mppici.setMallID(param.getMallID());
+        mppici.setMpPutInCouponRuleID(param.getMppicrid());
+
+        MPResponse<List<MPPutInCouponInfo>> result = mppicService.getByMPPutInCouponInfoPageList(
+                mppici,
+                param.getPageSize(),
+                param.getPageIndex()
+        );
+//        result.setPage(new Pager().getJumperForAjax(param.getPageIndex(), param.getPageSize(), result.getCount(), "Edit.UserInfo_PageSelect({0})"));
+        return result;
+    }
+
+    // 删除单个投放用户信息接口
+    @CheckPermission(PermissionList.CV_MP_PUT_IN_COUPON_EDIT)
+    @PostMapping("/DeleteMPPutInCouponInfoByID")
+    public MPResponse deleteMPPutInCouponInfoByID(@RequestBody DeleteMPPutInCouponInfoByIDParam param) {
+        CMSUserDTO currentUser = AuthContextUtil.getCurrentUser();
+        return mppicService.deleteMPPutInCouponInfoByID(
+                param.getMppicrid(),
+                param.getUserID(),
+                param.getPhoneNumber(),
+                param.getCardNumber(),
+                param.getMallID(),
+                currentUser.getId(),
+                currentUser.getName()
+        );
+    }
+
+    // 删除所有【后台发券模板ID】下的投放用户信息接口
+    @CheckPermission(PermissionList.CV_MP_PUT_IN_COUPON_EDIT)
+    @PostMapping("/DeleteMPPutInCouponInfoAll")
+    public MPResponse deleteMPPutInCouponInfoAll(@RequestBody DeleteMPPutInCouponInfoAllParam param) {
+        CMSUserDTO currentUser = AuthContextUtil.getCurrentUser();
+        return mppicService.deleteMPPutInCouponInfoAll(
+                param.getMPPICRID(),
+                param.getMallID(),
+                param.getTitle(),
+                currentUser.getId(),
+                currentUser.getName()
+        );
+    }
+
+    // 保存后台发券模板信息接口
+    @CheckPermission(PermissionList.CV_MP_PUT_IN_COUPON_EDIT)
+    @PostMapping("/SaveMPPutInCoupon")
+    public MPResponse<List<SaveMPPutInCouponModel>> saveMPPutInCoupon(@RequestBody SaveMPPutInCouponParam param) {
+        param.setTitle(FieldHandle.xssReplace(param.getTitle()));
+        CMSUserDTO currentUser = AuthContextUtil.getCurrentUser();
+        // 获取总的用户数量
+        int userTotal = 0;
+        MpPutInCouponType type = MpPutInCouponType.MP; // 初始化第三方发券类型，用于特殊的逻辑处理
+        long couponinfoCount = 0L; // 用来存储做投放的时候的逻辑
+
+        // 参数验证
+        MPResponse<List<SaveMPPutInCouponModel>> result = new MPResponse<>();
+        if (param.getPutInInfoList() == null || param.getPutInInfoList().isEmpty()) {
+            result.setCount(param.getMppicrid());
+            result.setCode(Code.PutInCouponNotEmpty.getCode());
+            result.setMessage(Code.PutInCouponNotEmpty.getDesc());
+            return result;
+        }
+
+        // 判断没人领取数量限制 暂定为100
+        if (!param.getPutInInfoList().isEmpty()) {
+            boolean isExists = true;
+            for (SaveMPPutInCouponParam_PutInInfo item : param.getPutInInfoList()) {
+                if (item.getEpMaxGet() > 100) {
+                    isExists = false;
+                    break;
+                }
+            }
+            if (!isExists) {
+                result.setCount(param.getMppicrid());
+                result.setCode(Code.UpdateEPGetFailure.getCode());
+                result.setMessage("每人领取量超出限制[100]");
+                return result;
+            }
+        }
+
+        List<MPPutInCouponInfo> mppicList = new ArrayList<>();
+        long mppicrID = param.getMppicrid();
+        // 第三方相关联ID
+        String thirdCode = "";
+        // 是否存在相同的券模板
+        boolean isHasRepeatCVR = false;
+
+        if (param.getMppicrid() > 0) {
+            MPPutInCouponRule ruleEn1 = mppicService.getMPPutInRuleById(param.getMppicrid(), param.getMallID());
+            if (ruleEn1 == null) {
+                result.setCount(param.getMppicrid());
+                result.setCode(Code.Failure.getCode());
+                result.setMessage("未找到对应的后台发券数据");
+                return result;
+            }
+            if (ruleEn1.getPutInState() != MPPutInState.Ready.getCode() && ruleEn1.getPutInState() != MPPutInState.Lock.getCode()) {
+                result.setCount(param.getMppicrid());
+                result.setCode(Code.Failure.getCode());
+                result.setMessage("已经在投放中，不能修改");
+                return result;
+            }
+
+            // 得到第三方后台发券相关信息
+            type = CommonEnum.getEnum(ruleEn1.getThirdType(), MpPutInCouponType.class);
+            thirdCode = ruleEn1.getThirdCode();
+
+            if (type == MpPutInCouponType.BI || type == MpPutInCouponType.Marketing) {
+                //  2023-11-07 BI组反馈Mallcoo.BI.API.Client后端站点已于2023-02-16下线
+                // CouponPushModelRequest cpParam = new CouponPushModelRequest()
+                // {
+                //     Code = ruleEn1.ThirdCode,
+                //     CreateUserID = ruleEn1.CreateID,
+                //     Source = Business.CouponBusiness.GetBISource(type)
+                // };
+                // 查询数量，方便分页查询
+                // var countResult = Mallcoo.BI.API.Client.APIClient.GetInstance.GetCouponUserCount(cpParam);
+                // if (countResult.Code != 1)
+                // {
+                //     退出查询条件
+                // }
+                // couponinfoCount = countResult.Data;
+            }
+
+            // 数据是否大于1w
+            if (type == MpPutInCouponType.None || type == MpPutInCouponType.MP) {
+                // 第三方后台发券就不对长度进行过滤
+                long dataCountGt = mppicService.getPutInfoListCount(param.getMallID(), param.getMppicrid());
+                userTotal = userTotal + (int) dataCountGt;
+                if ((dataCountGt + param.getInfoList().size()) > 10000) {
+                    result.setCount(param.getMppicrid());
+                    result.setCode(Code.DataOverflow.getCode());
+                    result.setMessage("上传失败，最多只可上传10000条数据！");
+                    return result;
+                }
+            } else {
+                userTotal = userTotal + (int) couponinfoCount; // 如果是第三方调用后台发券，这边就单独取数量
+            }
+
+            // 获取后台发券详细
+            mppicList = mppicService.getPutInfoList(param.getMallID(), param.getMppicrid());
+            // 根据ID查询数据
+            MPPutInCouponRule findRuleEn = mppicService.getMPPutInRuleById(param.getMppicrid(), param.getMallID());
+            // 查询该券在当前发券后台是否已经选择
+            for (SaveMPPutInCouponParam_PutInInfo itemIsRepeat : param.getPutInInfoList()) {
+                if (itemIsRepeat.getPicmid() == 0) {
+                    // 查询该券是否已经投放
+                    long countCvr = mppicService.getPutInfoCount(param.getMallID(), param.getMppicrid(), itemIsRepeat.getCvrid());
+                    if (countCvr > 0) {
+                        isHasRepeatCVR = true;
+                    }
+                }
+            }
+
+            if (!isHasRepeatCVR) {
+                List<SaveMPPutInCouponParam_PutInInfo> addPutMaList = param.getPutInInfoList().stream()
+                        .filter(x -> x.getPicmid() == 0)
+                        .collect(Collectors.toList());
+                if (addPutMaList != null && !addPutMaList.isEmpty()) {
+                    // 去重复
+                    List<SaveMPPutInCouponParam_PutInInfo> cvrList = addPutMaList.stream()
+                            .collect(Collectors.toMap(
+                                    x -> x.getCvrid(),
+                                    x -> x,
+                                    (x, y) -> x
+                            ))
+                            .values()
+                            .stream()
+                            .collect(Collectors.toList());
+                    if (cvrList.size() != addPutMaList.size()) {
+                        isHasRepeatCVR = true;
+                    }
+                }
+            }
+        } else {
+            // 新增时判断券是否有重复
+            List<SaveMPPutInCouponParam_PutInInfo> addPutMaList = param.getPutInInfoList();
+            if (addPutMaList != null && !addPutMaList.isEmpty()) {
+                // 去重复
+                List<SaveMPPutInCouponParam_PutInInfo> cvrList = addPutMaList.stream()
+                        .collect(Collectors.toMap(
+                                x -> x.getCvrid(),
+                                x -> x,
+                                (x, y) -> x
+                        ))
+                        .values()
+                        .stream()
+                        .collect(Collectors.toList());
+                if (cvrList.size() != addPutMaList.size()) {
+                    isHasRepeatCVR = true;
+                }
+            }
+        }
+
+        if (isHasRepeatCVR) {
+            result.setCount(param.getMppicrid());
+            result.setCode(Code.Failure.getCode());
+            result.setMessage("存在选择相同的券");
+            return result;
+        }
+
+        // 新增的数据
+        List<MPPutInCouponInfo> mpPutInCouponInfo = new ArrayList<>();
+
+        // 判断重复问题
+        if (param.getInfoList() != null && !param.getInfoList().isEmpty()) {
+            // 去重
+            List<SaveMPPutInfoParam_PutInfo> userList = param.getInfoList().stream()
+                    .collect(Collectors.toMap(
+                            x -> x.getPhoneNumber() + "_" + x.getUserID() + "_" + x.getMenberCard(),
+                            x -> x,
+                            (x, y) -> x
+                    ))
+                    .values()
+                    .stream()
+                    .collect(Collectors.toList());
+
+            for (SaveMPPutInfoParam_PutInfo itemManage : userList) {
+                boolean isFind = true;
+                if (isFind && itemManage.getUserID() != null && itemManage.getUserID() > 0 && !mppicList.isEmpty()) {
+                    MPPutInCouponInfo findEn = mppicList.stream()
+                            .filter(x -> x.getUserID() == itemManage.getUserID())
+                            .findFirst()
+                            .orElse(null);
+                    if (findEn != null) {
+                        isFind = false;
+                    }
+                }
+                if (isFind && itemManage.getPhoneNumber() != null && !itemManage.getPhoneNumber().isEmpty() && !mppicList.isEmpty()) {
+                    MPPutInCouponInfo findEn = mppicList.stream()
+                            .filter(x -> x.getPhoneNumber().equals(itemManage.getPhoneNumber()))
+                            .findFirst()
+                            .orElse(null);
+                    if (findEn != null) {
+                        isFind = false;
+                    }
+                }
+                if (isFind && itemManage.getMenberCard() != null && !itemManage.getMenberCard().isEmpty() && !mppicList.isEmpty()) {
+                    MPPutInCouponInfo findEn = mppicList.stream()
+                            .filter(x -> x.getCardNumber() != null && x.getCardNumber().equals(itemManage.getMenberCard()))
+                            .findFirst()
+                            .orElse(null);
+                    if (findEn != null) {
+                        isFind = false;
+                    }
+                }
+                if (isFind) {
+                    MPPutInCouponInfo entity = new MPPutInCouponInfo();
+                    entity.setCardNumber(itemManage.getMenberCard());
+                    entity.setMallID(param.getMallID());
+                    entity.setMpPutInCouponRuleID(param.getMppicrid());
+                    entity.setPhoneNumber(itemManage.getPhoneNumber());
+                    entity.setRank(1);
+                    entity.setUserID(itemManage.getUserID() != null ? itemManage.getUserID() : 0L);
+                    mpPutInCouponInfo.add(entity);
+                }
+            }
+
+            if (!mpPutInCouponInfo.isEmpty()) {
+                userTotal = userTotal + mpPutInCouponInfo.size();
+                if (param.getMppicrid() > 0) {
+                    // 增加
+                    mppicService.addMPPutInCouponInfoList(
+                            mpPutInCouponInfo,
+                            param.getMallID(),
+                            currentUser.getId(),
+                            currentUser.getName()
+                    );
+                } else {
+                    // 生成后台券发放规则数据
+                    MPPutInCouponRule mppicr = new MPPutInCouponRule();
+                    mppicr.setCreateID(currentUser.getId());
+                    mppicr.setCreateName(currentUser.getName());
+                    mppicr.setIsRightAway(true);
+                    mppicr.setMallID(param.getMallID());
+                    mppicr.setPutInObject(MpSendCouponObject.Custom.getCode());
+                    mppicr.setPutInState(MPPutInState.Ready.getCode());
+                    mppicr.setTitle(param.getTitle());
+                    mppicr.setThirdType(type.getCode());
+                    mppicr.setDesc(param.getDesc());
+
+                    // 新增[后台发券模板]
+                    MPResponse<Long> data = mppicService.addMPPutInCouponRule(mppicr, mpPutInCouponInfo);
+                    param.setMppicrid(data.getData() > 0 ? data.getData() : mppicr.getId());
+                    mppicrID = data.getData() > 0 ? data.getData() : mppicr.getId();
+                    if (param.getMppicrid() == 0) {
+                        param.setMppicrid(data.getData() > 0 ? data.getData() : mppicr.getId());
+                    }
+                }
+
+                mppicList = mppicService.getPutInfoList(param.getMallID(), param.getMppicrid());
+            }
+
+            if (userTotal <= 0) {
+                String logsStr1 = "现在总人数" + userTotal;
+//                Mallcoo.Extensions.NLogFactory.getInstance().info("查询:" + logsStr1);
+            }
+        }
+
+        if (param.getMppicrid() <= 0) {
+            result.setCount(param.getMppicrid());
+            result.setCode(Code.Failure.getCode());
+            result.setMessage("数据库返回过慢,请重新提交！");
+            return result;
+        }
+
+        if (type == MpPutInCouponType.None || type == MpPutInCouponType.MP) {
+            // 更新券模板投放数据
+            // 需要回滚的投放数据
+            List<SaveMPPutInCouponParam_PutInInfo> resetPutInfoList = new ArrayList<>();
+            List<SaveMPPutInCouponModel> list = new ArrayList<>();
+            SaveMPPutInCouponModel model;
+            int _rank = 1; // 排序字段
+            boolean isFirstAdd = true; // 是否第一次进入
+            boolean isReset = false; // 是否需要重置库存
+
+            // 删除其他info记录
+            mppicService.delOtherInfo(param.getMallID(), param.getMppicrid());
+
+            MPPutInCouponRule ruleEn1 = mppicService.getMPPutInRuleById(mppicrID, param.getMallID());
+
+            // 获取投放信息
+            GetPutListByIDsRequest getPutListByIDsParam = new GetPutListByIDsRequest();
+            getPutListByIDsParam.setMallID(param.getMallID());
+            getPutListByIDsParam.setPICMIDList(
+                    param.getPutInInfoList().stream()
+                            .filter(x -> x.getPicmid() > 0)
+                            .map(SaveMPPutInCouponParam_PutInInfo::getPicmid)
+                            .collect(Collectors.toList())
+            );
+
+            CouponResult<List<GetPutListByIDsModel>> PutInCouponManageList =
+                    couponClient.getPutListByIDs(getPutListByIDsParam);
+
+            for (SaveMPPutInCouponParam_PutInInfo item : param.getPutInInfoList()) {
+                model = new SaveMPPutInCouponModel();
+                int tfTotalCount = userTotal * item.getEpMaxGet();
+
+                if (tfTotalCount <= 0) {
+                    String logStr = "MPPICRID:" + param.getMppicrid() + ",item.CVRID:" + item.getCvrid() +
+                            ", tfTotalCount:" + tfTotalCount + ",人数：" + userTotal + ",每人" + item.getEpMaxGet();
+//                    Mallcoo.Extensions.NLogFactory.getInstance().info(logStr);
+                }
+
+                if (item.getPicmid() == 0) {
+                    // 新增券投放
+                    MPResponse<String> addResult = mppicService.addCouponPutInNew(
+                            param.getMppicrid() == 0 ? mppicrID : param.getMppicrid(),
+                            param.getTitle(),
+                            param.getDesc(),
+                            item.getCvrid(),
+                            item.getCvrName(),
+                            item.getCvrRuleNo(),
+                            param.getMallID(),
+                            tfTotalCount,
+                            currentUser.getId(),
+                            currentUser.getName(),
+                            item.getEpMaxGet()
+                    );
+                    model.setCvrID(item.getCvrid());
+                    model.setPicmID(addResult.getCount());
+                    model.setCvrName(item.getCvrName());
+                    model.setIsSuccess(addResult.getCode() == Code.Success.getCode());
+                    model.setMessage(addResult.getMessage());
+
+                    list.add(model);
+                } else {
+                    var picm = PutInCouponManageList.getData().stream()
+                            .filter(x -> x.getId() == item.getPicmid())
+                            .findFirst()
+                            .orElse(null);
+                    if (picm.getState() == Status.Normal.getCode()) {
+                        Map<Long, Integer> picmEpMaxGet = new HashMap<>();
+                        picmEpMaxGet.put(item.getPicmid(), item.getEpMaxGet());
+                        // 修改券投放
+                        MPResponse updateResult = mppicService.updateCouponPutInNew(
+                                ruleEn1,
+                                param.getTitle(),
+                                param.getDesc(),
+                                picmEpMaxGet,
+                                userTotal,
+                                currentUser.getId(),
+                                currentUser.getName()
+                        );
+                        model.setCvrID(item.getCvrid());
+                        model.setPicmID(item.getPicmid());
+                        model.setCvrName(item.getCvrName());
+                        model.setIsSuccess(updateResult.getCode() == Code.Success.getCode());
+                        model.setMessage(updateResult.getMessage());
+                        resetPutInfoList.add(item);
+
+                        list.add(model);
+                        if (!model.getIsSuccess()) {
+                            isReset = true;
+                            break;
+                        }
+                    } else {
+                        // 新增券投放
+                        MPResponse<String> addResult = mppicService.addCouponPutInNew(
+                                param.getMppicrid() == 0 ? mppicrID : param.getMppicrid(),
+                                param.getTitle(),
+                                param.getDesc(),
+                                item.getCvrid(),
+                                item.getCvrName(),
+                                item.getCvrRuleNo(),
+                                param.getMallID(),
+                                tfTotalCount,
+                                currentUser.getId(),
+                                currentUser.getName(),
+                                item.getEpMaxGet()
+                        );
+                        model.setCvrID(item.getCvrid());
+                        model.setPicmID(addResult.getCount());
+                        model.setCvrName(item.getCvrName());
+                        model.setIsSuccess(addResult.getCode() == Code.Success.getCode());
+                        model.setMessage(addResult.getMessage());
+
+                        list.add(model);
+                    }
+                }
+
+                if (param.getPutInInfoList().size() == 1) {
+                    if (model.getIsSuccess()) {
+                        // 修改模板ID
+                        for (MPPutInCouponInfo item1 : mppicList) {
+                            mppicService.modifyCVRIDByID(item1.getId(), item.getCvrid());
+                        }
+                    }
+                } else {
+                    if (model.getIsSuccess()) {
+                        // 如果多行记录
+                        List<MPPutInCouponInfo> findList = mppicList.stream()
+                                .filter(x -> x.getRank() == 1 || x.getRank() == 0)
+                                .collect(Collectors.toList());
+                        if (isFirstAdd) {
+                            for (MPPutInCouponInfo item1 : findList) {
+                                mppicService.modifyCVRIDByID(item1.getId(), item.getCvrid());
+                            }
+                            isFirstAdd = false;
+                        }
+                        mppicList = mppicService.getPutInfoList(param.getMallID(), param.getMppicrid());
+
+                        // 查找模板ID是否已经存在了
+                        MPPutInCouponInfo findInfoEn = mppicList.stream()
+                                .filter(x -> x.getCardVoucherRuleID() == item.getCvrid())
+                                .findFirst()
+                                .orElse(null);
+                        if (findInfoEn != null) {
+                            if (findInfoEn.getRank() != 1) {
+                                _rank++;
+                                for (MPPutInCouponInfo item1 : findList) {
+                                    mppicService.modifyCVRIDByID(item1.getId(), item.getCvrid(), _rank);
+                                }
+                            }
+                        } else {
+                            _rank++;
+                            long _mallId = 0;
+                            // 新增的
+                            List<MPPutInCouponInfo> infoList = new ArrayList<>();
+                            for (MPPutInCouponInfo item1 : findList) {
+                                _mallId = item1.getMallID();
+                                MPPutInCouponInfo infoEn = new MPPutInCouponInfo();
+                                infoEn.setMallID(item1.getMallID());
+                                infoEn.setMpPutInCouponRuleID(item1.getMpPutInCouponRuleID());
+                                infoEn.setUserID(item1.getUserID());
+                                infoEn.setPhoneNumber(item1.getPhoneNumber());
+                                infoEn.setCardNumber(item1.getCardNumber());
+                                infoEn.setNickName(item1.getNickName());
+                                infoEn.setIsEnable(item1.getIsEnable());
+                                infoEn.setIsSend(item1.getIsSend());
+                                infoEn.setIsSuccess(item1.getIsSuccess());
+                                infoEn.setDesc(item1.getDesc());
+                                infoEn.setCardVoucherRuleID(item.getCvrid());
+                                infoEn.setCardVoucherInfoID(item1.getCardVoucherInfoID());
+                                infoEn.setRank(_rank);
+                                infoList.add(infoEn);
+                            }
+                            if (!infoList.isEmpty()) {
+                                mppicService.addMPPutInCouponInfoList(
+                                        infoList,
+                                        _mallId,
+                                        currentUser.getId(),
+                                        currentUser.getName()
+                                );
+                            }
+                        }
+                    }
+                }
+            }
+
+            // 是否有回滚数据
+            if (!resetPutInfoList.isEmpty() && isReset) {
+                // 回滚库存
+                Map<Long, Integer> picmEpMaxGet = new HashMap<>();
+                resetPutInfoList.forEach(x -> picmEpMaxGet.put(x.getPicmid(), x.getEpMaxGet()));
+                MPResponse updateResult = mppicService.updateCouponPutInNew(
+                        ruleEn1,
+                        param.getTitle(),
+                        param.getDesc(),
+                        picmEpMaxGet,
+                        mpPutInCouponInfo.size(),
+                        currentUser.getId(),
+                        currentUser.getName()
+                );
+
+                // 删除新增的数据
+                for (MPPutInCouponInfo item : mpPutInCouponInfo) {
+                    mppicService.delAddUser(
+                            item.getMpPutInCouponRuleID(),
+                            item.getMallID(),
+                            item.getUserID(),
+                            item.getPhoneNumber(),
+                            item.getCardNumber()
+                    );
+                }
+            }
+
+            result.setData(list);
+
+            // 很傻，因为方法里面会去查刚投放的投放数据，有可能会因为主从同步延迟导致获取不到，改动又太复杂，所以在此处调整为延迟一秒去获取
+            try {
+                Thread.sleep(1000);
+            } catch (InterruptedException e) {
+                e.printStackTrace();
+            }
+            mppicService.updatePutInStateToSave(param.getMallID(), param.getMppicrid(), currentUser.getId(), currentUser.getName());
+        } else {
+            // 如果是第三方调用后台发券功能，则此时券的数据还没有导入，暂时不进行更新，在后面的job中更新数据
+            // 同时也不进行后台投放券模板的修改
+            // 进行券投放
+            mppicService.delOtherInfo(param.getMallID(), param.getMppicrid());
+            for (SaveMPPutInCouponParam_PutInInfo item : param.getPutInInfoList()) {
+                int tfTotalCount = userTotal * item.getEpMaxGet();
+                if (tfTotalCount <= 0) {
+                    String logStr = "MPPICRID:" + param.getMppicrid() + ",item.CVRID:" + item.getCvrid() +
+                            ", tfTotalCount:" + tfTotalCount + ",人数：" + userTotal + ",每人" + item.getEpMaxGet();
+//                    Mallcoo.Extensions.NLogFactory.getInstance().info(logStr);
+                }
+                if (item.getPicmid() == 0) {
+                    // 新增券投放
+                    mppicService.addCouponPutInNew(
+                            param.getMppicrid() == 0 ? mppicrID : param.getMppicrid(),
+                            param.getTitle(),
+                            param.getDesc(),
+                            item.getCvrid(),
+                            item.getCvrName(),
+                            item.getCvrRuleNo(),
+                            param.getMallID(),
+                            tfTotalCount,
+                            currentUser.getId(),
+                            currentUser.getName(),
+                            item.getEpMaxGet()
+                    );
+                }
+            }
+
+            // 修改券的状态成待处理
+            mppicService.updateMPPutInStateToWait(
+                    param.getMppicrid(),
+                    currentUser.getId(),
+                    currentUser.getName(),
+                    param.getMallID()
+            );
+        }
+
+        // 营销计划进来发券时，在点击提交按钮后，需要将相应的发券任务信息推过去
+        if (type == MpPutInCouponType.Marketing) {
+            //  2023-11-07 BI组反馈Mallcoo.BI.API.Client后端站点已于2023-02-16下线
+            // var upsRequest = new UpdatePushSourceRequest()
+            // {
+            //     Code = thirdCode,
+            //     Source = Business.CouponBusiness.GetBISource(type),
+            //     TaskID = param.MPPICRID.toString()
+            // };
+            // Mallcoo.BI.API.Client.APIClient.GetInstance.UpdatePushSource(upsRequest);
+        }
+
+        result.setCount(param.getMppicrid());
+        result.setCode(Code.Success.getCode());
+        result.setMessage(Code.Success.getDesc());
+        return result;
+    }
+
+    // 删除后台发券模板信息接口
+    @CheckPermission(PermissionList.CV_MP_PUT_IN_COUPON_EDIT)
+    @PostMapping("/QuitMPPutInCoupon")
+    public MPResponse quitMPPutInCoupon(@RequestBody DeleteCouponRulePutInParam param) {
+        return mppicService.deleteMPPutInCouponRule(param.getMPPICRID(), param.getMallID());
+    }
+
+    // 删除单个券模板投放数据接口
+    @CheckPermission(PermissionList.CV_MP_PUT_IN_COUPON_EDIT)
+    @PostMapping("/DeleteCouponRulePutIn")
+    public MPResponse deleteCouponRulePutIn(@RequestBody DeleteCouponRulePutInParam param) {
+        CMSUserDTO currentUser = AuthContextUtil.getCurrentUser();
+        String name = currentUser.getName();
+        return mppicService.deleteCouponRulePutIn(
+                param.getMPPICRID(),
+                param.getPICMID(),
+                param.getMallID(),
+                currentUser.getId(),
+                name
+        );
+    }
+
+    // 查询单条后台发券模板接口
+    @CheckPermission(PermissionList.CV_MP_PUT_IN_COUPON_EDIT)
+    @PostMapping("/GetMPPutInCouponRule")
+    public MPResponse<GetMPPutInCouponRuleModel> getMPPutInCouponRule(@RequestBody GetMPPutInCouponRuleParam param) {
+        return mppicService.getMPPutInCouponRule(param.getMppicrid());
+    }
+
+    // 导出发券详情
+    @CheckPermission(PermissionList.CV_MP_PUT_IN_COUPON_LIST)
+    @PostMapping("/Export")
+    public MPResponse export(@RequestBody ExportMPPutInCouponParam param) {
+        CMSUserDTO currentUser = AuthContextUtil.getCurrentUser();
+        if (currentUser != null && currentUser.getId() > 0 && param.getMallID() > 0) {
+            String minute = search_minute;
+            if (isInt(minute)) {
+                int _minute = Integer.parseInt(minute);
+                BsonDocument conditions = new BsonDocument();
+
+                // 必填条件
+                conditions.append("MallID", new BsonInt64(param.getMallID()));
+                conditions.append("MPPICRID", new BsonInt64(param.getMppicrid()));
+
+                // 可选条件
+                if (param.getUserID() != null && param.getUserID() > 0) {
+                    conditions.append("UserID", new BsonInt64(param.getUserID()));
+                }
+
+                if (StringUtils.isNotBlank(param.getUserCard())) {
+                    conditions.append("CardNumber", new BsonString(param.getUserCard()));
+                }
+
+                if (StringUtils.isNotBlank(param.getUserPhone())) {
+                    conditions.append("PhoneNumber", new BsonString(param.getUserPhone()));
+                }
+
+                if (param.getIsException() != null) {
+                    conditions.append("IsEnable", new BsonBoolean(param.getIsException()));
+                }
+
+                if (param.getSendStatus() != null) {
+                    conditions.append("IsSuccess", new BsonBoolean(param.getSendStatus()));
+                }
+
+                // 查询条件是否在限定时间内再次查询
+                boolean flag = uetService.getByTimeSlot(
+                        currentUser.getId(),
+                        conditions.toJson(),
+                        _minute,
+                        ExportTaskType.MPPutInCouponList
+                );
+                if (flag) {
+                    MPResponse response = new MPResponse();
+                    response.setCode(Code.Success.getCode());
+                    response.setMessage(_minute + "分钟内已下载过");
+                    return response;
+                } else {
+                    UserExportTask entity = new UserExportTask();
+                    entity.setQueryString(conditions.toJson());
+                    entity.setMallID(param.getMallID());
+                    entity.setUid(currentUser.getId());
+                    entity.setExportTaskType(ExportTaskType.MPPutInCouponList.getCode());
+                    entity.setStatus(ExportTaskStatus.Queue.getCode());
+                    // 插入数据
+                    uetService.taskInsert(entity);
+                    MPResponse response = new MPResponse();
+                    response.setCode(Code.Success.getCode());
+                    response.setMessage("请等待一段时间后去下载页面下载");
+                    return response;
+                }
+            } else {
+                MPResponse response = new MPResponse();
+                response.setCode(Code.Failure.getCode());
+                response.setMessage("配置文件分钟设置错误,请联系管理员");
+                return response;
+            }
+        } else {
+            MPResponse response = new MPResponse();
+            response.setCode(Code.Failure.getCode());
+            response.setMessage("查询条件错误");
+            return response;
+        }
+    }
+
+    // 判断是否Int类型
+    private boolean isInt(String value) {
+        return Pattern.matches("^[+-]?\\d*$", value);
+    }
+
+    // 得到卡券模板的状态
+    @CheckPermission(PermissionList.CV_THIRD_PARTY_VCODE_LIST)
+    @PostMapping("/GetCouponRuleState")
+    public MPResponse<Integer> getCouponRuleState(@RequestBody GetCouponRuleStateParam param) {
+        return cvrService.getCouponRuleState(param);
+    }
+}

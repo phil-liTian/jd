@@ -1,0 +1,2 @@
+
+export { formatImgUrl } from './common'

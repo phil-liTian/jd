@@ -1,0 +1,171 @@
+﻿@using Mc.Mall.ViewModel;
+@using Mc.Mall.Enum;
+@using Mc.Mall.MP.WebSite.Util
+@model List<MaintenanceViewModel>
+@{
+    Layout = null;
+
+    bool hasEdit = CheckLoginUtil.IsHasPermission(PermissionList.MaintenanceEdit);
+    bool hasDelayed = CheckLoginUtil.IsHasPermission(PermissionList.MaintenanceDelayed);
+    bool hasAudit = CheckLoginUtil.IsHasPermission(PermissionList.MaintenanceAudit);
+    bool hasForcedDisuse = CheckLoginUtil.IsHasPermission(PermissionList.MaintenanceForcedDisuse);
+    bool hasModifyMaintenance = CheckLoginUtil.IsHasPermission(PermissionList.ModifyMaintenance);
+
+}
+<div class="tableinner table-responsive">
+    <table class="table table-striped table-bordered table-hover fixed_table" id="addmembertable">
+        <thead>
+            <tr>
+                <th>商场id</th>
+                <th>所属区域</th>
+                <th>商场名称</th>
+                <th>商场状态</th>
+                <th>城市</th>
+                <th>地址</th>
+                <th>续费情况</th>
+                <th>维保生效时段</th>
+                <th>系统停用时间</th>
+                <th>上线时间</th>
+                <th>维保周期</th>
+                <th>联系人</th>
+                <th>联系人手机号</th>
+                <th>联系人邮箱</th>
+                <th>运维人员</th>
+                <th>运营人员</th>
+                <th>维保金额</th>
+                <th>商场总用户数</th>
+                <th>维保状态</th>
+                <th>是否开启紧急延期</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @if (Model != null && Model.Count > 0)
+			{
+				foreach (var myModel in Model)
+				{
+            <tr>
+                <td>@myModel.MallID</td>
+                <td>@myModel.AreaID</td>
+                <td>@myModel.MallName</td>
+                @{
+                    var mallStatus = "";
+                    switch (myModel.MallStatus)
+                    {
+                        case Mc.Mall.Enum.Status.Normal:
+                            mallStatus = "正常";
+                            break;
+                        case Mc.Mall.Enum.Status.Freezed:
+                            mallStatus = "冻结";
+                            break;
+                        case Mc.Mall.Enum.Status.Deleted:
+                            mallStatus = "删除";
+                            break;
+                        default:
+                            break;
+                    }
+                }
+
+                <td>@mallStatus</td>
+                <td>@myModel.City</td>
+                <td>@myModel.Address</td>
+                <td>@myModel.Renewal</td>
+                <td>@myModel.MaintenanceTime</td>
+                <td>@myModel.EndTime</td>
+                <td>@myModel.OnlineTime</td>
+                <td>@(myModel.Period == 0 ? "" : myModel.Period.ToString() + "年")</td>
+                <td>@myModel.LinkMan</td>
+                <td>@myModel.Mobile</td>
+                <td>@myModel.Email</td>
+                <td>@myModel.Maintenancer</td>
+                <td>@myModel.Operator</td>
+                <td>@(myModel.Amount == 0 ? "" : myModel.Amount.ToString() + "元")</td>
+                <td>@myModel.TotalUsers</td>
+                <td>
+                    @{
+                        var stateDesc = "";
+                        //如果是强制停用的 不管在什么状态都展示已停用
+                        if (!myModel.IsForcedDisuse)
+                        {
+                            if (((int)myModel.Status & (int)MaintenanceStatus.WaitAudit) == ((int)MaintenanceStatus.WaitAudit))
+                            {
+                                stateDesc = "待审核";
+                            }
+                            else
+                            {
+                                stateDesc = Mc.Mall.MP.Business.DataDict.MaintenanceStatusDict[myModel.Status];
+                            }
+                        }
+                        else
+                        {
+                            stateDesc = "已停用";
+                        }
+                    }
+                    @stateDesc
+                </td>
+                <td>@(myModel.IsEmergencyDelay ? "是" : "否")</td>
+                <td>
+                    <!-- 操作 -->
+                    @{
+                        <!-- 审核 必须在状态是待审核时展示 -->
+                        if ((((int)myModel.Status) & ((int)MaintenanceStatus.WaitAudit)) == ((int)MaintenanceStatus.WaitAudit))
+                        {
+                            if (hasAudit)
+                            {
+                                if (myModel.AuditType == 2)
+                                {
+                                    //延期审核
+                                    <a href="javascript:void(0)" class="btn default btn-xs purple" onclick="List.auditDelay(@myModel.ID,2,@myModel.HistoryID)"><i class="icon-edit"></i>审核</a>
+                                }
+                                else
+                                {
+                                    <a href="javascript:void(0)" class="btn default btn-xs purple" onclick="List.auditDelay(@myModel.ID,1,@myModel.HistoryID)"><i class="icon-edit"></i>审核</a>
+                                }
+                            }
+                        }
+
+                        <a href="javascript:void(0)" onclick="List.editMaintenance(@myModel.ID,'@myModel.Status')" class="btn default btn-xs purple"><i class="icon-edit"></i>编辑</a>
+
+                        <!-- 强制停用在正常状态时展示 -->
+                        if (hasForcedDisuse && myModel.Status == MaintenanceStatus.Normal && myModel.IsForcedDisuse == false)
+                        {
+                            <a href="javascript:void(0)" class="btn default btn-xs purple" onclick="List.forcedDisuse(@myModel.ID)"><i class="icon-edit"></i>强制停用</a>
+                        }
+                        <!-- 强制启用在任何状态展示 -->
+                        if (hasForcedDisuse && myModel.IsForcedDisuse == true)
+                        {
+                            <a href="javascript:void(0)" class="btn default btn-xs purple" onclick="List.forcedOpening(@myModel.ID)"><i class="icon-edit"></i>强制启用</a>
+                        }
+                        <!-- 申请续保在已过期、已停用、已延期的情况下展示-->
+                        if (hasDelayed && (myModel.Status == MaintenanceStatus.Deactivated || myModel.Status == MaintenanceStatus.Delayed || myModel.Status == MaintenanceStatus.Expired || myModel.Status == MaintenanceStatus.Normal))
+                        {
+                            <a href="javascript:void(0)" onclick="List.applyRenewal(@myModel.ID,'@(myModel.StartTime)','@(myModel.ActualEndTime)','@myModel.Status')" class="btn default btn-xs purple"><i class="icon-edit"></i>申请续保</a>
+                        }
+                        <!-- 申请延期在已过期情况下展示-->
+                        if (hasDelayed && myModel.Status == MaintenanceStatus.Expired)
+                        {
+                            <a href="javascript:void(0)" onclick="List.appDelay(@myModel.ID,'@(myModel.ActualEndTime)')" class="btn default btn-xs purple"><i class="icon-edit"></i>申请延期</a>
+                        }
+                        if (hasModifyMaintenance && (myModel.Status == MaintenanceStatus.Deactivated || myModel.Status == MaintenanceStatus.Delayed || myModel.Status == MaintenanceStatus.Expired || myModel.Status == MaintenanceStatus.Normal))
+                        {
+                            <a href="javascript:void(0)" onclick="List.modifyMaintenance(@myModel.ID,'@(myModel.StartTime)','@(myModel.ActualEndTime)','@(myModel.OnlineTime)','@myModel.Status','@stateDesc')" class="btn default btn-xs purple"><i class="icon-edit"></i>调整维保时间</a>
+                        }
+
+                        <a href="/MainTenance/HistoryList?mid=@myModel.MallID" class="btn default btn-xs purple"><i class="icon-edit"></i>查看维保历史</a>
+                    }
+                </td>
+            </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="19" style="text-align: center;">暂无数据</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+@*分页*@
+@Html.Raw(ViewBag.pager)

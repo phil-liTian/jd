@@ -1,0 +1,62 @@
+﻿using Mc.MessageCenter.Protocol.Std;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace Mc.Mall.ClientApp.Service.ContractModel
+{
+    public class MessageModel
+    {
+    }
+
+    /// <summary>
+    /// 获取用户APP消息未读条数
+    /// </summary>
+    public class GetCountResponse: ResponseModel<int>
+    {
+
+    }
+
+    /// <summary>
+    /// 消息列表
+    /// </summary>
+    public class MessageHistoryPageModel
+    {
+        /// <summary>
+        /// 是否分页
+        /// </summary>
+        public bool IsPage { get; set; }
+        /// <summary>
+        /// 最后一条信息
+        /// </summary>
+        public MessageHistory LastMsg { get; set; }
+        /// <summary>
+        /// 信息列表
+        /// </summary>
+        public List<MessageHistory> MsgList { get; set; }
+        /// <summary>
+        /// 当前页数
+        /// </summary>
+        public int PageIndex { get; set; }
+        /// <summary>
+        /// 一页多少条
+        /// </summary>
+        public int PageSize { get; set; }
+        /// <summary>
+        /// 总条数
+        /// </summary>
+        public long TotalCount { get; set; }
+    }
+
+    public class GetMessageHistoryPageResponse : ResponseModel<MessageHistoryPageModel>
+    {
+
+    }
+
+    public class GetDataIsTrueResponse : ResponseModel<bool>
+    {
+
+    }
+}

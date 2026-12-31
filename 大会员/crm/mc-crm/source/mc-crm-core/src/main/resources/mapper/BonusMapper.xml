@@ -1,0 +1,148 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jd.mallcoo.crm.repository.dao.BonusMapper">
+    <resultMap id="BaseResultMap" type="com.jd.mallcoo.crm.pojo.Bonus">
+        <id property="id" column="id"/>
+        <result property="groupId" column="group_id"/>
+        <result property="bonusPoolId" column="bonus_pool_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="bonus" column="bonus"/>
+        <result property="totalBonus" column="total_bonus"/>
+        <result property="createrId" column="creater_id"/>
+        <result property="creater" column="creater"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updaterId" column="updater_id"/>
+        <result property="updater" column="updater"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="bizStatus" column="biz_status"/>
+        <result property="isDelete" column="is_delete"/>
+    </resultMap>
+
+    <resultMap id="UserBonusUserInfoEntity" type="com.jd.mallcoo.crm.domain.UserBonusUserInfoEntity">
+        <id property="id" column="id"/>
+        <result property="groupId" column="group_id"/>
+        <result property="bonusPoolId" column="bonus_pool_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="bonus" column="bonus"/>
+        <result property="mobile" column="mobile"/>
+        <result property="userName" column="user_name"/>
+    </resultMap>
+
+
+
+    <sql id="BASE_COLUMN_LIST">
+        id,group_id,bonus_pool_id,user_id,bonus,total_bonus,creater_id,creater,create_time,updater_id,updater,update_time,biz_status,is_delete
+    </sql>
+
+    <select id="selectBonusByUserIdBonusPoolId" resultMap="BaseResultMap">
+        select
+        <include refid="BASE_COLUMN_LIST"/>
+        from bonus
+        where 1=1
+        <if test="groupId != null">
+            and group_id = #{groupId}
+        </if>
+        <if test="bonusPoolId != null">
+            and bonus_pool_id = #{bonusPoolId}
+        </if>
+        <if test="userId != null">
+            and user_id = #{userId}
+        </if>
+        and biz_status = 1
+        limit 1
+    </select>
+
+    <update id="updateBonus">
+        UPDATE bonus
+        SET bonus=bonus+#{bonus}
+        WHERE id=#{id}
+        <if test="lowerLimit != null">
+            and bonus+#{bonus} >= #{lowerLimit}
+        </if>
+    </update>
+    <update id="updateBonusAndTotalBonus">
+        UPDATE bonus
+        SET bonus=bonus+#{bonus},total_bonus=total_bonus+#{total_bonus}
+        WHERE id=#{id}
+        <if test="lowerLimit != null">
+            and bonus+#{bonus} >= #{lowerLimit}
+        </if>
+    </update>
+
+
+    <select id="selectUserPreClearBonusList" resultMap="UserBonusUserInfoEntity">
+        select b.id,b.user_id,u.mobile,ui.user_name,b.bonus,b.bonus_pool_id,u.group_id
+        from `user` u
+        inner join `bonus` b
+        on u.id=b.user_id and b.biz_status=1
+        inner join `user_info` ui
+        on u.id=ui.user_id and ui.biz_status=1
+        where u.biz_status=1
+        and b.group_id=#{groupId}
+        and b.bonus_pool_id=#{bonusPoolId}
+        and b.bonus <![CDATA[>]]> 0
+        and b.id <![CDATA[>]]> #{startId} and b.id <![CDATA[<=]]> #{endId}
+    </select>
+
+    <select id="selectMaxId" resultType="java.lang.Long">
+        select ifnull(max(id),0)  as minId from bonus;
+    </select>
+
+    <select id="selectMinId" resultType="java.lang.Long">
+        select ifnull(min(id),0)  as minId from bonus;
+    </select>
+
+    <select id="selectBonusPoolMinId" resultType="java.lang.Long">
+        select ifnull(min(id),0)  as minId from bonus where bonus_pool_id=#{bonusPoolId};
+    </select>
+
+    <select id="selectBonusPoolMaxId" resultType="java.lang.Long">
+        select ifnull(max(id),0)  as minId from bonus where bonus_pool_id=#{bonusPoolId};
+    </select>
+
+
+    <resultMap id="BonusNotSumBonusEntity" type="com.jd.mallcoo.crm.domain.BonusNotSumBonusEntity">
+        <result property="userId" column="user_id"/>
+        <result property="bonus" column="bonus"/>
+        <result property="mobile" column="mobile"/>
+        <result property="totalBonus" column="total_bonus"/>
+    </resultMap>
+
+
+    <select id="selectBonusNotSumBonus" resultMap="BonusNotSumBonusEntity">
+        select * from
+        (
+        select user_id,mobile,bonus,(surplus_bonus+active_surplus_bonus) as total_bonus from (
+        select  b.id as bonus_id,
+        b.bonus,
+        b.user_id,
+        (select u.mobile from `user` u where u.id=b.user_id) as mobile,
+        IFNULL((select sum(surplus_bonus) from project_expire_bonus where user_id=b.user_id and biz_status=1 and bonus_pool_id=b.bonus_pool_id),0) as surplus_bonus,
+        IFNULL((select sum(surplus_bonus) from active_produce_bonus  where user_id=b.user_id and biz_status=1 and bonus_pool_id=b.bonus_pool_id),0) as active_surplus_bonus
+        from `bonus` b inner join `user` u on b.user_id=u.id  where u.biz_status<![CDATA[<>]]>3 and b.bonus_pool_id=#{bonusPoolId} and b.biz_status=1 and b.id<![CDATA[>]]>#{startId} and b.id<![CDATA[<=]]>#{endId}
+        ) y
+        ) z where bonus<![CDATA[<>]]>total_bonus
+    </select>
+
+
+    <select id="selectBonusClearList" resultMap="BaseResultMap">
+        select
+        b.id,
+        b.group_id,
+        b.bonus_pool_id,
+        b.user_id,
+        b.bonus,
+        b.total_bonus,
+        b.creater_id,
+        b.creater,
+        b.create_time,
+        b.updater_id,
+        b.updater,
+        b.update_time,
+        b.biz_status,
+        IFNULL((select surplus_bonus from project_expire_bonus where user_id=b.user_id and bonus_pool_id=b.bonus_pool_id and biz_status=1 and expire_time<![CDATA[<=]]>#{expireTime} limit 1),0) as surplus_bonus,
+        IFNULL((select surplus_bonus from active_produce_bonus   where user_id=b.user_id and bonus_pool_id=b.bonus_pool_id and biz_status=1 and expire_time<![CDATA[<=]]>#{expireTime} limit 1),0) as active_surplus_bonus
+        from `bonus` b where b.bonus_pool_id=#{bonusPoolId} and b.biz_status=1 and b.bonus>0 and b.id<![CDATA[>]]>#{startId} and b.id<![CDATA[<=]]>#{endId}  having (surplus_bonus>0 or active_surplus_bonus>0)
+    </select>
+
+</mapper>

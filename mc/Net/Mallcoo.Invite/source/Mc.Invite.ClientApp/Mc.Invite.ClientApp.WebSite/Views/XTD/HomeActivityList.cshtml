@@ -1,0 +1,195 @@
+﻿
+@{
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+
+@section styles {
+      <style>
+    body{background-color: #f3f3f3;}
+    .activity-title{padding: 16px 0;font-size: 18px;color: #444;text-align: center;}
+    .activity-list{padding: 0 23px 0 24px;}
+    .activity-item1{position:relative;padding:16px 16px 16px 24px;margin-top:16px;background-color:#fff}
+    .activity-item1:before{content:'';position:absolute;left:0;top:16px;width:8px;height:74.07%}
+    .activity-item1:nth-of-type(1){margin-top:0}
+    .activity-item1:nth-of-type(4n+1):before{background-color:#faee92}
+    .activity-item1:nth-of-type(4n+2):before{background-color:#bee6fa}
+    .activity-item1:nth-of-type(4n+3):before{background-color:#f5a5c8}
+    .activity-item1:nth-of-type(4n+4):before{background-color:#bedc82}
+    .activity-item1 .title{position:relative;padding-right:10px;font-size:14px;line-height:1.45;color:#444;word-break:break-all;overflow: hidden;text-overflow: ellipsis;white-space: nowrap;}
+    .activity-item1 .title:after{content:'';display:block;width:9px;height:9px;position:absolute;right:7px;top:50%;border:1px solid currentColor;border-width:1px 1px 0 0;-webkit-transform:rotate(45deg) translateY(-67%);transform:rotate(45deg) translateY(-67%)}
+    .activity-item1 .sec{padding:8px 0}
+    .activity-item1 .sec,.activity-item1 .time{font-size:12px;line-height:1.4;color:#b3b3b3;word-break:break-all}
+    .activity-item1 .time{margin-top:8px}
+    .activity-item1 .img-inner{position:relative}
+    .activity-item1 .img-inner .act-tag {position: absolute;top: 8px;left: 8px;padding: 3px 6px;font-size: 10px; color: #fff;border-radius: 100px;background-color: #F5A064;z-index: 3;}
+    .activity-item1 .img-inner img{position:absolute;top:0;width:100%;height:100%;}
+    .activity-item1 .img-inner:after{content:'';display:block;padding-top:56.25%}
+    .btn-group {   display: none; }
+    .ad-slot {display: none;}
+    </style>
+}
+
+<p class="activity-title">最新活动</p>
+<div class="activity-list" id="activity_list">
+
+</div>
+
+
+<div class="loadnew" id="loadmsg" style="display:none">以上为全部</div>
+
+
+<script type="text/x-handlebars-template" id="activityList">
+
+    {{?it != null}}
+    {{ for(var i in it.PromotionModelList){ }}
+    {{var data = it.PromotionModelList[i];}}
+    {{?data != null}}
+    {{var imgstr = data.Photo;}}
+    {{if(!util.isNullOrEmpty(imgstr)){ imgstr = util.formatImgUrl(imgstr,576,324,2);} }}
+    {{var week = page.getWeek(data.StartTime);}}
+    {{var date = util.dateFormat(data.StartTime,'yyyy.MM.dd  '+ week +'  HH:mm');}}
+    {{var gotoDetail = $SiteDomain_Hui_WebSite + $mid + '/activity/detailV2?id=' + data.ID ;}}
+    <div class="activity-item1" data-hrefnew="{{=gotoDetail}}">
+        <h3 class="title">{{=data.Name}}</h3>
+        <p class="sec">{{=data.SubTitle}}</p>
+        <div class="img-inner">
+            @*<span class="act-tag">{{=data.SubTitle}}</span>*@
+            <img src="{{=imgstr}}" alt="" width="100%">
+        </div>
+        <p class="time">{{=date}}</p>
+    </div>
+
+    {{?}}
+
+    {{}}}
+    {{?}}
+    
+
+</script>
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script>
+        $(document).delegate("[data-hrefnew]", 'click', function () {
+            var url = $(this).attr("data-hrefnew");
+            if (!util.isNullOrEmpty(url)) {
+                parent.gotoPage(url);
+            }
+        });
+        //加载iframe高度
+        //window.onload = function () {
+        ////    setInterval(function () {
+        //        var bht = $('body').height();
+        //        parent.ifrhtList(bht);
+        ////    }, 1500)
+        //}
+        var pageIndex = 0, pageSize = 10;
+        var over = false; //所有数据
+        var loading = false; //加载状态
+
+        var page = {
+            init: function () {
+
+            },
+            getActivityList: function () {
+                var _this = this;
+                if (over) {
+                    return false;
+                }
+                // 加载中
+                loading = true;
+
+                var t = {
+                    MallID: $mid
+                }
+                t.Type = '1';
+                t.CategoryID = -1;
+                t.SubCategoryID = -1;
+                t.pageIndex = pageIndex;
+                t.pageSize = pageSize;
+                //t.dataType = 0;
+                //t.timeType = 1;
+                t.orderField = 1;//排序
+
+                invokeAPI($SiteDomain_Hui_API + 'Promotion/GetList', t, {
+                    successCallback: function (res) {
+                        if (res.d != null) {
+
+                            var Data = res.d;
+                            // 最后一页
+                            if (Data != null && Data.PromotionModelList != null) {
+                                if (Data.PromotionModelList.length < pageSize) {
+                                    over = true;
+                                    if (pageIndex != 1 && Data.PromotionModelList.length == 0) {
+                                        $("#loadmsg").show();
+                                        return;
+                                    }
+                                }
+                            } else {
+                                over = true;
+                                return;
+                            }
+
+                            pageIndex += 1;
+                            var liststr = '';
+                            if (Data != null && Data.PromotionModelList != null && Data.PromotionModelList.length > 0) {
+                                var listhtml = doT.template($('#activityList').html());
+                                liststr = listhtml(res.d);
+                            }
+                            $('#activity_list').append(liststr);
+
+                            // 加载结束
+                            loading = false;
+                            if (over) {
+                                $("#loadmsg").show();
+                            }
+
+                            var bht = $('body').height();
+                            parent.ifrhtList(bht);
+
+                        }
+                    }, errorCallback: function () {
+                        // 加载结束
+                        loading = false;
+                    }
+                });
+            },
+            getWeek: function (dateStr) {
+                var weekDay = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+                var myDate = new Date(Date.parse(dateStr.replace(/-/g, "/")));
+                return weekDay[myDate.getDay()];
+            }
+        }
+
+        //app.onAction(function () {
+
+        //})
+        //app.onReady(function () {
+        //    page.getActivityList();
+        //    // 继续加载
+        //    window.addEventListener('scroll', loadNewList, false);
+        //})
+
+        $(document).ready(function () {
+            //setInterval(function () {
+            var bht = $('body').height();
+            parent.ifrhtList(bht);
+            //}, 1500)
+
+            page.getActivityList();
+            // 继续加载
+            window.addEventListener('scroll', loadNewList, false);
+        })
+
+
+        var loadNewList = function () {
+            var h = document.documentElement.clientHeight;
+            var h1 = document.documentElement.scrollHeight;
+            var h2 = document.body.scrollTop || document.documentElement.scrollTop;
+            // 离底部100px && 非加载中状态
+            if (h2 >= h1 - h - 400 && !loading && !over) {
+                page.getActivityList(true);
+            }
+        }
+    </script>
+}

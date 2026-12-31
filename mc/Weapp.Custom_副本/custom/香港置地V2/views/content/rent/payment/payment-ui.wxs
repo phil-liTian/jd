@@ -1,0 +1,57 @@
+// 统一去空格，避免 '12.00 元' 之类的文案导致正则匹配失败。
+function normalize (value) {
+  if (value == null) return ''
+  // wxs 的 getRegExp 中反斜杠转义（\s、\d、\+ 等）在开发者工具里不生效，统一用无转义写法
+  return ('' + value).replace(getRegExp(' ', 'g'), '')
+}
+
+// 把支付文案拆成「积分 / + / 现金」分段，供应付金额按节点分别渲染大数字与小单位。
+// 支持：'12.00元' | '100积分' | '100积分+2.00元'；单位只由 unit 分段输出，不会重复出现「元」。
+function amountSegments (value) {
+  var text = normalize(value)
+  var list = []
+  var parts = getRegExp('^([0-9]+)积分(?:[+]([0-9]+(?:[.][0-9]+)?)元)?$').exec(text)
+  if (parts) {
+    list.push({ key: 'points', cls: 'payment-total-number', text: parts[1] })
+    list.push({ key: 'pointsUnit', cls: 'payment-total-unit', text: '积分' })
+    if (parts[2]) {
+      list.push({ key: 'plus', cls: 'payment-total-plus', text: '+' })
+      list.push({ key: 'number', cls: 'payment-total-number', text: parts[2] })
+      list.push({ key: 'unit', cls: 'payment-total-unit', text: '元' })
+    }
+    return list
+  }
+  parts = getRegExp('^([0-9]+(?:[.][0-9]+)?)元?$').exec(text)
+  if (parts) {
+    list.push({ key: 'number', cls: 'payment-total-number', text: parts[1] })
+    list.push({ key: 'unit', cls: 'payment-total-unit', text: '元' })
+    return list
+  }
+  list.push({ key: 'number', cls: 'payment-total-number', text: text || '--' })
+  return list
+}
+
+// 仅从已有支付展示文字中取现金部分，不参与费用或积分计算；纯积分方案现金为 0。
+// 单位「元」由 wxml 的单位节点渲染，这里只返回数字，避免重复。
+function cashAmount (value) {
+  var text = normalize(value)
+  if (!text) return '--'
+  var parts = getRegExp('(?:^|[+])([0-9]+(?:[.][0-9]+)?)元$').exec(text)
+  if (parts) return parts[1]
+  if (text.indexOf('积分') >= 0) return '0.00'
+  return text.replace(getRegExp('元$'), '')
+}
+
+// 保留原支付组合中的数值，仅补齐纯积分方案的零元现金及展示间距。
+function paymentCombination (value) {
+  if (value == null || value === '') return '--'
+  var text = '' + value
+  if (text.indexOf('元') < 0 && text.indexOf('积分') >= 0) return text + ' + 0.00元'
+  return text.replace(getRegExp('[+]', 'g'), ' + ')
+}
+
+module.exports = {
+  amountSegments: amountSegments,
+  cashAmount: cashAmount,
+  paymentCombination: paymentCombination,
+}

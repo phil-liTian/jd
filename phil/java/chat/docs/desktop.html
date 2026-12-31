@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IM 聊天 · 原型预览</title>
+<style>
+  :root{
+    --bg-app:#1e1f22; --bg-side:#2b2d31; --bg-chan:#2b2d31; --bg-main:#313338;
+    --bg-hover:#35373c; --bg-active:#404249; --bg-input:#383a40;
+    --txt:#dbdee1; --txt-dim:#949ba4; --txt-mute:#80848e;
+    --brand:#5865f2; --green:#23a55a; --line:#26272b; --danger:#f23f43;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:-apple-system,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;
+    background:var(--bg-app);color:var(--txt);height:100vh;overflow:hidden;font-size:14px}
+  .app{display:grid;grid-template-columns:72px 240px 1fr 240px;height:100vh}
+
+  /* 服务器栏 */
+  .guilds{background:var(--bg-app);display:flex;flex-direction:column;align-items:center;padding:12px 0;gap:8px;overflow-y:auto}
+  .guild{width:48px;height:48px;border-radius:24px;background:var(--bg-side);display:flex;align-items:center;
+    justify-content:center;font-weight:600;cursor:pointer;transition:.15s;position:relative;color:var(--txt)}
+  .guild:hover,.guild.active{border-radius:16px;background:var(--brand);color:#fff}
+  .guild.active::before{content:"";position:absolute;left:-16px;width:4px;height:40px;background:#fff;border-radius:0 4px 4px 0}
+  .guild.add{color:var(--green);font-size:24px}
+  .guild.add:hover{background:var(--green);color:#fff}
+  .sep{width:32px;height:2px;background:var(--line);border-radius:1px}
+
+  /* 频道栏 */
+  .channels{background:var(--bg-chan);display:flex;flex-direction:column}
+  .chan-head{height:48px;display:flex;align-items:center;padding:0 16px;font-weight:600;
+    box-shadow:0 1px 0 rgba(0,0,0,.3);cursor:pointer;justify-content:space-between}
+  .chan-list{flex:1;overflow-y:auto;padding:8px}
+  .cat{color:var(--txt-mute);font-size:12px;font-weight:600;text-transform:uppercase;padding:16px 8px 4px;
+    display:flex;justify-content:space-between;cursor:pointer}
+  .cat span{cursor:pointer}
+  .chan{display:flex;align-items:center;gap:8px;padding:8px;border-radius:4px;color:var(--txt-dim);cursor:pointer}
+  .chan:hover{background:var(--bg-hover);color:var(--txt)}
+  .chan.active{background:var(--bg-active);color:#fff}
+  .chan .ic{color:var(--txt-mute)}
+  .badge{margin-left:auto;background:var(--danger);color:#fff;border-radius:10px;padding:1px 6px;font-size:11px;font-weight:600}
+  .dm{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:4px;cursor:pointer;color:var(--txt-dim)}
+  .dm:hover{background:var(--bg-hover);color:var(--txt)}
+  .avatar{width:32px;height:32px;border-radius:50%;background:var(--brand);display:flex;align-items:center;
+    justify-content:center;font-size:13px;color:#fff;flex-shrink:0;position:relative}
+  .status{position:absolute;right:-2px;bottom:-2px;width:12px;height:12px;border-radius:50%;border:3px solid var(--bg-chan)}
+  .status.on{background:var(--green)} .status.off{background:var(--txt-mute)}
+  .me-bar{height:52px;background:#232428;display:flex;align-items:center;padding:0 8px;gap:8px}
+  .me-bar .name{font-weight:600;font-size:13px} .me-bar .tag{font-size:11px;color:var(--txt-dim)}
+  .icon-btn{width:32px;height:32px;border-radius:4px;display:flex;align-items:center;justify-content:center;
+    color:var(--txt-dim);cursor:pointer} .icon-btn:hover{background:var(--bg-hover);color:var(--txt)}
+
+  /* 主聊天区 */
+  .main{background:var(--bg-main);display:flex;flex-direction:column}
+  .main-head{height:48px;display:flex;align-items:center;padding:0 16px;gap:8px;
+    box-shadow:0 1px 0 rgba(0,0,0,.3);flex-shrink:0}
+  .main-head .title{font-weight:600} .main-head .desc{color:var(--txt-dim);border-left:1px solid var(--line);padding-left:8px}
+  .head-actions{margin-left:auto;display:flex;gap:4px}
+  .messages{flex:1;overflow-y:auto;padding:16px}
+  .msg{display:flex;gap:16px;padding:4px 0 4px;margin-top:12px}
+  .msg .avatar{width:40px;height:40px}
+  .msg .who{display:flex;align-items:baseline;gap:8px}
+  .msg .who .n{font-weight:600} .msg .who .t{font-size:11px;color:var(--txt-mute)}
+  .msg .body{color:#dbdee1;line-height:1.4;margin-top:2px}
+  .img-att{margin-top:6px;max-width:380px;border-radius:8px;overflow:hidden;border:1px solid var(--line)}
+  .img-att img{display:block;width:100%}
+  .file-att{margin-top:6px;max-width:400px;display:flex;align-items:center;gap:12px;background:var(--bg-side);
+    border:1px solid var(--line);border-radius:8px;padding:12px}
+  .file-ic{width:40px;height:40px;border-radius:6px;background:var(--brand);display:flex;align-items:center;
+    justify-content:center;color:#fff;font-size:12px;font-weight:600}
+  .file-meta .fn{font-weight:600;color:#00a8fc} .file-meta .fs{font-size:12px;color:var(--txt-dim)}
+  .composer{padding:0 16px 24px}
+  .composer-box{background:var(--bg-input);border-radius:8px;display:flex;align-items:center;padding:0 16px}
+  .composer-box .plus{font-size:22px;color:var(--txt-dim);cursor:pointer;padding:8px}
+  .composer-box input{flex:1;background:none;border:none;outline:none;color:var(--txt);padding:12px 8px;font-size:15px}
+  .composer-box .tools{display:flex;gap:8px;color:var(--txt-dim)}
+  .composer-box .tools span{cursor:pointer;padding:4px} .composer-box .tools span:hover{color:var(--txt)}
+
+  /* 成员栏 */
+  .members{background:var(--bg-chan);overflow-y:auto;padding:16px 8px}
+  .members .cat{padding:8px}
+  .member{display:flex;align-items:center;gap:12px;padding:6px 8px;border-radius:4px;cursor:pointer;color:var(--txt-dim)}
+  .member:hover{background:var(--bg-hover);color:var(--txt)}
+  .member.off{opacity:.4}
+
+  /* 弹窗 */
+  .modal-mask{position:fixed;inset:0;background:rgba(0,0,0,.7);display:none;align-items:center;justify-content:center;z-index:50}
+  .modal-mask.show{display:flex}
+  .modal{background:var(--bg-main);width:440px;border-radius:8px;overflow:hidden}
+  .modal-h{padding:24px 16px 8px;text-align:center}
+  .modal-h h3{font-size:20px} .modal-h p{color:var(--txt-dim);margin-top:8px;font-size:13px}
+  .modal-b{padding:16px}
+  .modal-b label{display:block;font-size:12px;font-weight:600;color:var(--txt-dim);text-transform:uppercase;margin-bottom:8px}
+  .modal-b input{width:100%;background:#1e1f22;border:none;border-radius:4px;padding:12px;color:var(--txt);outline:none;font-size:15px}
+  .friend-row{display:flex;gap:8px;margin-top:8px}
+  .modal-f{background:#2b2d31;padding:16px;display:flex;justify-content:flex-end;gap:12px}
+  .btn{padding:10px 20px;border-radius:4px;border:none;cursor:pointer;font-weight:600;font-size:14px}
+  .btn-primary{background:var(--brand);color:#fff} .btn-ghost{background:none;color:var(--txt)}
+  .close-x{position:absolute;top:16px;right:16px;color:var(--txt-dim);cursor:pointer;font-size:20px}
+  .modal{position:relative}
+  .tabs{display:flex;gap:8px;margin-bottom:16px}
+  .tab{padding:6px 12px;border-radius:4px;cursor:pointer;color:var(--txt-dim)}
+  .tab.active{background:var(--bg-active);color:#fff}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- 服务器/群组栏 -->
+  <nav class="guilds">
+    <div class="guild active" title="直接消息">DM</div>
+    <div class="sep"></div>
+    <div class="guild" title="前端小组">前</div>
+    <div class="guild" title="设计团队">设</div>
+    <div class="guild" title="游戏群">游</div>
+    <div class="guild add" title="创建 / 加入群组" onclick="openModal('groupModal')">+</div>
+  </nav>
+
+  <!-- 频道 / 会话栏 -->
+  <section class="channels">
+    <div class="chan-head" onclick="openModal('friendModal')">
+      <span>好友 / 会话</span><span class="icon-btn">+</span>
+    </div>
+    <div class="chan-list">
+      <div class="cat"><span>群组频道</span><span>+</span></div>
+      <div class="chan active"><span class="ic">#</span> 综合讨论 <span class="badge">3</span></div>
+      <div class="chan"><span class="ic">#</span> 项目进度</div>
+
+      <div class="cat"><span>私信</span><span>+</span></div>
+      <div class="dm">
+        <div class="avatar" style="background:#f57c00">李<div class="status on"></div></div>
+        <span>李小明</span><span class="badge">5</span>
+      </div>
+      <div class="dm">
+        <div class="avatar" style="background:#43a047">王<div class="status off"></div></div>
+        <span>王芳</span>
+      </div>
+      <div class="dm">
+        <div class="avatar" style="background:#8e24aa">张<div class="status on"></div></div>
+        <span>张伟</span>
+      </div>
+    </div>
+    <!-- 自己 -->
+    <div class="me-bar">
+      <div class="avatar" style="background:var(--brand)">我<div class="status on"></div></div>
+      <div><div class="name">Phil</div><div class="tag">在线</div></div>
+      <div style="margin-left:auto;display:flex">
+        <div class="icon-btn">⚙</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 聊天主区 -->
+  <main class="main">
+    <header class="main-head">
+      <span class="ic" style="color:var(--txt-mute)">#</span>
+      <span class="title">综合讨论</span>
+      <span class="desc">前端小组的日常交流</span>
+      <div class="head-actions">
+        <div class="icon-btn" title="置顶消息">📌</div>
+        <div class="icon-btn" title="成员">👥</div>
+        <div class="icon-btn" title="搜索">🔍</div>
+      </div>
+    </header>
+
+    <div class="messages">
+      <div class="msg">
+        <div class="avatar" style="background:#f57c00;width:40px;height:40px">李</div>
+        <div>
+          <div class="who"><span class="n" style="color:#f57c00">李小明</span><span class="t">今天 10:24</span></div>
+          <div class="body">大家早，新版本的原型图我传到群里了，帮忙看看交互 👀</div>
+        </div>
+      </div>
+
+      <div class="msg">
+        <div class="avatar" style="background:#43a047;width:40px;height:40px">王</div>
+        <div>
+          <div class="who"><span class="n" style="color:#43a047">王芳</span><span class="t">今天 10:26</span></div>
+          <div class="body">收到，这是我这边整理的配色规范</div>
+          <div class="file-att">
+            <div class="file-ic">PDF</div>
+            <div class="file-meta"><div class="fn">配色规范_v2.pdf</div><div class="fs">2.4 MB</div></div>
+            <div class="icon-btn" style="margin-left:auto">⬇</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="msg">
+        <div class="avatar" style="background:#8e24aa;width:40px;height:40px">张</div>
+        <div>
+          <div class="who"><span class="n" style="color:#8e24aa">张伟</span><span class="t">今天 10:31</span></div>
+          <div class="body">顺手截了张效果图给大家参考</div>
+          <div class="img-att">
+            <img src="data:image/svg+xml;utf8,&lt;svg xmlns='http://www.w3.org/2000/svg' width='380' height='220'&gt;&lt;defs&gt;&lt;linearGradient id='g' x1='0' y1='0' x2='1' y2='1'&gt;&lt;stop offset='0' stop-color='%235865f2'/&gt;&lt;stop offset='1' stop-color='%2323a55a'/&gt;&lt;/linearGradient&gt;&lt;/defs&gt;&lt;rect width='380' height='220' fill='url(%23g)'/&gt;&lt;text x='50%25' y='50%25' fill='white' font-size='20' text-anchor='middle' dominant-baseline='middle'&gt;效果图预览&lt;/text&gt;&lt;/svg&gt;">
+          </div>
+        </div>
+      </div>
+
+      <div class="msg">
+        <div class="avatar" style="background:var(--brand);width:40px;height:40px">我</div>
+        <div>
+          <div class="who"><span class="n" style="color:var(--brand)">Phil</span><span class="t">今天 10:35</span></div>
+          <div class="body">很棒！那我们下午开个会对齐一下细节 🎉</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="composer">
+      <div class="composer-box">
+        <span class="plus" title="上传文件 / 图片" onclick="openModal('uploadModal')">＋</span>
+        <input placeholder="发消息到 #综合讨论">
+        <div class="tools"><span title="表情">😊</span><span title="图片" onclick="openModal('uploadModal')">🖼</span><span title="文件" onclick="openModal('uploadModal')">📎</span></div>
+      </div>
+    </div>
+  </main>
+
+  <!-- 成员栏 -->
+  <aside class="members">
+    <div class="cat">在线 — 3</div>
+    <div class="member"><div class="avatar" style="background:#f57c00;width:32px;height:32px">李<div class="status on"></div></div> 李小明</div>
+    <div class="member"><div class="avatar" style="background:#8e24aa;width:32px;height:32px">张<div class="status on"></div></div> 张伟</div>
+    <div class="member"><div class="avatar" style="background:var(--brand);width:32px;height:32px">我<div class="status on"></div></div> Phil</div>
+    <div class="cat">离线 — 1</div>
+    <div class="member off"><div class="avatar" style="background:#43a047;width:32px;height:32px">王<div class="status off"></div></div> 王芳</div>
+  </aside>
+</div>
+
+<!-- 加好友弹窗 -->
+<div class="modal-mask" id="friendModal">
+  <div class="modal">
+    <span class="close-x" onclick="closeModal('friendModal')">✕</span>
+    <div class="modal-h"><h3>添加好友</h3><p>输入对方的用户名 + 标签，例如 李小明#1234</p></div>
+    <div class="modal-b">
+      <label>用户名</label>
+      <div class="friend-row">
+        <input placeholder="用户名#0000">
+        <button class="btn btn-primary">发送请求</button>
+      </div>
+    </div>
+    <div class="modal-f"><button class="btn btn-ghost" onclick="closeModal('friendModal')">关闭</button></div>
+  </div>
+</div>
+
+<!-- 创建/加入群组弹窗 -->
+<div class="modal-mask" id="groupModal">
+  <div class="modal">
+    <span class="close-x" onclick="closeModal('groupModal')">✕</span>
+    <div class="modal-h"><h3>你的群组</h3><p>创建一个新群组，或用邀请码加入现有群组</p></div>
+    <div class="modal-b">
+      <div class="tabs">
+        <div class="tab active">创建群组</div><div class="tab">加入群组</div>
+      </div>
+      <label>群组名称</label>
+      <input placeholder="例如：前端小组">
+      <div style="margin-top:16px"></div>
+      <label>邀请码（加入时填写）</label>
+      <input placeholder="例如：https://im.gg/abc123">
+    </div>
+    <div class="modal-f">
+      <button class="btn btn-ghost" onclick="closeModal('groupModal')">取消</button>
+      <button class="btn btn-primary">创建</button>
+    </div>
+  </div>
+</div>
+
+<!-- 上传文件/图片弹窗 -->
+<div class="modal-mask" id="uploadModal">
+  <div class="modal">
+    <span class="close-x" onclick="closeModal('uploadModal')">✕</span>
+    <div class="modal-h"><h3>上传文件</h3><p>拖拽文件到下方区域，或点击选择</p></div>
+    <div class="modal-b">
+      <div style="border:2px dashed #4e5058;border-radius:8px;padding:40px;text-align:center;color:var(--txt-dim);cursor:pointer">
+        <div style="font-size:40px">📁</div>
+        <div style="margin-top:8px">点击选择，或拖拽文件到这里</div>
+        <div style="font-size:12px;margin-top:4px">支持图片、文档、压缩包，单个最大 100MB</div>
+      </div>
+    </div>
+    <div class="modal-f">
+      <button class="btn btn-ghost" onclick="closeModal('uploadModal')">取消</button>
+      <button class="btn btn-primary">上传</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  function openModal(id){document.getElementById(id).classList.add('show')}
+  function closeModal(id){document.getElementById(id).classList.remove('show')}
+  document.querySelectorAll('.modal-mask').forEach(m=>{
+    m.addEventListener('click',e=>{if(e.target===m)m.classList.remove('show')})
+  });
+  document.querySelectorAll('.tab').forEach(t=>{
+    t.addEventListener('click',()=>{
+      t.parentElement.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+      t.classList.add('active');
+    })
+  });
+</script>
+</body>
+</html>

@@ -1,0 +1,174 @@
+﻿@using Mc.ClientUser.MP.WebSite.Util;
+@using Mc.ClientUser.Entity;
+@using Mc.ClientUser.Enum;
+@using Mc.Mall.Enum;
+@using Mc.Mall.Entity;
+@using Mc.MPUserIdentity.ContractModel;
+@{
+    Layout = null;
+    var list = ViewBag.list as List<User>;
+    var usersnsinfolist = ViewBag.usersnsinfolist == null ? new List<UserSNSInfo>() : ViewBag.usersnsinfolist as List<UserSNSInfo>;
+    bool isHas = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.UserEdit);
+    bool isHasCMList = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.ChangeMobileHistoryList);
+    bool isHasCMEdit = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.ChangeMobileHistoryEdit);
+    bool isUserInfoDetailt = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.UserInfoDetail);
+    bool isUserModifyState = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.UserModifyState);
+    //var mallconfig=ViewBag.mallconfig == null ? new MallConfig() : ViewBag.mallconfig as MallConfig;
+    #region CMSUser处理
+    var cmsUser = ViewBag.CMSUser == null ? new CMSUserSModel() : ViewBag.CMSUser as CMSUserSModel;
+    bool isSName = false;
+    bool isSNickName = false;
+    bool isSIdCardNumber = false;
+    bool isSMobile = false;
+    bool isSHomeAddress = false;
+    bool isSEmail = false;
+    bool isSCarNumber = false;
+    if (cmsUser.ID > 0
+        && cmsUser.DataPermission != null
+        && cmsUser.DataPermission.IsSensitiveFieldControl
+        && cmsUser.DataPermission.IsSensitiveFieldQuery
+        && cmsUser.DataPermission.SensitiveFieldNameList != null && cmsUser.DataPermission.SensitiveFieldNameList.Count > 0)
+    {
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("Name"))
+        {
+            isSName = true;
+        }
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("IdCardNumber"))
+        {
+            isSIdCardNumber = true;
+        }
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("Mobile"))
+        {
+            isSMobile = true;
+        }
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("HomeAddress"))
+        {
+            isSHomeAddress = true;
+        }
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("Email"))
+        {
+            isSEmail = true;
+        }
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("CarNumber"))
+        {
+            isSCarNumber = true;
+        }
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("NickName"))
+        {
+            isSNickName = true;
+        }
+    }
+    #endregion
+
+    var mallList = ViewBag.MallList == null ? new List<Mall>() : ViewBag.MallList as List<Mall>;
+}
+<div class="tableinner fixed_table">
+    <table class="table table-bordered table-hover">
+        @if (list != null && list.Count() > 0)
+        {
+            <thead>
+                <tr>
+                    @*<th style="width:8px;"><input type="checkbox" class="group-checkable" data-set="#list .checkboxes" /></th>*@
+                    <th>用户ID</th>
+                    <th>用户昵称</th>
+                    <th>OpenID</th>
+                    <th>手机号</th>
+                    <th>注册日期</th>
+                    <th>注册商场</th>
+                    <th>最后修改</th>
+                    <th>状态</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var sc in list)
+                {
+                    <tr>
+                        @*<td><input type="checkbox" class="checkboxes" value="@sc.ID" data-name="@sc.UserName" /></td>*@
+                        <td>@sc.ID</td>
+                        @if (isSNickName)
+                        {
+                            <td>@(Mc.ClientUser.Util.Common.ReplaceWithSpecialChars(sc.NickName, 1, 0, isReplace: true))</td>
+                        }
+                        else
+                        {
+                            <td>@sc.NickName</td>
+                        }
+                        <td>@(usersnsinfolist.Where(x=>x.UserID==sc.ID).OrderByDescending(x=>x.UpdateTime).Select(x=>x.OauthID).FirstOrDefault())</td>
+                        @if (isSMobile)
+                        {
+                            <td>@(Mc.ClientUser.Util.Common.ReplaceWithSpecialChars(sc.Mobile,3,4,isReplace:true))</td>
+                        }
+                        else
+                        {
+                            <td>@sc.Mobile</td>
+                        }
+
+                        <td>@(sc.CreateTime.ToLocalTime().ToString("yyyy-MM-dd"))</td>
+                        @{
+                            var sourceMallName = "";
+                            if (mallList != null && mallList.Count > 0)
+                            {
+                                var mall = mallList.FirstOrDefault(t => t.ID == sc.MallID);
+                                sourceMallName = mall != null ? mall.Name : "";
+                            }
+                        }
+                        <td>@sourceMallName</td>
+                        @if (string.IsNullOrEmpty(sc.Updator))
+                        {
+                            <td>@(sc.UpdateTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"))</td>
+                        }
+                        else
+                        {
+                            <td>@(sc.UpdateTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")+","+sc.Updator)</td>
+                        }
+                        <td>
+                            <span class="label label-sm @(CommonBLL.GetStatusCss((int)sc.Status))">@(Mc.ClientUser.MP.Business.DataDict.DataDict.StatusDictSimple[sc.Status])</span>
+                        </td>
+                        <td>
+                            @if (isUserModifyState)
+                            {
+                                if (sc.Status == Status.Normal)
+                                {
+                                    <a href="javascript:void(0);" class="btn default btn-xs black" onclick="changeDisabledStatus(@sc.ID);"><i class="icon-lock"></i>冻结 </a>
+                                }
+                                else
+                                {
+                                    <a href="javascript:void(0);" class="btn default btn-xs black" onclick="changeEnabledStatus(@sc.ID);"><i class="icon-ok"></i>恢复 </a>
+                                }
+                            }
+
+                            @if (!string.IsNullOrEmpty(sc.Mobile))
+                            {
+                                //if (isHasCMEdit && mallconfig.IsAllowChangeMobile)
+                                if (isHasCMEdit)
+                                {
+                                    <a href="javascript:void(0)" data-href="/Member/ChangeMobileHistory?userid=@(sc.ID)&mallID=@(ViewBag.mallID)&layout=1" class="btn default btn-xs black">更换手机号</a>
+                                }
+                                if (isHasCMList)
+                                {
+                                    <a href="javascript:void(0)" data-href="/Member/ChangeMobileHistoryListView?userid=@(sc.ID)&mallID=@(ViewBag.mallID)" class="btn default btn-xs black">手机号变更记录</a>
+                                }
+                            }
+                            @if (isUserInfoDetailt)
+                            {
+                                <a href="javascript:void(0)" target="_blank" data-href="/Member/UserInfoDetail?userid=@(sc.ID)&mallID=@(ViewBag.mallID)" class="btn default btn-xs black">详情</a>
+                            }
+                        </td>
+
+
+                    </tr>
+                }
+            </tbody>
+        }
+        else
+        {
+            <tbody>
+                <tr>
+                    <td style="text-align: center">暂无数据....</td>
+                </tr>
+            </tbody>
+        }
+    </table>
+</div>
+@Html.Raw(ViewBag.pager)

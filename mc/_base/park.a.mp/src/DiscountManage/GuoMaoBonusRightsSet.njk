@@ -1,0 +1,166 @@
+{% extends "base/layout.njk" %}
+{% block title %}积分限制配置{% endblock %}
+
+{% block css %}
+    <style>
+        .txtinput {
+            padding: 0 10px;
+            width: 100px;
+            border: 2px solid #ddd;
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+<div class="row" id="a-container">
+    <script type="text/template" id="a-template">
+       {% raw %}
+            <div id="divcontent">
+                <div class="portlet box green">
+                    <div class="portlet-title">
+                        <div class="caption">{{ title }}</div>
+                    </div>
+                    <div class="portlet-body">
+                        <form id="cardfieldform" class="form-horizontal" action="#" novalidate="novalidate">
+                            <input type="hidden" id="id" name="ID" value="{{ rightsSet.ID }}" />
+                            <input type="hidden" id="mallID" name="MallID" value="{{ mallID }}" />
+                            <input type="hidden" id="parkID" name="ParkID" value="{{ parkID }}" />
+                            <div class="form-body">
+                                <ul class="nav nav-tabs custom_nav">
+                                    <li><a href="javascript:void(0);" data-href="{{ firstTabUrl }}">权益配置</a></li>
+                                    {% for setItem in parkDiscountSetting %}
+                                        {% if setItem.BackUrl.indexOf('?') > -1 %}
+                                            {% set url = setItem.BackUrl + '&ParkID=' + parkID + '&groupID=6' %}
+                                        {% else %}
+                                            {% set url = setItem.BackUrl + '?ParkID=' + parkID + '&groupID=6' %}
+                                        {% endif %}
+                                        {% if url.toLowerCase().indexOf('/guomaobonusrightsset') > -1 %}
+                                            <li class="active"><a href="javascript:void(0);" data-href="{{ url }}">{{ setItem.DiscountName }}</a></li>
+                                        {% else %}
+                                            <li><a href="javascript:void(0);" data-href="{{ url }}">{{ setItem.DiscountName }}</a></li>
+                                        {% endif %}
+                                    {% endfor %}
+                                </ul>
+                                <fieldset>
+                                    <legend>基本配置</legend>
+                                </fieldset>
+                                <div class="row">
+                                    <div class="col-md-11">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2">积分单日上限：</label>
+                                            <div class="col-md-9">
+                                                <div class="from-group radio-list">
+                                                    <label class="radio-inline">
+                                                        <input class="txtinput" id="BonusUpper" name="BonusUpper" type="text" placeholder="" value="{{ fenToYuan(rightsSet.GuoMaoUpperSetO.BonusUpper) }}">
+                                                        <span>元</span>
+                                                    </label>
+                                                    <label>
+                                                        <span for="BonusUpper" class="help-block"></span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </form>
+                    </div>
+
+                </div>
+
+            </div>
+
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="portlet box green">
+                        <div class="portlet-body form">
+                            <div class="form-actions fluid">
+                                <div class="col-md-offset-3 col-md-9">
+                                    <button class="btn green" type="button" id="btnSave"><i class="icon-pencil"></i>保存</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+       {% endraw %}
+    </script>
+</div>
+{% endblock %}
+
+{% block scripts %}
+    <script type="text/javascript">
+        function loadData(callback) {
+            var mallID = Tools.GetParam('mallID');
+            var parkID = Tools.GetParam('ParkID') || '';
+            var data = {
+                title: '积分限制配置',
+                rightsSet: {
+                    ID: '',
+                    GuoMaoUpperSetO: {
+                        BonusUpper: 0,
+                        CouponUpper: 0,
+                    }
+                },
+                parkDiscountSetting: [],
+                mallID: mallID,
+                parkID: parkID,
+                firstTabUrl: '',
+            }
+
+            data.firstTabUrl = '/ParkExtend/ParkFeeEdit?ids=' + parkID + '&mallID=' + mallID + '&groupID=6';
+
+            // 并发请求接口
+            var mainReq = $.ajax({
+                type: "POST",
+                data: {
+                    mallID: mallID,
+                    parkID: parkID,
+                },
+                url: mpGlobalUtils.createRequestPath("/DiscountManage/GuoMaoBonusRightsSet")
+            });
+
+            var discountSettingReq = $.ajax({
+                type: "POST",
+                url: mpGlobalUtils.createRequestPath("/DiscountCore/GetDiscountCoreConfig"),
+                data: {
+                    parkID: parkID,
+                    mallID: mallID
+                }
+            });
+
+            mainReq.done(function (res) {
+                if (res && res.m === 1) {
+                    if (res.d.RightsSet) {
+                        data.rightsSet = res.d.RightsSet;
+                    }
+                }
+            });
+
+            discountSettingReq.done(function (res) {
+                if (res && res.m === 1) {
+                    data.parkDiscountSetting = res.d || [];
+                }
+            });
+
+            // 所有接口都完成后一起渲染
+            $.when(mainReq, discountSettingReq).done(function () {
+                mpGlobalUtils.renderNjkTemplate({
+                    containerId: 'a-container',
+                    templateId: 'a-template',
+                    data: data
+                });
+                callback();
+            });
+        }
+
+        window.appInit = function () {
+            loadData(function() {
+                Tools.CreateJs('/assets/scripts/discountmanage/GuoMaoBonusRightsSet.js', function () {
+                    Edit.init();
+                });
+            });
+        }
+    </script>
+{% endblock %}

@@ -1,0 +1,53 @@
+﻿<h2>Mp</h2>
+@Html.Partial("Header", ViewData["headName"] = "微信支付")
+
+@{
+}
+@section scripts{
+    <script>
+        document.addEventListener('WeixinJSBridgeReady', function onBridgeReady() {
+            MMallpay();
+        }, false);
+
+        function MMallpay() {
+            var postData = {
+                'm':@(ViewBag.uid),
+                'oid': @(ViewBag.oid),
+                'pt': @((int)ViewBag.pt),
+                'openid': '@ViewBag.OpenID',
+                '_s': @((int)DataSource),
+                'apiUrl': '@WebConfig.SiteDomain_API'
+            };
+
+            invokeAPIAsync("/MMall/Pay/GetPayToken_v2", postData, true,"get"
+            , function (res) {
+                if (res.m == 1) {
+                    WeixinJSBridge.invoke('getBrandWCPayRequest', {
+                        "appId": res.d.appId,
+                        "timeStamp": res.d.timeStamp,
+                        "nonceStr": res.d.nonceStr,
+                        "package": res.d.package,
+                        "signType": "MD5",
+                        "paySign": res.d.paySign
+                    }, function (res) {
+                        if (res.err_msg == "get_brand_wcpay_request:ok") {
+                            location.href="/MMall_v2/Order/list";
+                        }
+                        else {
+                            if (res.err_msg == "get_brand_wcpay_request:cancel") {
+                                $mcAlert("<p style='text-align:center'>取消支付！</p>", "提示", function () { history.go(-1); }, "确定");
+                            }
+                            else {
+                                $mcAlert("<p style='text-align:center'>支付失败！</p>", "提示", function () { history.go(-1); }, "确定");
+                            }
+                        }
+                    });
+                }
+                else {
+                    dialog(res._e);
+                }
+            });
+        }
+
+    </script>
+}

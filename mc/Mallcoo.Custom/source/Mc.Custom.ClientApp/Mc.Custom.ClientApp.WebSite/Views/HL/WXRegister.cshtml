@@ -1,0 +1,634 @@
+﻿
+@{
+    ViewBag.Title = "登记";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+@section styles{
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)libs/jquery-weui/css/weui.min.css">
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)libs/jquery-weui/css/jquery-weui.css">
+    <link rel="stylesheet" href="@StyleUrl("~/assets/hl/css/hlcenter.css?v=14")">
+    <style>
+        /*html{touch-action:none}*/
+    </style>
+}
+
+<div class="wrap">
+    <header class="hd_nav">
+        <a href="javascript:void(0);" class="icon-back_previous" data-back></a>
+        <h3 class="tit font18">登记</h3>
+    </header>
+    <div class="loginset">
+        <p class="font16 Title ghhlTitle">输入您的数据</p>
+        <div class="inforbox padlr16">
+            <div class="enterbar">
+                <input type="text" class="sm-input" placeholder="请输入姓氏(必填)" id="lastName">
+            </div>
+            <div class="enterbar">
+                <input type="text" class="sm-input" placeholder="请输入名字(必填)" id="firstName">
+            </div>
+            <div class="enterbar seleinput ishl">
+                <input type="text" class="sm-input picker" placeholder="证件类型" id='picker'>
+            </div>
+            <div class="enterbar ishl">
+                <input type="text" class="sm-input certificateNo" placeholder="证件号码" id="certificateNo">
+            </div>
+            <div class="enterbar seleinput">
+                <input type="text" class="sm-input" placeholder="请选择出生日期" id='date-picker'>
+            </div>
+            <div class="enterbar seleinput">
+                <input type="text" class="sm-input" placeholder="请选择性别" id='gender-picker'>
+            </div>
+            <div class="enterbar seleinput" id="countrycode" style="display:none">
+                <input type="text" class="sm-input" placeholder="国家或地区" id='country-picker'>
+            </div>
+            <div class="enterbar seleinput disabled" id="provincecode" style="display:none">
+                <input type="text" class="sm-input disabled" placeholder="省" id='province-picker'>
+            </div>
+            <div class="enterbar seleinput disabled" id="citycode" style="display:none">
+                <input type="text" class="sm-input disabled" placeholder="市" id='city-picker'>
+            </div>
+            <div class="enterbar seleinput isghhl" style="display:none">
+                <input type="text" class="sm-input picker" placeholder="证件类型" id='picker1'>
+            </div>
+            <div class="enterbar isghhl" style="display:none">
+                <input type="text" class="sm-input certificateNo" placeholder="证件号码" id="certificateNo1">
+            </div>
+            <div class="isagreebox font14">
+                <div class="item dis_flex" id="register_check"><span class="checkicon"></span><span class="box_flex">阅读并同意<a id="hl_protocol" class="fc_default1">个人数据收集声明</a>及接受商场及其集团和合作伙伴的推广信息</span></div>
+            </div>
+        </div>
+        <button class="btn_send font16" id="gotoPageUpload">提交</button>
+    </div>
+</div>
+
+@section scripts{
+    <script src="@(BasicWebConfig.SiteDomain_Res)libs/jquery/2.2.4/jquery.min.js"></script>
+
+    <script src="@(BasicWebConfig.SiteDomain_Res)libs/jquery-weui/V1.2.1/jquery-weui.js"></script>
+    <script>
+
+        var CertificateTypes = ['中国大陆居民身份证', '港澳通行证', '护照', '香港居民身份证', '军官证', '其他'];
+        var GenderTypes =  ['男', '女'];
+        //勾选
+        $(".isagreebox .checkicon").click(function (e) {
+            $(this).parent().toggleClass("cur");
+        })
+
+        function getBirthdayWithID(identityCard) {
+            var cerType = $(".picker").data("val");
+            if (cerType == 100000000) {
+                var isRealIDNum = custom_common.checkIDNum(identityCard);
+                var len = identityCard.length;
+
+                if (isRealIDNum === true) {
+                    if (page.hlType == 2 || page.hlType == 1) {//皇城恒隆 //港汇恒隆 增加年
+                        var strBirthday = "";
+                        if (len == 18) {
+                            strBirthday = identityCard.substr(6, 4) + "-" + identityCard.substr(10, 2) + "-" + identityCard.substr(12, 2);
+                        } else if (len == 15) {
+                            strBirthday = "19" + identityCard.substr(6, 2) + "-" + identityCard.substr(8, 2) + "-" + identityCard.substr(10, 2);
+                        }
+
+                        if (!util.isNullOrEmpty(strBirthday)) {
+                            var nowdate = new Date();
+                            var mDate = new Date(nowdate.getFullYear() - 14, nowdate.getMonth(), nowdate.getDate());
+                            var bDate = new Date(strBirthday);
+                            if (bDate.getTime() > mDate.getTime()) {
+                                lib.showError('未满14周岁无法使用会员服务');
+                                return;
+                            }
+                        }
+                        $("#date-picker").val(strBirthday);
+
+                    } else {
+                        if (len == 18) {
+                            var strBirthday = "";
+                            strBirthday = identityCard.substr(10, 2) + "-" + identityCard.substr(12, 2);
+                            $("#date-picker").val(strBirthday);
+                        } else if (len == 15) {
+                            var strBirthday = "";
+                            strBirthday = identityCard.substr(8, 2) + "-" + identityCard.substr(10, 2);
+                            $("#date-picker").val(strBirthday);
+                        }
+                    }
+                } else {
+                    if (len == 18) {
+                        lib.showError("中国大陆居民身份证输入不合法");
+                    }
+                    $("#date-picker").val("");
+                }
+
+            }
+        }
+
+        //性别选择
+        $("#gender-picker").picker({
+            title: "请选择您的性别",
+            cols: [
+                {
+                    textAlign: 'center',
+                    values: GenderTypes,
+                    val: [1, 2]
+                }
+            ],
+            onChange: function (p, v, dv) {
+                var idx = p.cols[0].activeIndex;
+                $(p.input).data('val', p.cols[0].val[idx])
+            },
+            onClose: function (p, v, d) {
+                var idx = p.cols[0].activeIndex;
+                $(p.input).data('val', p.cols[0].val[idx])
+            }
+        });
+
+
+        //上传小票
+        $("#gotoPageUpload").on('click', function () {
+
+            if ($('#register_check').hasClass("cur")) { } else {
+                lib.showError('未同意个人数据收集声明');
+                return;
+            }
+            var amp = true, app = true;
+
+            var firstName = $("#firstName").val();
+            var lastName = $("#lastName").val();
+
+            if (util.isNullOrEmpty(firstName)) {
+                lib.showError('姓名不能为空');
+                return;
+            }
+            if (util.isNullOrEmpty(lastName)) {
+                lib.showError('姓氏不能为空');
+                return;
+            }
+            var cerType = $(".picker").data("val");
+            var cerNo = $('.certificateNo').val();
+            if(page.hlType != 1 && page.hlStatus != 1){
+                if (util.isNullOrEmpty(cerType)) {
+                    lib.showError('证件类型不能为空');
+                    return;
+                }
+                if (util.isNullOrEmpty(cerNo)) {
+                    lib.showError('证件号码不能为空');
+                    return;
+                }
+            }
+
+            if (cerType == 100000000 && !util.isNullOrEmpty(cerNo)) {
+                 var isRealIDNum = custom_common.checkIDNum(cerNo);
+                if (isRealIDNum === false) {
+                    lib.showError("中国大陆居民身份证输入不合法");
+                    $("#date-picker").val('');
+                    return false;
+                }
+            }
+
+
+            var datePicker = $("#date-picker").val();
+            if (util.isNullOrEmpty(datePicker)) {
+                lib.showError('出生日期不能为空');
+                return;
+            }
+
+            var gPicker ;//= $("#gender-picker").data("val");
+
+            var sex = $("#gender-picker").val();
+            if (util.isNullOrEmpty(sex)) {
+                lib.showError('性别不能为空');
+                return;
+            }
+
+            if(sex == '男'){
+                gPicker = '1';
+            } else {
+                gPicker = '2';
+            }
+            var countryType = $("#country-picker").data("val");
+            var provinceType = $("#province-picker").data("val");
+            var cityType = $("#city-picker").data("val");
+
+            if ($("#countrycode").is(':hidden')) {
+
+            } else {
+                if (util.isNullOrEmpty(countryType)) {
+                    lib.showError('国家或地区不能为空');
+                    return;
+                }
+
+                if (!util.isNullOrEmpty(countryType) && countryType == 1037) {
+                    if (util.isNullOrEmpty(provinceType)) {
+                        lib.showError('省不能为空');
+                        return;
+                    }
+                    if (util.isNullOrEmpty(cityType)) {
+                        lib.showError('市不能为空');
+                        return;
+                    }
+                }
+            }
+
+
+            //console.log("countryType = " + countryType + "provinceType =" + provinceType + "cityType = " + cityType);
+            var postData = {
+                MallID:$mid,
+                FirstName:firstName,
+                LastName:lastName,
+                CertificateType: cerType,
+                CertificateCode:cerNo,
+                Gender: gPicker,
+                BirthDate: datePicker,
+                Country: countryType,
+                Province: provinceType,
+                City: cityType,
+                MobileNumber: util.queryStringToObj(util.getCookie("_userInfo"))["mobile"],
+                AllowMallPromotion:amp,
+                AllowPartnerPromotion:app,
+            }
+            page.registerPreMember(postData);
+        });
+
+        var page = {
+            isSHHL: false,
+            hlType: 0,
+            hlStatus: 0,
+            init: function () {
+                var self = this;
+                var pageurl = $SiteDomain + $mid + '/HL/Protocol';
+                $("#hl_protocol").attr('data-href', pageurl);
+
+                //证件选择
+                $(".picker").picker({
+                    title: "请选择您的证件类型",
+                    cols: [
+                        {
+                            textAlign: 'center',
+                            values: CertificateTypes,
+                            val: [100000000, 100000001, 100000002, 100000003, 100000004, 100000005]
+                        }
+                    ],
+                    onChange: function (p, v, dv) {
+                        var idx = p.cols[0].activeIndex;
+                        $(p.input).data('val', p.cols[0].val[idx])
+                    },
+                    onClose: function (p, v, d) {
+                        var idx = p.cols[0].activeIndex;
+                        $(p.input).data('val', p.cols[0].val[idx]);
+
+                        if ( page.hlType == 1) {
+                            var cerType = p.cols[0].val[idx];
+                            //$('.certificateNo').val('');
+                            if (cerType == 100000000) {
+                                //$('#date-picker').val('');
+                                //$("#date-picker").attr('disabled', 'disabled');
+                                //$("#date-picker").parent().addClass("disabled");
+
+                                var identityCard = $('.certificateNo').val();
+                                if (identityCard.length > 18) {
+                                    identityCard = identityCard.substring(0, 18);
+                                    $('.certificateNo').val(identityCard);
+                                }
+                                getBirthdayWithID(identityCard);
+
+                            } else {
+                                if ($('#date-picker').val().length > 6) {
+                                    //$('#date-picker').val('');
+                                }
+                                //$('#date-picker').removeAttr('disabled');
+                                //$("#date-picker").parent().removeClass("disabled");
+                            }
+                        } else {
+                            var cerType = p.cols[0].val[idx];
+                            //$('.certificateNo').val('');
+                            if (cerType == 100000000) {
+                                $('#date-picker').val('');
+                                $("#date-picker").attr('disabled', 'disabled');
+                                $("#date-picker").parent().addClass("disabled");
+
+                                var identityCard = $('.certificateNo').val();
+                                if (identityCard.length > 18) {
+                                    identityCard = identityCard.substring(0, 18);
+                                    $('.certificateNo').val(identityCard);
+                                }
+                                getBirthdayWithID(identityCard);
+
+                            } else {
+                                if ($('#date-picker').val().length > 6) {
+                                    $('#date-picker').val('');
+                                }
+                                $('#date-picker').removeAttr('disabled');
+                                $("#date-picker").parent().removeClass("disabled");
+                            }
+                        }
+
+                    }
+                });
+
+                $('.certificateNo').bind('keydown', function (event) {
+                    if (event.keyCode == "13") {
+                        var identityCard = $('.certificateNo').val();
+                        getBirthdayWithID(identityCard);
+                    }
+                });
+
+                // 监听输入框输入事件
+                $('.certificateNo').on('input propertychange', function () {
+                    var cerType = $(".picker").data("val");
+                    var identityCard = $(this).val();
+                    if (cerType == 100000000) {
+                        //不能超过14位 =>不能超过18位
+                        if (identityCard.length > 18) {
+                            //alert("中国大陆居民身份证输入不合法");
+                            identityCard = identityCard.substring(0, 18);
+                            $('.certificateNo').val(identityCard);
+                        }
+                    }
+                    getBirthdayWithID(identityCard);
+                });
+
+                if (self.hlType == 2 || page.hlType == 1) { //港汇恒隆增加年 
+                    var flag = true;
+                    var nowdate = new Date();
+                    var mDate = new Date(nowdate.getFullYear() - 14, nowdate.getMonth(), nowdate.getDate());
+                    $("#date-picker").datetimePicker({
+                        max: mDate,// new Date(nowdate.getFullYear() - 14, nowdate.getMonth(), nowdate.getDate()),
+                        value: "1985-01-01",
+                        parse: function (str) {
+                            return str.split(/\D/).filter(function (d) {
+                                return !!d;
+                            })
+                        },
+                        times: function () {
+                            return false;
+                        },
+                        onOpen: function (picker) {
+                            if (flag == true) {
+                                flag = false;
+                                picker.setValue(["1985", "01", "01"]);
+                            }
+                            //if (picker.value == undefined) {
+                            //    var date = new Date(), month = date.getMonth() + 1, day = date.getDate();
+                            //    picker.setValue(["1985", "01", "01"]);
+                            //}
+                        },
+                        onChange: function (picker, values, displayValues) {
+                            console.log("picker.value = " + picker.value);
+                            console.log("arr = " + values);
+                            picker.setValue([values[0], values[1], values[2]]);
+                            console.log("value = " + picker.value);
+
+                        }
+                    });
+                    $('#date-picker').val('');
+
+                } else {
+
+                    $("#date-picker").datetimePicker({
+                        yearSplit: '',
+                        years: '',
+                        parse: function (str) {
+                            return str.split(/\D/).filter(function (d) {
+                                return !!d;
+                            })
+                        },
+                        times: function () {
+                            return false;
+                        },
+                        onOpen: function (picker) {
+                            if (picker.value == undefined) {
+                                var date = new Date(), month = date.getMonth() + 1, day = date.getDate();
+                                picker.setValue(["", month, day]);
+                            }
+                        },
+                        onChange: function (picker, values, displayValues) {
+                            console.log("picker.value = " + picker.value);
+                            console.log("arr = " + values);
+                            picker.setValue(["", values[1], values[2]]);
+                            console.log("value = " + picker.value);
+
+                        }
+                    });
+                }
+
+
+
+                $("#province-picker").attr('disabled', 'disabled');
+                $("#city-picker").attr('disabled', 'disabled');
+
+            },
+            registerPreMember: function (postData) {
+                var _this = this;
+
+                invokeAPI($SiteDomain_API + 'HL/RegisterPreMember', postData, {
+                    successCallback: function (res) {
+                        if (res.d.ExistMember == 0) {
+                            //var url = $SiteDomain + $mid + '/HL/Upload';
+                            var callbackurl = util.getQueryString("c_fn");
+                            if (!util.isNullOrEmpty(callbackurl)) {
+                                //var url = $SiteDomain + $mid + "/hl/wxqr?fn=" + callbackurl;
+                                var url = decodeURIComponent(callbackurl);
+                                app.gotoPage(url);
+                            } 
+
+                        } else {
+                            lib.showError(res.d.ReturnMessage);
+                        }
+                    }, errorCallback: function (err) {
+                        lib.showError(err.e);
+                    }
+                })
+            },
+            GetCountryCode: function () {
+                var _this = this;
+                var postData = {
+                    MallID: $mid,
+                }
+                invokeAPI($SiteDomain_Custom_API + 'HL/GetCountryCode', postData, {
+                    successCallback: function (res) {
+                        if (res.d) {
+                            var nameArr = $.map(res.d, function (n, i) {
+                                return (n.Name);
+                            });
+                            var codeArr = $.map(res.d, function (n, i) {
+                                return (n.Code);
+                            });
+                            //国家选择
+                            $("#country-picker").picker({
+                                title: "国家或地区",
+                                cols: [
+                                    {
+                                        textAlign: 'center',
+                                        values: nameArr,
+                                        val: codeArr
+                                    }
+                                ],
+                                onChange: function (p, v, dv) {
+                                    var idx = p.cols[0].activeIndex;
+                                    $(p.input).data('val', p.cols[0].val[idx]);
+                                },
+                                onClose: function (p, v, d) {
+                                    var idx = p.cols[0].activeIndex;
+                                    $(p.input).data('val', p.cols[0].val[idx]);
+                                    if (p.cols[0].val[idx] == 1037) {
+                                        $('#province-picker').removeAttr('disabled');
+                                        $("#province-picker").parent().removeClass("disabled");
+                                        $('#city-picker').removeAttr('disabled');
+                                        $("#city-picker").parent().removeClass("disabled");
+                                    } else {
+                                        $('#province-picker').val('');
+                                        $('#province-picker').data('val','');
+                                        $("#province-picker").attr('disabled', 'disabled');
+                                        $("#province-picker").parent().addClass("disabled");
+                                        $('#city-picker').val('');
+                                        $('#city-picker').data('val','');
+                                        $("#city-picker").attr('disabled', 'disabled');
+                                        $("#city-picker").parent().addClass("disabled");
+                                    }
+                                }
+                            });
+                        }
+                    }, errorCallback: function (res) {
+                    }
+                });
+
+            },
+            GetProvinceCityCode: function () {
+                var _this = this;
+                var postData = {
+                    MallID: $mid,
+                }
+                invokeAPI($sp_api_home + 'Region/GetListV2', postData, {
+                    successCallback: function (res) {
+                        if (res.d) {
+                            var nameArr = $.map(res.d, function (n, i) {
+                                return (n.name);
+                            });
+                            var codeArr = $.map(res.d, function (n, i) {
+                                return (n.code);
+                            });
+                            let cityData = res.d;
+                            //省选择
+                            $("#province-picker").picker({
+                                title: "省",
+                                cols: [{
+                                        textAlign: 'center',
+                                        values: nameArr,
+                                        val: codeArr
+                                    }
+                                ],
+                                onChange: function (p, v, dv) {
+                                    var idx = p.cols[0].activeIndex;
+                                    $(p.input).data('val', p.cols[0].val[idx]);
+                                    console.log('onChange = ' + p.cols[0].val[idx]);
+                                },
+                                onClose: function (p, v, d) {
+                                    var idx = p.cols[0].activeIndex;
+                                    $(p.input).data('val', p.cols[0].val[idx])
+
+                                    let cCodes = [];
+                                    let cNames = [];
+                                    for (var index in cityData) {
+                                        let item = cityData[index];
+                                        if (item.code == p.cols[0].val[idx]) {
+                                            cNames = $.map(item.sub, function (n, i) {
+                                                return (n.name);
+                                            });
+                                            cCodes = $.map(item.sub, function (n, i) {
+                                                return (n.code);
+                                            });
+                                            break;
+                                        }
+                                    }
+                                    $("#citycode").empty();
+                                    $("#citycode").html("<input type='text' class='sm-input disabled' placeholder='市' id='city-picker'>");
+                                    $("#city-picker").picker({
+                                        title: "市",
+                                        cols: [{
+                                            textAlign: 'center',
+                                            values: cNames,
+                                            val: cCodes
+                                        }],
+                                        onChange: function (p, v, dv) {
+                                            var idx = p.cols[0].activeIndex;
+                                            $(p.input).data('val', p.cols[0].val[idx]);
+                                            console.log('onChange = ' + p.cols[0].val[idx]);
+                                        },
+                                        onClose: function (p, v, d) {
+                                            var idx = p.cols[0].activeIndex;
+                                            $(p.input).data('val', p.cols[0].val[idx])
+                                        },
+                                    });
+
+                                }
+                            });
+                        }
+                    }, errorCallback: function (res) {
+                    }
+                });
+
+            },
+
+        }
+
+        app.onAction(function () {
+            $('#countrycode').hide();
+            $("#provincecode").hide();
+            $("#citycode").hide();
+            if ($mid == 10209 || $mid == 10208) {
+                page.isSHHL = true;
+                page.hlType = 1;//港汇恒隆
+
+                $('.ishl').remove();
+                $('.isghhl').show();
+                $('#countrycode').show();
+                $("#provincecode").show();
+                $("#citycode").show();
+
+                $("#lastName").attr('placeholder', "请输入姓氏");
+                $("#firstName").attr('placeholder', "请输入名字");
+                $(".picker").attr('placeholder', "证件类型(选填)");
+                $(".certificateNo").attr('placeholder', "证件号码(选填)");
+                $("#hl_protocol").text("恒隆会计划条款和条件及隐私政策");
+                $('.ghhlTitle').text("请填写您的信息");
+                page.GetCountryCode();
+                page.GetProvinceCityCode();
+            } else if ($mid == 10211 || $mid == 10210 || $mid == 10206 || $mid == 10207 || $mid == 10008 || $mid == 10243 || $mid == 10202 || $mid == 10132 || $mid == 10131 || $mid == 11092 || $mid == 11053 || $mid == 10086 || $mid == 10087 || $mid == 10204 || $mid == 10205 || $mid == 10127) {
+                page.hlType = 2;//皇城恒隆
+
+                $('.isghhl').remove();
+                $('.ishl').show();
+                $('#countrycode').show();
+                $("#provincecode").show();
+                $("#citycode").show();
+
+                $("#lastName").attr('placeholder', "请输入姓氏");
+                $("#firstName").attr('placeholder', "请输入名字");
+                $(".picker").attr('placeholder', "证件类型");
+                $(".certificateNo").attr('placeholder', "证件号码");
+                if ($mid == 10008 || $mid == 11092 || $mid == 11053) {
+                    //昆明恒隆
+                    $(".picker").attr('placeholder', "证件类型(选填)");
+                    $(".certificateNo").attr('placeholder', "证件号码(选填)");
+                    page.hlStatus = 1;//昆明恒隆
+                }
+
+                $("#hl_protocol").text("恒隆会计划条款和条件及隐私政策");
+                $('.ghhlTitle').text("请输入您的个人信息");
+                page.GetCountryCode();
+                page.GetProvinceCityCode();
+            }else {
+                $('.isghhl').remove();
+            }
+            page.init();
+
+        })
+        app.onReady(function () {
+
+        })
+    </script>
+
+}
+
+
+
+

@@ -1,0 +1,161 @@
+﻿@using Mc.Tuan.Entity;
+@{
+    Layout = null;
+    var orderItemList = ViewBag.OrderItemList as List<OrderItem> ?? new List<OrderItem>();
+    var coupons = ViewBag.Coupons == null ? new List<OrderGoodsInfo>() : ViewBag.Coupons as List<OrderGoodsInfo>;
+    var currentOrderItemID = ViewBag.CurrentOrderItemID;
+    var refundAble = ViewBag.RefundAble == true ? "true" : "false";
+    var isCanReDelivery = ViewBag.IsCanReDelivery == true ? "true" : "false";
+    string groupStr = ViewBag.groupCouponTxt;
+}
+
+
+
+<style type="text/css">
+    .orderListCouponViewWidth {
+        width: 100% !important;
+    }
+</style>
+
+
+<div class="tableinner " style="overflow-y:auto">
+    <input type="hidden" value="@currentOrderItemID" id="orderItemId" />
+    <input type="hidden" value="@refundAble" id="refundAble" />
+    <input type="hidden" id="orderAmount" value="@ViewBag.OrderAmount" />
+    <input type="hidden" id="refundStatus" value="@ViewBag.ReundStatus" />
+
+    <input type="hidden" value="@isCanReDelivery" id="isCanReDelivery" />
+    <div>
+        <ul class="nav nav-tabs orderListCouponViewWidth">
+            @foreach (var oi in orderItemList)
+            {
+                <li class="@(oi.ID == currentOrderItemID ? "active" : "")" style="min-height:45px;">
+                    <a onclick="List.getCouponsView('@oi.OrderId', '@oi.ID', '')" style="cursor: pointer;">
+                        订单项：@(oi.ID.Equals(currentOrderItemID) ? oi.ID : oi.ID.Replace(oi.OrderId, ""))
+                        @if (oi.OrderStatus == Mc.Tuan.Enum.OrderStatus.DeliveryFailed)
+                        {
+                            <span style="color:red;font-size:larger;font-weight:bold;">!</span>
+                        }
+                    </a>
+                </li>
+            }
+        </ul>
+    </div>
+    <table class="table table-striped table-bordered table-hover ">
+        <thead>
+            <tr>
+                <th style="text-align: center" width="45px">券类型</th>
+                <th style="text-align: center" width="200px">券名称</th>
+                <th style="text-align: center" width="200px">券模板编号</th>
+                <th style="text-align: center" width="50px">状态</th>
+                <th style="text-align: center" width="50px">发券状态</th>
+                <th style="text-align: center" width="50px">操作</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @if (coupons != null && coupons.Count() > 0)
+            {
+                foreach (var t in coupons)
+                {
+                    <tr>
+                        <td style="text-align: center">@t.Extended.CouponType</td>
+                        <td style="text-align: center">@t.CouponName</td>
+                        <td style="text-align: center"><a class="btn default btn-xs purple " target="_blank" data-url="" href="@t.Extended.CouponListMpUrl">@t.Extended.CouponRuleNo</a></td>
+
+                        <td style="text-align: center">@t.Extended.CouponStatus</td>
+                        <td style="text-align: center">
+                            @if (t.Extended.DeliveryCouponState == Mc.Tuan.Enum.OrderStatus.DeliveryFailed)
+                            {
+                                <span style="color:red;">
+                                    @t.Extended.DeliveryCouponStatus
+                                </span>
+                            }
+                            else
+                            {
+                                <span>@t.Extended.DeliveryCouponStatus</span>
+                            }
+                        </td>
+
+
+                        @if (!string.IsNullOrEmpty(t.Extended.CouponDetailMpUrl))
+                        {
+                            <td style="text-align: center"><a class="btn default btn-xs purple " target="_blank" href="@t.Extended.CouponDetailMpUrl">券明细</a></td>
+                        }
+                        else
+                        {
+                            <td style="text-align: center">无</td>
+                        }
+                    </tr>
+                }
+            }
+            else
+            {
+                if (string.IsNullOrEmpty(groupStr))
+                {
+                    <tr>
+                        <td colspan="14" style="text-align: center;" id="couponTxt">暂无数据</td>
+                    </tr>
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="14" style="text-align: center;" id="couponTxt">@groupStr</td>
+                    </tr>
+                }
+
+            }
+        </tbody>
+    </table>
+</div>
+<script type="text/javascript">
+    $(function () {
+        var w = 0; $('.nav.nav-tabs li').each(function () { w += $(this).width() + 2; });
+        if (w < 510) {
+            w = 510;
+        }
+        $('.nav.nav-tabs').width(w);
+    })
+
+</script>
+@*<div class="tableinner fixed_table">
+        <table class="table table-striped table-bordered table-hover ">
+            <thead>
+                <tr>
+                    <th style="text-align: center" width="45px">订单单号</th>
+                    <th style="text-align: center" width="200px">用户，手机号</th>
+                    <th style="text-align: center" width="150px">支付时间</th>
+                    <th style="text-align: center" width="100px">支付渠道</th>
+                    <th style="text-align: center" width="70px">订单金额</th>
+                    <th style="text-align: center" width="70px">订单状态</th>
+                    <th style="text-align: center" width="200px">第三方支付单号</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                @if (orderItemList != null && orderItemList.Count() > 0)
+                {
+                    foreach (var t in orderItemList)
+                    {
+                        string statusCss = CommonBLL.GetStatusCss((int)t.OrderStatus);
+                        <tr>
+                            <td style="text-align: center">@t.OrderId</td>
+                            <td style="text-align: center">@(t.UserName + "，" + t.UserMobile)</td>
+                            <td style="text-align: center">@t.PayTime.ToString("yyyy-MM-dd HH:mm")</td>
+                            <td style="text-align: center">@(t.PayChannel.GetDesc())</td>
+                            <td style="text-align: center">@(t.ItemCash)</td>
+                            <td style="text-align: center">@(t.OrderStatus.GetDesc())</td>
+                            <td style="text-align: center">@t.OrderPayNumber</td>
+                        </tr>
+                    }
+                }
+                else
+                {
+
+                        <tr>
+                            <td colspan="14" style="text-align: center;">暂无数据</td>
+                        </tr>
+                    }
+        </tbody>
+    </table>
+    </div>*@

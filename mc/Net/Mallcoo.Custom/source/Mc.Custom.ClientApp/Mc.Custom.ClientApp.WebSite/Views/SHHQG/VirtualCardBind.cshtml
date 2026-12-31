@@ -1,0 +1,153 @@
+﻿
+@{
+    ViewBag.Title = "添加环球通卡";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+@section styles{
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)mobile/css/1.0.0/reset.css">
+    <link href="../../assets/SHHQG/css/index.css" rel="stylesheet" />
+}
+<div class="wrap">
+    <header class="hd_nav">
+        <a href="#" class="icon-back_previous" data-back></a>
+        <h3 class="tit">添加环球通卡</h3>
+    </header>
+    <div class="all-scroll">
+        <div class="rechargebox">
+            <div class="tit">请绑定持卡人本人的环球通卡</div>
+            <div class="inner">
+                <div class="con">
+                    <div class="rbox">
+                        <label>姓名</label>
+                        <strong class="name"></strong>
+                    </div>
+                    <div class="rbox">
+                        <label>卡号</label>
+                        <input type="number" class="ClearAndInput" id="textinput" style="width: 212px;" placeholder="19位环球通卡号" />
+                        <div class="delbox CardNo"><i class="icon-del"></i></div>
+                    </div>
+                    <div class="rbox">
+                        <label>密码</label>
+                        <input type="password" class="ClearAndInput"  id="textpassword" style="width: 212px;" placeholder="请输入密码" />
+                        <div class="delbox CardPwd"><i class="icon-del"></i></div>
+                    </div>
+                </div>
+                <button class="allbtn disabled" id="bind">绑定</button>
+            </div>
+        </div>
+    </div>
+</div>
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/jquery/2.2.4/jquery.min.js"></script>
+    <script>
+        var page = {
+            Changedisabled: function () {
+                let canPost = false;
+                for (let i = 0; i < $(".ClearAndInput").length; i++) {
+                    if ($($(".ClearAndInput")[i]).val() == "") {
+                        $("#bind").addClass("disabled");
+                        $("#bind").attr("disabled", true);
+                        canPost = false;
+                        return;
+                    } else {
+                        canPost = true;
+                    }
+                    if (canPost) {
+                        $("#bind").removeClass("disabled");
+                        $("#bind").removeAttr("disabled");
+                    }
+                }
+            },
+
+            init: function () {
+                $(".ClearAndInput").keyup(function () {
+                    let then = $(this);
+                    if (then.val() == "") {
+                        then.next(".delbox").hide();
+                    }
+                    else {
+                        then.next(".delbox").show();
+                    }
+                    page.Changedisabled();
+                })
+                $('.delbox').click(function () {
+                    $(this).parent().find('input').val("");
+                    $(this).hide();
+                    $("#bind").addClass("disabled");
+                    $("#bind").attr("disabled", true);
+                })
+                $("body").click(function () {
+                    $('.delbox').hide();
+                });
+
+                if ($("#bind").hasClass("disabled")) {
+                    $("#bind").attr("disabled", "disabled")
+                }
+                page.getUserInfo();
+                page.bindVirtualCard();
+            },
+            getUserInfo: function () {
+                var requestData = {
+                    MallID: $mid
+                };
+                invokeAPI($SiteDomain_Custom_API + "Common/GetUserAndMallCard", requestData, {
+                    successCallback: function (res) {
+                        $(".name").text(res.d.UserName);
+                    },
+                    errorCallback: function (res) {
+                        if (res.d == null) {
+                            return false;
+                        }
+                    }
+                })
+            },
+            bindVirtualCard: function () {
+                var bindresurl = $SiteDomain + $mid + "/SHHQG/VirtualCardBindSuc?m={0}&meg={1}&CardCode={2}";
+                $("#bind").click(function () {
+                    var cardCode = $("#textinput").val();
+                    if (!cardCode) {
+                        lib.showError("环球通卡号必填");
+                        return false;
+                    }
+                    let textpassword = $("#textpassword").val();
+                    if (!textpassword) {
+                        lib.showError("环球通卡号必填");
+                        return false;
+                    }
+                    var postData = {
+                        MallID: $mid,
+                        CardCode: cardCode,
+                        CardPwd: textpassword
+                    };
+                    invokeAPI($SiteDomain_Custom_API + "SHHQGVirtualCard/QueryVirtualCardAndBind", postData, {
+                        successCallback: function (res) {
+                            bindresurl = bindresurl.replace("{0}", res.m).replace("{1}", encodeURIComponent(res.e)).replace("{2}", res.d.CardCode);
+                            app.gotoPage(bindresurl);
+                        },
+                        errorCallback: function (res) {
+                            if (res.d == null) {
+                                bindresurl = bindresurl.replace("{0}", res.m).replace("{1}", encodeURIComponent(res.e)).replace("{2}", "");
+                                app.gotoPage(bindresurl);
+                                return false;
+                            }
+                        }
+                    })
+                })
+            }
+        };
+
+        app.onReady(function () {
+            if ($IsLogin) {
+                page.init();
+            } else {
+                var loginurl = $SiteDomain_UserCenter_WebSite + $mid + '/login/?_ops_id=20000&_ops_data=' + encodeURIComponent("上海环球港定制储值卡")+'redirectUrl=' + encodeURIComponent(parent.location.href);
+                app.gotoPage(loginurl);
+            }
+        });
+
+        app.onAction(function () {
+
+        });
+    </script>
+}
+

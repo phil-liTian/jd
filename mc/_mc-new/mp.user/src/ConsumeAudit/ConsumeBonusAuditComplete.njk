@@ -1,0 +1,173 @@
+{#
+  消费积分审计完成页面
+  转换自: Views/ConsumeAudit/ConsumeBonusAuditComplete.cshtml
+  包含: 审计任务完成信息展示、倒计时自动关闭
+
+  API数据说明:
+  - MpService.ConsumeAudit.doComplete: 审计完成
+
+  初始化数据 (由API返回，JS填充):
+  - ConsumeBonusAuditTask: 审计任务对象
+  - AuditCount: 今日审核数量
+  - CurrentUser: 当前操作人
+#}
+
+{% extends "base/layout.njk" %}
+
+{% block css %}
+<style>
+    .nodata {
+        background: #fff;
+        border-radius: 12px;
+        text-align: center;
+        margin: 15px;
+        padding: 150px 0;
+    }
+    .tip {
+        font-size: 16px;
+        color: #999;
+        margin-top: 10px;
+    }
+    .refreshbtn {
+        display: block;
+        margin: 64px auto 0;
+        background: #4BB3F4;
+        border-radius: 4px !important;
+        width: 80px;
+        height: 40px;
+        color: #fff;
+        font-size: 16px;
+        text-align: center;
+        border: 0;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="filecontent taC" style="width:1350px;text-align:center;">
+    <div class="row" style="display:inline-block;width:589px;margin-left:5px;">
+        <div class="col-md-12">
+            <!--标题-->
+            <div style="padding:5px 10px;border:solid 1px #e5e5e5;border-radius:6px !important;margin-bottom:10px;">
+                <div>
+                    <div>
+                        <img src="http://i1.mallcoo.cn/sp_mall//69ech24f-c463-4ea1-a167-614f30498af7.png" />
+                        <span id="spTaskInfo">审计任务：<span id="taskName">-</span>&nbsp;&nbsp;已审计<span id="auditedPercentage">0</span>%，审计目标<span id="auditTargetPercentage">0</span>%，还需审计<span id="remainCount">0</span>单;</span>
+                    </div>
+                    <div style="height:60px;padding:10px 30px;">
+                        <div style="float:left;padding-top:10px;">
+                            今日已审核：<span class="f-blue" id="spAuditCount">0</span>单
+                        </div>
+                        <div style="float:right;">
+                            <img src="http://i1.mallcoo.cn/sp_mall//64efh32e-0958-4234-864c-cf0a532d625f.png" /><span id="spCurrentUser"></span><button type="button" id="btnReturnAudit" onclick="window.opener=null;window.open(' ', '_self');window.close();" class="btn green">退出审计</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!--无数据时-->
+    <div class="nodata">
+        <img src="http://i1.mallcoo.cn/sp_mall//6ce3ncac-c64f-4edc-a2ab-095737332e29.png">
+        <p class="tip">恭喜，您的审计单都已完成！</p>
+        <button class="refreshbtn" onclick="window.opener = null;window.open('', '_self');window.close();">退出审计</button>
+        <div class="counttime" id="timer"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/assets/unpkg/notify.min.js"></script>
+<script type="text/javascript">
+    // 获取URL参数
+    function getUrlParam(name) {
+        var reg = new RegExp("(^|&)" + name + "=([^&]*)(&|$)");
+        var r = window.location.search.substr(1).match(reg);
+        if (r != null) return unescape(r[2]);
+        return null;
+    }
+
+    // 初始化页面数据
+    function initPageData() {
+        var mallID = getUrlParam('mallID');
+        var taskID = getUrlParam('taskID');
+
+        if (!mallID || !taskID) {
+            console.error('缺少必要参数：mallID 或 taskID');
+            return;
+        }
+
+        // 调用API获取完成页面数据
+        MpService.ConsumeAudit.doComplete({
+            mallID: mallID,
+            taskID: taskID
+        }).then(function(res) {
+            console.log('API返回数据:', res);
+            var code = res.Code
+            
+            if (code === 0 || code === 1) {
+                // API返回数据（支持大写和小写字段名）
+                var task = res.ConsumeBonusAuditTask || res.consumeBonusAuditTask || {};
+                var auditCount = res.AuditCount || res.auditCount || 0;
+                var currentUser = res.CurrentUser || res.currentUser || '';
+
+                // 填充任务名称
+                var taskName = task.TaskName || task.taskName || '';
+                $('#taskName').text(taskName);
+
+                // 获取审计相关字段
+                var auditedCount = task.AuditedCount || task.auditedCount || 0;
+                var taskAuditCount = task.AuditCount || task.auditCount || 0;
+                var auditTargetPercentage = task.AuditTargetPercentage || task.auditTargetPercentage || 0;
+                var consBonusCount = task.ConsBonusCount || task.consBonusCount || 0;
+
+                // 计算审计百分比（对照原cshtml服务端逻辑）
+                // 原逻辑：Math.Floor((AuditedCount / AuditCount) * 100) / 100 * AuditTargetPercentage
+                // 注意：API返回中可能没有AuditedCount字段，完成页面表示已全部完成
+                var auditedPercentage = 0;
+                if (auditedCount > 0) {
+                    auditedPercentage = Math.floor((auditedCount / taskAuditCount) * 100) / 100 * auditTargetPercentage;
+                    if (auditedPercentage === 0) {
+                        auditedPercentage = 0.01;
+                    }
+                }
+                
+                $('#auditedPercentage').text(auditedPercentage.toFixed(2));
+                $('#auditTargetPercentage').text(auditTargetPercentage.toFixed(2));
+                $('#remainCount').text(taskAuditCount - auditedCount);
+
+                // 填充审核数量
+                $('#spAuditCount').text(auditCount);
+
+                // 填充当前用户
+                $('#spCurrentUser').text(currentUser);
+            } else {
+                console.error('获取数据失败:', res.Message || res.message);
+            }
+        }).catch(function(error) {
+            console.error('API调用失败:', error);
+        });
+    }
+
+    // 倒计时功能
+    var maxtime = 5;
+    var myInterVal = setInterval("CountDown()", 1000);
+    var CountDown = function () {
+        if (maxtime > 0) {
+            seconds = Math.floor(maxtime % 60);
+            msg = seconds + " S后自动刷新";
+            $("#timer").html(msg);
+            --maxtime;
+        } else {
+            window.opener = null;
+            window.open('', '_self');
+            window.close();
+        }
+    };
+
+    // 页面加载完成后初始化数据
+    $(document).ready(function() {
+        initPageData();
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,418 @@
+﻿@{
+    ViewBag.Title = "积分兑换";
+    ViewBag.BodyClass = "bodyClass";
+}
+@section styles{
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)mobile/css/1.0.0/reset.css">
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)mobile/css/1.0.0/smcfont.css">
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)libs/swiper/3.3.1/swiper.min.css">
+    <link href="@StyleUrl("~/Areas/Gift/assets/css/joycenter.css")" rel="stylesheet" />
+}
+
+<script type="text/template" id="giftlist">
+    <%if(itemlist){%>
+    <%var lastOneHasMarketPrice=false; %>
+    <%for(var i =0;i< itemlist.length;i++){%>
+    <li>
+        <div class="inter-itme <%=(itemlist[i].sc<=0?'soldout':'')%>" onclick="detail('<%=itemlist[i].id%>')">
+            <div class="pic">
+                <%if(itemlist[i].iht){%>
+                <img src="<%=util.formatImgUrl(itemlist[i].tn, 750, 375, 4)%>" alt="" width="100%">
+                <%}else{%>
+                <img src="<%=util.formatImgUrl(itemlist[i].p, 750, 375, 4)%>" alt="" width="100%">
+                <%}%>
+            </div>
+            <div class="inner">
+                <p class="des"><%=itemlist[i].n%></p>
+                <p class="price">
+                    <em class="fc_default"><%=util.milliFormat(itemlist[i].b)%></em><%=coinName%>
+                    <%if(itemlist[i].PayType==1){%>
+                    +<em class="fc_default"><%=util.milliFormat(itemlist[i].PayMoney)%></em>元
+                    <%}%>
+                </p>
+
+                <%if(i%2==0){%>
+                <%if(itemlist[i].MarketPrice==null){%>
+                <%if((i+1)< itemlist.length && itemlist[i+1].MarketPrice!=null ){%>
+                <p class="f_color666 font12 note">
+                </p>
+                <%}%>
+                <%lastOneHasMarketPrice=false;%>
+                <%}else{%>
+                <p class="f_color666 font12 note">
+                    市场参考价 ￥<%=itemlist[i].MarketPrice%>
+                </p>
+                <%lastOneHasMarketPrice=true;%>
+                <%}
+                }%>
+
+                <%if(i%2==1){%>
+                <%if(itemlist[i].MarketPrice!=null){%>
+                <p class="f_color666 font12 note">
+                    市场参考价 ￥<%=itemlist[i].MarketPrice%>
+                </p>
+                <%}
+                else{
+                if(lastOneHasMarketPrice){%>
+                <p class="f_color666 font12 note">
+                </p>
+                <%}
+                }%>
+                <%}%>
+            </div>
+        </div>
+    </li>
+    <%}
+    }%>
+</script>
+
+<script type="text/template" id="categoryInfo">
+    <%if(category && category.list){%>
+    <%for(var i =1;i< category.list.length;i++){%>
+    <li <%=i==1?'class="cur"':''%>  data-id="<%=category.list[i].ID%>">
+        <span class="shop-icon">
+            <img src="<%=util.formatImgUrl(category.list[i].p, 150, 150, 1, false, 80, '', 1)%>" alt="" width="100%">
+        </span>
+        <p class="name"><%=category.list[i].n%></p>
+    </li>
+    <%}%>
+    <%}%>
+</script>
+
+
+<div class="wrap">
+    <header class="hd_nav">
+        <a data-back class="icon-back_previous"></a>
+        <h3 class="tit">积分换礼</h3>
+    </header>
+    <div class="all-scroll padb60">
+        <!--大图滚动-->
+        <div class="swiper-container">
+            <div class="swiper-wrapper">
+            </div>
+            <div class="swiper-pagination"></div>
+        </div>
+        <!--菜单滚动-->
+        <div class="cofco-shop">
+            <ul></ul>
+        </div>
+        <div class="intgr-shoplist">
+            <ul></ul>
+            <div class="loadnew">以上为全部</div>
+        </div>
+    </div>
+    <!--固底菜单-->
+    <div class="cofco-footer">
+        <div class="cofco-menu">
+            <ul class="clearfixed">
+                <li class="footer_href">
+                    <div class="fc_default font16"></div>
+                    <p class="tit">当前积分</p>
+                </li>
+                <li class="footer_href" id="canExchange">
+                    <i class="Sicon-intgr-exchag2"></i>
+                    <p class="tit">我可兑换</p>
+                </li>
+                <li class="footer_href" data-href="@(WebConfig.SiteDomain_WebSite)/@MallID/record">
+                    <i class="Sicon-exchange"></i>
+                    <p class="tit">兑换记录</p>
+                </li>
+                <li class="footer_href" data-href="@(WebConfig.SiteDomain_CouponCenter)/@MallID">
+                    <i class="Sicon-Voucher"></i>
+                    <p class="tit">我的券包</p>
+                </li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+@section scripts{
+    <script src="@StyleUrl("~/areas/gift/assets/js/maskAD.js")"></script>
+    <script>
+        $login_url = $login_url + "&_ops_id=2";
+        var myExchange = "@(WebConfig.MUrl)/@MallID/coupon/index";
+
+        function myExchange() {
+            appNative.gotoPage(myExchange);
+        }
+
+        var coinName = "积分";
+
+        function detail(id) {
+            app.gotoPage($SiteDomain + $mid + '/detail?gid=' + id);
+        }
+
+
+        var page = {
+            categoryClass: null,
+            initial: function () {
+                this.getPhotos();
+                this.getShare();
+            },
+            getMallCard: function () {
+                var _this = this;
+                var postData = { MallID: $mid, ISRealBonus: true };
+                invokeAPI($SiteDomain_API + "giftmanager/GetMallCard", postData, {
+                    successCallback: function (res) {
+                        $(".cofco-footer li").eq(0).find("div").html(util.milliFormat(res.d.Bonus.toString().indexOf(".") > -1 ? res.d.Bonus.toFixed(2) : res.d.Bonus));
+                    },
+                    errorCallback: function (res) {
+                        $(".cofco-footer li").eq(0).find("div").html(0);
+                        $(".cofco-footer li").attr("data-href", $SiteDomain_UserCenter_WebSite + $mid + "/" + "obc?redirectUrl=" + encodeURIComponent(location.href) + "&_ops_id=2" + "#p=openorbindcard")
+
+                        if (res.e != "未开通线上会员卡")
+                            lib.showError(res.e);
+                    },
+                    showLoadingFun: function () {
+                        //lib.showLoading("加载中");
+                    },
+                    hideLoadingFun: function () {
+                        //lib.hideLoading();
+                    }
+                }, 1);
+            },
+            getPhotos: function () {
+                var postData = { mid: $mid };
+                invokeAPI($SiteDomain_API + "giftmanager/GetFocusPhotoList", postData, {
+                    successCallback: function (res) {
+                        if (!res.c > 0) {
+                            return;
+                        }
+                        var html = "";
+                        for (var i = 0; i < res.d.length; i++) {
+                            html += "<div class=\"swiper-slide\"><img src=\"" + util.formatImgUrl(res.d[i].Photo, 750, 320, 4) + "\" width=\"100%\" alt=\"banner\" data-href=" + res.d[i].Url + " /></div>";
+                        }
+                        $(".swiper-wrapper").html(html);
+
+                        var swiper = new Swiper('.swiper-container', {
+                            pagination: '.swiper-pagination',
+                            paginationClickable: true,
+                            autoplay: 5000,
+                            loop: true  //自动循环
+                        });
+                    },
+                    errorCallback: function (res) {
+                        if (res.Code == 320) { app.gotoPage($login_url); return false; }
+                        lib.showError(res.e);
+                    }
+                }, 1);
+            },
+            getCategoryList: function () {
+                var _this = this;
+                var postData = { mid: $mid };
+                invokeAPI($SiteDomain_API + "giftmanager/GetGiftCategoryList", postData, {
+                    successCallback: function (res) {
+                        coinName = res.cn;
+                        if ($IsLogin) {
+                            _this.getMallCard();
+                        }
+                        else {
+                            $(".cofco-footer li").eq(0).find("div").html("查询");
+                            $("#canExchange").removeClass("cur");
+                            _this.option.ce = 0;
+                        }
+
+                        $(".cofco-footer li").eq(0).find("p").html("当前" + coinName);
+                        var length = cateCount = res.d.length;
+                        if (length > 0) {
+                            var templateId = "categoryInfo";
+                            var info = { list: res.d, imgCate: res.isp };
+                            var html = new EJS({ text: $('#' + templateId).html() }).render({ category: info });
+                            $(".cofco-shop ul").html(html);
+
+                            //绑定具体分类的点击事件
+                            $('.cofco-shop li').click(function () {
+                                var that = $(this);
+                                $(this).addClass("cur").siblings().removeClass("cur");
+                                _this.option.cid = $(this).data("id")
+                                _this.addList();
+                            });
+                            //根据url中cid参数选择分类，并设置查询参数
+                            var cid = util.getQueryString("cid");
+                            var found = res.d.filter(function (item) {
+                                return item.ID == cid;
+                            })
+
+                            if (found.length > 0) {
+                                var text = found[0].n;
+                                $(".cofco-shop li[data-id='" + found[0].ID + "']").addClass("cur").siblings().removeClass("cur");
+                                _this.option.cid = util.getQueryString("cid");
+                            }
+                        }
+                        //列表
+                        _this.addList();
+                    },
+                    errorCallback: function (res) {
+                        if (res.Code == 320) { app.gotoPage($login_url); return false; }
+                        if ($IsLogin) {
+                            _this.getMallCard();
+                        }
+                        lib.showError(res.e);
+                    },
+                    showLoadingFun: function () {
+                        lib.showLoading("加载中");
+                    },
+                    hideLoadingFun: function () {
+                    }
+                }, 1);
+            },
+            option: { step: 1, unit: 10, over: false, loading: false, bs: null, cid: 0, ce:0 },
+            reset: function () {
+                this.option = $.extend(this.option, { step: 1, unit: 10, over: false, loading: false });
+            },
+            addList: function () {
+                //清空列表
+                $('.intgr-shoplist ul').empty();
+                this.reset();
+                this.getData(this.option.step);
+            },
+            event: function () {
+                var _this = this;
+                $("#canExchange").click(function () {
+                    if (!$IsLogin) {
+                        app.gotoPage($login_url);
+                        return;
+                    }
+
+                    $(this).toggleClass("cur");
+                    if ($(this).hasClass("cur")) {
+                        _this.option.ce = 1;
+                    }
+                    else
+                        _this.option.ce = 0;
+
+                    _this.addList();
+                })
+
+                //查询积分
+                $(".cofco-footer li").eq(0).on("click", function () {
+                    if (!$IsLogin) {
+                        app.gotoPage($login_url);
+                    }
+                })
+
+                window.addEventListener('scroll', loadonnew, false);
+
+                function loadonnew() {
+                    var h = document.documentElement.clientHeight,
+                        h1 = document.documentElement.scrollHeight,
+                        h2 = document.body.scrollTop||document.documentElement.scrollTop;
+                    // 离底部100px && 非加载中状态
+                    if (h2 >= h1 - h - 400 && !page.option.loading && !page.option.over) {
+                        page.getData(++page.option.step);
+                    }
+                }
+            },
+            getData: function () {
+                if (this.option.over) {
+                    return false;
+                }
+                // 加载中
+                this.option.loading = true;
+                if (this.option.loading) {
+                    $('.loadnew').text("");
+                }
+                this.option.cid = $('.cofco-shop li.cur').data("id");
+
+                var _this = this;
+                // 使用ajax替换
+                var postData = { mid: $mid, pi: this.option.step, ps: this.option.unit, cid: this.option.cid, bs: this.option.bs, ce: this.option.ce };
+                invokeAPI($SiteDomain_API + "giftmanager/GetGiftInfoList", postData, {
+                    successCallback: function (res) {
+                        _this.option.loading = false;
+                        var length = res.d.length;
+                        if (length > 0) {
+                            var templateId = "giftlist";
+                            var html = new EJS({ text: $('#' + templateId).html() }).render({ itemlist: res.d });
+                            $('.intgr-shoplist ul').append(html);
+
+                            if (length < _this.option.unit) {
+                                _this.option.over = true;
+                                $('.loadnew').text("以上为全部");
+                            }
+                        }
+                        else {
+                            _this.option.over = true;
+                            if (_this.option.step == 1) {
+                                $('.loadnew').text("暂无数据");
+                            }
+                            else {
+                                $('.loadnew').text("以上为全部");
+                            }
+                        }
+                    },
+                    errorCallback: function (res) {
+                        if (res.Code == 320) { app.gotoPage($login_url); return false; }
+                        lib.showError(res.e);
+                    },
+                    showLoadingFun: function () {
+                        //lib.showLoading("加载中");
+                    },
+                    hideLoadingFun: function () {
+                        lib.hideLoading();
+                    }
+                }, 1);
+            },
+             //获取分享数据
+            getShare:function () {
+                var postData = {
+                    MallID: _mid
+                };
+                invokeAPI($SiteDomain_API + "giftmanager/GetShareContent", postData, {
+                    successCallback: function (res) {
+                        if (res != null && res.d != null) {
+                            var data = res.d;
+                            if (data.Title)
+                                $mcShare.Title = data.Title;
+
+                            if (data.Content)
+                                $mcShare.Content = data.Content;
+
+                            if (data.Photo)
+                                $mcShare.Image = util.formatFullImgUrl(data.Photo, 100, 100, 1, 100, "_raw");
+
+                            if ($IsFromMp) {
+                                mcWeiXinShare.wxShareMsg();
+                            }
+                            initHeaderRightAppShareHeader();
+                            if (!window.IsWXminiprogramEnv) {
+                                // 页面内分享
+                                mcShareObj.init({
+                                    Title: $mcShare.Title,
+                                    Content: $mcShare.Content,
+                                    Image: $mcShare.Image
+                                });
+                            }
+                        }
+                    }
+                });
+            },
+            getMallShare: function () {
+                var _this = this;
+                invokeAPI($sp_api_home + 'mall/get', { ID: $mid }, {
+                    successCallback: function (res) {
+                        if (res.d != null) {
+                            var mallname = res.d.Name;
+                            $mcShare.Title = '积分商城';
+                            $mcShare.Content = mallname + '-积分商城';
+                            $mcShare.Image = 'https://i1.mallcoo.cn/sp_mall/6452nd43-1435-4277-a5ff-e7d966d5444b_300x1_3_0_0.png';
+                            _this.getShare()
+                        }
+
+                    }, errorCallback: function () {
+
+                    }
+                });
+            }
+        }
+        app.onReady(function () {
+            page.getCategoryList();
+
+            page.event();
+        })
+
+        app.onAction(function () {
+            page.initial();
+        })
+    </script>
+}

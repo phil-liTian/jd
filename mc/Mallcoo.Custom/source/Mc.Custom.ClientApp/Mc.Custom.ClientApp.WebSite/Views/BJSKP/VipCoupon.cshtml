@@ -1,0 +1,143 @@
+﻿
+@{
+    ViewBag.Title = "礼金明细";
+    ViewBag.BodyClass = "bodyClass";
+}
+@section styles{
+    <link rel="stylesheet" href="@StyleUrl("~/assets/pointexchange/css/dhjf.css")">
+    <style type="text/css">
+        .content_detail .current_cash { height: auto; }
+        .table { width: 100%; }
+        .table tr td { width: 33.3%; }
+        .table tr td.coupon-value { width: 20%; text-align: right; }
+        .content_detail .voucher_list th:nth-child(2n) { text-align: right; }
+        .content_detail .voucher_list td:last-child { border-bottom: 1px solid #f4f4f4; text-align: right; padding-right: 10px; }
+        .content_detail .voucher_list .nomargin { margin-top: 0; }
+        .content_detail .voucher_list .vipcoupon-con { max-height: 264px; overflow: scroll; }
+        #page_info { background: #fff; padding: 10px; margin-top: 10px; }
+    </style>
+}
+<div class="wrap">
+    <header class="hd_nav">
+        <a data-back class="icon-back_previous"></a>
+        <h3 class="tit font18">@ViewBag.Title</h3>
+    </header>
+    <div class="content_detail">
+        <div class="current_cash">
+            <table class="table">
+                <tbody>
+                    <tr>
+                        <td rowspan="2">当前</td>
+                        <td id="coupon1_name">电子礼金</td>
+                        <td class="coupon-value" id="coupon1_vale">--元</td>
+                    </tr>
+                </tbody>
+            </table>
+            <span class="fr fc_default"></span>
+        </div>
+        <div class="voucher_list">
+            <table>
+                <thead>
+                    <tr>
+                        <th>礼金明细</th>
+                        <th>礼金金额</th>
+                        <th>礼金有效期</th>
+                    </tr>
+                </thead>
+            </table>
+            <div class="vipcoupon-con">
+                <table class="nomargin">
+                    <tbody id="coupon_list"></tbody>
+                </table>
+                <div class="nomore" style="display:none">
+                    <span>以上为全部</span>
+                    <div class="line"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="page_info"></div>
+</div>
+
+<script type="text/x-dot-template" id="coupon_list_temp">
+    {{?it!=null&&it.length>0}}
+    {{~ it:item:index}}
+    <tr>
+        <td>
+            {{=item.CouponTypeName}}
+        </td>
+        <td>{{=item.Balance}}元</td>
+        @*<td>{{=item.ExchangeTime.substr(0,item.ExchangeTime.indexOf(' '))}}</td>*@
+        <td>{{=item.ValidDate.substr(0,item.ValidDate.indexOf(' '))}}</td>
+    </tr>
+    {{~}}
+    {{?}}
+</script>
+
+<script src="../../assets/js/datetimeformat.js"></script>
+<script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+<script>
+    app.onReady(function () {
+        //page.getList();
+    })
+    app.onAction(function () {
+        //page.getMobile();
+        //page.getCouponMoney();
+
+        var postData = { MallID: $mid, Mobile: this.mobile, UID: util.getCookie("_uid") };
+        invokeAPI($SiteDomain_API + "bjskp/GetCouponMoney", postData, {
+            successCallback: function (res) {
+                console.log(res);
+                //$('#coupon1_name').html(res.d.Coupon[0].CouponTypeName);
+                $('#coupon1_vale').html(res.d.CouponBalance + "元");
+
+                var html = "";
+                var dot = doT.template($('#coupon_list_temp').html());
+                html = dot(res.d.Coupons.Coupon);
+
+                // 显示内容
+                $('#coupon_list').html(html);
+
+                $(".nomore").show();
+            },
+            errorCallback: function (res) {
+                if (res.Code == 320) { app.gotoPage($login_url); return false; }
+                lib.showError(res.e);
+            },
+            showLoadingFun: function () {
+                lib.showLoading();
+            },
+            hideLoadingFun: function () {
+                lib.hideLoading();
+            }
+        }, 1);
+
+        var postData = {
+            MallID: $mid,
+            ConfigKey: "BJSKP_VipCoupon_Info"
+        }
+        invokeAPI($SiteDomain_API + "MallExtentionConfig/GetMallExtentionConfig", postData, {
+            successCallback: function (res) {
+                var ConfigValue = res.d.ConfigValue;
+                var postData = {
+                    MallID: $mid,
+                    ID: ConfigValue
+                }
+                invokeAPI($ContentServiceUrl + "Article/GetDetail", postData, {
+                    successCallback: function (res) {
+                        var article = res.d;
+                        $('#page_info').html(article.c);
+                    },
+                    errorCallback: function (err) {
+                    }
+                });
+            },
+            errorCallback: function (res) {
+                if (res.d == null) {
+                    lib.showError("礼金明细说明未配置")
+                    return false;
+                }
+            }
+        });
+    })
+</script>

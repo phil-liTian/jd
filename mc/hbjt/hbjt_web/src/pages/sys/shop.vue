@@ -1,0 +1,308 @@
+<template>
+  <div class="app-container">
+    <CustomMap :show="true" />
+    <!-- 查询和其他操作 -->
+    <!--    <div class="filter-container">-->
+    <!--      <el-input v-model="listQuery.username" clearable class="filter-item" style="width: 200px;" placeholder="请输入管理员名称"/>-->
+    <!--      <el-button v-permission="['GET /admin/admin/list']" class="filter-item" type="primary" icon="Search" @click="handleFilter">查找</el-button>-->
+    <!--      <el-button v-permission="['POST /admin/admin/create']" class="filter-item" type="primary" icon="Edit" @click="handleCreate">添加</el-button>-->
+    <!--      <el-button :loading="downloadLoading" class="filter-item" type="primary" icon="Download" @click="handleDownload">导出</el-button>-->
+    <!--    </div>-->
+    <!-- 查询结果 -->
+    <el-table v-loading="listLoading" :data="list" element-loading-text="正在查询中。。。" border fit highlight-current-row>
+      <el-table-column align="center" label="店铺序号" prop="id" sortable />
+
+      <el-table-column align="center" label="店铺名称" prop="name" />
+
+      <el-table-column align="center" label="操作" class-name="small-padding fixed-width">
+        <template v-slot="scope">
+          <el-button
+            v-permission="['POST /admin/admin/update']"
+            type="primary"
+            size="small"
+            @click="handleUpdate(scope.row)">编辑
+          </el-button>
+          <el-button
+            v-permission="['POST /admin/admin/delete']"
+            type="danger"
+            size="small"
+            @click="query()">删除
+          </el-button>
+        </template>
+      </el-table-column>
+    </el-table>
+
+    <pagination
+      v-show="total > 0"
+      :total="total"
+      v-model:current-page="listQuery.page"
+      v-model:page-size="listQuery.limit"
+      @pagination="getList" />
+
+    <!-- 添加或修改对话框 -->
+    <lz-dialog :title="textMap[dialogStatus]" v-model="dialogFormVisible">
+      <el-form
+        ref="dataForm"
+        :rules="rules"
+        :model="dataForm"
+        status-icon
+        label-position="left"
+        label-width="100px"
+        style="width: 400px; margin-left:50px;">
+        <el-form-item label="管理员名称" prop="username">
+          <el-input v-clearEmoij v-model="dataForm.username" />
+        </el-form-item>
+        <el-form-item label="管理员密码" prop="password">
+          <el-input v-clearEmoij v-model="dataForm.password" type="password" auto-complete="off" />
+        </el-form-item>
+        <el-form-item label="隶属店铺" prop="shopId">
+          <el-input v-clearEmoij v-model="dataForm.shopId" auto-complete="off" />
+        </el-form-item>
+        <el-form-item label="管理员头像" prop="avatar">
+          <el-upload
+            :headers="headers"
+            :action="uploadPath"
+            :show-file-list="false"
+            class="avatar-uploader"
+            accept=".jpg,.jpeg,.png,.gif">
+            <img v-if="dataForm.avatar" :src="dataForm.avatar" class="avatar">
+            <el-icon v-else class="el-icon-plus avatar-uploader-icon"><Plus /></el-icon>
+          </el-upload>
+        </el-form-item>
+        <el-form-item label="管理员角色" prop="roleIds">
+          <el-select v-model="dataForm.roleIds" multiple placeholder="请选择">
+            <el-option
+              v-for="item in roleOptions"
+              :key="item.value"
+              :label="item.label"
+              :value="item.value" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <div slot="footer" class="dialog-footer">
+        <el-button @click="dialogFormVisible = false">取消</el-button>
+        <el-button v-if="dialogStatus == 'create'" type="primary" @click="createData">确定</el-button>
+        <el-button v-else type="primary" @click="updateData">确定</el-button>
+      </div>
+    </lz-dialog>
+
+  </div>
+</template>
+
+<style>
+.avatar-uploader .el-upload {
+  border: 1px dashed #d9d9d9;
+  border-radius: 6px;
+  cursor: pointer;
+  position: relative;
+  overflow: hidden;
+}
+
+.avatar-uploader .el-upload:hover {
+  border-color: #20a0ff;
+}
+
+.avatar-uploader-icon {
+  font-size: 28px;
+  color: #8c939d;
+  width: 120px;
+  height: 120px;
+  line-height: 120px;
+  text-align: center;
+}
+
+.avatar {
+  width: 145px;
+  height: 145px;
+  display: block;
+}
+
+</style>
+
+<script>
+import { listShop, createShop, updateShop, deleteShop } from '@/api/shop';
+import { uploadPath } from '@/api/storage';
+import { getToken } from '@/utils/auth';
+
+// import { useCrud } from '../../utils/curd';
+import CustomMap from '../../components/CustomMap/CustomMap.vue';
+
+export default {
+  name: 'Admin',
+  components: { CustomMap },
+  // mixins: [useCrud],
+  data() {
+    return {
+      uploadPath,
+      list: null,
+      total: 0,
+      roleOptions: null,
+      listLoading: true,
+      listQuery: {
+        page: 1,
+        limit: 20,
+        username: undefined,
+        sort: 'add_time',
+        order: 'desc',
+      },
+      dataForm: {
+        id: undefined,
+        username: undefined,
+        password: undefined,
+        avatar: undefined,
+        shopId: undefined,
+        roleIds: [],
+      },
+      dialogFormVisible: false,
+      dialogStatus: '',
+      textMap: {
+        update: '编辑',
+        create: '创建',
+      },
+      rules: {
+        username: [
+          { required: true, message: '管理员名称不能为空', trigger: 'blur' },
+        ],
+        password: [{ required: true, message: '密码不能为空', trigger: 'blur' }],
+      },
+      downloadLoading: false,
+    };
+  },
+  computed: {
+    headers() {
+      return {
+        'X-Litemall-Admin-Token': getToken(),
+      };
+    },
+  },
+  created() {
+    this.getList();
+  },
+  mounted() {
+  },
+  methods: {
+    getList() {
+      this.listLoading = true;
+      listShop(this.listQuery)
+        .then((response) => {
+          this.list = response.data.data.list;
+          this.total = response.data.data.total;
+          this.listLoading = false;
+        })
+        .catch(() => {
+          this.list = [];
+          this.total = 0;
+          this.listLoading = false;
+        });
+    },
+    handleFilter() {
+      this.listQuery.page = 1;
+      this.getList();
+    },
+    resetForm() {
+      this.dataForm = {
+        id: undefined,
+        username: undefined,
+        password: undefined,
+        avatar: undefined,
+        roleIds: [],
+      };
+    },
+    handleCreate() {
+      this.resetForm();
+      this.dialogStatus = 'create';
+      this.dialogFormVisible = true;
+      this.$nextTick(() => {
+        this.$refs.dataForm.clearValidate();
+      });
+    },
+    createData() {
+      this.$refs.dataForm.validate((valid) => {
+        if (valid) {
+          createShop(this.dataForm)
+            .then((response) => {
+              this.list.unshift(response.data.data);
+              this.dialogFormVisible = false;
+              ElMessage.success({
+                title: '成功',
+                message: '添加管理员成功',
+              });
+            })
+            .catch((response) => {
+              ElMessage.error({
+                title: '失败',
+                message: response.data.errmsg,
+              });
+            });
+        }
+      });
+    },
+    handleUpdate(row) {
+      this.dataForm = { ...row };
+      this.dialogStatus = 'update';
+      this.dialogFormVisible = true;
+      this.$nextTick(() => {
+        this.$refs.dataForm.clearValidate();
+      });
+    },
+    updateData() {
+      this.$refs.dataForm.validate((valid) => {
+        if (valid) {
+          updateShop(this.dataForm)
+            .then(() => {
+              for (const v of this.list) {
+                if (v.id === this.dataForm.id) {
+                  const index = this.list.indexOf(v);
+                  this.list.splice(index, 1, this.dataForm);
+                  break;
+                }
+              }
+              this.dialogFormVisible = false;
+              ElMessage.success({
+                title: '成功',
+                message: '更新管理员成功',
+              });
+            })
+            .catch((response) => {
+              ElMessage.error({
+                title: '失败',
+                message: response.data.errmsg,
+              });
+            });
+        }
+      });
+    },
+    handleDelete(row) {
+      deleteShop(row)
+        .then((response) => {
+          ElMessage.success({
+            title: '成功',
+            message: '删除管理员成功',
+          });
+          const index = this.list.indexOf(row);
+          this.list.splice(index, 1);
+        })
+        .catch((response) => {
+          ElMessage.error({
+            title: '失败',
+            message: response.data.errmsg,
+          });
+        });
+    },
+    handleDownload() {
+      this.downloadLoading = true;
+      import('@/vendor/export2Excel').then((excel) => {
+        const tHeader = ['管理员ID', '管理员名称', '管理员头像'];
+        const filterVal = ['id', 'username', 'avatar'];
+        excel.export_json_to_excel2(
+          tHeader,
+          this.list,
+          filterVal,
+          '管理员信息',
+        );
+        this.downloadLoading = false;
+      });
+    },
+  },
+};
+</script>

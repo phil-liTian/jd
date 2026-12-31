@@ -1,0 +1,146 @@
+﻿
+@{
+    Layout = null;
+    string sortName = ViewBag.sortName;
+    string sortType = ViewBag.sortType;
+    var communityContentUrl = ViewBag.url;
+    var defaultSrc = CommonBLL.DynamicImagePath + WebConfig.img_folder + WebConfig.DefaultSrc;
+    var extConfig = ViewBag.extConfig as CommunityExtentionConfig;
+    var config = ViewBag.config as CommunityConfig;
+    var thCount = 12;
+}
+@using Mc.Custom.Entity.Community
+@using Mc.Custom.Enum.Community
+@model IEnumerable<Mc.Custom.Entity.Community.CommunityContent>
+<div class="table-responsive">
+    <table class="table table-bordered table-striped  table-hover" id="ContenTableList">
+        <thead>
+            <tr>
+                <th>内容id</th>
+                <th>内容</th>
+                @if (extConfig.HasTitle)
+                {
+                    <th>标题</th>
+                    thCount++;
+                }
+                <th>类型</th>
+                <th>发布人昵称</th>
+                <th>发布人手机号</th>
+                <th>所属圈子</th>
+                @if (extConfig.HasTopic)
+                {
+                    <th>所属话题</th>
+                    thCount++;
+                }
+                <th onclick="List.sort('CommentCount','@(sortType=="desc"?"asc":"desc")');" class="sorting@(sortName!="CommentCount"?"":sortType=="desc"?"_desc":sortType=="asc"?"_asc":"")">评论量&nbsp;&nbsp;<i class="sorticon"></i></th>
+                @if (config.IsNeedAuditComment)
+                {
+                    <th>待审核评论量</th>
+                    thCount++;
+                }
+                <th onclick="List.sort('LikeCount','@(sortType=="desc"?"asc":"desc")');" class="sorting@(sortName!="LikeCount"?"":sortType=="desc"?"_desc":sortType=="asc"?"_asc":"")">点赞数&nbsp;&nbsp;<i class="sorticon"></i></th>
+                <th onclick="List.sort('Rank','@(sortType=="desc"?"asc":"desc")');" class="sorting@(sortName!="Rank"?"":sortType=="desc"?"_desc":sortType=="asc"?"_asc":"")">
+                    展示序号 &nbsp;&nbsp;<i class="sorticon"></i>
+                    <span class="tooltips" data-toggle="tooltip" data-html="true" data-placement="top" data-original-title="序号越大展示优先级越高"><img src="/assets/img/help.png" data-toggle="tooltip" style="display: inline"></span>
+                </th>
+                <th onclick="List.sort('CreateTime','@(sortType=="desc"?"asc":"desc")');" class="sorting@(sortName!="CreateTime"?"":sortType=="desc"?"_desc":sortType=="asc"?"_asc":"")">发布时间&nbsp;&nbsp;<i class="sorticon"></i></th>
+                @if (config.IsNeedAuditContent)
+                {
+                    <th>审核</th>
+                    thCount++;
+                }
+                <th>状态</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            @if (Model.Count() > 0)
+            {
+                foreach (var item in Model)
+                {
+                    <tr id="contentID" data-id="@item.ID">
+                        <td>@item.ID</td>
+                        <td style="max-width:350px;min-width: 250px;">
+                            @{ var pictures = new List<string>();}
+                            @if ((item.Pictures == null || item.Pictures.Count <= 0) && string.IsNullOrEmpty(item.OriginalPhoto))
+                            {
+
+                            }
+                            else
+                            {
+                                if (item.Pictures == null || item.Pictures.Count < 0)
+                                {
+                                    item.Pictures = new List<string>();
+
+                                    item.Pictures.Add(item.OriginalPhoto);
+                                }
+                                for (int i = 0; i < item.Pictures.Count; i++)
+                                {
+                                    pictures.Add(
+                                        Mc.Web.Util.ImageUtility.GetPhotoByUrl(item.Pictures[i])
+                                        );
+                                }
+                                <div style="position: relative;width: 50px;height: 50px;display: inline-block;vertical-align:middle;">
+                                    <img src="@(pictures[0])"
+                                         style="position: absolute; top: 0;left: 0;right: 0;bottom: 0;margin:auto;max-width: 100%;max-height: 100%;cursor: pointer;"
+                                         onclick="List.showPhoto('@(Newtonsoft.Json.JsonConvert.SerializeObject(pictures))')" />
+                                </div>
+                            }
+                            <div style="display: inline-block;vertical-align:middle;max-width: 80%;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;cursor: pointer;" data-toggle="tooltip" data-placement="top" title="@item.Content">@item.Content</div>
+                        </td>
+                        @if (extConfig.HasTitle)
+                        {
+                            <td>@item.Title</td>
+                        }
+                        <td>@(item.Type==Mc.Custom.Enum.Community.CommunityContentType.OA_PGC?"商户发布":"用户发布")</td>
+                        <td>@(item.Type==Mc.Custom.Enum.Community.CommunityContentType.OA_PGC?item.ShopName:item.NickName)</td>
+                        <td>@(item.Type==Mc.Custom.Enum.Community.CommunityContentType.OA_PGC?"--": item.Mobile)</td>
+                        <td>@item.CircleName</td>
+                        @if (extConfig.HasTopic)
+                        {
+                            <td>@item.TopicName</td>
+                        }
+                        <td>@item.CommentCount</td>
+                        @if (config.IsNeedAuditComment)
+                        {
+                            <td>
+                                <a href="@Url.Action("ContentCommentList", "Community", new { mallId = ViewBag.mallId, communityContentID = item.ID, groupID = 6,status= 0})" class="btn default btn-xs purple" target="_blank" data-clipboard-target="#link-input"><i class="icon-edit"></i>@item.NotAuditCommentCount</a>
+                            </td>
+                        }
+                        <td>@item.LikeCount</td>
+                        <td><a class="btn btn-xs green" onclick="List.updateRankCount(this)"><i class="icon-edit icon-white"></i><span>@item.Rank</span></a></td>
+                        <td>@item.CreateTime.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        @if (config.IsNeedAuditContent)
+                        {
+                            <td>@((Mc.Mall.Code.EnumExpand.GetDesc(item.AuditStatus)))</td>
+                        }
+                        <td>@((Mc.Mall.Code.EnumExpand.GetDesc(item.Status)))</td>
+                        <td>
+                            <input id="link-input" type="text" style="opacity:0;width:10px;" value="@(string.Format(communityContentUrl, item.MallID, item.ID))" disabled />
+                            <a href="#" id="linkBtn" data-clipboard-target="#link-input" class="btn default btn-xs purple"><i class="icon-copy"></i>复制链接</a>
+                            <a href="@Url.Action("ContentCommentList", "Community", new { mallId = ViewBag.mallId, communityContentID = item.ID, groupID = 6 })" class="btn default btn-xs purple" target="_blank" data-clipboard-target="#link-input"><i class="icon-edit"></i>评论</a>
+                            @*|<a href="javascript:;">编辑</a>*@
+                            @if (item.AuditStatus == AuditStatus.AuditYes)
+                            {
+                            <a href="#" onclick="List.changeStatus(this)" class="btn default btn-xs purple" data-id="@item.ID" data-type="@item.Status.GetHashCode()"><i class="icon-edit"></i>@(item.Status.GetHashCode() == 1 ? "隐藏" : "显示")</a>
+                            }
+                            @if (item.AuditStatus == AuditStatus.NotAudit)
+                            {
+                                <a href="#" onclick="List.changeAuditStatus(@item.ID)" class="btn default btn-xs purple" data-id="@item.ID"><i class="icon-edit"></i>审核</a>
+                            }
+                            <a href="#" onclick="List.deleteContent(@item.ID)" class="btn btn-xs default black"><i class="icon-trash"></i>删除</a>
+                        </td>
+                    </tr>
+                }
+            }
+            else
+            {
+
+                <tr>
+                    <td colspan="@(thCount) " style="text-align: center;">暂无数据</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+@Html.Raw(ViewBag.pager)

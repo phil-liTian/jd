@@ -1,0 +1,199 @@
+﻿
+@{
+    ViewBag.Title = "申请开票";
+    ViewBag.BodyClass = "bodyClass";
+}
+
+<div class="wrap padlr10">
+    <div class="ei-suc-tips dis_flex dis_box">
+        <i class="ei-item-pic ei-item-pic--success"></i>
+        <p class="box_flex font16 cor_f_1">已提交发票申请</p>
+    </div>
+
+    <div class="ei-flow border-lighten-222">
+        <ul>
+            <li class="active">
+                <span class="circle-bar fc_default"></span>
+                <div class="ei-flow-inner border-lighten-222">
+                    <p class="ei-flow-title fc_default">提交申请</p>
+                    <ul class="cor-66">
+                        <li>将在10分钟内为您开票</li>
+                    </ul>
+                </div>
+            </li>
+            <li>
+                <span class="circle-bar"></span>
+                <div class="ei-flow-inner border-lighten-222">
+                    <p class="ei-flow-title">开票完成</p>
+                    <ul class="cor-66">
+                        <li>• 添加至微信卡包的，可到卡包-我的票券查看</li>
+                        <li>• 邮箱接受的请查阅您的邮箱</li>
+                        <li>• 可在您的发票申请记录中查看</li>
+                    </ul>
+                </div>
+            </li>
+        </ul>
+    </div>
+
+    <button type="button" class="s_btn_lg bg_default font16 js-sendBtn">完成</button>
+</div>
+
+<!-- 非微信环境弹窗 -->
+<div class="Z_D-tpl-1" style="display: none">
+    <div class="ei-sendpop ei-pop-1">
+        <div class="ei-email-input">
+            <i class="ei-item-pic ei-item-pic--email"></i>
+            <input class="js-email-input" type="text" placeholder="输入接收邮箱地址">
+        </div>
+        <button type="button" class="s_btn_lg bg_default font14 mart10 disabled js-sendEmailBtn">发送至我的邮箱</button>
+    </div>
+</div>
+
+<!-- 微信环境弹窗 -->
+<div class="Z_D-tpl-2" style="display: none">
+    <div class="ei-sendpop ei-pop-2">
+        <button id="weixin_bag_1" type="button" class="wx_addToBag ei-wx-btn dis_flex disabled"><i class="ei-item-pic ei-item-pic--wx2"></i><p class="box_flex taL ellipsis">放入我的微信卡包</p></button>
+        <div id="weixin_bag_2" class="ei-andline"><span>或</span></div>
+        <div class="ei-email-input">
+            <i class="ei-item-pic ei-item-pic--email"></i>
+            <input class="js-email-input" type="text" placeholder="输入接收邮箱地址">
+        </div>
+        <button type="button" class="s_btn_lg bg_default font14 mart10 disabled js-sendEmailBtn">发送至我的邮箱</button>
+    </div>
+</div>
+
+@section scripts{
+    <script>
+        var page = {
+            userEmail : '',
+            wxAuthUrl: '',
+            zebra_Dialog: {},
+            isGotoWeixinAuth: false,
+            orderNo: util.getQueryString('orderno'),
+            callbackurl: util.getQueryString('callbackurl'),
+            event: function () {
+                ////window.name控制仅弹出一次
+                //if (window.name != 'isBack') {
+                //    window.name = 'isBack';
+                if (util.isNullOrEmpty(util.getQueryString('isback'))) {
+                    ////cookie控制仅弹出一次
+                    //if (checkSuccessCookie(this.orderNo)) {
+                    //    setSuccessCookie(this.orderNo);
+                    var result = '';
+                    if ($IsFromMp == true && window.IsWXminiprogramEnv != true) {
+                    //if ($IsFromMp == true) {
+                        result = $('.Z_D-tpl-2').html();
+                        //获取授权链接
+                        var postData = {
+                            MallID: $mid,
+                            ReturnUrl: $SiteDomain + $mid + '/Invoice/ApplySuccess?' + 'isback=1&callbackurl=' + this.callbackurl,
+                            InvoiceOrderNo: this.orderNo,
+                        };
+                        invokeAPI($SiteDomain_API + "Weixin/GetWxAuthUrl", postData, {
+                            successCallback: function (res) {
+                                console.log(res);
+                                if (res.d != null) {
+                                    page.wxAuthUrl = res.d;
+                                    $('.wx_addToBag').removeClass('disabled');
+                                }
+                            },
+                            errorCallback: function (res) {
+                                console.log(res);
+                            }
+                        }, 1);
+                    } else {
+                        result = $('.Z_D-tpl-1').html();
+                    }
+
+                    page.zebra_Dialog = $.Zebra_Dialog('', {
+                        'source': {
+                            'inline': result
+                        },
+                        'buttons': false,
+                        'custom_class': 'customer_pop',
+                        'title': '发票接收方式',
+                        'onClose': function () {
+                            $('.js-email-input').val('');
+                            $('.js-sendEmailBtn').addClass('disabled');
+                        }
+                    });
+                    //}
+                }
+                //}
+
+                $('.js-sendBtn').click(function () {
+                    var url = decodeURIComponent(util.getQueryString('callbackurl'));
+                    if (url.length > 0 && url != 'undefined') {
+                        app.gotoPage(url.replace(/&amp;/g, '&'));
+                    }
+                });
+
+                $(document).on('input propertychange', '.js-email-input', function () {
+                    var val = $(this).val();
+                    page.userEmail = val;
+                    var reg = new RegExp(@("/^(\\w-*\\.*)+@(\\w-?)+(\\.\\w{2,})+$/"));
+                    if (reg.test(val)) {
+                        $('.js-sendEmailBtn').removeClass('disabled');
+                    } else {
+                        $('.js-sendEmailBtn').addClass('disabled');
+                    }
+                });
+
+                $(document).on('click', '.js-sendEmailBtn', function () {
+                    if ($(this).hasClass('disabled')) return false;
+                    var postData = {
+                        MallID: $mid,
+                        InvoiceOrderNo: util.getQueryString('orderno'),
+                        Email: page.userEmail
+                    };
+                    invokeAPI($SiteDomain_API + "InvoiceOrder/SendInvoiceEmail", postData, {
+                        successCallback: function (res) {
+                            page.zebra_Dialog.close();
+                        },
+                        errorCallback: function (res) {
+                            console.log(res);
+                        }
+                    }, 1);
+                });
+
+                $(document).on('click', '.wx_addToBag', function () {
+                    if ($(this).hasClass('disabled')) return false;
+                    app.gotoPage(page.wxAuthUrl);
+                });
+            }
+        }
+        app.onAction(function () {
+            //禁止回退
+            pushHistory();
+            window.addEventListener("popstate", function (e) {
+                pushHistory();
+                if ($IsFromMp) {
+                    wx.closeWindow();
+                }
+            }, false);
+            page.event();
+        })
+        app.onReady(function () {
+        })
+
+        function pushHistory() {
+            var state = {
+                title: "title",
+                url: "#"
+            };
+            window.history.pushState(state, "title", "#");
+        }
+
+        //function setSuccessCookie(orderNo) {
+        //    util.setCookie(orderNo + '_success', 'isBack', 3600000);
+        //}
+        //function checkSuccessCookie(orderNo) {
+        //    var this_cookie = util.getCookie(orderNo + '_success');
+        //    if (this_cookie == 'isBack') {
+        //        return false;
+        //    }
+        //    return true;
+        //}
+
+    </script>
+}

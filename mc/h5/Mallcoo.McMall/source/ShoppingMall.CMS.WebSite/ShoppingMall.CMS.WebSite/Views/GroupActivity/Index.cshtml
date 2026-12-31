@@ -1,0 +1,257 @@
+﻿@using ShoppingMall.Entity;
+@using ShoppingMall.Enum;
+@{
+    ViewBag.Title = "拼团";
+    ViewBag.ParentMenuName = "营销活动";
+
+    var mallID = ViewBag.mallID;
+    var IsEdit = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.GroupActivityEdit);
+
+    var groupSetting = ViewBag.GroupSetting as GroupSetting;
+
+}
+@Html.Partial("BreadCrumb")
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>查询
+                </div>
+                <div class="tools">
+                    <a class="collapse" href="javascript:;"></a>
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" class="form-horizontal" id="form1">
+                    <div class="form-body">
+                        <input id="MallID" name="MallID" type="hidden" value="@mallID" />
+                        <input id="PageIndex" name="PageIndex" type="hidden" value="1" />
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">拼团活动名称：</label>
+                            <div class="col-md-2">
+                                <input id="Name" name="Name" type="text" placeholder="请输入活动名称" class="form-control">
+                            </div>
+                            <label class="col-md-2 control-label">活动有效期：</label>
+                            @*<div class="col-md-2">
+                                    <input id="ActivityDate" name="ActivityDate" type="text" placeholder="请输入活动时间" class="form-control">
+                                </div>*@
+                            <div class="col-md-2 form_datetime">
+                                <div class="input-group date form_datetime">
+                                    <input id="StartTime" name="StartTime" type="text" size="18" class="form-control" placeholder="开始时间" autocomplete="off">
+                                    <span class="input-group-btn">
+                                        <button type="button" class="btn default date-reset" onclick="List.clearStartTime()"><i class="fa fa-times"></i></button>
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="col-md-2 form_datetime">
+                                <div class="input-group date form_datetime">
+                                    <input id="EndTime" name="EndTime" type="text" size="18" class="form-control" placeholder="结束时间" autocomplete="off">
+                                    <span class="input-group-btn">
+                                        <button type="button" class="btn default date-reset" onclick="List.clearEndTime()"><i class="fa fa-times"></i></button>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="control-label col-md-2">当前状态:</label>
+                            <div class="col-md-2">
+                                <div class="input-group">
+                                    <select id="LineStatus" name="LineStatus" class="form-control input-small inline" onchange="getList()">
+                                        <option value="-1" selected="selected">全部</option>
+                                        <option value="1">已上线</option>
+                                        <option value="2">已下线</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <label class="control-label col-md-2">拼团类型:</label>
+                            <div class="col-md-2">
+                                <div class="input-group">
+                                    <select id="GAType" name="GAType" class="form-control input-small inline" onchange="getList()">
+                                        <option value="-1" selected="selected">全部</option>
+                                        <option value="1">普通拼团</option>
+                                        <option value="2">阶梯拼团</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-3 col-md-9">
+                            <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>拼团活动列表</div>
+                <div class="actions">
+                    @*@if (IsEdit)
+        {*@
+                    <a href="@Url.Action("Edit", "GroupActivity", new { mallID = mallID })" class="btn green btn-sm"><i class="icon-plus"></i>新增</a>
+                    <a id="btnSetting" class="btn green btn-sm"><i class="icon-settings"></i>配置</a>
+                    @*}*@
+                    <a href="javascript:void(0);" class="btn green btn-sm" onclick="List.getList();"><i class="icon-refresh"></i>刷新</a>
+                    <a onclick="excelData();" id="exportId" class="btn green btn-sm"><i class="icon-arrow-down"></i>导出Excel</a>
+
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<div id="changeRankOKModal" class="modal fade bs-modal-lg" tabindex="-1" aria-hidden="true">
+    <input type="hidden" id="ID" />
+    <div class="modal-dialog" style="width:56%; height:100%;position: absolute;left: 26%;margin: 0px !important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">修改排序权重</h4>
+            </div>
+            <div class="modal-body">
+                <form action="#" class="horizontal-form">
+                    <div class="form-body" data-always-visible="1" data-rail-visible1="1">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">排序权重</label>
+                                    <div class="col-md-5">
+                                        <input type="number" class="form-control" id="textRank" step="1" min="0" max="9999" autocomplete="off" placeholder="请输入整数">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn default">取消</button>
+                <button id="btnChangeRankOK" type="button" class="btn default">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<!--配置-->
+<div id="settingModal" class="modal fade" aria-hidden="true">
+    <div class="modal-dialog" style="width:60%; margin: 30px auto!important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">拼团配置</h4>
+            </div>
+            <div class="modal-body">
+                <div class="portlet-body">
+                    <div class="row" style="margin-bottom:15px;">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="col-md-3 control-label text-right">C端首页展示：</label>
+                                <div class="col-md-8">
+                                    <input id="GroupSettingID" name="GroupSettingID" value="@groupSetting.ID" type="hidden" />
+                                    <input id="IsDisplayIndex" name="IsDisplayIndex" value="@(groupSetting.IsDisplayIndex.ToString().ToLower())" type="hidden" />
+                                    <input type="checkbox" id="ckbIsDisplayIndex" name="ckbIsDisplayIndex" @(groupSetting.IsDisplayIndex ? "checked" : "") class="make-switch" data-on="success" data-off="warning">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row" style="margin-bottom:15px;">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="col-md-3 control-label text-right">首页标题：</label>
+                                <div class="col-md-4">
+                                    <input id="Title" name="Title" type="text" placeholder="请输入首页标题" maxlength="6" class="form-control" value="@groupSetting.Title">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row" style="margin-bottom:15px;">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="col-md-3 control-label text-right">首页副标题：</label>
+                                <div class="col-md-4">
+                                    <input id="SubTitle" name="SubTitle" type="text" placeholder="请输入首页副标题" maxlength="8" class="form-control" value="@groupSetting.SubTitle">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="col-md-3 control-label text-right">拼团活动列表链接地址：</label>
+                                <label class="col-md-8 control-label">@(ViewBag.GroupListLink)</label>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="btnSettingOK" class="btn blue" style="">确定</button>
+                <button type="button" class="btn default" style="" data-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+
+@section scripts
+{
+    <script src="~/assets/scripts/groupactivity/list.js?v=1.0"></script>
+    <script type="text/javascript">
+        var mallId=@mallID;
+        $(document).ready(function () {
+            List.init();
+        });
+        var handling = false;
+        var excelData = function () {
+            if (handling) {
+                App.showTips("操作处理中，请稍等！");
+                return false;
+            }
+            var postData = $("#form1").serializeObject();
+            postData.PageIndex = 1;
+            postData.PageSize = 1;
+            var pageContent = $('#divList');
+            handling = true;
+            $.ajax({
+                type: "POST",
+                timeout: 2000,
+                data: postData,
+                url: "/GroupActivity/Export",
+                success: function (res) {
+
+                },
+                error: function (res) {
+                    App.showTips("操作失败");
+                },
+                complete: function (xhr, ts) {
+                    handling = false;
+                    App.unblockUI(pageContent);
+                    App.showTips("任务已创建，请稍后前往" + downLoadHtml + "进行下载", 5000);
+                }
+            });
+
+            return false;
+
+        }
+    </script>
+}

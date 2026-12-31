@@ -1,0 +1,185 @@
+<script type="text/template" id="catcoupon-listview-template">
+{% raw %}
+<style>
+    .tooltip-inner {
+        white-space: normal;
+        word-break: break-all;
+    }
+    .cvr-tooltip {
+        display: inline-block;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        overflow: hidden;
+    }
+    .cvr-title {
+        width: 120px;
+    }
+    .cvr-content {
+        width: 150px;
+    }
+</style>
+<table id="table_PageData" class="table table-hover">
+    <thead>
+        <tr>
+            <th style="text-align:left">编号</th>
+            <th style="text-align:left">券编号</th>
+            <th style="text-align:left">券名称</th>
+            <th style="text-align:left">有效期</th>
+            <th style="text-align:left">发券方</th>
+            <th style="text-align:left">发券方名称</th>
+            <th style="text-align:left">属性</th>
+            <th style="text-align:left">投放量</th>
+            <th style="text-align:left">剩余量</th>
+            <th style="text-align:left">每人最多领取</th>
+            <th style="text-align:left">每人每天最多领取</th>
+            <th style="text-align:left">每日最多发放</th>
+            <th style="text-align:left">券领取限制</th>
+            {% if cv_OperationRecord %}
+            <th style="text-align:left">操作</th>
+            {% endif %}
+        </tr>
+    </thead>
+    <tbody>
+        {% if list and list.length > 0 %}
+            {% for item in list %}
+                {# 初始化变量 #}
+                {% set storeOverCount = 0 %}
+                {% set storeCount = 0 %}
+                {% set ePMaxGet = 0 %}
+                {% set ePedMaxGet = 0 %}
+                {% set edMaxSend = 0 %}
+                {% set totalOverCount = 0 %}
+                
+                {% set findEntity = null %}
+                {% for x in putList %}
+                    {% if x.PutInID == item.PICMID %}
+                        {% set findEntity = x %}
+                    {% endif %}
+                {% endfor %}
+                {% if findEntity %}
+                    {% set storeCount = findEntity.PutInStoreCount %}
+                    {% set storeOverCount = findEntity.StoreOverGount %}
+                    {% set ePMaxGet = findEntity.EPMaxGet %}
+                    {% set edMaxSend = findEntity.EDMaxGet %}
+                    {% set ePedMaxGet = findEntity.EPEDMaxGet %}
+                {% endif %}
+                
+                {% set catSendEn = null %}
+                {% for x in catPutList %}
+                    {% if x.PICMID == item.PICMID %}
+                        {% set catSendEn = x %}
+                    {% endif %}
+                {% endfor %}
+                {% if catSendEn %}
+                    {% set storeOverCount = catSendEn.StoreOverCount %}
+                {% endif %}
+                
+                {# 处理有效期 #}
+                {% set strrule = '' %}
+                {% set ruleEn = null %}
+                {% for rule in ruleList %}
+                    {% if rule.CVRID == item.CardVoucherRuleID %}
+                        {% set ruleEn = rule %}
+                    {% endif %}
+                {% endfor %}
+                {% if ruleEn %}
+                    {% set totalOverCount = ruleEn.StoreOverCount %}
+                    {% set strrule = ruleEn.ExpDate %}
+                {% endif %}
+                {# 如果ruleEn没有找到，使用item.ExpDate作为备选 #}
+                {% if not strrule %}
+                    {% set strrule = item.ExpDate %}
+                {% endif %}
+                
+                {% set mallUserOrShopName = '' %}
+                {% if item.Verification == 2 and item.JoinMallUserIDList and item.JoinMallUserIDList.length > 0 %}
+                    {% set nameList = [] %}
+                    {% for user in item.JoinMallUserIDList %}
+                        {% set nameList = nameList.concat(user.UName) %}
+                    {% endfor %}
+                    {% set mallUserOrShopName = nameList.join("、") %}
+                {% elif item.Verification == 3 and item.JoinShop %}
+                    {% set mallUserOrShopName = item.JoinShop.Name %}
+                {% else %}
+                    {% set mallUserOrShopName = item.MallUserOrShopName %}
+                {% endif %}
+        <tr>
+            <td style="text-align:left">{{ item.Id }}</td>
+            <td style="text-align:left">{{ item.CardVoucherRuleNO }}</td>
+            <td style="text-align:left">{{ item.CardVoucherRuleName | safe }}</td>
+            <td style="text-align:left">{{ strrule | safe }}</td>
+            <td style="text-align:left">{% if item.Verification == 3 %}商户{% else %}项目{% endif %}</td>
+            <td style="text-align:left">
+                {% if item.Verification == 3 %}
+                <span class="cvr-tooltip cvr-content" data-toggle="tooltip" data-placement="bottom" title="" data-original-title="{{ mallUserOrShopName }}">{{ mallUserOrShopName }}</span>
+                {% else %}
+                    {% if isEdit %}
+                    <a class="btn btn-xs" style="margin-top: -9px;" data-toggle="modal" data-target="#divMallUser" onclick="List.UpdateMallUser('{{ item.ID }}','{{ item.JoinMallUserIDListJson }}','{{ item.JoinMallUserIDList }}')"><i class="icon-edit icon-white"></i></a>
+                    <span class="cvr-tooltip cvr-content" data-toggle="tooltip" data-placement="bottom" title="" data-original-title="{{ mallUserOrShopName }}">{{ mallUserOrShopName }}</span>
+                    {% else %}
+                    <span class="cvr-tooltip cvr-content" data-toggle="tooltip" data-placement="bottom" title="" data-original-title="{{ mallUserOrShopName }}">{{ mallUserOrShopName }}</span>
+                    {% endif %}
+                {% endif %}
+            </td>
+            <td style="text-align:left">{% if item.Verification == 3 %}{{ item.AttributeType }}{% endif %}</td>
+            <td style="text-align:left">{% if storeCount %}{{ storeCount }}{% else %}{{ item.StoreCount }}{% endif %}</td>
+            <td style="text-align:left">
+                {% if isEdit %}
+                <a class="btn btn-xs gree" data-toggle="modal" data-target="#divEditeReward" onclick="List.ModifyOverCount('{{ item.Id }}','{{ storeOverCount or item.StoreOverCount }}','{{ item.CardVoucherRuleNO }}','{{ item.CardVoucherRuleName }}','{{ storeCount or item.StoreCount }}','{{ totalOverCount or item.TotalOverCount }}')"><i class="icon-edit icon-white"></i>{{ storeOverCount or item.StoreOverCount }}</a>
+                {% else %}
+                {{ storeOverCount or item.StoreOverCount }}
+                {% endif %}
+            </td>
+            <td style="text-align:left">
+                {% if isEdit %}
+                <a class="btn btn-xs gree" data-toggle="modal" data-target="#divEPEditeReward" onclick="List.ChangeEPNum('{{ item.Id }}','{{ ePMaxGet or item.EPMaxGet }}','{{ item.CardVoucherRuleNO }}','{{ item.CardVoucherRuleName }}','{{ storeCount or item.StoreCount }}','{{ storeOverCount or item.StoreOverCount }}')"><i class="icon-edit icon-white"></i>{{ ePMaxGet or item.EPMaxGet }}</a>
+                {% else %}
+                {{ ePMaxGet or item.EPMaxGet }}
+                {% endif %}
+            </td>
+            <td style="text-align:left">
+                {% if isEdit %}
+                <a class="btn btn-xs gree" data-toggle="modal" data-target="#divEPedEditeReward" onclick="List.ChangeEPedNum('{{ item.Id }}','{{ ePedMaxGet or item.EPedMaxGet }}','{{ item.CardVoucherRuleNO }}','{{ item.CardVoucherRuleName }}','{{ ePMaxGet or item.EPMaxGet }}')"><i class="icon-edit icon-white"></i>{% if ePedMaxGet == 0 %}不限制{% else %}{{ ePedMaxGet }}{% endif %}</a>
+                {% else %}
+                {% if ePedMaxGet == 0 %}不限制{% else %}{{ ePedMaxGet }}{% endif %}
+                {% endif %}
+            </td>
+            <td style="text-align:left">
+                {% if isEdit %}
+                <a class="btn btn-xs gree" data-toggle="modal" data-target="#divEdMaxSendEditeReward" onclick="List.ChangeEdMaxSendNum('{{ item.Id }}','{{ edMaxSend or item.EdMaxSend }}','{{ item.CardVoucherRuleNO }}','{{ item.CardVoucherRuleName }}','{{ storeCount or item.StoreCount }}','{{ storeOverCount or item.StoreOverCount }}')"><i class="icon-edit icon-white"></i>{% if edMaxSend == 0 %}不限制{% else %}{{ edMaxSend }}{% endif %}</a>
+                {% else %}
+                {% if edMaxSend == 0 %}不限制{% else %}{{ edMaxSend }}{% endif %}
+                {% endif %}
+            </td>
+            <td style="text-align:left">
+                {# 券领取限制处理 #}
+                {% set limitWarnStr = "" %}
+                {% if item.IsOpenCouponReceiveLimit and item.CouponReceiveLimit %}
+                    {% if item.CouponReceiveLimit.LimitType == "Member" %}
+                        {% set limitWarnStr = item.CouponReceiveLimit.LimitType %}
+                    {% else %}
+                        {# TODO: 需要memberCardList数据来处理会员等级限制 #}
+                        {% set limitWarnStr = item.LimitWarnStr %}
+                    {% endif %}
+                {% else %}
+                    {% set limitWarnStr = item.LimitWarnStr %}
+                {% endif %}
+                {{ limitWarnStr }}
+            </td>
+            {% if cv_OperationRecord %}
+            <td style="text-align:left">
+                <a href="{{sitePath}}/CatCoupon/OpRecordList.html?mallID={{ item.MallID }}&catSendID={{ item.Id }}&groupID=1" class="btn default btn-xs purple "><i class="icon-edit"></i>操作记录</a>
+            </td>
+            {% endif %}
+        </tr>
+            {% endfor %}
+        {% else %}
+        <tr>
+            <td colspan="999" style="text-align: center;">暂无数据</td>
+        </tr>
+        {% endif %}
+    </tbody>
+</table>
+
+{% endraw %}
+</script>

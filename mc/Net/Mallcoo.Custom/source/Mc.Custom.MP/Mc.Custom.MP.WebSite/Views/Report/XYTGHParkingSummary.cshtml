@@ -1,0 +1,312 @@
+﻿
+@{
+    ViewBag.Title = "兴业太古汇停车券汇总报表";
+}
+
+@section css{
+    <style type="text/css">
+        .table thead > tr > th.text-center, .table tbody > tr > td.text-center {
+            text-align: center;
+        }
+
+        .span-inline span {
+            display: inline-block;
+        }
+
+        .report-list .report-template {
+            display: none;
+        }
+    </style>
+}
+
+
+<div class="row">
+    <div class=" col-md-12">
+        @*@Html.Partial("NoticeView")*@
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>@ViewBag.Title
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formSearch" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">订单时间：</label>
+                            <div class="col-md-3">
+                                <input type="text" id="demo4" class="form-control daterangepicker-biglarge" readonly>
+                                <input id="StartTime" name="startTime" type="hidden" size="16" value="" readonly class="form-control" placeholder="开始时间">
+                                <input id="EndTime" name="endTime" type="hidden" size="16" readonly value="" class="form-control" placeholder="结束时间">
+                            </div>
+                            <div class="col-md-3 btnDiv">
+                                <input type="hidden" name="MallID" id="MallID" value="@ViewBag.mallID" />
+                                <button type="button" class="btn btn-primary" data-loading-text="查询中..." onclick="query(this);">查询</button>
+                                <button type="button" class="btn btn-primary hide" data-loading-text="导出中..." onclick="exportExcel(this);">导出到Excel</button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="portlet-body form">
+                <div class="form-body">
+                    <div class="form-group row report-list">
+                        <table class="table table-border col-md-offset-2 col-md-3 report-template">
+                            <thead>
+                                <tr>
+                                    <th colspan="2" class="text-center">活动</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr data-key="count">
+                                    <td width="300">当月享#的总笔数</td>
+                                    <td></td>
+                                </tr>
+                                <tr data-key="total_real_free_duration_hours">
+                                    <td>当月享#的总时数</td>
+                                    <td></td>
+                                </tr>
+                                <tr data-key="bonus">
+                                    <td>当月享#消耗的总积分数</td>
+                                    <td></td>
+                                </tr>
+                                <tr data-key="order_total_price">
+                                    <td>当月享#的订单总金额</td>
+                                    <td></td>
+                                </tr>
+                                <tr data-key="payment_amount">
+                                    <td>当月享#的实付总金额</td>
+                                    <td></td>
+                                </tr>
+                                <tr data-key="total_free_amount">
+                                    <td>当月享#的优惠总金额</td>
+                                    <td></td>
+                                </tr>
+                                <tr data-key="tax_amount">
+                                    <td>当月享#的应纳税总金额</td>
+                                    <td></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <div class="portlet-body form">
+                <div class="form-body">
+                    <div class="form-group row">
+                        <table id="errTable" class="table table-border col-md-offset-2 col-md-3" style="display: none;">
+                            <thead>
+                                <tr>
+                                    <th class="text-center">所选时间段涉及的档期</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts
+{
+    <script src="~/assets/scripts/datetimeformat.js"></script>
+    <script src="~/assets/scripts/Plugins/sheetjs/xlsx.core.min.js"></script>
+    <script type="text/javascript">
+        var pageData = {};
+        Window.appInit = function () {
+            //当前日期
+            var endTime = (new Date(new Date().format('yyyy-MM'))).addDate(-1);
+            var startTime = (new Date(endTime)).addMonth(-1);
+            //var startTime = new Date("2019-01-01 00:00");
+            $('.daterangepicker-biglarge').daterangepicker({
+                "startDate": startTime,
+                "endDate": endTime,
+                "dateLimit": { year: 1 },
+                "timePicker": false,
+                "timePicker24Hour": true,
+                "timePickerSeconds": true,
+                "autoUpdateInput": false,
+                "locale": {
+                    "separator": "~",
+                    "applyLabel": "确认",
+                    "cancelLabel": "删除",
+                    "format": "YYYY-MM-DD"
+                },
+            }
+                //, function(start, end, label) {
+                //alert('开始时间: ' + start.format('YYYY-MM-DD HH:mm:ss') + ' 至 ' + end.format('YYYY-MM-DD HH:mm:ss'));
+                //}
+            );
+            $('.daterangepicker-biglarge').on('apply.daterangepicker', function (ev, picker) {
+                $(this).next().val(picker.startDate.format('YYYY-MM-DD'));
+                $(this).next().next().val(picker.endDate.format('YYYY-MM-DD'));
+                $(this).val(picker.startDate.format('YYYY-MM-DD') + ' ~ ' + picker.endDate.format('YYYY-MM-DD'));
+            });
+
+            $('.daterangepicker-biglarge').on('apply.daterangepicker', function (ev, picker) {
+                $(this).next().val(picker.startDate.format('YYYY-MM-DD'));
+                $(this).next().next().val(picker.endDate.format('YYYY-MM-DD'));
+                $(this).val(picker.startDate.format('YYYY-MM-DD') + ' ~ ' + picker.endDate.format('YYYY-MM-DD'));
+            });
+
+            $('.daterangepicker-biglarge').on('cancel.daterangepicker', function (ev, picker) {
+                $(this).val('');
+            });
+            $('.daterangepicker-biglarge').each(function () {
+                $this = $(this);
+                $this.val(startTime.format('yyyy-MM-dd') + ' ~ ' + endTime.format('yyyy-MM-dd'));
+                $this.next().val(startTime.format('yyyy-MM-dd'));
+                $this.next().next().val(endTime.format('yyyy-MM-dd'));
+            })
+
+
+        }
+
+        var pageContent = $('.report-list');
+
+        var loadReport = function (datas) {
+            datas.forEach(function (value) {
+                var $template = $('.report-list .report-template').clone().removeClass('report-template').addClass('report-list-item');
+                /*绑定标题*/
+                $template.find('thead>tr>th').html(value.title);
+                /*绑定数据*/
+                $template.find('tbody>tr').each(function (index, element) {
+                    var $element = $(element);
+                    var $tds = $element.find('td')
+                    $tds[0].innerHTML = $tds[0].innerHTML.replace('#', value.title);
+                    $tds[1].innerHTML = Number(value.data[$element.data('key')]).toFixed(2);
+                });
+                $('.report-list').append($template);
+            })
+        }
+        var loadErrRes = function (datas) {
+            var $errTable = $('#errTable');
+            $errTable.show();
+            var $errTableBody = $('#errTable>tbody');
+            $errTableBody.html('');
+            $.each(datas, function () {
+                var $tr = $('<tr>');
+                var $td = $('<td class="text-center">');
+                $tr.append($td);
+                $td.html(this.StartDate + ' ~ ' + this.EndDate);
+                $errTableBody.append($tr);
+            })
+        }
+        var query = function (obj) {
+            //隐藏错误提示
+            $('#errTable').hide();
+
+            btnLoading(obj);
+            $(obj).next().addClass('hide');
+            var content = pageContent;
+            $('.report-list .report-list-item').remove();
+            var data = $('#formSearch').serializeObject();
+            pageData.startTime = data.startTime;
+            pageData.endTime = data.endTime;
+            App.blockUI(content, false);
+            $.ajax({
+                type: "POST",
+                contentType: "application/json; charset=utf-8",
+                //data: JSON.stringify(data),
+                //async: false,
+                url: "/report/GetXYTGHParkingSummary?mallid=" + $('#MallID').val() + "&startTime=" + data.startTime + "&endTime=" + data.endTime,
+                success: function (res) {
+                    App.unblockUI(content);
+                    if (res.Code === 1) {
+                        loadReport(res.Data);
+                        $(obj).next().removeClass('hide');
+                        //App.showTips('成功', 2000, function () {
+                        //    //location.href = location.href;
+                        //});
+                    } else {
+                        App.showTips('失败，' + res.Message);
+                        if (res.Data) {
+                            loadErrRes(res.Data);
+                        }
+                    }
+                },
+                error: function (res) {
+                    App.unblockUI(content);
+                    App.showTips('失败，请重试！');
+                },
+                complete: function () {
+                    //$(obj).button('reset');
+                    btnReset(obj);
+                }
+            });
+        };
+        function exportExcel(obj) {
+            btnLoading(obj);
+            var $exportTable = $('<table>');
+            $('.report-list .report-list-item').each(function (index, element) {
+                var $element = $(element);
+                //var $thead = $('<tr>').append($('<td>').html($element.find('th').html()));
+                //$exportTable.append($thead);
+                $element.find('tr').each(function () {
+                    var $tbody = $(this).clone();
+                    $exportTable.append($tbody);
+                })
+            })
+            var sheet = XLSX.utils.table_to_sheet($exportTable[0]);
+            var blob = sheet2blob([sheet], ['sheet1']);
+            createDownload(blob, "兴业太古汇停车券汇总报表_" + pageData.startTime.toDate().format('yyyy_MM_dd') + '_' + pageData.endTime.toDate().format('yyyy_MM_dd') + '.xlsx');
+            btnReset(obj);
+        }
+        function isNullOrEmpty(value) {
+
+            if (value == null || String.prototype.trim.call(value) === "") {
+                return true;
+            }
+            else {
+                return false;
+            }
+        }
+
+        function sheet2blob(sheets, sheetNames) {
+            sheetName = sheetNames || ['sheet1'];
+            var workbook = {
+                SheetNames: sheetNames,
+                Sheets: {}
+            };
+            sheets.forEach(function (value, index) {
+                workbook.Sheets[sheetNames[index]] = value;
+            })
+            // 生成excel的配置项
+            var wopts = {
+                bookType: 'xlsx', // 要生成的文件类型
+                bookSST: false, // 是否生成Shared String Table，官方解释是，如果开启生成速度会下降，但在低版本IOS设备上有更好的兼容性
+                type: 'binary'
+            };
+            var wbout = XLSX.write(workbook, wopts);
+            var blob = new Blob([s2ab(wbout)], { type: "application/octet-stream" });
+            // 字符串转ArrayBuffer
+            function s2ab(s) {
+                var buf = new ArrayBuffer(s.length);
+                var view = new Uint8Array(buf);
+                for (var i = 0; i != s.length; ++i) view[i] = s.charCodeAt(i) & 0xFF;
+                return buf;
+            }
+            return blob;
+        }
+        function createDownload(blob, name) {
+            var a = document.createElement("a");
+            a.href = window.URL.createObjectURL(blob); //下载路径指向这个文件对象
+            a.download = name;
+            document.body.appendChild(a);
+            a.click();    //指定页面自动下载文件
+        }
+        function btnLoading(obj) {
+            $('.btnDiv>button').attr('disabled', 'disabled');
+            $(obj).button('loading');
+        }
+        function btnReset(obj) {
+            $('.btnDiv>button').removeAttr('disabled');
+            $(obj).button('reset');
+        }
+
+    </script>
+}

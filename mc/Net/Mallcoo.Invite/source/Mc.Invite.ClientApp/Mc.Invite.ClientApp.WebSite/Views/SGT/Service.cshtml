@@ -1,0 +1,282 @@
+﻿
+@{
+    ViewBag.Title = "服务";
+    Layout = "~/Views/Shared/_LayoutBigScreen.cshtml";
+}
+
+<div class="wrap">
+    <!--topmenu-->
+    <nav class="menutabs dis_flex">
+        <a class="mousebar_ele" onclick="page.gotoMenuPage($SiteDomain + $mid + '/SGT/Floor')">
+            <i class="menuicons menuicon1"></i>
+            <span>楼层</span>
+        </a>
+        <a class="mousebar_ele" onclick="page.gotoMenuPage($SiteDomain + $mid + '/SGT/Shop')">
+            <i class="menuicons menuicon2"></i>
+            <span>商户</span>
+        </a>
+        <a class="mousebar_ele" onclick="page.gotoMenuPage($SiteDomain + $mid + '/SGT/Cate')">
+            <i class="menuicons menuicon3"></i>
+            <span>美食</span>
+        </a>
+        <a class="cur">
+            <i class="menuicons menuicon5"></i>
+            <span>服务</span>
+        </a>
+        @*<a onclick="page.gotoMenuPage($SiteDomain + $mid + '/SGT/VipCard')">
+            <i class="menuicons menuicon6"></i>
+            <span>电子会员卡</span>
+        </a>*@
+    </nav>
+    <div class="servicewrap">
+        <div class="shoplist" id="serviceList">
+        </div>
+        <!--无数据-->
+        <div class="nodata" style="display:none">
+            <img src="../../assets/SGT/images/nodata.png">
+            <p>空空如也~</p>
+        </div>
+    </div>
+    <!--pagetabs-->
+    <div class="fixedpagebtns" style="display:none">
+        <a class="mousebar_ele" id="upPage" onclick="page.gotoPage(-1);">
+            <i class="picons picon_pre"></i>
+            <span>上页</span>
+        </a>
+        <a class="mousebar_ele" id="nextPage" onclick="page.gotoPage(1);">
+            <i class="picons picon_next"></i>
+            <span>下页</span>
+        </a>
+        <a class="mousebar_ele" onclick="page.gotoPage(0);">
+            <i class="picons picon_first"></i>
+            <span>初始页面</span>
+        </a>
+    </div>
+
+    <div class="pagenum" id="pagenum"></div>
+</div>
+
+<!--弹框-->
+<div class="mask" style="display:none;"></div>
+<div class="codepop codepop1 zoomIn animated">
+    <div class="inner">
+        <div class="cinner" id="serviceItem">
+            <img src="http://api.li/placeholder/100x100/ffc62d/000?">
+            <h3>母婴室</h3>
+            <p class="sertxt">给商场带孩子的会员提供的舒适空间，帮助母亲更好的照顾自己的孩子。</p>
+        </div>
+        <a class="cancel"><span></span></a>
+    </div>
+</div>
+
+<script type="text/x-dot-template" id="service_list">
+    {{?it!=null}}
+    {{for(var i = 0;i<it.length;i++){}}
+    {{var item =it[i];}}
+    {{var imgurl = $SiteDomain_Res + "img/noimage1.png";}}
+    {{ if (!util.isNullOrEmpty(item.TitleImage)) { }}
+    {{  imgurl = util.formatFullImgUrl(item.TitleImage, 120*2, 120*2, 3, 100); }}
+    {{}}}
+    {{var tel = "";}}
+    {{var location = "";}}
+    <div id="hereicon" data-img="{{=imgurl}}" data-title="{{=item.Title}}" data-des="{{=item.DetailDesc}}" class="mousebar_ele item">
+        <a class="tbar dis_flex">
+            <div class="pic">
+                <img src="{{=imgurl}}">
+                <cite>{{=item.Title}}</cite>
+            </div>
+            <div class="con box_flex">
+                {{ if(item.LocationList != null && item.LocationList.length > 0 ){  }}
+                {{location = item.LocationList[0].FrontTitle;}}
+                <p>{{=location}}</p>
+                {{ } }}
+                {{ if(item.ServiceLineList != null && item.ServiceLineList.length > 0 ){ }}
+                {{ tel = item.ServiceLineList[0].CallNum;}}
+                <p>{{=tel}}</p>
+                {{ } }}
+            </div>
+        </a>
+        <div class="hovermask"></div>
+    </div>
+    {{} }}
+    {{?}}
+</script>
+
+
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script>
+        var page = {
+            pageIndex: 0,
+            pageSize: 4,//每页显示数量
+            pageTotal: 0,
+            dataList: [],
+            init: function () {
+
+                //服务弹框
+                $(document).delegate('#hereicon', 'click', function () {
+                    $(".mask").show();
+                    $(".codepop").show();
+                    $("#serviceItem img").attr('src', $(this).data('img'));
+                    $("#serviceItem h3").text($(this).data('title'));
+                    $("#serviceItem p").text($(this).data('des'));
+                    $(".codepop .cancel").click(function () {
+                        $(".codepop").hide();
+                        $(".mask").hide();
+                    })
+                });
+
+                //划过遮罩
+                //$(".shoplist .item a").hover(function(){
+                //    var wh=$(this).parent().outerWidth();
+                //    var ht=$(this).parent().outerHeight();
+                //    $(this).find(".hovermask").show().css({width:wh,minHeight:ht});
+                //},function(){
+                //    $(this).find(".hovermask").hide();
+                //});
+
+                //划过块遮罩
+                $(document).delegate('.shoplist .item', 'mouseenter', function () {
+                    var wh = $(this).outerWidth();
+                    var ht = $(this).outerHeight();
+                    $(this).find(".hovermask").show().css({ width: wh, minHeight: ht });
+                });
+                $(document).delegate('.shoplist .item', 'mouseleave', function () {
+                    $(this).find(".hovermask").hide();
+                });
+
+                //十分钟后清除数据
+                setTimeout(function () {
+                    page.dataList = [];
+                }, 600000);
+            },
+            getMallService: function (callback) {
+                var _this = this;
+                var postData = {
+                    MallID: $mid
+                }
+                invokeAPI($ContentServiceUrl + 'ServiceModule/getlist', postData, {
+                    successCallback: function (res) {
+                        $(".nodata").hide();
+                        if (res.d != null && res.d.List.length > 0) {
+                            var data = res.d.List;
+                            page.pageTotal = Math.ceil(data.length / page.pageSize);
+
+                            for (var i = 0; i < page.pageTotal; i++) {
+                                if (page.dataList[i] === undefined) {
+                                    page.dataList[i] = [];
+                                }
+
+                                for (var j = 0; j < page.pageSize; j++) {
+                                    var _index = i * page.pageSize + j;
+                                    if (_index < data.length) {
+                                        var _temp = data[_index];
+                                        //_temp.BigImage = util.formatFullImgUrl(_temp.BigImage, 170, 170, 2, 100);
+                                        ////变量
+                                        //_temp.Detail = $SiteDomain_Tuan + $mid + page.detailPath + page.detailPage + '?tid=' + _temp.ID;
+                                        page.dataList[i].push(_temp);
+                                    }
+                                }
+                            }
+                        } else {
+                            page.dataList = undefined;
+                            $(".nodata").show();
+                        }
+
+                        if (page.pageTotal <= 1) {
+                            $(".fixedpagebtns").hide();
+                        } else {
+                            $(".fixedpagebtns").show();
+                        }
+
+
+                        if (typeof (callback) === "function") {
+                            callback();
+                        }
+                    },
+                    errorCallback: function (err) {
+                        // 加载结束
+                        loading = false;
+                        $(".nodata").show();
+
+                        $(".fixedpagebtns").hide();
+                        $("#pageNum").hide();
+                    }
+                });
+            },
+            loadListData: function () {
+                if (page.dataList !== undefined && page.dataList.length === 0) {
+                    //获取数据
+                    page.getMallService(page.loadListData);
+                    return;
+                }
+                if (page.dataList === undefined) {
+                    $(".nodata").show();
+                    $(".fixedpagebtns").hide();
+                    $("#pagenum").hide();
+                    return;
+                }
+                var data = page.dataList[page.pageIndex];
+                if (data === undefined) {
+                    if (page.pageIndex > 0) {
+                        page.pageIndex = page.dataList.length - 1;
+                    } else {
+                        page.pageIndex = 0;
+                    }
+                    data = page.dataList[page.pageIndex];
+                }
+                //加载列表
+                var html = doT.template($('#service_list').html())(data);
+                if (html.trim() == "") {
+                    $(".nodata").show();
+                    $("#pagenum").html('');
+                } else {
+                    $("#pagenum").html(page.pageIndex + 1 + '/' + page.pageTotal);
+                }
+                $('#serviceList').html(html);
+
+                //处理 翻页按钮
+                if (page.pageTotal <= 1) {
+                    $(".fixedpagebtns").hide();
+                    $("#pageNum").hide();
+                } else {
+                    $(".fixedpagebtns").show();
+                    $("#pageNum").show();
+                }
+                $("#upPage").removeAttr('disabled');
+                $("#nextPage").removeAttr('disabled');
+                if (page.pageIndex == 0) {
+                    $("#upPage").attr('disabled', 'disabled');
+                } else if (page.pageIndex + 1 == page.pageTotal) {
+                    $("#nextPage").attr('disabled', 'disabled');
+                }
+
+            },
+            gotoMenuPage: function (url) {
+                app.gotoPage(url);
+            },
+            gotoPage: function (num) {
+                if (num === 0) {
+                    page.pageIndex = 0;
+                } else {
+                    if (num >= page.pageTotal) {
+                        page.pageIndex = page.pageTotal;
+                    } else if (num < 0) {
+                        //page.pageIndex = 0;
+                    }
+                    page.pageIndex += num;
+                }
+                page.loadListData();
+            }
+        }
+        app.onAction(function () {
+            page.init();
+            page.loadListData();
+        })
+        app.onReady(function () {
+
+        })
+
+    </script>
+}

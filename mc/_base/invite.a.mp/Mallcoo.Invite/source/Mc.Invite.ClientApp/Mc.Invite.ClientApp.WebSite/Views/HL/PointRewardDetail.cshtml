@@ -1,0 +1,175 @@
+﻿
+@{
+    ViewBag.BodyClass = "bodyClass";
+}
+@section styles{
+    <link href="../../assets/HL/css/hlcenter.css" rel="stylesheet" />
+    <style type="text/css">
+        .wrap { padding-bottom: 50px; }
+    </style>
+}
+
+<div class="wrap">
+    <header class="hd_nav">
+        <a href="javascript:history.go(-1);" class="icon-back_previous"></a>
+        <h3 class="tit font18">礼赏详情</h3>
+    </header>
+    <div class="grp">
+        <div class="grp-item mart10">
+            <div class="flm-inner dis_box">
+                <div class="pic">
+                    <img id="reward_img" src="../../assets/HL/images/noimg.jpg" width="100%" />
+                </div>
+                <div class="flm-box box_flex">
+                    <p class="tit font16" id="reward_tit"></p>
+                    <p class="num font16"><span class="fc_default1" data-value="" id="reward_price"></span> 积分/件</p>
+                </div>
+            </div>
+        </div>
+        <div class="flm-con">
+            <div class="flm-list flm-pay-type">
+                <ul>
+                    <li class="dis_flex">
+                        <label>数量</label>
+                        <div class="box_flex taR fc_default1" id="reward_num"></div>
+                    </li>
+                    <li class="dis_flex">
+                        <label>花费积分</label>
+                        <div class="box_flex taR fc_default1"><span id="reward_point"></span> 积分</div>
+                    </li>
+                    <li class="dis_flex flextop">
+                        <label>订单状态</label>
+                        <div class="box_flex taR"><span class="fc_default1" id="reward_status"></span><span class="font14" id="reward_claimtime" style="display:none;">(2018-10-17 14:46:59)</span></div>
+                    </li>
+                </ul>
+            </div>
+        </div>
+        <div class="convert mart10">
+            <div class="hd">
+                <h3 class="font16">商品兑换领取规则</h3>
+                <p class="f_color999 font14" id="RedempClause">1、使用规则及券面有效期以店铺/券面公示为准<br />2、图片仅供参考，礼品以实物为准<br />3、数量有限，先到先得，兑完即止</p>
+            </div>
+            <div class="bd f_color999">
+                <p>订单编号: <span id="reward_id"></span></p>
+                <p>创建时间: <span id="reward_time"></span></p>
+            </div>
+        </div>
+        <button class="btn_send font16" id="reward_cancel" style="display:none;">取消本次兑换</button>
+    </div>
+</div>
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script src="../../assets/HL/js/PointCommon.js"></script>
+    <script type="text/javascript">
+        var id;
+        var data;
+        var Status = { 100000001: '已领取', 100000002: '已取消', 100000003: '已过期', 100000005: '待领取', 100000006: '已使用' };
+        $(".stabs span").click(function () {
+            $(this).addClass("cur").siblings().removeClass("cur");
+        })
+        function load() {
+            id = util.getQueryString('id');
+            data = JSON.parse(sessionStorage.getItem('HL_PointRewardDetail'));
+            if (data === null || data.RedempCode !== id) {
+                getItem(util.getQueryString('id'));
+            } else {
+                bindData(data);
+            }
+        }
+
+        function bindData(data) {
+            $('#reward_id').html(data.RedempCode);
+            $('#reward_time').html(data.BookBeginDate);
+            $('#reward_point').html(data.DeductedPoints);
+            $('#reward_num').html(data.Quantity);
+            $('#reward_price').html(Number(data.DeductedPoints) / Number(data.Quantity));
+            $('#reward_tit').html(data.RewardName);
+            if (!util.isNullOrEmpty(data.RedempClause)) {
+                $('#RedempClause').html(data.RedempClause);
+            }
+            if (data.RewardThumbnailUrl != undefined && data.RewardThumbnailUrl.length > 0) {
+                $('#reward_img').attr("src",data.RewardThumbnailUrl);
+            }
+            $('#reward_status').html(Status[data.Status]);
+            if (data.Status === 100000001) {
+                $('#reward_claimtime').html('(' + data.ClaimTime + ')').show();
+            }
+            if (data.Status === 100000005) {
+                $('#reward_cancel').show().click(function () {
+                    lib.mcConfirm('取消本次兑换', '', function () {
+                        invokeAPI($SiteDomain_API + "hl/GetVoidRedemption", { MallID: $mid, RedempCode: data.RedempCode }, {
+                            successCallback: function (res) {
+                                var _data = res.d;
+
+                                app.gotoPage($SiteDomain + $mid + '/hl/PointRewardOrderCancel?d=' + encodeURIComponent(JSON.stringify(_data)));
+
+                            },
+                            errorCallback: function (res) {
+                                if (res.m == 320) { app.gotoPage($login_url); return false; }
+                                lib.showError(typeof (res.e) == 'undefined' ? "访问异常,请重试" : res.e);
+                            },
+                            showLoadingFun: function () {
+                                lib.showLoading();
+                            },
+                            hideLoadingFun: function () {
+                                lib.hideLoading();
+                            }
+                        }, 1);
+
+                    })
+                });
+            }
+        }
+
+        function getItem(id) {
+            invokeAPI($SiteDomain_API + "hl/GetRedemptionRecord", { MallID: $mid, RedempCode: id }, {
+                successCallback: function (res) {
+                    var data = res.d.RedemptionRecord;
+                    bindData(data);
+                },
+                errorCallback: function (res) {
+                    if (res.m == 320) { app.gotoPage($login_url); return false; }
+                    lib.showError(typeof (res.e) == 'undefined' ? "访问异常,请重试" : res.e);
+                },
+                showLoadingFun: function () {
+                    lib.showLoading();
+                },
+                hideLoadingFun: function () {
+                    lib.hideLoading();
+                }
+            }, 1);
+        }
+        app.onReady(function () {
+            hl_common.init();
+        })
+        app.onAction(function () {
+            load();
+            //invokeAPI($SiteDomain_API + "hl/GetRedemptionRecord", { MallID: $mid, RedempCode: id }, {
+            //    successCallback: function (res) {
+            //        var data = res.d.RewardItem;
+            //        confimData = {
+            //            InventoryQuantity: data.InventoryQuantity,
+            //            LimitedRedeemTimes: data.LimitedRedeemTimes,
+            //            RewardName: data.RewardName,
+            //            RewardCode: data.RewardCode,
+            //            RequestPointsAmount: data.RequestPointsAmount
+            //        };
+            //        var str = doT.template($('#tag_temp').html())(data);
+            //        $('#tag').html(str);
+
+            //    },
+            //    errorCallback: function (res) {
+            //        if (res.m == 320) { app.gotoPage($login_url); return false; }
+            //        lib.showError(typeof (res.e) == 'undefined' ? "访问异常,请重试" : res.e);
+            //    },
+            //    showLoadingFun: function () {
+            //        lib.showLoading();
+            //    },
+            //    hideLoadingFun: function () {
+            //        lib.hideLoading();
+            //    }
+            //}, 1);
+        })
+    </script>
+}

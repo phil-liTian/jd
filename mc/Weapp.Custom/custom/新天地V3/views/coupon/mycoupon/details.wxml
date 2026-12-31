@@ -1,0 +1,324 @@
+<import src="/template/global/global.wxml" />
+<template is="globalTpl" data="{{globalTplData: globalTplData}}" />
+<mc-head backdelta="1" title="{{initData.Name}}" backgroundValue='#fff'></mc-head>
+<view catchtap='cancelCopy' ontouchstart="echossTouchStart" ontouchmove="echossTouchMove" ontouchend="echossTouchEnd" ontouchcancel="echossTouchCancel">
+  <view class="couponbagDetail" style="{{wrapStyle}};">
+    <mc-refreshlist class="list" refresh-loading="{{refreshLoading}}" loading="{{loading}}" bindrefresh="initList" bindloadmore="loadmore" pulldownStyle="height:{{windowHeight}}px;">
+      <view class="linner">
+        <!-- 顶部券名称 -->
+        <view class="detail-title-section">
+          <view class="detail-title-name">{{initData.Name}}</view>
+          <view class="detail-title-condition" wx:if="{{initData.Subtitle}}">领取条件:{{initData.Subtitle}}</view>
+        </view>
+
+        <!-- 优惠券卡片区域 -->
+        <view class="detail-head mart10">
+          <view class="detail-section-header">
+            <view class="detail-section-tag">优惠券</view>
+          </view>
+          <view class="detail-coupon-card">
+            <view class="detail-coupon-card__bg">
+              <view class="detail-coupon-card__inner">
+                <view class="detail-coupon-card__name">{{initData.Name}}</view>
+                <view class="detail-coupon-card__validity">
+                  <view class="detail-coupon-card__label">有效期</view>
+                  <view class="detail-coupon-card__date">{{initData.ValidityPeriodStart}}至{{initData.ValidityPeriodEnd}}</view>
+                </view>
+              </view>
+            </view>
+            <view class="detail-coupon-card__shop" wx:if="{{applyShopNamesStr}}">
+              <view class="detail-coupon-card__shop-label">适用店铺</view>
+              <view class="detail-coupon-card__shop-name">{{applyShopNamesStr}}</view>
+            </view>
+          </view>
+          <view class="detail-head-line"></view>
+          <!-- 核销码区域标题 -->
+          <view class="detail-section-header">
+            <view class="detail-section-tag">核销码</view>
+          </view>
+          <view class="detail-inner {{hasSignet?'has-signet':''}}">
+            <view class="detail-inner-tip" wx:if="{{initData.isShowVCode && initData.UseState == 3}}">使用该优惠券前，请先展示核销码</view>
+            <view class="detail-inner-expire" wx:if="{{initData.ValidityPeriodDesc && initData.UseState == 3}}">{{initData.ValidityPeriodDesc}}</view>
+            <!-- 未绑定手机号 IsAuth = 1 -->
+            <!-- IsAuth -->
+            <block wx:if="{{ IsAuth == 1}}">
+              <view class="no-login">
+                <view class="status">
+                  <view class="icon icon-phone"></view>
+                  <view class="txt-no">
+                    <view>尚未绑定手机号</view>
+                    <view>绑定后用券</view>
+                  </view>
+                </view>
+                <view class="bindtel-btn" bindtap="bindPhone">绑定手机号</view>
+              </view>
+            </block>
+            <!-- 已绑定 IsAuth = 2 -->
+            <block wx:elif='{{IsAuth == 2}}'>
+              <!-- 该券开启了券核销依据定位限制核销范围功能 并且 用户未授权获取地理位置 -->
+              <view wx:if="{{initData.IsUseDist && showTypeLimit === 1}}" class="no-login">
+                <view class="status">
+                  <view class="icon icon-location"></view>
+                  <view class="txt-no">
+                    <view>尚未开启手机定位</view>
+                    <view>请开启后使用券</view>
+                  </view>
+                </view>
+                <button class="bindtel-btn" open-type="openSetting">去开启定位</button>
+              </view>
+              <!-- 该券开启了券核销依据定位限制核销范围功能 并且 距离校验不通过 -->
+              <view wx:if="{{initData.IsUseDist && showTypeLimit === 2}}" class="no-login">
+                <view class="status">
+                  <view class="icon icon-location"></view>
+                  <view class="txt-no">
+                    <view>您当前未在商场内，无法使用</view>
+                    <view>请到场后使用</view>
+                  </view>
+                </view>
+              </view>
+              <!-- 该券未开启券核销依据定位限制核销范围功能 或者 开启了限制功能但是距离校验通过 -->
+              <block wx:if="{{!initData.IsUseDist || (initData.IsUseDist && showTypeLimit === 3)}}">
+                <view class="ercode-inner" wx:if="{{initData.isShowVCode}}">
+                  <!-- wx:else <canvas style='opacity:0;' class='ercode-type1' canvas-id='qrcanvas' wx:if='{{!CavsUrl}}'></canvas> -->
+                  <view class="{{initData.isBarCode ? 'ercode-type2 mart20':'ercode-type1'}}">
+                    <image class="img" src="{{CavsUrl}}"></image>
+                  </view>
+                  <view class="status-mask" wx:if="{{showStatusMask}}">
+                    <view class="status" wx:if="{{showStatus == 1}}">
+                      <icon type="success" size="130rpx" />
+                      <view class="txt c_suc">使用成功</view>
+                    </view>
+                    <view class="status" wx:if="{{showStatus == 2}}">
+                      <view class="icon icon-time"></view>
+                      <view class="txt c_normal">已过期</view>
+                    </view>
+                    <view class="status" wx:if="{{showStatus == 3}}">
+                      <view class="icon icon-time"></view>
+                      <view class="txt c_normal" style="color: #444">当前不在该券可用时间段</view>
+                      <view class="detail">
+                        {{initData.PartTimeWeek}}
+                        <text wx:if="{{!(initData.PartTimeDate && initData.PartTimeDate.length)}}">
+                          时间段可用
+                        </text>
+                      </view>
+                      <view class="part-time">
+                        <text class="time-item" wx:for="{{initData.PartTimeDate}}" wx:key="index">
+                          {{ item }}
+                        </text>
+                      </view>
+                    </view>
+                    <view class="status" wx:if="{{showStatus == 4}}">
+                      <view class="icon icon-void"></view>
+                      <view class="txt c_normal">已作废</view>
+                    </view>
+                    <view class="status" wx:if="{{showStatus == 5}}">
+                      <view class="icon icon-frozen"></view>
+                      <view class="txt c_normal">已冻结</view>
+                    </view>
+                    <view class="status" wx:if="{{showStatus == 6}}">
+                      <view class="icon icon-noeffect"></view>
+                      <view class="txt c_normal">尚未生效</view>
+                    </view>
+                    <view class="status" wx:if="{{showStatus == 7}}">
+                      <icon type="warn" size="130rpx" />
+                      <view class="txt c_fail">验证失败</view>
+                      <view class="detail">{{failReson}}</view>
+                      <view class="count-time">{{_sec}}s 关闭</view>
+                    </view>
+                    <view class="status" wx:if="{{showStatus == 8}}">
+                      <view class="icon icon-verify"></view>
+                      <view class="txt cur">正在验证中…</view>
+                    </view>
+                  </view>
+                </view>
+                <view wx:if='{{initData.isShowVCode && initData.UseState == 3}}' catchtap='preventTouchMove' class="card-no {{item.hasLongCodeClass?'card-no--long':''}} {{item.hasDelClass?'del-line':''}} {{item.hasDisabledClass?'disabled':''}} {{showStatus == 6?'disabled':''}}" bindlongtap="showCopyBtn">
+                  {{initData.SplitVCode}}
+                  <view hidden="{{hiddenCopyBtn}}" class="card-copy-btn" bindtap="copyVcode" data-code="{{initData.VCode}}">
+                    复制券码
+                  </view>
+                </view>
+                <view wx:if="{{IsPwdForVerify && initData.TypeID != 5 && initData.UseState == 3}}" class="command-frame {{showSureBtn?'active':''}}">
+                  <input type="text" class="command-input" placeholder-class="place-holder" placeholder-style="font-weight: normal;" placeholder="请向商场服务人员询问口令" bindinput="inputBtn" bindblur='blurBtn' />
+                  <button data-index='{{showSureBtn ? "1":"2"}}' catchtap='cfCode' class='command-btn animated {{showSureBtn?"fadeIn":""}} {{hideSureBtn?"fadeOut":""}}' hidden="{{!showSureBtn}}" hover-class="none">
+                    确认
+                  </button>
+                </view>
+                <block wx:if='{{initData.UseState == 3 && initData.State == 3}}'>
+                  <view class="btn-wrap">
+                    <view wx:if='{{initData.JumpButton && initData.JumpButton.Show}}' class="gopark-btn" bindtap='gotoPage' data-url='{{initData.JumpButton.Url}}'>
+                      {{initData.JumpButton.Name}}
+                    </view>
+                    <view class='tip-btn' wx:if='{{initData.OperationTips != null}}'>
+                      <mc-richtext text="{{initData.OperationTips}}"></mc-richtext>
+                    </view>
+                  </view>
+                </block>
+              </block>
+            </block>
+            <view class="detail-time">
+              <view wx:if='{{initData.UseState == 5}}' class="ptag-status">已作废</view>
+              <view wx:elif='{{initData.UseState == 3 && initData.State == 2}}' class="ptag-status">
+                已冻结
+              </view>
+              <view wx:if='{{initData.UseState == 1}}' class="ptag-status">已使用</view>
+              <view wx:if='{{initData.UseState == 2}}' class="ptag-status">已过期</view>
+              <view class='card-no del-line disabled' wx:if="{{initData.UseState != 3 || (initData.UseState == 3 && initData.State == 2)}}">
+                {{initData.SplitVCode}}
+              </view>
+              <view class="useful-date">
+                有效期：{{initData.ValidityPeriodStart}} ~ {{initData.ValidityPeriodEnd}}
+              </view>
+              <view class="expire-date" wx:if="{{initData.UseState == 1}}">
+                <view>已于{{initData.OperatorTime}}使用</view>
+              </view>
+              <view class="expire-date" wx:if="{{initData.UseState == 2}}">
+                <view>已于{{initData.OverdueTimeDesc}}过期</view>
+              </view>
+            </view>
+            <view class="donbox" wx:if="{{initData.IsDonation}}" bindtap="openGiftPop">
+              <view class="iconfont icongiftIcon"></view>
+              转赠好友
+            </view>
+          </view>
+        </view>
+        <!-- 业务自定义参数 -->
+        <view wx:if="{{ initData.TypeID === 7 && initData.Remark1.DescValue.length && initData.Remark2.DescValue.length }}" class="detail-business">
+          <view wx:for="{{ initData.Remark1.DescValue }}" wx:key="{{ index }}" class="business-item-wrap">
+            <view class="business-item">
+              <view class="item-label">{{ initData.Remark1.DescName }}</view>
+              <view class="item-value">{{ item }}</view>
+            </view>
+            <view class="business-item">
+              <view class="item-label">{{ initData.Remark2.DescName }}</view>
+              <view class="item-value">{{ initData.Remark2.DescValue[index] }}</view>
+            </view>
+          </view>
+        </view>
+        <view class="detail-middle">
+          <view class="detail-section-header">
+            <view class="detail-section-tag">券详情</view>
+          </view>
+          <view class="middle-item" wx:if='{{initData.Desc != ""}}'>
+            <view class="middle-item-tit font12">券内容</view>
+            <view class="middle-item-content">
+              <mc-richtext class="rich-text" text="{{initData.Desc}}"></mc-richtext>
+            </view>
+          </view>
+          <view class="middle-item" wx:if='{{initData.resPartTime.length > 0}}'>
+            <view class="middle-item-tit font12">使用时段</view>
+            <view class="middle-item-content">
+              <block wx:for='{{initData.resPartTime}}' wx:key="index">
+                <view class='text-wrap'>
+                  <view class='big-text'>{{item.weekText}}</view>
+                  <view class='small-text-list' wx:if='{{item.timeText.length > 0}}'>
+                    <view class='small-text' wx:for='{{item.timeText}}' wx:for-key="indexA" wx:key="indexA" wx:for-item="itemTime">
+                      {{itemTime}}
+                    </view>
+                  </view>
+                </view>
+              </block>
+            </view>
+          </view>
+          <view class="middle-item" wx:if='{{initData.EntranceVoucherInfo != ""}}'>
+            <view class="middle-item-tit font12">场次信息</view>
+            <view class="middle-item-content">{{initData.EntranceVoucherInfo}}</view>
+          </view>
+          <view class="middle-item" wx:if='{{initData.ConsumerHotline != ""}}'>
+            <view class="middle-item-tit font12">客服电话</view>
+            <view class="middle-item-content">{{initData.ConsumerHotline}}</view>
+          </view>
+          <block wx:if='{{initData.RemarkList.length > 0}}'>
+            <view class="middle-item" wx:if='{{item.IsShowOnPage}}' wx:for='{{initData.RemarkList}}' wx:key='index'>
+              <view class="middle-item-tit font12">{{item.DescName}}</view>
+              <view class="middle-item-content">{{item.DescValue}}</view>
+            </view>
+          </block>
+          <view class="middle-item" wx:if='{{initData.UseDesc != ""}}'>
+            <view class="middle-item-tit font12">使用须知</view>
+            <view class="middle-item-content rich-text">
+              <mc-richtext text="{{initData.UseDesc}}"></mc-richtext>
+            </view>
+          </view>
+          <block wx-if='{{applyMerchList.length}}'>
+            <view class="detail-section-header detail-section-header--inner">
+              <view class="detail-section-tag">适用范围</view>
+            </view>
+            <view class="shopItembar" wx:for="{{applyMerchList}}" wx:key="index" wx:for-index='index'>
+              <view class="shopitemtog {{item.firisOpen ? 'open' : 'collapse'}}" wx:if="{{item.showMallTitle}}" bindtap="togshop" data-index="{{index}}">
+                <text class="sname">{{item.MallName}}</text>
+                <text class="showtog" wx:if="{{initData.Verification!=2}}">
+                  {{item.firisOpen ? '收起' : '展开'}}
+                </text>
+              </view>
+              <view class="shopitemcon" wx:if="{{initData.Verification!=2}}" style="{{item.firisOpen ? 'max-height:30000rpx' : 'max-height:0'}}">
+                <view class="foot-item {{item.isOpen ? 'open' : 'collapse'}}">
+                  <view class="foot-item-tit notUsed" wx:if="{{item.TypeName}}">
+                    <view>{{item.TypeName}}</view>
+                    <view class='shop-count'>（{{item.ShopList.length}}）</view>
+                  </view>
+                  <view class="foot-item-list" id='board{{index}}'>
+                    <view class="foot-tag-item" id='sbord_{{itemS.ShopID}}' bindtap='gotoDetail' data-mallid='{{item.MallID}}' data-id='{{itemS.ShopID}}' data-url='{{home_mDomain}}/{{mallId}}/shop/detail?id={{itemS.ShopID}}' wx:for="{{item.ShopList}}" wx:for-item='itemS' wx:for-index='indexS' wx:key="indexS">
+                      {{itemS.ShopName}}
+                    </view>
+                  </view>
+                  <view wx:if='{{item.isShow}}' class="foot-item-tit notUsed foot-item-tit-bt" bindtap="checkapply" data-index="{{index}}">
+                    <text class="toggle-name">更多</text>
+                  </view>
+                  <view wx:if='{{item.isShow}}' class='foot-mask'></view>
+                </view>
+              </view>
+            </view>
+          </block>
+        </view>
+      </view>
+    </mc-refreshlist>
+  </view>
+  <!-- 底部返回按钮 -->
+  <view class="couponbag-btn">
+    <view class="use-btn" bindtap="goBackPage">返回</view>
+  </view>
+  <!-- 弹框 -->
+  <view catchtouchmove='preventTouchMove' catchtap='closeAlert' class="cuponAlert" hidden="{{isshowAlert}}">
+    <view class="alertBox" catchtap='preventTouchMove'>
+      <view class="ewm">
+        <view class="ewmTitle">{{initData.Name}}</view>
+        <view class="{{initData.isBarCode?'ermImg2':'ermImg'}}">
+          <image wx:if='{{initData.imgUrl != null}}' src="{{home_mDomain}}/{{initData.imgUrl}}"></image>
+        </view>
+        <view class="ewmNum">{{initData.SplitVCode}}</view>
+        <view class="ewmInput" wx:if='{{initData.IsPwdForVerify}}'>
+          <input class='{{showSureBtn ? "pdrbtn":""}}' bindfocus='focusBtn' bindinput='inputBtn' bindblur='blurBtn' placeholder-style="color:#ccc;text-align:center;" placeholder="请向商场服务人员询问口令" />
+          <text catchtap='cfCode' class='cfCode animated {{showSureBtn?"fadeIn":""}} {{hideSureBtn?"fadeOut":""}}'>
+            确认
+          </text>
+        </view>
+      </view>
+      <view class="closeBtn" bindtap="closeAlert"></view>
+    </view>
+  </view>
+  <!-- 电子印章弹框 -->
+  <poparch catchtouchmove='preventTouchMove' errMsg='{{_popArchErrMsg}}' showLoading='{{_popArchLoad}}' type='{{_popArchType}}' showPopArch='{{isshowPopArch}}' data='{{_popArchData}}' bindbtnClose='btnPopArchClose' bindcbResult='popArchResult'></poparch>
+  <mc-statistics title="{{initData.Name}}" signid="{{initData.ID}}" curentpage="{{stprefix}}{{_st_data._cp}}" hasRef class="mc-statistics" />
+</view>
+<view class="mask {{isGiftPopShow?'dis_block':'dis_none'}}" catchtouchmove='true'></view>
+<view class="archdonatepop {{isGiftPopShow?'dis_block':'dis_none'}}" catchtouchmove='true'>
+  <view class="con">
+    <view class="tit">券转赠</view>
+    <image src="https://i1.mallcoo.cn/sp_mall/73wf10b4-0a9e-4fb6-be92-f423c98b9da0.png" class="pic" />
+    <text class="word">在您使用掉这张券之前好友都可以领取，\n好友领取后将从您的券包中移除本券</text>
+    <view class="actbtns">
+      <view class="copybtn" bindtap="copyGiftLink">
+        <view class="iconfont iconlianjie"></view>
+        复制赠送链接
+      </view>
+      <view class="sendbtn" bindtap="sendToFriend">
+        <view class="iconfont iconhaoyou"></view>
+        送给我的好友
+      </view>
+    </view>
+  </view>
+  <view class="Sicon-close" bindtap="closeGiftPop"></view>
+</view>
+<mc-share isShow="{{beginDonationShare}}" bindcloseCB='closepal' />
+<import src="../certificationKit/ckit.wxml" />
+<template is="certificationKit" data="{{echossData: echossData}}"></template>

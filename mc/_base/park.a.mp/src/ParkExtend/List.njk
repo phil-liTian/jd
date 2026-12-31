@@ -1,0 +1,315 @@
+{% extends "base/layout.njk" %}
+{% block title %}停车场列表{% endblock %}
+
+{% block css %}
+    <style>
+        .indexTit {
+           margin-bottom: 20px;
+           font-size: 24px;
+        }
+        .indexP{
+            margin: 20px 0;
+            font-size: 16px;
+        }
+        .indexDown {
+            display:flex;
+            margin-bottom: 15px;
+        }
+        .indexDown .indexDownAWrap{
+            margin-left: 15px;
+        }
+
+        .indexDownAWrap .aDiv {
+            cursor: pointer;
+            color:#0d638f;
+            text-shadow: none !important;
+            text-decoration: none !important;
+        }
+
+        .positionIndex {
+            margin: 15px;
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+<div class="row" id="a-container">
+    <script type="text/template" id="a-template">
+        {% raw %}
+        <div class="col-md-12">
+            <div class="portlet box light-grey ">
+                <div class="portlet-title">
+                    <div class="caption">
+                        <i class="icon-search"></i>查询
+                    </div>
+                    <div class="tools">
+                        <a class="collapse" href="javascript:;"></a>
+                    </div>
+                </div>
+                <div class="portlet-body form">
+                    <form role="form" class="form-horizontal">
+                        <div class="form-body">
+                            <input id="mallID" name="MallID" type="hidden" value="{{ mallID }}" />
+                            <div class="form-group">
+                                <label class="col-md-2 control-label">状态：</label>
+                                <div class="col-md-2">
+                                    <select id="status" name="Status" class="form-control" data-placeholder="全部">
+                                        <option value="">全部</option>
+                                        {% for statusValue, statusName in StatusDict %}
+                                            <option value="{{ statusValue }}" {% if statusValue == 1 %}selected{% endif %}>{{ statusName }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+
+                                <label class="col-md-2 control-label">关键字：</label>
+                                <div class="col-md-2">
+                                    <input id="keyword" name="Keyword" type="text" placeholder="请输入车场名称/车场地址" class="form-control">
+                                </div>
+                            </div>
+                         
+                        </div>
+                        <div class="form-actions fluid">
+                            <div class="col-md-offset-2 col-md-9">
+                                <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endraw %}
+    </script>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>停车场列表</div>
+                <div class="actions" id="action-buttons-container">
+                    <script type="text/template" id="action-buttons-template">
+                        {% raw %}
+                        {% if hasMallParkEditPermission %}
+                        <a href="javascript:void(0);" data-href="{{ parkEditUrl }}" class="btn green btn-sm"><i class="icon-plus"></i>新增</a>
+                        {% endif %}
+                        <a href="javascript:void(0);" class="btn green btn-sm" onclick="ParkList.getParkList();"><i class="icon-refresh"></i>刷新</a>
+                        <a href="javascript:void(0);" class="btn green btn-sm batchedit"><i class="icon-edit"></i>批量编辑缴费</a>
+                        <a href="javascript:void(0);" data-href="{{ rightsSetUrl }}" class="btn green btn-sm"><i class="icon-edit"></i>项目权益配置</a>
+                        {% if hasIndexPermission %}
+                        <a href="javascript:void(0);" onclick="ParkList.openIndexModel();" class="btn green btn-sm"><i class="icon-edit"></i>缴费首页地址</a>
+                        {% endif %}
+                        {% endraw %}
+                    </script>
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div id="divList">
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="divIndex" class="modal fade" aria-hidden="true">
+    <div class="modal-dialog modal-wide">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">停车场用户端缴费首页地址（安心码）</h4>
+            </div>
+
+            <div class="modal-body" id="modal-body-container">
+                <script type="text/template" id="modal-body-template">
+                    {% raw %}
+                    <div class="row" style="margin:0;">
+                        <div class="">
+                            <div class="row">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">业务：</label>
+                                    <div class="col-md-3">
+                                        <select disabled class="form-control" data-placeholder="请选择" autocomplete="off">
+                                            <option value="4" selected>车场</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row" style="margin-top: 15px;margin-bottom: 15px;">
+                               <div class="form-group">
+                                    <label class="col-md-3 control-label">打开环境：</label>
+                                    <div class="col-md-3">
+                                        <select id="UseEnvironmentType" data-name="UseEnvironmentType" class="form-control" data-placeholder="请选择" autocomplete="off">
+                                            <option value="">请选择</option>
+                                            <option value="1" {% if defaultBusiness.UseEnvironmentType == 1 %}selected{% endif %}>H5</option>
+                                            <option value="2" {% if defaultBusiness.UseEnvironmentType == 2 %}selected{% endif %}>微信小程序</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row" id="MiniIdWrap" style="{% if defaultBusiness.UseEnvironmentType == 2 %}{% else %}display:none;{% endif %}">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">小程序：</label>
+                                    <div class="col-md-3">
+                                        <select id="MiniId" data-name="MiniId" class="form-control" data-placeholder="请选择" autocomplete="off">
+                                            <option value="">请选择</option>
+                                            {% if appIdList and appIdList.length > 0 %}
+                                                {% for itemApp in appIdList %}
+                                                    <option value="{{ itemApp.MiniId }}" {% if defaultBusiness.MiniId == itemApp.MiniId %}selected{% endif %}>{{ itemApp.Name }}</option>
+                                                {% endfor %}
+                                            {% endif %}
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row" style="margin:15px 0;">
+                                <div class="col-md-offset-3 col-md-9">
+                                    <button id="btnIndexConfirm" class="btn green" type="button">确认</button>
+                                </div>
+                            </div>
+                        </div>
+                        <div id='indexDescTop' style="border-bottom:1px solid #eee;{% if defaultBusiness.UseEnvironmentType == 0 %}display:none;{% endif %}"></div>
+                        <div class="row positionIndex" id='indexDesc' style="{% if defaultBusiness.UseEnvironmentType == 0 %}display:none;{% endif %}">
+                            <div class="indexTit">普通停车场首页地址(推荐)</div>
+                            <div class="col-md-12">
+                                <div class="indexP">建议配置在线上按钮以及线下物料中的，停车场缴费首页地址，该页面即便于用户正常缴费，也会在页面中引导用户注册或登录项目会员，并提示注册登录后有停车权益抵扣。</div>
+                                <div class="indexDown">
+                                    <div id="linkOld">{{ linkOld }}</div>
+                                    <div id="linkOld_a" class="indexDownAWrap" style="{% if linkOld != '' %}{% else %}display:none;{% endif %}"><div class="aDiv" id="parkIndexLogo" data-name='urlGroup' data-preUrl="{{ linkOld }}" target="_blank" download="parkIndexLogo.png" data-dTit="普通码.png" href="">下载地址二维码图片</div></div>
+                                </div>
+                            </div>
+                            <div class="indexTit" style="margin-top:15px;">安心码模式下停车缴费首页地址</div>
+                            <div class="col-md-12">
+                                <div class="indexP">部分城市或区域政府要求项目停车缴费必须在线下分别放置"安心码"与"会员优惠缴费码"物料，则可按需使用此处提供的地址制作物料或线上引导。</div>
+                                <div class="indexP">安心码：按多地政府要求，用户直接缴费，全流程都没有任何强制或引导用户注册或登录会员的提示</div>
+                                <div class="indexP">会员优惠缴费码：用户扫码后进入选择页面，选择是进入安心码同样的无会员注册登录引导页面，还是进入普通停车场首页页面（包含引导用户注册登录享受停车优惠提示）。</div>
+                                <div class="indexP">注：部分城市或区域仅要求单独提供安心码，则建议在线下物料中使用"安心码"与"普通停车场首页"，因为"会员优惠缴费码"会多一个用户选择的页面，降低用户体验。跟根据所在当地政策使用此三个页面。可以下载二维码图片后使用微信扫码查看差异</div>
+                                <div class="indexDown">
+                                    <div style="width:100px;">安心码：</div>
+                                    <div id="linkPeace">{{ linkPeace }}</div>
+                                    <div id="linkPeace_a" class="indexDownAWrap" style="{% if linkPeace != '' %}{% else %}display:none;{% endif %}"><div class="aDiv" id="parkIndexLogoPeace" data-name='urlGroup' data-preUrl="{{ linkPeace }}" target="_blank" href="" download="parkIndexLogoPeace.png" data-dTit="安心码.png">下载地址二维码图片</div></div>
+                                    
+                                </div>
+                                <div class="indexDown">
+                                    <div style="width:100px;">会员优惠缴费：</div>
+                                    <div id="linkPeaceV">{{ linkPeaceV }}</div>
+                                    <div id="linkPeaceV_a" class="indexDownAWrap" style="{% if linkPeaceV != '' %}{% else %}display:none;{% endif %}">
+                                        <div class="aDiv" id="parkIndexLogoPeaceV" data-name='urlGroup' data-preUrl="{{ linkPeaceV }}" target="_blank" href="" download="parkIndexLogoPeaceV.png" data-dTit="会员优惠缴费.png">下载地址二维码图片</div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                     </div>
+                    {% endraw %}
+                </script>
+            </div>
+            <div id="qrcode" style="width: 350px; height: 350px;display:none;"></div>
+            <div id="qrcodePeace" style="width: 350px; height: 350px;display:none;"></div>
+            <div id="qrcodePeaceV" style="width: 350px; height: 350px;display:none;"></div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn default">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+{% include "ParkExtend/ListView.njk" %}
+
+{% endblock %}
+
+{% block scripts %}
+    <script src="/assets/scripts/qrcodejs.js"></script>
+    <script type="text/javascript">
+        var StatusDict = {
+            "1": "正常",
+            "0": "冻结",
+            "-1": "删除"
+        }
+
+        function loadData(callback) {
+            function getParkList() {
+                var deferred = $.Deferred();
+                $.ajax({
+                    type: "POST",
+                    url: mpGlobalUtils.createRequestPath("/parkextend/list?mallID=" + Tools.GetParam('MallID') ),
+                    data: JSON.stringify({}),
+                    success: function(res) {
+                        deferred.resolve(res);
+                    },
+                    error: function(xhr, status, error) {
+                        deferred.reject(error);
+                    }
+                });
+                return deferred.promise();
+            }
+
+            $.when(getParkList()).done(function(res) {
+                if(res.m == 1){
+                    const { appIdList, defaultBusiness, urlList, hasIndexPermission} = res;
+
+                    var data = {
+                        mallID: Tools.GetParam('MallID'),
+                        // 状态字典
+                        StatusDict,
+                        // 默认业务配置
+                        defaultBusiness: defaultBusiness,
+                        
+                        // 小程序列表
+                        appIdList: appIdList,
+                        
+                        // URL列表
+                        urlList: urlList,
+                        
+                        // 权限配置
+                        hasMallParkEditPermission: hasIndexPermission,
+                        // 是否有缴费首页权限
+                        hasIndexPermission: window.checkPermission && window.checkPermission(['ParkIndexPermission'])
+                    };
+
+                    // 渲染搜索表单区域
+                    mpGlobalUtils.renderNjkTemplate({
+                        containerId: 'a-container',
+                        templateId: 'a-template',
+                        data: data
+                    });
+
+                    // 渲染操作按钮区域
+                    mpGlobalUtils.renderNjkTemplate({
+                        containerId: 'action-buttons-container',
+                        templateId: 'action-buttons-template',
+                        data: {
+                            hasMallParkEditPermission: data.hasMallParkEditPermission,
+                            hasIndexPermission: data.hasIndexPermission,
+                            parkEditUrl: '/ParkExtend/ParkEdit?mallID=' + data.mallID,
+                            rightsSetUrl: '/DiscountCore/RightsSet?mallID=' + data.mallID
+                        }
+                    });
+
+                    // 渲染模态框内容区域
+                    mpGlobalUtils.renderNjkTemplate({
+                        containerId: 'modal-body-container',
+                        templateId: 'modal-body-template',
+                        data: {
+                            defaultBusiness: data.defaultBusiness,
+                            appIdList: data.appIdList,
+                            linkOld: data.urlList?data.urlList.linkOld:'',
+                            linkPeace: data.urlList?data.urlList.linkPeace:'',
+                            linkPeaceV: data.urlList?data.urlList.linkPeaceV:''
+                        }
+                    });
+                    callback();
+                }
+
+            }).fail(function(error) {
+                console.error('请求失败:', error);
+            });
+        }
+
+        window.appInit = function () {
+            loadData(function (){
+                Tools.CreateJs('/assets/scripts/parkextend/list.js', function () {
+                    ParkList.init();
+                });
+            });
+        }
+    </script>
+{% endblock %}

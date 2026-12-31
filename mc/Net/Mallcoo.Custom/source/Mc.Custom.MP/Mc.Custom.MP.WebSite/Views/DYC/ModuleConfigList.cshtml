@@ -1,0 +1,145 @@
+﻿@{
+    ViewBag.Title = "配置列表";
+    var IsAdd = (bool)ViewBag.IsAdd;
+}
+
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey" style="display:none;">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>搜索
+                </div>
+                <div class="tools">
+                    <a class="collapse" href="javascript:;"></a>
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formSearch" class="form-horizontal">
+                    <div class="form-body">
+                        <input id="MallID" name="MallID" type="hidden" value="@ViewBag.MallID" />
+                        <div class="row">
+                            <div class="form-actions fluid">
+                                <div class="col-md-offset-1 col-md-11">
+                                    <button id="btnSearch" class="btn green" type="button" onclick="List.getList()"><i class="icon-search"></i>搜索</button>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>展示列表<span class="tooltips" data-placement="bottom" data-original-title="一种内容展示方式只能创建一个模板"><img src="/assets/img/help.png" alt=""></span></div>
+                <div class="actions">
+                    @if (IsAdd)
+                    {
+                        <a data-href="@Url.Action("ModuleConfigEdit", "DYC", new { mallID = ViewBag.MallID, groupID = ViewBag.groupID })" href="javascript:void(0);" class="btn green btn-sm"><i class="icon-plus"></i>新增</a>
+                    }
+                    else
+                    {
+                        <a href="javascript:void(0);" class="btn green btn-sm" onclick="List.showTitle();"><i class="icon-plus"></i>新增</a>
+                    }
+                </div>
+            </div>
+            <div class="portlet-body" >
+                <div class="table-responsive" id="divList">
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+@section scripts
+{
+    <script type="text/javascript">
+        Window.appInit = function () {
+            List.init();
+        }
+        var List = function () {
+
+            var pageContent = $('#divList');
+
+            var getList = function (pageIndex) {
+
+                var postData = $('#formSearch').serializeObject();
+
+                postData.pageIndex = pageIndex || 1;
+                postData.pageSize = 10;
+                postData.jsFunc = "List.getList";
+                App.blockUI(pageContent, false);
+
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    url: "/DYC/ModuleConfigListView?groupID=" + App.getQueryStringByName('groupID'),
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+
+                        if (res != null && res != "") {
+                            $("#divList").html(res);
+                        }
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            };
+            var handleForm = function () {
+                $("#btnSearch").click(function () {
+                    getList();
+                });
+            }
+
+            var deleteRow = function (id) {
+                var message = "当前模块下的所有内容都将被删除，确认要删除该模块吗？";
+                if (confirm(message)) {
+                    App.blockUI(pageContent, false);
+                    $.ajax({
+                        url: "/DYC/DeleteModuleConfig",
+                        data: { mID: id },
+                        type: "POST",
+                        success: function (result) {
+                            if (result && result.success) {
+                                location.reload();
+                            }
+                            else {
+                                App.showTips(result.e);
+                            }
+                        },
+                        error: function () {
+                            App.unblockUI(pageContent);
+                            App.showTips('操作失败，请重试！');
+                        }
+                    });
+                }
+            }
+            var showTitle = function () {
+                App.showTips('一种内容展示方式只能创建一个模板，该商场的内容展示方式都创建过模板');
+            }
+
+            return {
+                init: function () {
+                    handleForm();
+                    getList();
+                },
+                getList: getList,
+                deleteRow: deleteRow,
+                showTitle: showTitle
+            };
+        }();
+
+    </script>
+}

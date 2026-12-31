@@ -1,0 +1,291 @@
+﻿@using Mc.Park.Entity;
+@using Mc.Park.MP.WebSite.Util;
+@using Mc.Park.DiscountService.ContractModel;
+@using Mc.Park.MP.WebSite;
+@using Newtonsoft.Json;
+@using Mc.ClientUser.Service.ContractModel;
+@{
+    ViewBag.Title = "会员、车牌限制配置";
+    var model = ViewBag.model as PlateNoAndUserLimitRight;
+    if (model == null)
+    {
+        model = new PlateNoAndUserLimitRight();
+        model.PlateNoLimitSettingConfigs = new List<PlateNoLimitSettingConfig>();
+        model.PlateNoLimitSettingConfigs.Add(new PlateNoLimitSettingConfig()
+        {
+            LimitSort = 0,
+            LimitType = 0
+        });
+        model.PlateNoLimitSettingConfigs.Add(new PlateNoLimitSettingConfig()
+        {
+            LimitSort = 1,
+            LimitType = 0
+        });
+         model.PlateNoLimitSettingConfigs.Add(new PlateNoLimitSettingConfig()
+        {
+            LimitSort = 2,
+            LimitType = 0
+        });
+        model.UserLimitSettingConfigs = new List<UserLimitSettingConfig>();
+    }
+    else
+    {
+        model = ViewBag.model as PlateNoAndUserLimitRight;
+    }
+
+    var parkDiscountSetting = ViewBag.parkDiscountSetting == null ? new List<GetDiscountSettingListModel>() : ViewBag.parkDiscountSetting as List<GetDiscountSettingListModel>;
+
+    var CardLevels = ViewBag.MemberCardConfigList == null ? new List<MemberCardConfigModel>() : ViewBag.MemberCardConfigList as List<MemberCardConfigModel>;
+}
+@section css{
+    <style>
+        #formEdit .radio-inline > input {
+            width: 90px;
+            margin-right: 8px;
+            text-indent: 8px;
+        }
+    </style>
+}
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-user"></i>@ViewBag.Title</div>
+            </div>
+            <div class="portlet-body form">
+                <!-- BEGIN FORM-->
+                <form id="formEdit" class="form-horizontal" action="#" novalidate="novalidate">
+                    <input id="mallID" name="MallID" type="hidden" value="@ViewBag.MallID" />
+                    <input id="parkID" name="ParkID" type="hidden" value="@ViewBag.ParkID" />
+                    <input id="id" name="ID" type="hidden" value="@(model.ID)" />
+                    <div class="form-body">
+                        <ul class="nav nav-tabs custom_nav">
+                            @{
+                                var url1 = string.Format("{0}ParkExtend/ParkFeeEdit?ids={1}&mallID={2}&groupID=6", WebConfig.SiteDomain_Current.EndsWith("/") ? WebConfig.SiteDomain_Current : WebConfig.SiteDomain_Current + "/", ViewBag.parkID, ViewBag.mallID);
+                            }
+                            <li><a href="@(url1)">权益配置</a></li>
+                            @foreach (var setItem in parkDiscountSetting)
+                            {
+                                var url = setItem.BackUrl.IndexOf("?") > -1 ? (setItem.BackUrl + "&ParkID=" + ViewBag.parkID + "&groupID=6") : (setItem.BackUrl + "?ParkID=" + ViewBag.parkID + "&groupID=6");
+                                if (url.ToUpper().Contains("/DiscountCore/LBLimitRightsSet".ToUpper()))
+                                {
+                                    <li class="active"><a href="@(url)">@(setItem.DiscountName)</a></li>
+                                }
+                                else
+                                {
+                                    <li><a href="@(url)">@(setItem.DiscountName)</a></li>
+                                }
+                            }
+                        </ul>
+                        <div class="row">
+                            <div class="col-md-9">
+                                <label class="control-label col-md-3">会员使用次数：</label>
+                            </div>
+                        </div>
+                        @if (CardLevels != null && CardLevels.Count > 0)
+                        {
+                            int i = 0;
+
+                            <div class="row marBtm20">
+                                @*style="margin-left:120px;"*@
+                                <div class="col-md-9">
+                                    <div class="form-group memberRights">
+                                        <label class="control-label col-md-3"></label>
+                                        <div class="col-md-9">
+                                            @foreach (var item in CardLevels)
+                                            {
+                                                var istr = i.ToString();
+
+                                                var rightInfo = model.UserLimitSettingConfigs.FirstOrDefault(x => x.CardTypeID == item.ID);
+                                                if (rightInfo == null)
+                                                {
+                                                    rightInfo = model.UserLimitSettingConfigs.FirstOrDefault(x => x.MemberLevel == item.Title);
+                                                }
+                                                if (rightInfo == null)
+                                                {
+                                                    <div class="form-group memberRight marLft0">
+                                                        <label class="control-label memberLevel" data-cardtypeid="@(item.ID)" data-cardtypecode="@(item.Code)">
+                                                            @item.Title
+                                                        </label>
+                                                        <div class="radio-list">
+                                                            <div class="form-group">
+                                                                <div class="col-md-10  allowances-pl">
+                                                                    <div class="from-group radio-list">
+                                                                        <label class="radio-inline">
+                                                                            <input type="radio" name="LimitType_@(item.ID)" value="0" checked> 不限使用
+                                                                        </label>
+                                                                        <label class="radio-inline">
+                                                                            <input type="radio" name="LimitType_@(item.ID)" value="1"> 每天可使用权益
+                                                                        </label>
+                                                                        <label class="radio-inline pdleftZero">
+                                                                            <input class="mgr mgstyle" disabled id="LimitValue_@(item.ID)" name="LimitValue_@(item.ID)" type="text" placeholder="" value="">次
+                                                                            <span for="LimitValue_@(item.ID)" class="help-block"></span>
+                                                                        </label>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                }
+                                                else
+                                                {
+                                                    <div class="form-group memberRight marLft0">
+                                                        <label class="control-label memberLevel" data-cardtypeid="@(item.ID)" data-cardtypecode="@(item.Code)">
+                                                            @item.Title
+                                                        </label>
+                                                        <div class="radio-list">
+                                                            <div class="form-group">
+                                                                <div class="col-md-10  allowances-pl">
+                                                                    <div class="from-group radio-list">
+                                                                        <label class="radio-inline">
+                                                                            <input type="radio" name="LimitType_@(item.ID)" value="0" @(rightInfo.LimitType == 0 ? "checked" : "")> 不限使用
+                                                                        </label>
+                                                                        <label class="radio-inline">
+                                                                            <input type="radio" name="LimitType_@(item.ID)" value="1" @(rightInfo.LimitType == 1 ? "checked" : "")> 每天可使用权益
+                                                                        </label>
+                                                                        <label class="radio-inline">
+                                                                            <input class="mgr mgstyle" @(rightInfo.LimitType == 0 ? "disabled" : "") id="LimitValue_@(item.ID)" name="LimitValue_@(item.ID)" type="text" placeholder="" value="@(rightInfo.LimitValue)">次
+                                                                            <span for="LimitValue_@(item.ID)" class="help-block"></span>
+                                                                        </label>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                }
+                                                i++;
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        <div class="form-group">
+                            <label class="control-label col-md-2">车辆使用次数：</label>
+                        </div>
+                        @if (model.PlateNoLimitSettingConfigs?.Count > 0)
+                        {
+                            <div class="row marBtm20">
+                                <div class="col-md-9">
+                                    <div class="form-group plateRights">
+                                        <label class="control-label col-md-3"></label>
+                                        <div class="col-md-9">
+                                            @foreach (var item in model.PlateNoLimitSettingConfigs)
+                                            {
+                                                @if (item.LimitSort == 0)
+                                                {
+                                                    <input id="StartTimeI" name="StartTimeI" type="hidden" value="@(item.StartTime.HasValue ? item.StartTime.Value.ToString("yyyy-MM-dd") : "")" />
+                                                    <input id="EndTimeI" name="EndTimeI" type="hidden" value="@(item.EndTime.HasValue ? item.EndTime.Value.ToString("yyyy-MM-dd") : "")" />
+                                                    <div class="form-group plateRight marLft0">
+                                                        <label class="control-label plateLevel" data-cardtypeid="@(item.LimitSort)">
+                                                            指定时间段:
+                                                             <div style="display:inline-block;min-width:250px;">
+                                                                <input type="text" id="TimeRange" class="form-control daterangepicker-large">
+                                                            </div>
+                                                        </label>
+                                                        <div class="radio-list">
+                                                            <div class="form-group">
+                                                                <div class="col-md-10  allowances-pl">
+                                                                    <div class="from-group radio-list">
+                                                                        <label class="radio-inline">
+                                                                            <input type="radio" name="LimitType_@(item.LimitSort)" value="0" @(item.LimitType == 0 ? "checked" : "")> 不限使用
+                                                                        </label>
+                                                                        <label class="radio-inline">
+                                                                            <input type="radio" name="LimitType_@(item.LimitSort)" value="1" @(item.LimitType == 1 ? "checked" : "")> 每车牌每天可使用权益
+                                                                        </label>
+                                                                        <label class="radio-inline">
+                                                                            <input class="mgr mgstyle" @(item.LimitType == 0 ? "disabled" : "") id="LimitValue_@(item.LimitSort)" name="LimitValue_@(item.LimitSort)" type="text" placeholder="" value="@(item.LimitValue)">次
+                                                                            <span for="LimitValue_@(item.LimitSort)" class="help-block"></span>
+                                                                        </label>
+                                                                        
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                }
+                                                else if (item.LimitSort == 1)
+                                                {
+                                                    <div class="form-group plateRight marLft0">
+                                                        <label class="control-label plateLevel" data-cardtypeid="@(item.LimitSort)">
+                                                            工作日
+                                                        </label>
+                                                        <div class="radio-list">
+                                                            <div class="form-group">
+                                                                <div class="col-md-10  allowances-pl">
+                                                                    <div class="from-group radio-list">
+                                                                        <label class="radio-inline">
+                                                                            <input type="radio" name="LimitType_@(item.LimitSort)" value="0" @(item.LimitType == 0 ? "checked" : "")> 不限使用
+                                                                        </label>
+                                                                        <label class="radio-inline">
+                                                                            <input type="radio" name="LimitType_@(item.LimitSort)" value="1" @(item.LimitType == 1 ? "checked" : "")> 每车牌每天可使用权益
+                                                                        </label>
+                                                                        <label class="radio-inline">
+                                                                            <input class="mgr mgstyle" @(item.LimitType == 0 ? "disabled" : "") id="LimitValue_@(item.LimitSort)" name="LimitValue_@(item.LimitSort)" type="text" placeholder="" value="@(item.LimitValue)">次
+                                                                            <span for="LimitValue_@(item.LimitSort)" class="help-block"></span>
+                                                                        </label>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                }
+                                                else if (item.LimitSort == 2)
+                                                {
+                                                    <div class="form-group plateRight marLft0">
+                                                        <label class="control-label plateLevel" data-cardtypeid="@(item.LimitSort)">
+                                                            节假日
+                                                        </label>
+                                                        <div class="radio-list">
+                                                            <div class="form-group">
+                                                                <div class="col-md-10  allowances-pl">
+                                                                    <div class="from-group radio-list">
+                                                                        <label class="radio-inline">
+                                                                            <input type="radio" name="LimitType_@(item.LimitSort)" value="0" @(item.LimitType == 0 ? "checked" : "")> 不限使用
+                                                                        </label>
+                                                                        <label class="radio-inline">
+                                                                            <input type="radio" name="LimitType_@(item.LimitSort)" value="1" @(item.LimitType == 1 ? "checked" : "")> 每车牌每天可使用权益
+                                                                        </label>
+                                                                        <label class="radio-inline">
+                                                                            <input class="mgr mgstyle" @(item.LimitType == 0 ? "disabled" : "") id="LimitValue_@(item.LimitSort)" name="LimitValue_@(item.LimitSort)" type="text" placeholder="" value="@(item.LimitValue)">次
+                                                                            <span for="LimitValue_@(item.LimitSort)" class="help-block"></span>
+                                                                        </label>
+                                                                    </div>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                }
+                                                
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        <div class="form-actions fluid">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="col-md-offset-3 col-md-9">
+                                        <button id="btnSave" class="btn green" type="button">保存</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+                <!-- END FORM-->
+            </div>
+        </div>
+    </div>
+</div>
+@section scripts{
+    <script>
+        Window.appInit = function () {
+            Tools.CreateJs("https://i0.mallcoo.net/public/cms/mp/plugins/bootstrap-switch/static/js/bootstrap-switch.min.js", function () { });
+            Tools.CreateJs(Menu.siteUrl + '/assets/scripts/discountcore/LBLimitRightsSet.js', function () {
+                Edit.init();
+            });
+        }
+    </script>
+}

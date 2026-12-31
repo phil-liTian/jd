@@ -1,0 +1,236 @@
+﻿@{
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+
+@section styles{
+    <style>
+.hl_pos_suc{padding-top:30px;}
+.hl_pos_suc .tit{margin:32px 0 16px;color:#444;}
+.hl_pos_suc .picstate{display:block;width:64px;height:64px;margin:36px auto 32px;}
+.hl_pos_suc .con{padding:0 32px;}
+.hl_pos_suc .con .txt{line-height:20px;font-size:14px;color:#999;}
+.hl_pos_suc .h_btns{padding:40px 65px 0;}
+.hl_pos_suc .h_btns button{border-radius:0;margin-bottom:12px;}
+.hl_pos_suc .s_btn_lg{background: #7CB89D;}
+.hl_pos_suc .hollow_btn_lg{border-color:#7CB89D;color:#333;} 
+</style>
+
+}
+
+<div class="wrap">
+    <header class="hd_nav">
+        <a href="javascript:void(0);" class="icon-back_previous"></a>
+        <h3 class="tit font18">上传小票</h3>
+    </header>
+    <div class="hl_pos_suc taC">
+        <!-- 积分领取成功 -->
+        <div id="div_Get_Success" style="display:none;">
+            <img src="../../assets/HL/images/logo.png?v=1" height="85px" />
+            <img src="../../assets/HL/images/success.png" class="picstate" />
+            <div class="con">
+                <p class="tit font18">扫码上传成功</p>
+                <p class="txt" id="p_successInfo"></p>
+            </div>
+            <div class="h_btns">
+                <button id="btn_ViewBonus" class="s_btn_lg font16">积分记录</button>
+                <button id="btn_goHome" class="hollow_btn_lg font16">个人中心</button>
+            </div>
+        </div>
+        <!-- 积分领取失败（各种原因） -->
+        <div id="div_Error" style="display:none;">
+            <img src="../../assets/HL/images/logo.png?v=1" height="85px" />
+            <img src="../../assets/HL/images/fail.png" class="picstate" />
+            <div class="con">
+                <p class="tit font18">扫码上传不成功</p>
+                <p class="txt" id="p_errorInfo" ></p>
+            </div>
+            <div class="h_btns">
+                <button id="btn_ViewBonus" class="s_btn_lg font16">积分记录</button>
+                <button id="btn_goHome" class="hollow_btn_lg font16">返回</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+@section scripts{
+    <script>
+        app.onReady(function () {
+            page.eventRegister();
+            page.getMemberProfile();
+
+        })
+
+        app.onAction(function () {
+        })
+        var malllist = ['上海恒隆广场', '上海港汇恒隆广场', '沈阳市府恒隆广场', '沈阳皇城恒隆广场', '无锡恒隆广场', '济南恒隆广场', '天津恒隆广场', '大连恒隆广场'];
+        var mallidlist = ['100000000', '100000001', '100000002', '100000003', '100000004', '100000005', '100000006', '100000007'];
+        var loginUrl = $login_url + '&isGoSuccessPage=0';
+
+        var midlist = {
+            10008: [malllist[0], mallidlist[0]],//	上海恒隆广场 	 
+            10233: [malllist[0], mallidlist[0]],//	上海恒隆广场 	 
+            10232: [malllist[0], mallidlist[0]],//	上海恒隆广场
+            10132: [malllist[0], mallidlist[0]],//	上海恒隆广场
+            10210: [malllist[3], mallidlist[3]],//	皇城恒隆广场	 
+            10208: [malllist[1], mallidlist[1]],//	上海港汇恒隆广场
+            10206: [malllist[5], mallidlist[5]],//	济南恒隆广场	  
+            10204: [malllist[7], mallidlist[7]],//	大连恒隆广场	
+            10202: [malllist[6], mallidlist[6]],//	天津恒隆广场	 
+            10131: [malllist[0], mallidlist[0]],//	上海恒隆广场 	 
+            10126: [malllist[2], mallidlist[2]],//	市府恒隆广场	 
+            10087: [malllist[4], mallidlist[4]],//  无锡恒隆广场	
+            10086: [malllist[4], mallidlist[4]]//  无锡恒隆广场	
+        };
+        var page = {
+            //获取用户卡信息 升级差额、有效期
+            getMemberProfile: function () {
+                var _this = this;
+                var info = util.queryStringToObj(util.getCookie("_userInfo"));
+                var mstr = "";
+                if (info != null) {
+                    if (util.isNullOrEmpty(info.mobile)) {
+                        app.gotoPage(loginUrl); return false;
+                    }
+                    mstr = info.mobile;
+                } else {
+                    app.gotoPage(loginUrl); return false;
+                }
+
+                var postData = {
+                    MallID: $mid,
+                    CheckMemberKey: mstr,
+                }
+                invokeAPI($SiteDomain_Custom_API + 'HL/GetMemberProfileV2', postData, {
+                    successCallback: function (res) {
+                        if (res.d != null) {
+
+                            switch (res.d.MemberType) {
+                                case 1://会员
+                                    _this.selfCreateTransaction(100000000);
+                                    break;
+                                case 2://准会员
+                                    _this.selfCreateTransaction(100000001);
+                                    break;
+                                case 3://潜客
+                                    var url = $SiteDomain + $mid + '/HL/Membership?c_fn=' + encodeURIComponent(location.href);
+                                    app.gotoPage(url);
+                                    break;
+                                default:
+                                    var url = $SiteDomain + $mid + '/HL/Membership?c_fn=' + encodeURIComponent(location.href);
+                                    app.gotoPage(url);
+                                    //ui_ctrl.mcConfirm("选择是否登记恒隆会", "提示", function () {
+                                    //    app.gotoPage($SiteDomain + $mid + '/HL/Membership?c_fn=' + encodeURIComponent(location.href));
+                                    //}, "确定", function () { _this.selfCreateTransaction(100000002); }, "取消");
+                                    break;
+                            }
+
+                        }
+
+                    }, errorCallback: function (res) {
+                        if (res.m == 320 || res.m == 403) { app.gotoPage(loginUrl); return false; }
+     
+                        if (res.m == 10050001) {//线下CRM 无卡 未查到相关数据 MemberType = 0
+                            var url = $SiteDomain + $mid + '/HL/Membership?c_fn=' + encodeURIComponent(location.href);
+                            app.gotoPage(url);
+                            return false;
+                        }
+                        lib.showError(res.e);
+                        //if (res.e != "") { //可能要加
+                        //    $("#p_errorInfo").html(res.e);
+                        //}
+                        //$("header .tit").html("扫码上传不成功");
+                        //$("#div_Error").show();
+                        //$("header").show();
+                        //document.title = "扫码上传不成功";
+                    }
+                });
+            },
+            selfCreateTransaction: function (tUsage) {
+                var _this = this;
+                var fn = decodeURIComponent(util.getQueryString("fn"));
+                var mallid = '100000000';
+                var mall = midlist[$mid];
+                if (mall != null && mall.length > 1) {
+                    mallid = mall[1];
+                } else {
+                    mall = midlist[10008];
+                    mallid = mall[1];
+                }
+                var mobilestr = '';
+                var info = util.queryStringToObj(util.getCookie("_userInfo"));
+                if (info != null) {
+                    mobilestr = info.mobile;
+                }
+                var postData = {
+                    mid: $mid,
+                    MallId: mallid,
+                    MobileNumber: mobilestr,
+                    QRCodeContent: fn,
+                    TransactionUsage: tUsage
+                }
+                invokeAPI($SiteDomain_API + "HL/GetBonus", postData, {
+                    successCallback: function (res) {
+                        if (res.d != null) {
+                            $("#p_successInfo").html(res.d.ReturnMessage);
+
+                            $("header .tit").html("扫码上传成功");
+                            $("#div_Get_Success").show();
+                            $("header").show();
+                            document.title = "扫码上传成功";
+                        }
+
+                    },
+                    errorCallback: function (res) {
+                        if (res.m == 320) { app.gotoPage(loginUrl); return false; }
+                        if (res.e != "") {
+                            $("#p_errorInfo").html(res.e);
+                        }
+                        $("header .tit").html("扫码上传不成功");
+                        $("#div_Error").show();
+                        $("header").show();
+                        document.title = "扫码上传不成功";
+                    }
+                });
+
+            },
+            eventRegister: function () {
+                $(document).on("click", "#btn_goHome", function () {
+                    app.gotoPage($SiteDomain_UserCenter_WebSite + $mid + "/center");
+                });
+
+                $(document).on("click", "#btn_ViewBonus", function () {
+                    var url = $SiteDomain + $mid + "/hl/PointRecord";
+                    app.gotoPage(url);
+                });
+            },
+            getFN: function (name) {
+                var val = window.location.search.substr(1)
+                if (util.isNullOrEmpty(val)) {
+                    return null;
+                }
+
+                name = name || "";
+                name = name.toLowerCase();
+
+                var array = val.split("&");
+                for (var i = 0; i < array.length; i++) {
+                    var temp = array[i].split("=");
+                    if (temp[0].toLowerCase() === name) {
+                        if (temp.length == 2) {
+                            return temp[1];
+                        }
+                        else if (temp.length > 2) {
+                            return array[i].substr(temp[0].length + 1);
+                        }
+                        else {
+                            return null;
+                        }
+                    }
+                }
+
+                return null;
+            }
+        }
+    </script>
+}

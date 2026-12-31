@@ -1,0 +1,44 @@
+﻿using ShoppingMall.Repository.Redis;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace ShoppingMall.CMS.Repository.Redis
+{
+    public class ShoppingCMSRepository_Redis: ShoppingMallBaseRepository_Redis
+    {
+        private readonly string lockedKeyForamt = "McMall_{0}_{1}";
+
+        /// <summary>
+        /// 锁定用户提交订单的操作
+        /// </summary>
+        /// <param name="value">用户UID</param>
+        /// <returns></returns>
+        public bool LockeTake(string value, string prefix, int seconds = 20)
+        {
+            if (string.IsNullOrEmpty(prefix))
+            {
+                throw new Exception("请设置并发锁前缀");
+            }
+            string key = string.Format(lockedKeyForamt, prefix, value);
+            return base.Database.LockTake(key, value, new TimeSpan(0, 0, seconds));
+        }
+
+        /// <summary>
+        /// 解锁用户提交订单的操作
+        /// </summary>
+        /// <param name="value">UID</param>
+        /// <returns></returns>
+        public bool LockRelease(string value, string prefix)
+        {
+            if (string.IsNullOrEmpty(prefix))
+            {
+                throw new Exception("请设置并发锁前缀");
+            }
+            string key = string.Format(lockedKeyForamt, prefix, value);
+            return base.Database.LockRelease(key, value);
+        }
+    }
+}

@@ -1,0 +1,892 @@
+{% extends "base/layout.njk" %}
+{% block title %}租借物品订单{% endblock %}
+
+{% block css %}
+    <link href="{{ AssetsHost }}Areas/OAM/assets/cssv2/rent2.0.css?v=1.01" rel="stylesheet" type="text/css" />
+{% endblock %}
+
+{% block content %}
+<div class="wrap">
+    <div class="rorderdetail">
+        <!--头部菜单&搜索-->
+        <div class="hd dis_box">
+            <div class="lmenu box_flex" id="menu">
+                <span class="cur" data-status="">全部</span><span data-status="7">待出借</span><span data-status="8,9">待归还</span>
+            </div>
+            <div class="rbox">
+                <i class="rsearch_icon"></i>
+                <i class="rscan_icon"></i>
+            </div>
+        </div>
+        <!--搜索条-->
+        <div class="searbarbox" style="display:none;">
+            <span id="searchDesc"></span>
+            <span class="closebtn">×</span>
+            <input id="searchStr" style="display:none;" />
+        </div>
+        <!--列表-->
+        <div class="rentlist">
+        </div>
+        <div class="nodatainner" style="display:none">
+            <div class="nodatas">
+                <img src="{{ AssetsHost }}Areas/OAM/assets/images/nodata.png" width="100%"/>
+            </div>
+            <p class="tip font14">空空如也</p>
+        </div>
+    </div>
+</div>
+
+<!-- 确认归还浮层 -->
+<div class="mask"></div>
+<div class="pop-up">
+    <!-- 选择归还地点 -->
+    <div id="choose-remand-place" class="choose-place">
+        <div class="title">选择归还地点</div>
+        <div class="notice">用户预约领取点为：服务台</div>
+        <div class="select-wrap select-remand-wrap">
+            <div class="select-item"></div>
+            <div class="select-item"></div>
+            <div class="select-item"></div>
+        </div>
+        <div class="button-group">
+            <div id="pop-cancel-btn">取消</div>
+            <div id="remand-place-confirm-btn" class="main">确定归还</div>
+        </div>
+    </div>
+    <!-- 选择出借地点 -->
+    <div id="choose-lease-place" class="choose-place">
+        <div class="title">选择出借地点</div>
+        <div class="notice">用户预约领取点为：服务台</div>
+        <div class="select-wrap select-lease-wrap">
+            <div class="select-item"></div>
+            <div class="select-item"></div>
+            <div class="select-item"></div>
+        </div>
+        <div class="button-group">
+            <div id="pop-cancel-btn">取消</div>
+            <div id="lease-place-confirm-btn" class="main">确定出借</div>
+        </div>
+    </div>
+    <!-- 出借领取点和本站点地址不同 -->
+    <div id="warning-content">
+        <div class="title">选择归还地点</div>
+        <div class="warning-box">
+            <image class="warning-icon" src="{{ AssetsHost }}Areas/OAM/assets/images/warning.png"></image>
+            <div class="warning-text">注意：用户预约的领取点和本站点地址不同！</div>
+        </div>
+        <div class="button-group">
+            <div id="warning-remand-place-confirm-btn" style="display:none;">仍旧归还</div>
+            <div id="warning-cancel-btn" class="main">取消</div>
+        </div>
+    </div>
+    <!-- 用户结算二维码 -->
+    <div id="pay-qrcode">
+        <div class="title">用户结算二维码</div>
+        <div class="sub-title">借用人扫码</div>
+        <div class="qrcode" id="qrcode"></div>
+    </div>
+    <!-- 归还押金 -->
+    <div id="back-rent">
+        <div class="title">归还押金</div>
+        <div class="info-wrap">
+            <div class="info-item">
+                <span class="label">使用时长</span>
+                <span class="info">8.5小时</span>
+            </div>
+            <div class="info-item">
+                <span class="label">超时</span>
+                <span class="info">1.5小时</span>
+            </div>
+            <div class="info-item">
+                <span class="label blue">已付押金</span>
+                <span class="info blue">200元</span>
+            </div>
+        </div>
+        <div class="button-group">
+            <div id="pop-cancel-btn">取消</div>
+            <div class="main">归还押金</div>
+        </div>
+    </div>
+</div>
+
+
+<div id="scanbox" style="display:none;">
+    <div class="customer_pop3">
+        <div class="con">
+            <div class='ordersearch'>
+                <input type='text' class='orinput' placeholder="请输入订单编号或用户手机号" />
+                <i class='icon-del1'></i>
+            </div>
+            <p class="f-red promptLabel"></p>
+        </div>
+    </div>
+</div>
+
+<!-- 列表模板 -->
+<script type="text/template" id="list_t">
+{% raw %}
+    {{?it!= null}}
+    {{for(var i =0;i<it.length;i++){}}
+    {{var statusData=basicPage.getStatusData(it[i].Status);}}
+    {{ var payMoney = 0; }}
+    {{ var receivekAddressID = ""; }}
+    {{ var receivekAddressName = ""; }}
+    <div class="item">
+        <div class="inner">
+            <div class="tit dis_box">
+                <span class="name font30">{{=it[i].LName}}</span>
+                <div class="rstate">
+                    <span class="{{=statusData.statusClass}}">{{=statusData.statusName}}</span>
+                    {{if(it[i].Status==3){}}
+                    <div class="refundtext">您可以重新退款或项目后台手动处理</div>
+                    {{}}}
+                </div>
+            </div>
+            <div class="rlist {{=it[i].Status==3?"mart32":""}}">
+                <div class="bar">
+                    <label>订单编号</label>
+                    <span>{{=it[i].OrderNo}}</span>
+                </div>
+                <div class="bar">
+                    <label>手机号</label>
+                    <a  onclick="appbridge.callPhone('{{=it[i].Mobile}}',this)"><span>{{=basicPage.formatMobile(it[i].Mobile)}}<span class="contabox"><i class="c_call"></i>联系顾客</span></span></a>
+                </div>
+
+                {{ if(it[i].ServiceCharge != null) { }}
+                    <div class="bar">
+                    <label>支付费用</label>
+                    {{ var msg = ""; }}
+                    {{ if(it[i].IsOpenBonusExchange){ }}
+                    {{ msg = "(可用积分抵扣)"; }}
+                    {{ }}}
+
+                    {{ var str = "次"; }}
+                    {{ if(it[i].ServiceCharge.ServiceType == 1) { }}
+                    {{ str = "半小时"; }}
+                    {{ } }}
+                    {{ payMoney = it[i].ServiceCharge.Money; }}
+                    <span>{{=it[i].ServiceCharge.Money}}元/{{=str}} {{=msg}}</span>
+                    </div>
+                {{ } }}
+                <div class="bar">
+                    <label>押金金额</label>
+                    <span>¥{{=it[i].Amount}}</span>
+                </div>
+                <div class="bar">
+                    <label>下单时间</label>
+                    <span>{{=util.dateFormat(it[i].CreateTime,"yyyy-MM-dd HH:mm:ss")}}</span>
+                </div>
+                {{ if(it[i].Status==8||it[i].Status==9){}}
+                <div class="bar">
+                    <label>启用时间</label>
+                    <span>{{=util.dateFormat(it[i].LeaseTime,"yyyy-MM-dd HH:mm:ss")}}</span>
+                </div>
+                <div class="bar">
+                    <label>截止时间</label>
+                    <span>{{=util.dateFormat(it[i].RemandLimitTime,"yyyy-MM-dd HH:mm:ss")}}</span>
+                </div>
+                {{}}}
+                {{ if(it[i].ReceivekAddress != null) { }}
+                    <div class="bar">
+                    <label>领取点</label>
+                    {{ receivekAddressID = it[i].ReceivekAddress.AddressId; }}
+                    {{ receivekAddressName = it[i].ReceivekAddress.Address; }}
+                    <span class="receivek_address" data-aid={{=receivekAddressID}}>{{=receivekAddressName}}</span>
+                    </div>
+                {{ } }}
+
+            </div>
+        </div>
+        {{if(it[i].Status==6||it[i].Status==7){}}
+        <button class="rbtn" onclick="basicPage.OALeaseItem('{{=it[i].OrderNo}}','{{=receivekAddressName}}','{{=receivekAddressID}}')">确认出借</button>
+        {{}else if(it[i].Status==8||it[i].Status==9){}}
+        <button class="rbtn" onclick="basicPage.OARemandItem('{{=it[i].OrderNo}}',{{=payMoney}},'{{=receivekAddressName}}','{{=receivekAddressID}}')">确认归还</button>
+        {{}else if(it[i].Status==3){}}
+        <button class="rbtn" onclick="basicPage.RetryRemand('{{=it[i].OrderNo}}')">重新退款</button>
+        {{}}}
+    </div>
+    {{}}}
+    {{?}}
+{% endraw %}
+</script>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ AssetsHost }}Areas/OAM/assets/js/lease.js"></script>
+    <script src="{{ AssetsHost }}Areas/OAM/assets/js/qr_weixin.js?v=3"></script>
+    <script src="{{ AssetsHost }}Areas/OAM/assets/js/qrcode.min.js?v=1"></script>
+    <script type="text/javascript">
+        // Mock 数据
+        var mockData = {
+            mallID: 'M001',
+            query: ''
+        };
+
+        // 页面参数
+        var pageIndex = 1, pageSize = 10;
+        var over = false;
+        var loading = false;
+        var $AddressIDCookie = "AddressIDCookie";
+
+        var basicPage = {
+            OrderNo: '',
+            PayMoney: 0,
+            ReceivekAddressID: '',
+            ReceivekAddressName: '',
+            AddressList:[],
+            QRCode:null,
+
+            init: function () {
+                var self = this;
+
+                self.QRCode = new QRCode(document.getElementById("qrcode"), {
+                    text: "",
+                    width: 220,
+                    height: 220,
+                    colorDark : "#000000",
+                    colorLight : "#ffffff",
+                    correctLevel : QRCode.CorrectLevel.H
+                });
+
+                // 获取URL参数
+                var query = util.getQueryString("query");
+                if (!util.isNullOrEmpty(query)) {
+                    $(".searbarbox span#searchDesc").html('当前搜索："' + query + '"');
+                    $("#menu span:first").addClass("cur").siblings().removeClass("cur");
+                    $(".searbarbox input#searchStr").val(query);
+                    $(".searbarbox").show();
+                }
+
+                // 搜索图标点击
+                $(".rsearch_icon").click(function () {
+                    $.Zebra_Dialog('', {
+                        'title': '按订单编号或手机号搜索订单',
+                        'source': { 'inline': $('.customer_pop3').html() },
+                        'buttons': [{
+                            caption: '搜索', callback: function (result) {
+                                var query = $.trim($(".ZebraDialog_Body .orinput").val());
+                                var result = basicPage.searchOrder(query);
+                                if (result === "false") {
+                                    return false;
+                                } else if (result === "true") {
+                                    $(".searbarbox span#searchDesc").html('当前搜索："' + query + '"');
+                                    $("#menu span:first").addClass("cur").siblings().removeClass("cur");
+                                    $(".searbarbox input#searchStr").val(query);
+                                    $(".searbarbox").show();
+                                    return true;
+                                } else {
+                                    $(".ZebraDialog_Body .promptLabel").html(result);
+                                    return false;
+                                }
+                            }
+                        }],
+                        'custom_class': 'customer_pop rentpop',
+                        'show_close_button': true,
+                    });
+                });
+
+                // 菜单点击
+                $("#menu span").click(function () {
+                    $(this).addClass("cur").siblings().removeClass("cur");
+                    basicPage.getOrdersList(true);
+                });
+
+                // 清空输入框
+                $(document).on('click', '.icon-del1', function () {
+                    $('.orinput').val("");
+                });
+
+                // 输入框聚焦
+                $(document).on('focus', '.orinput', function () {
+                    $(".orinput").val("");
+                    $('.icon-del1').show();
+                });
+
+                // 关闭搜索
+                $(document).on('click', '.closebtn', function () {
+                    $(".searbarbox input#searchStr").val("");
+                    $(".searbarbox span#searchDesc").html("")
+                    $(".searbarbox").hide();
+                    basicPage.getOrdersList(true);
+                });
+
+                // 扫码图标点击
+                $(".rscan_icon").click(function () {
+                    qr_mp.scanQRCode(1, 1, '', function (result) {
+                        $(".searbarbox span#searchDesc").html('当前搜索："' + result + '"');
+                        $("#menu span:first").addClass("cur").siblings().removeClass("cur");
+                        $(".searbarbox input#searchStr").val(result);
+                        $(".searbarbox").show();
+                        basicPage.getOrdersList(true);
+                    });
+                });
+
+                // 确认归还按钮
+                $('#revert-btn').on("click", function () {
+                    $(".mask").show();
+                    $(".pop-up").css("bottom", "0");
+                    $("body").addClass("bodyFixScroll");
+                });
+
+                // 取消按钮
+                $('#pop-cancel-btn').on("click", function () {
+                    self.hidePopUp();
+                });
+
+                // 仍旧归还按钮
+                $('#warning-remand-place-confirm-btn').on("click", function (e) {
+                    var selectAddressID = $("#warning-remand-place-confirm-btn").data("selectAddressId");
+                    var isOnlyReservation = $('#choose-remand-place').data("IsOnlyReservation");
+                    if (isOnlyReservation == true) {
+                        self.NoPaymentRemandItem(selectAddressID);
+                        return;
+                    }
+
+                    var postData = {
+                        MallID: _mid,
+                        OrderNo: self.OrderNo,
+                        AddressId: selectAddressID
+                    };
+                    invokeAPI($SiteDomain_API + "Lease/CustomAPI", { MallID: _mid, Action: "GetPayLeaseItemInfo", Data: postData }, {
+                        successCallback: function (res) {
+                            if (res.d) {
+                                if (res.d.TotalMoney > 0) {
+                                    var $CustomDomain = $UserHostAddress + "/a/custom/";
+                                    var payUrl = $CustomDomain + _mid + "/Lease/payment?orderno=" + self.OrderNo + "&fid=" + selectAddressID;
+                                    self.QRCode.clear();
+                                    self.QRCode.makeCode(payUrl);
+                                    $("#choose-remand-place").hide();
+                                    $("#choose-lease-place").hide();
+                                    $("#warning-content").hide();
+                                    $("#pay-qrcode").show();
+                                } else {
+                                    self.NoPaymentRemandItem(selectAddressID);
+                                }
+                            }
+                        },
+                        errorCallback: function (err) {
+                            basicPage.hidePopUp();
+                            ui_ctrl.showError(err.e || "网络出现异常,请重试");
+                        }
+                    }, 1);
+                });
+
+                // 归还地点确定按钮
+                $('#remand-place-confirm-btn').on("click", function (e) {
+                    var select = $(".select-remand-wrap .select-item.active");
+                    if (select.length != 1) {
+                        ui_ctrl.showError("请选择一个归还地点！");
+                        return;
+                    }
+                    var asid = select.data('addressid');
+                    if (util.isNullOrEmpty(asid)) {
+                        ui_ctrl.showError("请选择一个归还地点！");
+                        return;
+                    }
+
+                    var addressCookie = util.getCookie($AddressIDCookie);
+                    if (util.isNullOrEmpty(addressCookie)) {
+                        util.setCookie($AddressIDCookie, asid);
+                    }
+
+                    if (self.ReceivekAddressID != asid) {
+                        $("#choose-remand-place").hide();
+                        $("#choose-lease-place").hide();
+                        $("#warning-content").show();
+                        $("#warning-content .title").text("选择归还地点");
+                        $("#warning-content .warning-box .warning-text").text("注意：用户预约的领取点和本站点地址不同！");
+                        var isSameAddress = $('#choose-remand-place').data("IsSameAddress");
+                        if (isSameAddress == false) {
+                            $("#warning-remand-place-confirm-btn").show();
+                            $("#warning-remand-place-confirm-btn").data("selectAddressId", asid);
+                        }
+                        return;
+                    }
+
+                    var isOnlyReservation = $('#choose-remand-place').data("IsOnlyReservation");
+                    if (isOnlyReservation == true) {
+                        self.NoPaymentRemandItem(select.data('addressid'));
+                        return;
+                    }
+
+                    var postData = {
+                        MallID: _mid,
+                        OrderNo: self.OrderNo,
+                        AddressId: select.data('addressid')
+                    };
+                    invokeAPI($SiteDomain_API + "Lease/CustomAPI", { MallID: _mid, Action: "GetPayLeaseItemInfo", Data: postData }, {
+                        successCallback: function (res) {
+                            if (res.d) {
+                                if (res.d.TotalMoney > 0) {
+                                    var $CustomDomain = $UserHostAddress + "/a/custom/";
+                                    var payUrl = $CustomDomain + _mid + "/Lease/payment?orderno=" + self.OrderNo + "&fid=" + select.data('addressid');
+                                    self.QRCode.clear();
+                                    self.QRCode.makeCode(payUrl);
+                                    $("#choose-remand-place").hide();
+                                    $("#choose-lease-place").hide();
+                                    $("#warning-content").hide();
+                                    $("#pay-qrcode").show();
+                                } else {
+                                    self.NoPaymentRemandItem(select.data('addressid'));
+                                }
+                            }
+                        },
+                        errorCallback: function (err) {
+                            basicPage.hidePopUp();
+                            ui_ctrl.showError(err.e || "网络出现异常,请重试");
+                        }
+                    }, 1);
+                });
+
+                // 出借地点确定按钮
+                $('#lease-place-confirm-btn').on("click", function (e) {
+                    var select = $(".select-lease-wrap .select-item.active");
+                    if (select.length != 1) {
+                        ui_ctrl.showError("请选择一个出借地点！");
+                        return;
+                    }
+                    var asid = select.data('addressid');
+                    if (util.isNullOrEmpty(asid)) {
+                        ui_ctrl.showError("请选择一个出借地点！");
+                        return;
+                    }
+
+                    if (self.ReceivekAddressID != asid) {
+                        $("#choose-remand-place").hide();
+                        $("#choose-lease-place").hide();
+                        $("#warning-content").show();
+                        $("#warning-content .title").text("选择出借地点");
+                        $("#warning-content .warning-box .warning-text").text("注意：用户预约的领取点和本站点地址不同！");
+                        return;
+                    }
+
+                    util.setCookie($AddressIDCookie, asid);
+                    var oid = select.data('orderno');
+
+                    self.hidePopUp();
+                    basicPage.doOALeaseItem(oid, asid);
+                });
+
+                // 选择地点点击
+                $(document).on('click', '.select-wrap .select-item', function (e) {
+                    $(this).addClass("active").siblings().removeClass("active");
+                });
+
+                // 遮罩层禁止滑动
+                $(".mask").on("touchmove", function (e) {
+                    e.preventDefault();
+                });
+
+                // 遮罩层点击关闭
+                $(".mask").on("click", function () {
+                    self.hidePopUp();
+                });
+
+                // 警告弹窗取消按钮
+                $("#warning-cancel-btn").on("click", function () {
+                    self.hidePopUp();
+                });
+
+                // 输入框输入限制
+                $(document).on('input propertychange', '.orinput', function () {
+                    var query = $.trim($(this).val());
+                    var reg = /[\W]/;
+                    if (reg.test(query)) {
+                        $(this).val(query.replace(/[\W]/g, ''));
+                        $(".ZebraDialog_Body .promptLabel").html("输入格式有误");
+                    } else if (query.length > 50) {
+                        query = query.substring(0, 50);
+                        $(this).val(query);
+                        $(".ZebraDialog_Body .promptLabel").html("输入格式有误");
+                    }
+                });
+
+                // 初始化
+                basicPage.getOrdersList(true);
+                basicPage.OALeaseAddress();
+                window.addEventListener('scroll', basicPage.loadonnew, false);
+            },
+
+            getOrdersList: function (frist) {
+                if (loading) {
+                    return false;
+                }
+                if (frist) {
+                    pageIndex = 1;
+                    over = false;
+                }
+                if (over) {
+                    return false;
+                }
+                loading = true;
+                var statusStr = $("#menu span.cur").data("status");
+                var postData = {
+                    MallID: _mid,
+                    PageIndex: pageIndex,
+                    PageSize: pageSize,
+                    Status: statusStr == "7" ? "6,7" : statusStr,
+                    Query: $("#searchStr").val(),
+                };
+                $(".nodatainner").hide();
+
+                invokeAPI($SiteDomain_API + "Lease/CustomAPI", { MallID: _mid, Action: "GetOrderList", Data: postData }, {
+                    successCallback: function (res) {
+                        loading = false;
+                        var result = res.d;
+                        if (pageIndex == 1) {
+                            $('.rentlist').html("");
+                        }
+                        if (result == null || result.length == 0) {
+                            over = true;
+                            if (pageIndex == 1) {
+                                $(".nodatainner").show();
+                                return;
+                            } else {
+                                str = "<div class=\"nodata\">以上为全部</div>";
+                                $('.rentlist').append(str);
+                            }
+                        } else {
+                            var str = '';
+                            var list = doT.template($('#list_t').html());
+                            str = list(result);
+                            if (result.length < pageSize) {
+                                str += "<div class=\"nodata\">以上为全部</div>";
+                                over = true;
+                            }
+                            $('.rentlist').append(str);
+                        }
+                        pageIndex++;
+                    },
+                    errorCallback: function (err) {
+                        ui_ctrl.showError(err.e || "网络出现异常,请重试");
+                        loading = false;
+                    }
+                }, 1);
+            },
+
+            formatMobile: function (mobile) {
+                if (util.isNullOrEmpty(mobile)) {
+                    return mobile;
+                } else {
+                    let reg = /(\d{3})\d{4}(\d{4})/;
+                    return mobile.replace(reg, '$1****$2');
+                }
+            },
+
+            doOALeaseItem: function (OrderNo, AddressID) {
+                var postData = {
+                    MallID: _mid,
+                    OrderNo: OrderNo,
+                    AddressId: AddressID
+                };
+                invokeAPI($SiteDomain_API + "Lease/CustomAPI", { MallID: _mid, Action: "LeaseItem", Data: postData }, {
+                    successCallback: function (res) {
+                        basicPage.getOrdersList(true);
+                    },
+                    errorCallback: function (err) {
+                        ui_ctrl.showError(err.e || "网络出现异常,请重试");
+                    }
+                }, 1);
+            },
+
+            OALeaseItem: function (OrderNo, receivekAddressName, receivekAddressID) {
+                var self = this;
+                basicPage.mcDialog("请在物品出借前点击确认", "确定", function () {
+                    $('.select-lease-wrap').html('');
+
+                    var postData = {
+                        MallID: _mid,
+                        OrderNo: OrderNo,
+                    };
+                    invokeAPI($SiteDomain_API + "Lease/CustomAPI", { MallID: _mid, Action: "CheckLeaseItem", Data: postData }, {
+                        successCallback: function (res) {
+                            var str = '';
+                            if (res.d != null && res.d.stock != null && res.d.stock.length > 0) {
+                                var addressCookie = util.getCookie($AddressIDCookie);
+                                for (var i = 0; i < res.d.stock.length; i++) {
+                                    var item = res.d.stock[i];
+                                    if (util.isNullOrEmpty(receivekAddressID)) {
+                                        if (i == 0) {
+                                            str += "<div class='select-item active' >" + "请选择" + "</div>";
+                                            str += "<div class='select-item ' data-addressid=" + item.AddressId + " data-count=" + item.Count + " data-orderno=" + OrderNo + " >" + item.Address + "</div>";
+                                        } else {
+                                            str += "<div class='select-item' data-addressid=" + item.AddressId + " data-count=" + item.Count + " data-orderno=" + OrderNo + " >" + item.Address + "</div>";
+                                        }
+                                    } else {
+                                        if (i == 0) {
+                                            str += "<div class='select-item ' >" + "请选择" + "</div>";
+                                            if (receivekAddressID == item.AddressId) {
+                                                str += "<div class='select-item active' data-addressid=" + item.AddressId + " data-count=" + item.Count + " data-orderno=" + OrderNo + " >" + item.Address + "</div>";
+                                            }
+                                        } else {
+                                            if (receivekAddressID == item.AddressId) {
+                                                str += "<div class='select-item active' data-addressid=" + item.AddressId + " data-count=" + item.Count + " data-orderno=" + OrderNo + " >" + item.Address + "</div>";
+                                            }
+                                        }
+                                    }
+                                }
+                                $('.select-lease-wrap').html(str);
+                            }
+
+                            if (res.d.isSoonRemand) {
+                                basicPage.mcDialog("该租借物品已接近或超过归还时间，是否需要继续出借？", "确定", function () {
+                                    $(".mask").show();
+                                    $(".pop-up").css("bottom", "0");
+                                    $("#choose-remand-place").hide();
+                                    $("#choose-lease-place").show();
+                                    $("body").addClass("bodyFixScroll");
+                                    self.ReceivekAddressID = receivekAddressID;
+                                    self.ReceivekAddressName = receivekAddressName;
+                                    $('.notice').text("用户预约领取点为：" + receivekAddressName);
+                                }, "取消", function () { });
+                            } else {
+                                $(".mask").show();
+                                $(".pop-up").css("bottom", "0");
+                                $("#choose-remand-place").hide();
+                                $("#choose-lease-place").show();
+                                $("body").addClass("bodyFixScroll");
+                                self.ReceivekAddressID = receivekAddressID;
+                                self.ReceivekAddressName = receivekAddressName;
+                                $('.notice').text("用户预约领取点为：" + receivekAddressName);
+                            }
+                        },
+                        errorCallback: function (err) {
+                            ui_ctrl.showError(err.e || "网络出现异常,请重试");
+                        }
+                    }, 1);
+                }, "取消", function () { });
+            },
+
+            OARemandItem: function (orderNo, payMoney, receivekAddressName, receivekAddressID) {
+                var self = this;
+                var isSameAddress = $('#choose-remand-place').data("IsSameAddress");
+                if (isSameAddress == true) {
+                    var str = '';
+                    var addressList = self.AddressList;
+                    for (var i = 0; i < addressList.length; i++) {
+                        var item = addressList[i];
+                        if (util.isNullOrEmpty(receivekAddressID)) {
+                            if (i == 0) {
+                                str += "<div class='select-item active' >" + "请选择" + "</div>";
+                                str += "<div class='select-item' data-addressid=" + item.AddressId + ">" + item.Address + "</div>";
+                            } else {
+                                str += "<div class='select-item' data-addressid=" + item.AddressId + ">" + item.Address + "</div>";
+                            }
+                        } else {
+                            if (i == 0) {
+                                str += "<div class='select-item' >" + "请选择" + "</div>";
+                                if (receivekAddressID == item.AddressId) {
+                                    str += "<div class='select-item active' data-addressid=" + item.AddressId + ">" + item.Address + "</div>";
+                                }
+                            } else {
+                                if (receivekAddressID == item.AddressId) {
+                                    str += "<div class='select-item active' data-addressid=" + item.AddressId + ">" + item.Address + "</div>";
+                                }
+                            }
+                        }
+                    }
+                    $('.select-remand-wrap').html(str);
+                }
+
+                $(".mask").show();
+                $("#choose-remand-place").show();
+                $(".pop-up").css("bottom", "0");
+                $("body").addClass("bodyFixScroll");
+                self.OrderNo = orderNo;
+                self.PayMoney = payMoney;
+                self.ReceivekAddressID = receivekAddressID;
+                self.ReceivekAddressName = receivekAddressName;
+                $('.notice').text("用户预约领取点为：" + receivekAddressName);
+            },
+
+            RetryRemand: function (OrderNo) {
+                var postData = {
+                    MallID: _mid,
+                    OrderNo: OrderNo
+                };
+                invokeAPI($SiteDomain_API + "Lease/CustomAPI", { MallID: _mid, Action: "RetryRemand", Data: postData }, {
+                    successCallback: function (res) {
+                        basicPage.getOrdersList(true);
+                    },
+                    errorCallback: function (err) {
+                        ui_ctrl.showError(err.e || "网络出现异常,请重试");
+                    }
+                }, 1);
+            },
+
+            OALeaseAddress: function () {
+                var postData = {
+                    MallID: _mid,
+                };
+                invokeAPI($SiteDomain_API + "Lease/CustomAPI", { MallID: _mid, Action: "GetStockAddresses", Data: postData }, {
+                    successCallback: function (res) {
+                        if (res.d != null && res.d.StockAddress != null) {
+                            $('#choose-remand-place').data("IsSameAddress", res.d.StockAddress.IsSameAddress);
+                            $('#choose-remand-place').data("IsOnlyReservation", res.d.StockAddress.IsOnlyReservation);
+                            if (res.d.StockAddress.AddressList != null && res.d.StockAddress.AddressList.length > 0) {
+                                var str = '';
+                                var addressCookie = util.getCookie($AddressIDCookie);
+                                basicPage.AddressList = res.d.StockAddress.AddressList;
+                                var addressList = res.d.StockAddress.AddressList;
+                                for (var i = 0; i < addressList.length; i++) {
+                                    var item = addressList[i];
+                                    if (util.isNullOrEmpty(addressCookie)) {
+                                        if (i == 0) {
+                                            str += "<div class='select-item active' >" + "请选择" + "</div>";
+                                            str += "<div class='select-item' data-addressid=" + item.AddressId + ">" + item.Address + "</div>";
+                                        } else {
+                                            str += "<div class='select-item' data-addressid=" + item.AddressId + ">" + item.Address + "</div>";
+                                        }
+                                    } else {
+                                        if (i == 0) {
+                                            str += "<div class='select-item' >" + "请选择" + "</div>";
+                                            if (addressCookie == item.AddressId) {
+                                                str += "<div class='select-item active' data-addressid=" + item.AddressId + ">" + item.Address + "</div>";
+                                            } else {
+                                                str += "<div class='select-item' data-addressid=" + item.AddressId + ">" + item.Address + "</div>";
+                                            }
+                                        } else {
+                                            if (addressCookie == item.AddressId) {
+                                                str += "<div class='select-item active' data-addressid=" + item.AddressId + ">" + item.Address + "</div>";
+                                            } else {
+                                                str += "<div class='select-item' data-addressid=" + item.AddressId + ">" + item.Address + "</div>";
+                                            }
+                                        }
+                                    }
+                                }
+                                $('.select-remand-wrap').html(str);
+                            }
+                        }
+                    },
+                    errorCallback: function (err) {
+                        ui_ctrl.showError(err.e || "网络出现异常,请重试");
+                    }
+                }, 1);
+            },
+
+            NoPaymentRemandItem: function (addressid) {
+                var self = this;
+                var postData = {
+                    MallID: _mid,
+                    OrderNo: self.OrderNo,
+                    AddressId: addressid
+                };
+                invokeAPI($SiteDomain_API + "Lease/CustomAPI", { MallID: _mid, Action: "RemandItem", Data: postData }, {
+                    successCallback: function (res) {
+                        if (res.m == 2) {
+                            ui_ctrl.showError(err.e);
+                        }
+                        basicPage.hidePopUp();
+                        basicPage.getOrdersList(true);
+                    },
+                    errorCallback: function (err) {
+                        basicPage.hidePopUp();
+                        ui_ctrl.showError(err.e || "网络出现异常,请重试");
+                    }
+                }, 1);
+            },
+
+            hidePopUp: function () {
+                $(".mask").hide();
+                $(".pop-up").css("bottom", "-100%");
+                $("#choose-remand-place").hide();
+                $("#choose-lease-place").hide();
+                $("#pay-qrcode").hide();
+                $("#back-rent").hide();
+                $("#warning-content").hide();
+                $("body").removeClass("bodyFixScroll");
+            },
+
+            getStatusData: function (status) {
+                switch (status) {
+                    case 0:
+                        return { statusName: "无意义", statusClass: "f-red" };
+                    case 1:
+                        return { statusName: "交易成功", statusClass: "f_color666" };
+                    case 2:
+                        return { statusName: "交易关闭", statusClass: "f_color666" };
+                    case 3:
+                        return { statusName: "退款中", statusClass: "f-red" };
+                    case 4:
+                        return { statusName: "退款中", statusClass: "f-green" };
+                    case 5:
+                        return { statusName: "待支付", statusClass: "f-red" };
+                    case 6:
+                        return { statusName: "已预约", statusClass: "f-green" };
+                    case 7:
+                        return { statusName: "待出借", statusClass: "f-green" };
+                    case 8:
+                        return { statusName: "待归还", statusClass: "f-green" };
+                    case 9:
+                        return { statusName: "待归还 <span style='color:#ae1f31'>(已超时)</span>", statusClass: "f-green" };
+                    default:
+                        return { statusName: "无意义", statusClass: "f-red" };
+                }
+            },
+
+            searchOrder: function (query) {
+                if (loading) {
+                    return "false";
+                }
+                var postData = {
+                    mallId: _mid,
+                    pageIndex: 1,
+                    pageSize: 10,
+                    status: "",
+                    query: query,
+                };
+                loading = true;
+                var returnResult = "false";
+
+                invokeAPI($SiteDomain_API + "Lease/CustomAPI", { MallID: _mid, Action: "GetOrderList", Data: postData }, {
+                    async: false,
+                    successCallback: function (res) {
+                        loading = false;
+                        var result = res.d;
+                        if (result == null || result.length == 0) {
+                            returnResult = "未查询到此订单信息";
+                        } else {
+                            $('.rentlist').html("");
+                            var str = '';
+                            var list = doT.template($('#list_t').html());
+                            str = list(result);
+                            if (result.length < pageSize) {
+                                str += "<div class=\"nodata\">以上为全部</div>";
+                                over = true;
+                            }
+                            $('.rentlist').append(str);
+                            returnResult = "true";
+                        }
+                        pageIndex = 2;
+                    },
+                    errorCallback: function (err) {
+                        returnResult = err.e || "网络出现异常, 请重试";
+                        loading = false;
+                    }
+                });
+                return returnResult;
+            },
+
+            loadonnew: function () {
+                var h = document.documentElement.clientHeight,
+                    h1 = document.documentElement.scrollHeight,
+                    h2 = document.body.scrollTop || document.documentElement.scrollTop;
+                if (h2 >= h1 - h - 400 && !loading) {
+                    basicPage.getOrdersList(false);
+                }
+            },
+
+            mcDialog: function (message, yesButtonName, callbackYes, noButtonName, callbackNo) {
+                ui_ctrl.mcDialog(message, yesButtonName, callbackYes, noButtonName, callbackNo);
+                document.querySelector('.ZebraDialogOverlay') && document.querySelector('.ZebraDialogOverlay').addEventListener('touchmove', function (e) { e.preventDefault(); }, false);
+                document.querySelector('.ZebraDialog ') && document.querySelector('.ZebraDialog').addEventListener('touchmove', function (e) { e.preventDefault(); }, false);
+            }
+        };
+
+        // 弹框初始化
+        app.onReady(function () {
+            qr_mp.initWxConfig();
+            basicPage.init();
+        });
+    </script>
+{% endblock %}

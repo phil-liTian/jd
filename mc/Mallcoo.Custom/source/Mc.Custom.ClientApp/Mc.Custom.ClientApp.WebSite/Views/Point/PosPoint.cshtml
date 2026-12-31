@@ -1,0 +1,80 @@
+﻿@{
+    ViewBag.Title = "Pos积分";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+
+@section scripts{
+    <script>
+        var needlogin = util.getQueryString('_needLogin');
+        function gotoPointShop(z) {
+            app.gotoPage('@WebConfig.SiteDomain_PosPoint' +'?z='+z);
+        }
+
+        app.onReady(function () {
+
+        });
+
+        app.onAction(function () {
+            if (!$IsLogin) {
+                app.gotoPage($login_url);
+            }
+            else {
+                var data = {
+                    MallID: $mid,
+                    z: decodeURIComponent(util.getQueryString('z'))
+                };
+                invokeAPI($SiteDomain_Custom_API + "TaikooLi/TaikooLiPosPoint", data, {
+                    successCallback: function (res) {
+                        gotoPointShop(data.z);
+                    },
+                    errorCallback: function (res) {
+                        var errorUrl = $SiteDomain + $mid + "/xc/PointFailed?s=" + res.m + "&e=" + encodeURIComponent(res.e);
+                        if (res.m == 320) { app.gotoPage($login_url);}
+                        app.gotoPage(errorUrl);
+                    },
+                    showLoadingFun: function () {
+                        lib.showLoading();
+                    },
+                    hideLoadingFun: function () {
+                        lib.hideLoading();
+                    }
+                });
+                getRecommend();
+            }
+        });
+
+        function getRecommend() {
+            var postData = {
+                MallID: $mid,
+                ModuleID: 6,
+                SubModuleID:61
+            }
+            invokeAPI($ContentServiceUrl + "Recommend/GetRecommend", postData, {
+                successCallback: function (res) {
+                    var data = res.d;
+                    var urls = data.ResUrl.split('#|#');
+                    var img = $('<img src="' + util.formatImgUrl(data.Photo, 710, 120) + '" width="100%" />');
+                    $('#qr_ad').append(img).click(function () {
+                        qrGotoPage(urls);
+                    });
+                },
+                errorCallback: function (err) {
+                }
+            });
+        }
+
+        function qrGotoPage(urls) {
+            if (window.IsWXminiprogramEnv && wx.miniProgram) {
+                wx.miniProgram.navigateTo({
+                    url: '/pages/index/index?q=' + encodeURIComponent(urls[0])
+                });
+            } else {
+                if (urls.length == 2) {
+                    app.gotoPage(urls[1]);
+                } else {
+                    app.gotoPage(urls[0]);
+                }
+            }
+        }
+    </script>
+}

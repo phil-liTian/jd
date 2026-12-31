@@ -1,0 +1,284 @@
+// views/activity/record/index.js
+import { getAmountExchangeRule } from '../../../../extra/apis/greenEnergy/greenEnergy'
+const master = require("../../../../utils/app/master.js");
+const common = require("../../../../utils/common.js");
+const app = getApp();
+
+Page(master.build({
+
+  /**
+   * 页面的初始数据
+   */
+  data: {
+    navigationBarHeight: (app.globalData.statusBarHeight + 44),
+    windowHeight: app.globalData.windowHeight - (app.globalData.statusBarHeight + 44),
+    navList: [{
+      name: '全部',
+      type: 0
+    }, {
+      name: '待支付',
+      type: 4
+    }, {
+      name: '待审核',
+      type: 1
+    }, {
+      name: '报名成功',
+      type: 2
+    }, {
+      name: '报名失败',
+      type: 3
+    }],
+    currentTab: '0',
+    searchType: 0,//类型
+    pageIndex: 1,//页数
+    pageSize: 10,//数量
+    over: false,//是否结束加载数据（正常）
+    loading: false,//加载状态
+    list: [],
+    hasLoadingText: false,
+    hasNoDataText: false,
+    loadText: "",
+    currentTime: "",
+    setTimeInterval: "",
+    timer: 0,
+    timeDiff: 0,
+    proportion: -1
+  },
+
+  /**
+   * 生命周期函数--监听页面加载
+   */
+  onLoad: function (options) {
+    this.getAmountExchangeRule();
+  },
+  async getAmountExchangeRule() {
+    await getAmountExchangeRule({
+      MallID: getApp().globalData.mallId,
+    }).then(res => {
+      if (res.m == 1 && res.d.bizCode == 1) {
+        this.setData({
+          proportion: res.d.data.Proportion
+        })
+      }
+      this.getSignList();
+    }).catch(err => {
+      this.getSignList();
+    })
+  },
+
+  getSignList: function () {
+    let over = this.data.over;
+    let loadText = this.data.loadText;
+    let hasLoadingText = this.data.hasLoadingText;
+    let hasNoDataText = this.data.hasNoDataText;
+    let pageIndex = this.data.pageIndex;
+    let currentTime = this.data.currentTime;
+    let timer = this.data.timer;
+    let timeDiff = this.data.timeDiff;
+    let list = this.data.list;
+    let that = this;
+    if (over) { return; }
+    this.setData({
+      loading: true,
+      loadText: "正在加载中..",
+      hasLoadingText: true
+    })
+    var postData = {
+      MallID: getApp().globalData.mallId,
+      SearchType: this.data.searchType,
+      PageIndex: pageIndex,
+      PageSize: this.data.pageSize
+    };
+    common.invokeAPI(this.domain + "api/hui/Activity/GetSignList", postData, {
+      successCallback: function (res) {
+        if (res != null) {
+          var result = res.d;
+          if (result.length < that.data.pageSize) {
+            over = true;
+            loadText = "以上为全部";
+            hasLoadingText = true;
+            that.setData({
+              over: over,
+              loadText: loadText,
+              hasLoadingText: hasLoadingText,
+              hasNoDataText: false
+            })
+            if (result.length == 0) {
+              if (pageIndex == 1) {
+                hasLoadingText = false;
+                hasNoDataText = true;
+                that.setData({
+                  hasNoDataText: hasNoDataText,
+                  hasLoadingText: hasLoadingText
+                })
+              }
+              return;
+            }
+          }
+          pageIndex += 1;
+
+          if (result.length > 0) {
+            clearInterval(that.data.setTimeInterval);
+            timer = 0;
+            that.setData({
+              timer: timer
+            })
+            for (var i = 0; i < result.length; i++) {
+              if (i == 0) {
+                currentTime = result[i].CurrentTime;
+                let now = Date.now();
+                timeDiff = now - (+new Date(currentTime));
+              }
+              result[i].Photo = common.formatImgUrl(result[i].Photo, 100, 100, 1, 100, "jpg");
+              result[i].OperationTime = common.dateFormat(result[i].OperationTime, 'yyyy-MM-dd HH:mm:ss');
+              let href = "";
+              if (result[i].Version == 2) {
+                href = that.domain + "a/hui/" + app.globalData.mallId + '/activity/SignUpDetail?id=' + result[i].PromotionID + '&oid=' + result[i].OrderID + '&sessionid=' + result[i].SessionID;
+              } else {
+                href = that.domain + "a/hui/" + app.globalData.mallId + '/activity/Detail?id=' + result[i].PromotionID;
+              }
+              result[i].href = href;
+              list.push(result[i]);
+            }
+            that.timeInterval();
+          }
+          that.setData({
+            list: list,
+            pageIndex: pageIndex,
+            currentTime: currentTime,
+            timeDiff: timeDiff,
+            loading: false
+          })
+
+        }
+      }, errorCallback: function (res) {
+        wx.showToast({ icon: 'none', duration: 2000, title: res.e ? res.e : res.errMsg });
+      }
+    });
+  },
+
+  timeInterval: function () {
+    var self = this;
+    var setTimeInterval = setInterval(function () {
+      self.countDown();
+    }, 1000);
+    self.setData({
+      setTimeInterval: setTimeInterval
+    });
+  },
+
+  countDown: function () {
+    let list = this.data.list;
+    if (list.length == 0) { return; }
+    let timer = this.data.timer;
+    let currentTime = this.data.currentTime;
+    for (var i in list) {
+      let expire = list[i].ExpireTime;
+      if (!common.isNullOrEmpty(expire)) {
+        let operation = list[i].OperationTime;
+        let nowTimw = new Date(currentTime);//当前时间
+        let expireTime = new Date(expire);//过期时间
+        let timeDifference = expireTime.getTime() - nowTimw.getTime() - timer;  //时间差的毫秒数
+        let leave1 = timeDifference % (24 * 3600 * 1000);
+        //计算相差分钟数          
+        let leave2 = leave1 % (3600 * 1000);        //计算小时数后剩余的毫秒数
+        let minutes = Math.floor(leave2 / (60 * 1000));
+        //计算相差秒数
+        let leave3 = leave2 % (60 * 1000);      //计算分钟数后剩余的毫秒数
+        let seconds = Math.round(leave3 / 1000);
+        if (minutes <= 0) {
+          minutes = 0;
+        }
+        if (seconds == 60) {
+          minutes += 1;
+          seconds = 0;
+        }
+        if (minutes == 0 && seconds <= 0) {
+          seconds = 0;
+        }
+        list[i].times = minutes + "分" + seconds + "秒";
+        if (minutes == 0 && seconds == 0) {
+          list[i].OrderStatus = 6;
+        }
+      }
+    }
+    timer += 1000;
+    this.setData({
+      list: list,
+      timer: timer
+    });
+  },
+
+  /**
+   * 生命周期函数--监听页面初次渲染完成
+   */
+  onReady: function () {
+  },
+
+  /**
+   * 生命周期函数--监听页面显示
+   */
+  onShow: function () {
+    if (this.data.list != null && this.data.list.length > 0) {
+      let timeDiff = this.data.timeDiff;
+      let dateNow = Date.now() - timeDiff;
+      let currentTime = new Date(dateNow).toLocaleDateString() + " " + new Date(dateNow).getHours() + ":" + new Date(dateNow).getMinutes() + ":" + new Date(dateNow).getSeconds();
+      this.setData({
+        currentTime: currentTime
+      })
+      this.timeInterval();
+    }
+  },
+
+  /**
+   * 生命周期函数--监听页面隐藏
+   */
+  onHide: function () {
+    this.setData({
+      timer: 0
+    })
+    clearInterval(this.data.setTimeInterval);
+  },
+
+  /**
+   * 生命周期函数--监听页面卸载
+   */
+  onUnload: function () {
+    this.setData({
+      timer: 0
+    })
+    clearInterval(this.data.setTimeInterval);
+  },
+
+  /**
+   * 页面相关事件处理函数--监听用户下拉动作
+   */
+  onPullDownRefresh: function () {
+
+  },
+
+  /**
+   * 页面上拉触底事件的处理函数
+   */
+  onReachBottom: function () {
+    let loading = this.data.loading;
+    if (loading) { return; }
+    this.getSignList();
+  },
+
+  //tab切换
+  checkednav: function (e) {
+    let index = e.currentTarget.dataset.index;
+    if (this.data.currentTab != index) {
+      let searchType = this.data.navList[index].type;
+      this.setData({
+        currentTab: index,
+        searchType: searchType,
+        pageIndex: 1,
+        over: false,
+        list: []
+      })
+      this.getSignList(true);
+    }
+  },
+}))

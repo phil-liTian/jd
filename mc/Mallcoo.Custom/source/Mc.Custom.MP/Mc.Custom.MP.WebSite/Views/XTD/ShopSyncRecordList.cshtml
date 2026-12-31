@@ -1,0 +1,968 @@
+﻿
+@{
+    ViewBag.Title = "商户同步记录列表";
+    var ThirdPartyList = ViewBag.ThirdPartyList as Mc.OpenPlatform.Service.ContractModel.DTO.Service.V1.ThirdParty.ThirdPartyInfoModel;
+    ThirdPartyList = ThirdPartyList ?? new Mc.OpenPlatform.Service.ContractModel.DTO.Service.V1.ThirdParty.ThirdPartyInfoModel();
+    var DeveloperInfoList = ThirdPartyList.DeveloperInfoList ?? new List<Mc.OpenPlatform.Service.ContractModel.DTO.Service.V1.ThirdParty.DeveloperInfoModel>();
+    var ThirdPartySysTypeList = ThirdPartyList.ThirdPartySysTypeList ?? new List<Mc.OpenPlatform.Service.ContractModel.DTO.Service.V1.ThirdParty.ThirdPartySysTypeModel>();
+    var CategoryList = ViewBag.CategoryList as List<Mc.Mall.Service.ContractModel.MallCategoryV2Model>;
+    CategoryList = CategoryList ?? new List<Mc.Mall.Service.ContractModel.MallCategoryV2Model>();
+    var BlockList = ViewBag.BlockList as List<BlockRelationShip>;
+}
+@section css{
+    <style>
+        .tdTooltip {
+            width: 100%;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+
+            .tdTooltip:hover {
+                cursor: pointer;
+            }
+        .tooltip .tooltip-inner {
+            white-space: initial;
+            word-break: break-all;
+        }
+    </style>
+}
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>搜索  
+                </div>
+                <div class="tools" style="margin-top: -1px; font-size: 16px;">
+                    若尚未配置商场映射,请
+                    <a style="text-decoration:underline;color:red;margin:auto 4px;cursor:pointer;" data-href="@Url.Action("Edit","MallRelationShip",new { mallID=ViewBag.MallID, groupID = ViewBag.groupID})" href="javascript:void(0);" target="_blank">点击此处</a>
+                    前往配置
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formSearch" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">商户名称</label>
+                                    <div class="col-md-8">
+                                        <input id="shopName" name="shopName" type="text" placeholder="商户名称" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">商户编号（外部ID）</label>
+                                    <div class="col-md-8">
+                                        <input id="shopCode" name="shopCode" type="text" placeholder="商户编号（外部ID）" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">街区</label>
+                                    <div class="col-md-8">
+                                        <select id="mallCode" name="mallCode" class="form-control select2me">
+                                            <option value="">请选择街区</option>
+                                            @foreach (var item in BlockList)
+                                            {
+                                                <option value="@item.CrmBlockID">@item.MallBlockName</option>
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">商户业态</label>
+                                    <div class="col-md-4">
+                                        <select id="commercialTypeID" name="commercialTypeID" class="form-control select2me">
+                                        </select>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <select id="subCommercialTypeID" name="subCommercialTypeID" class="form-control select2me">
+                                            <option value="">请选择二级业态</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>搜索</button>
+                            </div>
+                        </div>
+                    </div>
+
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="row" id="listDom">
+    <div class="col-md-12">
+        <ul class="nav nav-tabs">
+            <li role="presentation" class="active"><a href="#tab1" data-status="0">待审核</a></li>
+            <li role="presentation"><a href="#tab2" data-status="-1">审核驳回</a></li>
+            <li role="presentation"><a href="#tab2" data-status="1">审核通过</a></li>
+        </ul>
+        <div class="tab-content">
+            <div class="tab-pane fade in active">
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="portlet box green">
+                            <div class="portlet-title" id="ButtonList">
+                                <div class="actions">
+                                    <button class="btn green btn-sm" onclick="List.batchApprove()" id="batchApprove"><i class="fa fa-check"></i>审核</button>
+                                    <button class="btn green btn-sm" onclick="List.batchReject()" id="batchReject"><i class="fa fa-times"></i>驳回</button>
+                                </div>
+                            </div>
+                            <div class="portlet-body">
+                                <div id="divList" class="table-responsive"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+
+
+<!--绑定第三方-->
+<div id="bindThirdParty" class="modal fade" role="dialog" aria-hidden="true" style="z-index:1039!important">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"></button>
+                <h4 class="modal-title" id="bindTitle"></h4>
+            </div>
+            <div class="modal-body form-horizontal">
+                <form id="formBindData" class="form-horizontal" onSubmit="return false;">
+                    <input type="hidden" name="bindId" id="bindId" />
+                    <input type="hidden" name="isApprove" id="isApprove" /><!--是否是审核-->
+                    <div class="row">
+                        <div class="col-md-10">
+                            <div class="form-group">
+                                <label class="col-md-3 control-label">商户：</label>
+                                <label class="col-md-9 control-label" id="bindShopName" style="text-align:left"></label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-10">
+                            <div class="form-group">
+                                <label class="col-md-3 control-label">外部ID：</label>
+                                <label id="thirdPartyCode" class="col-md-3 control-label" style="text-align:left"></label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-10">
+                            <div class="form-group">
+                                <label class="col-md-3 control-label"><span class="required">*</span>第三方：</label>
+                                <div class="col-md-9">
+                                    <select id="thirdPartyType" name="thirdPartyType" class="form-control select2me">
+                                        <option value="">请选择</option>
+                                        <option value="1">开发者</option>
+                                        <option value="2">平台</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row" id="ThirdPartyIDDom" style="display:none">
+                        <div class="col-md-10">
+                            <div class="form-group">
+                                <label class="col-md-3 control-label"></label>
+                                <div class="col-md-9">
+                                    <select id="thirdPartyID" name="thirdPartyID" class="form-control select2me">
+                                        <option value="">请选择</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
+                <button type="button" class="btn btn-primary" onclick="List.doBindThirdParty();">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!--变更业态-->
+
+<div id="changeCategory" class="modal fade" role="dialog" aria-hidden="true" style="z-index:1039!important">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"></button>
+                <h4 class="modal-title">变更业态</h4>
+            </div>
+            <div class="modal-body form-horizontal">
+                <form id="formchangeData" class="form-horizontal" onSubmit="return false;">
+                    <input type="hidden" name="changeId" id="changeId" />
+                    <div class="row">
+                        <div class="col-md-10">
+                            <div class="form-group">
+                                <label class="col-md-3 control-label"><span class="required">*</span>一级业态：</label>
+                                <div class="col-md-9">
+                                    <select id="CommercialTypeID" name="CommercialTypeID" class="form-control select2me">
+                                        <option value="">请选择</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-10">
+                            <div class="form-group">
+                                <label class="col-md-3 control-label"><span class="required">*</span>二级业态：</label>
+                                <div class="col-md-9">
+                                    <select id="SubCommercialTypeID" name="SubCommercialTypeID" class="form-control select2me">
+                                        <option value="">请选择</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
+                <button type="button" class="btn btn-primary" onclick="List.doChangeCategory();">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!--批量操作弹框-->
+<div id="errorModal" class="modal fade" role="dialog" aria-hidden="true" style="z-index:1039!important">
+    <div class="modal-dialog  modal-full" style="max-width:900px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">批量操作提示框</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <div id="errorBody" style="display: none;">
+                    <h4 class="modal-title" style="text-align:center;margin-bottom:10px;">
+                    </h4>
+                    <!--错误结构-->
+                    <div class="tableinner">
+                        <table class="table table-striped table-bordered table-hover" id="table-erroeMsg">
+                            <thead>
+                                <tr>
+                                    <th>序号</th>
+                                    <th>商户编号（外部ID）</th>
+                                    <th>状态</th>
+                                    <th>失败原因</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!--审核修改框-->
+<div id="updateShop" class="modal fade" role="dialog" aria-hidden="true" style="z-index:1039!important">
+    <div class="modal-dialog  modal-full" style="max-width:900px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">审核通过</h4>
+            </div>
+            <div class="modal-body">
+                <form id="updateShopForm" class="form-horizontal" onSubmit="return false;">
+                    <input type="hidden" name="updateId" id="updateId" />
+                    <div class="row">
+                        <div class="col-md-10">
+                            <div class="form-group">
+                                <label class="col-md-3 control-label"><span class="required">*</span>商户名称：</label>
+                                <div class="col-md-9">
+                                    <input type="text" name="updateName" id="updateName" class="form-control " />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-10">
+                            <div class="form-group">
+                                <label class="col-md-3 control-label"><span class="required">*</span>一级业态：</label>
+                                <div class="col-md-9">
+                                    <select id="updateCommercialTypeID" name="updateCommercialTypeID" class="form-control select2me">
+                                        <option value="">请选择一级业态</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-10">
+                            <div class="form-group">
+                                <label class="col-md-3 control-label"><span class="required">*</span>二级业态：</label>
+                                <div class="col-md-9">
+                                    <select id="updateSubCommercialTypeID" name="updateSubCommercialTypeID" class="form-control select2me">
+                                        <option value="">请选择二级业态</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-10">
+                            <div class="form-group">
+                                <label class="col-md-3 control-label">第三方：</label>
+                                <div class="col-md-9">
+                                    <select id="updateThirdPartyType" name="updateThirdPartyType" class="form-control select2me">
+                                        <option value="">请选择</option>
+                                        <option value="1">开发者</option>
+                                        <option value="2">平台</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row" id="UpdateThirdPartyIDDom" style="display:none">
+                        <div class="col-md-10">
+                            <div class="form-group">
+                                <label class="col-md-3 control-label"></label>
+                                <div class="col-md-9">
+                                    <select id="updateThirdPartyID" name="updateThirdPartyID" class="form-control select2me">
+                                        <option value="">请选择</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
+                <button type="button" class="btn btn-primary" onclick="List.doApprove();">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="rejectRemarkModal" class="modal fade" role="dialog" aria-hidden="true" style="z-index:1039!important">
+    <div class="modal-dialog modal-full" style="max-width:900px;">
+        <div class="modal-content">
+            <div class="modal-header"></div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="row">
+                        <div class="col-md-10">
+                            <input type="hidden" id="rejectIds" name="rejectIds" />
+                            <div class="form-group">
+                                <label class="col-md-3 control-label"><span class="required">*</span>驳回原因：</label>
+                                <div class="col-md-9">
+                                    <textarea class="form-control" id="rejectRemark" name="rejectRemark" rows="5" maxlength="50"></textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
+                <button type="button" class="btn btn-primary" onclick="List.doReject();">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+@section scripts{
+    <script type="text/javascript">
+        var DeveloperInfoList =@Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(DeveloperInfoList));
+        var ThirdPartySysTypeList =@Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(ThirdPartySysTypeList));
+        var CategoryList =@Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(CategoryList));
+        $(document).ajaxComplete(function () {
+            $("[data-toggle='tooltip']").tooltip();
+        });
+        var List = function () {
+            var pageContent = $('#listDom');
+            var approvalStatus = 0;//默认待审核
+            //初始化
+            var init = function () {
+                $('.nav-tabs a').click(function (e) {
+                    e.preventDefault();
+                    var status = $(this).data("status");
+                    if (approvalStatus != status) {
+                        approvalStatus = status
+                        formatButton(approvalStatus);
+                        $(this).tab('show');
+                        getList()
+                    }
+                });
+                $("#btnSearch").click(function () {
+                    getList()
+                })
+                $("#shopName").keypress(function (even) {
+                    if (even.which == 13) {
+                        getList()
+                    }
+                })
+                $("#shopCode").keypress(function (even) {
+                    if (even.which == 13) {
+                        getList()
+                    }
+                })
+                getList()
+                //绑定第三方 第三方变更
+                $("#thirdPartyType").change(function () {
+                    var val = $(this).val();
+                    var options = `<option value="">请选择</option>`;
+                    if (val == 1) {
+                        DeveloperInfoList.forEach(function (item) {
+                            options += ` <option value="${item.ID}">${item.Name}</option>`;
+                        })
+                    }
+                    else if (val == 2) {
+                        ThirdPartySysTypeList.forEach(function (item) {
+                            options += ` <option value="${item.ID}">${item.Name}</option>`;
+                        })
+                    }
+                    if (val) {
+                        $("#ThirdPartyIDDom").show();
+                    }
+                    $("#thirdPartyID").html(options).val("").trigger("change")
+                })
+                //审核  绑定第三方
+                $("#updateThirdPartyType").change(function () {
+                    var val = $(this).val();
+                    var options = `<option value="">请选择</option>`;
+                    if (val == 1) {
+                        DeveloperInfoList.forEach(function (item) {
+                            options += ` <option value="${item.ID}">${item.Name}</option>`;
+                        })
+                    }
+                    else if (val == 2) {
+                        ThirdPartySysTypeList.forEach(function (item) {
+                            options += ` <option value="${item.ID}">${item.Name}</option>`;
+                        })
+                    }
+                    if (val) {
+                        $("#UpdateThirdPartyIDDom").show();
+                    }
+                    $("#updateThirdPartyID").html(options).val("").trigger("change")
+                })
+                //处理一级业态
+                var firstCategoryList = CategoryList.filter(item => item.ParentID == 0)
+                var optionStr = `<option value="">请选择一级业态</option> `;
+                firstCategoryList.forEach(element => optionStr += `<option value="${element.ID}" data-name="${element.Name}">${element.Name}</option>`);
+                $("#CommercialTypeID").html(optionStr).val("").trigger("change");//变更业态
+                $("#commercialTypeID").html(optionStr).val("").trigger("change");//搜索业态
+                $("#updateCommercialTypeID").html(optionStr).val("").trigger("change");//审核
+                //变更业态一级业态变更
+                $("#CommercialTypeID").change(function () {
+                    var val = $(this).val();
+                   //处理二级业态
+                    var secondCategoryList = [];
+                    if (val) {
+                        secondCategoryList = CategoryList.filter(item => item.ParentID == val)
+                    }
+                    var optionStr = `<option value="">请选择二级业态</option> `;
+                    secondCategoryList.forEach(element => optionStr += `<option value="${element.ID}" data-name="${element.Name}">${element.Name}</option>`);
+                    $("#SubCommercialTypeID").html(optionStr).val("").trigger("change");
+                })
+                //搜索业态商户业态选择一级业态变更
+                $("#commercialTypeID").change(function () {
+                    var val = $(this).val();
+                    //处理二级业态
+                    var secondCategoryList = [];
+                    if (val) {
+                        secondCategoryList = CategoryList.filter(item => item.ParentID == val)
+                    }
+                    var optionStr = `<option value="">请选择二级业态</option> `;
+                    secondCategoryList.forEach(element => optionStr += `<option value="${element.ID}">${element.Name}</option>`);
+                    $("#subCommercialTypeID").html(optionStr).val("").trigger("change");
+                })
+                //审核 一级业态变更
+                $("#updateCommercialTypeID").change(function () {
+                    debugger
+                    var val = $(this).val();
+                    //处理二级业态
+                    var secondCategoryList = [];
+                    if (val) {
+                        secondCategoryList = CategoryList.filter(item => item.ParentID == val)
+                    }
+                    var optionStr = `<option value="">请选择二级业态</option> `;
+                    secondCategoryList.forEach(element => optionStr += `<option value="${element.ID}" data-name="${element.Name}">${element.Name}</option>`);
+                    $("#updateSubCommercialTypeID").html(optionStr).val("").trigger("change");
+                })
+                //选择全部
+                $("#selectAll").live("click", function () {
+                    var checked = !!$("#selectAll").attr("checked");
+                    $("#divList #selectItem").each(function (i, item) {
+                        if (checked) {
+                            $(item).attr("checked", "checked");
+                        } else {
+                            $(item).removeAttr("checked");
+                        }
+                    });
+                });
+                //选择单个
+                $("#selectItem").live("click", function () {
+                    var checkLength = 0;
+                    $("#divList #selectItem").each(function () {
+                        var checked = !!$(this).attr("checked");
+                        if (checked) {
+                            checkLength++;
+                        }
+                    })
+                    if (checkLength >= 10) {
+                        $("#selectAll").attr("checked", "checked")
+                    } else {
+                        $("#selectAll").removeAttr("checked");
+                    }
+                })
+            }
+            //格式化按钮
+            var formatButton = function (approvalStatus) {
+                if (approvalStatus == 1) {
+                    $("#ButtonList").hide()
+                } else {
+                    $("#ButtonList").show()
+                }
+                if (approvalStatus == 0) {
+                    $("#batchReject").show();
+                    $("#batchApprove").show();
+                } else if(approvalStatus == -1) {
+                    $("#batchReject").hide();
+                    $("#batchApprove").show();
+                }
+            }
+            //获取列表
+            var getList = function (pageIndex) {
+
+                var postData = $('#formSearch').serializeObject();
+
+                postData.pageIndex = pageIndex || 1;
+                postData.pageSize = 10;
+                postData.jsFunc = "List.getList";
+                postData.status = approvalStatus;
+                postData.mallid = Menu.mallID;
+                App.blockUI(pageContent, false);
+
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    url: "/XTD/ShopSyncRecordListView?groupID=" + App.getQueryStringByName('groupID'),
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+
+                        if (res != null && res != "") {
+                            $("#divList").html(res);
+                        }
+                        //fixedTableColumn();
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            };
+            //审核
+            var approve = function (id, shopName, commercialTypeID, subCommercialTypeID, thirdPartyInfo) {
+                $("#updateName").val(decodeURI(shopName));
+                $("#updateCommercialTypeID").val(commercialTypeID).trigger("change");
+                $("#updateSubCommercialTypeID").val(subCommercialTypeID).trigger("change");
+                $("#updateThirdPartyType").val("").trigger("change");
+                $("#updateId").val(id);
+                //处理第三方
+                if (thirdPartyInfo && thirdPartyInfo.Type) {
+                    $("#updateThirdPartyType").val(thirdPartyInfo.Type).attr("disabled", "disabled").trigger("change")
+                } else {
+                    $("#updateThirdPartyType").val("").removeAttr("disabled").trigger("change")
+                }
+                if (thirdPartyInfo && thirdPartyInfo.Type&&thirdPartyInfo.ID) {
+                    $("#updateThirdPartyID").val(thirdPartyInfo.ID).attr("disabled", "disabled").trigger("change")
+                } else {
+                    $("#updateThirdPartyID").val("").removeAttr("disabled").trigger("change")
+                    $("#UpdateThirdPartyIDDom").hide();
+                }
+
+                $("#updateShop").modal("show");
+            }
+            //确定审核通过
+            var doApprove = function () {
+                var fromData = $("#updateShopForm").serializeObject();
+                if (!fromData.updateName) {
+                    App.showTips('请输入商户名称');
+                    return
+                }
+                if (!fromData.updateCommercialTypeID) {
+                    App.showTips('请选择一级业态');
+                    return
+                }
+                if (!fromData.updateSubCommercialTypeID) {
+                    App.showTips('请选择二级业态');
+                    return
+                }
+                if (fromData.updateThirdPartyType && !fromData.updateThirdPartyID) {
+                    App.showTips('关联第三方未选择完全');
+                    return
+                }
+                if (!fromData.updateId) {
+                    App.showTips('参数错误');
+                    return
+                }
+                $.ajax({
+                    url: "/XTD/XTDShopAuditPass",
+                    type: "POST",
+                    data:
+                    {
+                        mallID: Menu.mallID,
+                        id: fromData.updateId,
+                        shopName: fromData.updateName,
+                        commercialTypeID: fromData.updateCommercialTypeID,
+                        subCommercialTypeID: fromData.updateSubCommercialTypeID,
+                        thirdPartyType: fromData.updateThirdPartyType,
+                        thirdPartyID: fromData.updateThirdPartyID,
+                        commercialTypeName: $('#updateShopForm select[name="updateCommercialTypeID"]').find("option:selected").data("name"),
+                        subcommercialTypeName: $('#updateShopForm select[name="updateSubCommercialTypeID"]').find("option:selected").data("name")
+                    },
+                    success: function (res) {
+                        if (res.success) {
+                            App.showTips('操作成功', 1500, function () {
+                                $("#updateShop").modal("hide");
+                                getList()
+                            });
+                        }
+                        else {
+                            App.showTips(res.message || '操作失败');
+                        }
+                    },
+                    error: function () {
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            }
+            //驳回
+            var reject = function (id) {
+                $("#rejectIds").val(id);
+                $("#rejectRemark").val("")
+                $("#rejectRemarkModal").modal("show")
+            }
+            var doReject = function () {
+                var ids = $("#rejectIds").val();
+                var rejectRemark = $("#rejectRemark").val();
+                if (!ids) {
+                    App.showTips('参数错误！');
+                    return
+                }
+                var idList = ids.split(",")
+                if (!idList) {
+                    App.showTips('参数错误！');
+                    return
+                }
+                if (!rejectRemark) {
+                    App.showTips('请填写驳回原因！');
+                    return
+                }
+                App.blockUI(pageContent, false);
+                if (idList.length == 1) {
+                    $.ajax({
+                        url: "/XTD/XTDShopReject",
+                        type: "POST",
+                        data:
+                        {
+                            mallID: Menu.mallID,
+                            id: ids,
+                            remarks: rejectRemark
+                        },
+                        success: function (res) {
+                            if (res.success) {
+                                App.showTips('操作成功', 1500, function () {
+                                    $("#rejectRemarkModal").modal("hide")
+                                    getList();
+                                });
+                            }
+                            else {
+                                App.unblockUI(pageContent);
+                                App.showTips(res.message || '操作失败');
+                            }
+                        },
+                        error: function () {
+                            App.showTips('操作失败，请重试！');
+                        }
+                    });
+                } else if (idList.length >1){
+                    $.ajax({
+                        url: "/XTD/XTDBatchShopReject",
+                        type: "POST",
+                        data:
+                        {
+                            mallID: Menu.mallID,
+                            ids: idList,
+                            remarks: rejectRemark
+                        },
+                        success: function (res) {
+                            console.log(res)
+                            if (res.success) {
+                                App.showTips('操作成功', 1500, function () {
+                                    $("#rejectRemarkModal").modal("hide")
+                                    getList();
+                                });
+                            }
+                            else if (res.data && res.data.length) {
+                                var htmlStr = ``
+                                var errorCount = 0;
+                                var Count = 0;
+                                var successCount = 0;
+                                res.data.forEach(function (item, index) {
+                                    Count++;
+                                    if (item.success) {
+                                        successCount++;
+                                    } else {
+                                        errorCount++;
+                                    }
+                                    htmlStr += `<tr><td>${index + 1}</td><td>${item.shopCode}</td><td>${item.success ? "成功" : "失败"}</td><td style="white-space: pre-wrap !important;
+        word-break: break-all !important;">${item.message || ""}</td></tr>`
+                                    console.log(htmlStr)
+                                });
+                                $("#errorBody #table-erroeMsg tbody").html(htmlStr)
+                                $("#errorBody h4").html(`共批量操作${Count}条，操作失败${errorCount}条，操作成功成功${successCount}条`)
+                                $("#errorBody").show()
+                                $("#errorModal").modal("show")
+                                $("#rejectRemarkModal").modal("hide")
+                                getList();
+                            }
+                            else {
+                                App.showTips(res.message || '操作失败', 1500, function () {
+                                    getList();
+                                });
+                            }
+                        },
+                        error: function () {
+                            App.unblockUI(pageContent);
+                            App.showTips('操作失败，请重试！');
+                        }
+                    });
+                }else
+                {
+                    App.unblockUI(pageContent);
+                    App.showTips('参数错误');
+                }
+            }
+            //绑定第三方
+            var bind = function (id, shopName, shopCode)
+            {
+                $("#bindTitle").text("新增关联")
+                $("#bindId").val(id);
+                $("#bindShopName").text(decodeURI(shopName));
+                $("#thirdPartyCode").text(shopCode);
+                $("#thirdPartyType").val("").trigger("change")
+                $("#ThirdPartyIDDom").hide();
+                $("#bindThirdParty").modal("show");
+            }
+            //变更业态
+            var changeCategory = function (id, commercialTypeID, subCommercialTypeID)
+            {
+                console.log(id, commercialTypeID, subCommercialTypeID)
+                $("#changeId").val(id);
+                $("#CommercialTypeID").val(commercialTypeID).trigger("change")
+                $("#SubCommercialTypeID").val(subCommercialTypeID).trigger("change")
+                $("#changeCategory").modal("show")
+            }
+            //确认变更业态
+            var doChangeCategory = function ()
+            {
+                var fromData = $("#formchangeData").serializeObject();
+                if (!fromData.CommercialTypeID) {
+                    App.showTips('请选择一级业态');
+                    return
+                }
+                if (!fromData.SubCommercialTypeID) {
+                    App.showTips('请选择二级业态');
+                    return
+                }
+                if (confirm("确定变更该业态吗?")) {
+                    $.ajax({
+                        url: "/XTD/ChangeShopCategory",
+                        type: "POST",
+                        data:
+                        {
+                            mallID: Menu.mallID,
+                            id: fromData.changeId,
+                            commercialTypeID: fromData.CommercialTypeID,
+                            subCommercialTypeID: fromData.SubCommercialTypeID,
+                            commercialTypeName: $('#changeCategory select[name="CommercialTypeID"]').find("option:selected").data("name"),
+                            subcommercialTypeName: $('#changeCategory select[name="SubCommercialTypeID"]').find("option:selected").data("name")
+                        },
+                        success: function (res) {
+                            if (res.success) {
+                                App.showTips('操作成功', 1500, function () {
+                                    getList();
+                                    $("#changeCategory").modal("hide")
+                                });
+                            }
+                            else {
+                                App.showTips(res.message || '操作失败');
+                            }
+                        },
+                        error: function () {
+                            App.showTips('操作失败，请重试！');
+                        }
+                    });
+                }
+            }
+            //确认绑定
+            var doBindThirdParty = function () {
+                var fromData = $("#formBindData").serializeObject();
+                if (!fromData.thirdPartyType) {
+                    App.showTips('请选择第三方');
+                    return
+                }
+                if (!fromData.thirdPartyID) {
+                    App.showTips('请选择第三方');
+                    return
+                }
+                if (confirm("确定关联该第三方吗?")) {
+                    $.ajax({
+                        url: "/XTD/BindThirdParty",
+                        type: "POST",
+                        data:
+                        {
+                            mallID: Menu.mallID,
+                            id: fromData.bindId,
+                            thirdPartyType: fromData.thirdPartyType,
+                            thirdPartyID: fromData.thirdPartyID,
+                        },
+                        success: function (res) {
+                            if (res.success) {
+                                App.showTips('操作成功', 1500, function () {
+                                    getList();
+                                    $("#bindThirdParty").modal("hide")
+                                });
+                            }
+                            else {
+                                App.showTips(res.message || '操作失败');
+                            }
+                        },
+                        error: function () {
+                            App.showTips('操作失败，请重试！');
+                        }
+                    });
+                }
+            }
+            //批量审核
+            var batchApprove = function ()
+            {
+                var ids = [];
+                $("#divList #selectItem").each(function () {
+                    var checked = !!$(this).attr("checked");
+                    if (checked) {
+                        ids.push($(this).data("id"))
+                    }
+                })
+                if (ids.length<=0) {
+                    App.showTips('请选择审核的单据');
+                    return
+                }
+                if (confirm("确定审核通过选中单据吗?")) {
+                    App.blockUI(pageContent, false);
+                    $.ajax({
+                        url: "/XTD/XTDBatchShopAuditPass",
+                        type: "POST",
+                        data:
+                        {
+                            mallID: Menu.mallID,
+                            ids: ids
+                        },
+                        success: function (res) {
+                            console.log(res)
+                            if (res.success) {
+                                App.showTips('操作成功', 1500, function () {
+                                    getList();
+                                });
+                            }
+                            else if (res.data && res.data.length) {
+                                var htmlStr = ``
+                                var errorCount = 0;
+                                var Count = 0;
+                                var successCount = 0;
+                                res.data.forEach(function (item, index) {
+                                    Count++;
+                                    if (item.success) {
+                                        successCount++;
+                                    } else {
+                                        errorCount++;
+                                    }
+                                    htmlStr += `<tr><td>${index + 1}</td><td>${item.shopCode}</td><td>${item.success?"成功":"失败"}</td><td style="white-space: pre-wrap !important;
+        word-break: break-all !important;">${item.message||""}</td></tr>`
+                                    console.log(htmlStr)
+                                });
+                                $("#errorBody #table-erroeMsg tbody").html(htmlStr)
+                                $("#errorBody h4").html(`共批量操作${Count}条，操作失败${errorCount}条，操作成功成功${successCount}条`)
+                                $("#errorBody").show()
+                                $("#errorModal").modal("show")
+                                getList();
+                            }
+                            else
+                            {
+                                App.showTips(res.message || '操作失败', 1500, function () {
+                                    getList();
+                                });
+
+                            }
+                        },
+                        error: function () {
+                            App.unblockUI(pageContent);
+                            App.showTips('操作失败，请重试！');
+                        }
+                    });
+                }
+            }
+            //批量驳回
+            var batchReject = function () {
+                var ids = [];
+                $("#divList #selectItem").each(function () {
+                    var checked = !!$(this).attr("checked");
+                    if (checked) {
+                        ids.push($(this).data("id"))
+                    }
+                })
+                if (ids.length <= 0) {
+                    App.showTips('请选择审核的单据');
+                    return
+                }
+                $("#rejectIds").val(ids);
+                $("#rejectRemark").val("")
+                $("#rejectRemarkModal").modal("show")
+            }
+            return {
+                init: init,
+                getList: getList,
+                approve: approve,
+                reject: reject,
+                bind: bind,
+                changeCategory: changeCategory,
+                doChangeCategory: doChangeCategory,
+                doBindThirdParty: doBindThirdParty,
+                batchApprove: batchApprove,
+                batchReject: batchReject,
+                doApprove: doApprove,
+                doReject: doReject
+            }
+        }();
+        Window.appInit = function () {
+            List.init();
+        }
+
+    </script>
+}

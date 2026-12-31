@@ -1,0 +1,187 @@
+﻿﻿@using Mc.Park.Entity;
+@{ 
+    ViewBag.Title = "商场权益配置";
+    //var item = ViewBag.model == null ? new DiscountMallRights() : ViewBag.model as DiscountMallRights;
+    //var list = ViewBag.list == null ? new List<DiscountSetting>() : ViewBag.list as List<DiscountSetting>;
+    //var IDList = ViewBag.IDList == null ? new List<long>() : ViewBag.IDList as List<long>;
+    //list = list.Where(x => IDList.Contains(x.BusiID)).ToList();
+    //list = list.GroupBy(p => new { p.OrderRecord }).Select(g => g.First()).OrderByDescending(x => x.IsStandard).ThenByDescending(x => x.SortWeight).ToList(); 
+}
+@section css{
+    <style>
+        .form-group {
+            margin-bottom: 35px;
+        }
+    </style>
+}
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-user"></i>@ViewBag.Title</div>
+            </div>
+            <div class="portlet-body form">
+                <!-- BEGIN FORM-->
+                <form id="formPark" class="form-horizontal" action="#">
+                    <input id="MallID" name="MallID" type="hidden" value="@ViewBag.MallID" />
+                    @*<input id="id" name="ID" type="hidden" value="@item.ID" />*@
+                    @*<input id="id" name="busiType" type="hidden" value="@ViewBag.busiType" />*@
+                    @*display:none;*@
+                    <div class="row" style="padding:20px 10px 10px;font-size:18px;display:none;">
+                        <div class="col-md-12">
+                            <div class="tabbable-line">
+                                <ul class="nav nav-tabs ">
+                                    <li class="active" data-id="0">
+                                        <a data-toggle="tab" id="tab1" href="javascript:void(0)">
+                                            <b>停车场</b>
+                                        </a>
+                                    </li>
+                                    <li data-id="1">
+                                        <a data-toggle="tab" id="tab2">
+                                            <b>电商</b>
+                                        </a>
+                                    </li>
+                                    <li data-id="2">
+                                        <a data-toggle="tab" id="tab3">
+                                            <b>买单</b>
+                                        </a>
+                                    </li>
+                                    <li data-id="3">
+                                        <a data-toggle="tab" id="tab4">
+                                            <b>活动</b>
+                                        </a>
+                                    </li>
+                                    <li data-id="4">
+                                        <a data-toggle="tab" id="tab5">
+                                            <b>积分换礼</b>
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-body" id="divList">
+
+                    </div>
+
+                    <div class="form-actions fluid">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="col-md-offset-3 col-md-9">
+                                    <button id="btnSave" class="btn green" type="button">保存</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+
+                </form>
+                <!-- END FORM-->
+            </div>
+        </div>
+    </div>
+</div>
+@section scripts{
+    <script>
+        Window.appInit = function () {
+            Tools.CreateJs("https://i0.mallcoo.net/public/cms/mp/plugins/bootstrap-switch/static/js/bootstrap-switch.min.js", function () {
+                $('.make-switch').not(".has-switch")['bootstrapSwitch']();
+            });
+
+            var form = $('#formPark');
+
+            $("#btnSave").click(function () {
+                var pageContent = $('.form');
+                App.blockUI(pageContent, false);
+                // 表单数据
+                var formData = form.serializeObject();
+                formData.IsRightsUsedOnlyByMember = formData.IsRightsUsedOnlyByMember == "on";
+
+                var array_standard = [];
+                var array_nosec = [];
+                formData.busiType = $(".nav-tabs li.active").attr("data-id");
+                $("#divBaseInfo .make-switch").each(function () {
+                    var $this = $(this), tempObj = { IsOpen: false };
+                    tempObj.OrderRecord = $this.attr("data-order");
+                    if ($this.find(".switch-on").length > 0) {
+                        tempObj.IsOpen = true;
+                    }
+                    array_standard.push(tempObj);
+                });
+                if (formData.busiType == 0) {
+                    $("#divNoSecInfo .make-switch").each(function () {
+                        var $this = $(this), tempObj = { IsOpen: false };
+                        tempObj.OrderRecord = $this.attr("data-order");
+                        if ($this.find(".switch-on").length > 0) {
+                            tempObj.IsOpen = true;
+                        }
+                        array_nosec.push(tempObj);
+                    });
+                }
+                formData.Standard = array_standard;
+                formData.Nosec = array_nosec;
+
+
+                console.log(formData);
+                var postData = {
+                    formData: JSON.stringify(formData)
+                };
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    url: "/DiscountCore/SaveRights",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res != null && res != "") {
+                            App.showTips(res.success ? "保存成功！" : res.err, 1500, function () {
+                                getInfo($(".nav-tabs li.active").attr("data-id"))
+                                //location.reload();
+                            });
+                        }
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+
+                        App.showTips('保存失败，请重试!');
+                    }
+                });
+            });
+
+            $(".nav-tabs li").click(function () {
+                var $this = $(this), id = $this.attr("data-id")
+                getInfo(id)
+            })
+
+            getInfo(0)
+
+            function getInfo(id) {
+                var postData = {
+                    MallID: $("#MallID").val(),
+                    busiType: id
+                };
+                var pageContent = $('#divList');
+                App.blockUI(pageContent, false);
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    url: "/DiscountCore/GetRithsSet",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+
+                        if (res != null && res != "") {
+                            $('#divList').html(res);
+                        } else {
+                            $('#divList').html("暂无配置数据");
+                        }
+                        $('.make-switch').not(".has-switch")['bootstrapSwitch']();
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                    }
+                });
+            }
+        }
+    </script>
+
+}
+

@@ -1,0 +1,555 @@
+﻿@{
+    ViewBag.Title = "第三方接口日志";
+    ViewBag.ParentMenuName = "日志";
+}
+@section styles {
+    <link href="~/assets/plugins/elementui/index.css" rel="stylesheet" />
+    <link href="~/assets/plugins/json-viewer/jquery.jsonview.min.css" rel="stylesheet" />
+    <style>
+        .el-checkbox__inner {
+            display: none;
+        }
+
+        .el-picker-panel__footer .el-picker-panel__link-btn.el-button--text {
+            display: none;
+        }
+
+        .el-icon-document-copy {
+            cursor: pointer;
+        }
+
+        .jsonview {
+            word-break: break-all;
+        }
+    </style>
+}
+
+<div id="app" style="padding:0 20px 0 20px;">
+    <template>
+        <el-container>
+            <el-header style="border-bottom:1px solid #ddd;margin-bottom:20px;"><strong style="font-size:20px;">第三方接口调用日志</strong></el-header>
+            <el-form label-width="120px" size="large">
+                <el-row :gutter="24">
+                    <el-col :span="8">
+                        <el-form-item label="请求时间">
+                            <el-date-picker v-model="formDate"
+                                            type="datetimerange"
+                                            range-separator="-"
+                                            format="yyyy-MM-dd HH:mm:ss"
+                                            value-format="yyyy-MM-dd HH:mm:ss"
+                                            start-placeholder="开始日期"
+                                            :clearable="false"
+                                            end-placeholder="结束日期" style="width:100%">
+                            </el-date-picker>
+                        </el-form-item>
+                    </el-col>
+                    <el-col :span="8">
+                        <el-form-item label="接口类型">
+                            <el-select v-model="searchForm.apiType" placeholder="" style="width:100%">
+                                <el-option v-for="item in apiTypeList"
+                                           :key="item.value"
+                                           :label="item.label"
+                                           :value="item.value">
+                                </el-option>
+                            </el-select>
+                        </el-form-item>
+                    </el-col>
+                    <el-col :span="8">
+                        <el-form-item label="接口名">
+                            <el-select v-model="searchForm.method" clearable placeholder="请选择" style="width:100%">
+                                <el-option v-for="item in apiMethodList[searchForm.apiType]"
+                                           :key="item.value"
+                                           :label="item.label"
+                                           :value="item.value">
+                                </el-option>
+                            </el-select>
+                        </el-form-item>
+                    </el-col>
+                    <el-col :span="8">
+                        <el-form-item label="TraceID">
+                            <el-input v-model.trim="searchForm.traceID" placeholder="与tracing调用链中TraceID一致" clearable></el-input>
+                        </el-form-item>
+                    </el-col>
+                    <el-col :span="8">
+                        <el-form-item label="响应时间">
+                            <el-col :span="10" style="padding-left:0px;">
+                                <el-input v-model.trim="searchForm.sTime"
+                                          placeholder="毫秒"
+                                          clearable></el-input>
+                            </el-col>
+                            <el-col class="line" :span="4" style="text-align: center">-</el-col>
+                            <el-col :span="10" style="padding-right: 0px">
+                                <el-input v-model.trim="searchForm.eTime"
+                                          placeholder="毫秒"
+                                          clearable></el-input>
+                            </el-col>
+                        </el-form-item>
+                    </el-col>
+                    <el-col :span="8">
+                        <el-form-item label="查询标识">
+                            <el-input v-model.trim="searchForm.searchID" placeholder="请输入查询标识" clearable></el-input>
+                        </el-form-item>
+                    </el-col>
+                    <el-col :span="8">
+                        <el-form-item label="状态码">
+                            <el-input v-model.trim="searchForm.code" placeholder="请输入状态码" clearable></el-input>
+                        </el-form-item>
+                    </el-col>
+                    <el-col :span="8">
+                        <el-form-item label="商场ID">
+                            <el-input v-model.trim="searchForm.mallId" placeholder="请输入商场ID" clearable></el-input>
+                        </el-form-item>
+                    </el-col>
+                    <el-col :span="8">
+                        <el-form-item label="异常日志">
+                            <el-checkbox v-model="searchForm.isError"></el-checkbox>
+                        </el-form-item>
+                    </el-col>
+                </el-row>
+                <el-form-item>
+                    <el-row>
+                        <el-col>
+                            <el-button size="small" icon="el-icon-search" round @@click="getList(1)" plain>查询</el-button>
+                        </el-col>
+                    </el-row>
+                </el-form-item>
+            </el-form>
+
+            <el-row :gutter="24">
+                <el-col :span="24">
+                    <el-table :data="tableData.data"
+                              border
+                              max-height="650"
+                              v-loading="tableData.isLoad"
+                              :header-cell-style="{'background-color': '#f5f7fa'}"
+                              style="width: 100%" @@expand-change="openDesc">
+                        <el-table-column type="expand">
+                            <template slot-scope="props">
+                                <el-form label-position="left" inline class="demo-table-expand" style="padding:20px;max-height:640px;overflow-y:auto;">
+                                    <el-row :gutter="20">
+                                        <el-col :span="8">
+                                            <el-form-item label="TraceID:">
+                                                <span>
+                                                    <a :href="'https://mem-tracing.shenyejituan.com/?traceId='+props.row.TraceID" target="_blank"> {{ props.row.TraceID }}</a>
+                                                </span>
+                                                <el-button title="Copy" size="mini" icon="el-icon-document-copy" @@click="capyData(props.row.TraceID,$event)" style="border: none;" circle> </el-button>
+                                            </el-form-item>
+                                        </el-col>
+                                        <el-col :span="8">
+                                            <el-form-item label="查询标识:">
+                                                <el-tooltip class="item" effect="dark" :content="props.row.SearchID" placement="top">
+                                                    <div style="max-width: 200px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; float: left; ">
+                                                        {{ props.row.SearchID }}
+                                                    </div>
+                                                </el-tooltip>
+
+                                                <el-button title="Copy" size="mini" icon="el-icon-document-copy" @@click="capyData(props.row.SearchID,$event)" style="border: none;" circle> </el-button>
+                                            </el-form-item>
+                                        </el-col>
+                                        <el-col :span="8">
+                                            <el-form-item label="访问url:">
+                                                <el-tooltip class="item" effect="dark" :content="props.row.Url" placement="top">
+                                                    <div style="width: 200px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; float: left; ">
+                                                        {{ props.row.Url }}
+                                                    </div>
+                                                </el-tooltip>
+
+                                                <el-button title="Copy" size="mini" icon="el-icon-document-copy" @@click="capyData(props.row.Url,$event)" style="border: none; float: left; line-height:28px; " circle> </el-button>
+                                            </el-form-item>
+                                        </el-col>
+                                    </el-row>
+                                    <el-row :gutter="20">
+                                        <el-col :span="12">
+                                            <el-form-item label="请求入参:" width="200" show-overflow-tooltip>
+                                                <el-button title="Copy" size="mini" icon="el-icon-document-copy" @@click="capyData(props.row.Request,$event)" style="border: none;" circle> </el-button>
+                                                <div :id="props.row.ID+'_request'">
+                                                </div>
+                                            </el-form-item>
+                                        </el-col>
+                                        <el-col :span="12">
+                                            <el-form-item label="请求出参:">
+                                                <el-button title="Copy" size="mini" icon="el-icon-document-copy" @@click="capyData(props.row.Response,$event)" style="border: none;" circle> </el-button>
+                                                <div :id="props.row.ID+'_response'">
+                                                </div>
+                                            </el-form-item>
+                                        </el-col>
+                                    </el-row>
+                                </el-form>
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="CreateTime"
+                                         label="请求时间"
+                                         width="180">
+                            <template slot-scope="scope">
+                                {{ formatTime(scope.row.CreateTime) }}
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="MallID"
+                                         label="商场Id"
+                                         width="100">
+                        </el-table-column>
+                        @*<el-table-column prop="TraceID"
+                                             label="TraceID" width="240" show-overflow-tooltip>
+                            </el-table-column>*@
+                        <el-table-column prop="Method"
+                                         label="接口名" width="150" show-overflow-tooltip>
+                        </el-table-column>
+                        <el-table-column prop="Time"
+                                         label="耗时(毫秒)" width="100" show-overflow-tooltip>
+                            <template slot-scope="scope">
+                                <span style="color: #67C23A" v-if="scope.row.Time<=1000">
+                                    {{scope.row.Time}}
+                                </span>
+                                <span style="color: #E6A23C" v-if="scope.row.Time>1000 && scope.row.Time<=2000">
+                                    {{scope.row.Time}}
+                                </span>
+                                <span style="color: #F56C6C" v-if="scope.row.Time>2000">
+                                    {{scope.row.Time}}
+                                </span>
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="IsError"
+                                         label="请求状态" width="80">
+                            <template slot-scope="scope">
+                                <el-tag type="success" effect="dark" v-if="!scope.row.IsError">
+                                    成功
+                                </el-tag>
+                                <el-tag type="danger" effect="dark" v-if="scope.row.IsError">
+                                    失败
+                                </el-tag>
+                            </template>
+                        </el-table-column>
+                        <el-table-column prop="Code"
+                                         label="状态码" width="80">
+                        </el-table-column>
+                        <el-table-column prop="SearchID"
+                                         label="查询标识" width="180" show-overflow-tooltip>
+                        </el-table-column>
+                        <el-table-column prop="Url"
+                                         label="访问url" min-width="180" show-overflow-tooltip>
+                        </el-table-column>
+                        @*<el-table-column prop="Request"
+                                             label="请求入参" width="200" show-overflow-tooltip>
+                            </el-table-column>
+                            <el-table-column prop="Response"
+                                             label="请求出参" width="200" show-overflow-tooltip>
+                            </el-table-column>*@
+                        <el-table-column prop="Desc"
+                                         label="描述" width="180" show-overflow-tooltip>
+                        </el-table-column>
+                        @*<el-table-column prop="operation" label="操作" width="80" fixed="right">
+                                <template slot-scope="scope">
+                                    <el-button type="text" size="small" @@click="toLook(scope.row)">查看</el-button>
+                                </template>
+                            </el-table-column>*@
+                    </el-table>
+                </el-col>
+            </el-row>
+            <el-row style="text-align:right;margin-top:20px;margin-bottom:50px;">
+                <el-pagination background
+                               layout="total,prev, pager, next"
+                               @@current-change="getList"
+                               @@prev-click="getList"
+                               @@next-click="getList"
+                               :page-size="searchForm.pageSize"
+                               :current-page="searchForm.pageIndex"
+                               :total="tableData.total">
+                </el-pagination>
+            </el-row>
+        </el-container>
+
+
+        <el-dialog :title="'日志详情'" :visible.sync="dialogLogVisible" width="800px">
+            <el-form>
+
+                <el-form-item>
+                    <el-row>
+                        <el-col :span="4">
+                            <div>  Url</div>
+                        </el-col>
+                        <el-col :span="18">
+                            <div>  {{row.Url}}</div>
+                        </el-col>
+                    </el-row>
+                </el-form-item>
+                <el-form-item>
+                    <el-row>
+                        <el-col :span="4">
+                            <div>  请求入参</div>
+                        </el-col>
+                        <el-col :span="18">
+                            <pre>  {{row.Request}}</pre>
+                        </el-col>
+                    </el-row>
+                </el-form-item>
+                <el-form-item>
+                    <el-row>
+                        <el-col :span="4">
+                            <div>  请求出参</div>
+                        </el-col>
+                        <el-col :span="18">
+                            <pre>  {{row.Response}}</pre>
+                        </el-col>
+                    </el-row>
+                </el-form-item>
+            </el-form>
+        </el-dialog>
+    </template>
+</div>
+
+@section scripts {
+    <script src="~/assets/plugins/clipboard.js/clipboard.min.js"></script>
+    <script src="~/assets/plugins/vue/vue.js"></script>
+    <script src="~/assets/plugins/json-viewer/jquery.jsonview.min.js"></script>
+    <script src="~/assets/plugins/elementui/index.js"></script>
+    <script>
+        var app = new Vue({
+            el: '#app',
+            data: {
+                formDate: [],
+                apiTypeList: [
+                    { label: "JDVOP", value: "400" },
+                    { label: "抖音小程序", value: "1600" },
+                    { label: "橙券", value: "3500" },
+                    { label: "京东菁选", value: "3600" },
+                    { label: "猫酷OP", value: "1400" },
+                    { label: "微信小程序服务", value: "2000" },
+                    { label: "京东国际（海库）", value: "500" },
+                    { label: "AIGC", value: "1030" },
+                    { label: "通联支付", value: "1300" },
+                    { label: "福禄", value: "3100" },
+                    { label: "西瓜券", value: "3000" },
+                    { label: "京东POP店", value: "1200" },
+                    { label: "享库存", value: "50" },
+                    { label: "猫库勋章", value: "60" },
+                    { label: "JCQ消息", value: "70" },
+                    { label: "京东开普勒", value: "80" },
+                    { label: "顺丰接口", value: "200" },
+                    { label: "京东融合收银台", value: "1100" },
+                    { label: "通联储值卡", value: "1300" },
+                    { label: "抖店", value: "1500" },
+                    { label: "西瓜券", value: "3000" },
+                ],
+                apiMethodList: {
+                    "50": [{ label: "获取订单券码", value: "获取订单券码" }, { label: "获取商品详情", value: "获取商品详情" }, { label: "获取商品列表", value: "获取商品列表" }, { label: "券码退款申请", value: "券码退款申请" }, { label: "创建订单", value: "创建订单" }, { label: "订单支付", value: "订单支付" }],
+                    "60": [{ label: "获取商场勋章", value: "获取商场勋章" }, { label: "获取用户勋章列表", value: "获取用户勋章列表" }],
+                    "70": [{ label: "云交易订单创建成功", value: "云交易订单创建成功" }, { label: "云交易订单支付成功", value: "云交易订单支付成功" }, { label: "云交易退款成功", value: "云交易退款成功" }, { label: "云交易订单出库", value: "云交易订单出库" }, { label: "云交易订单取消成功", value: "云交易订单取消成功" }, { label: "售后服务单创建成功", value: "售后服务单创建成功" }, { label: "售后服务单全流程", value: "售后服务单全流程" }, { label: "云交易商品信息变更", value: "云交易商品信息变更" }, { label: "云交易商品价格变更", value: "云交易商品价格变更" }],
+                    "80": [{ label: "刷新Token", value: "刷新Token" }, { label: "批量获取sku价格", value: "批量获取sku价格" }, { label: "获取商品详情信息", value: "获取商品详情信息" }, { label: "获取渠道商品列表", value: "获取渠道商品列表" }, { label: "获取兄弟sku列表", value: "获取兄弟sku列表" }, { label: "获取库存状态", value: "获取库存状态" }, { label: "订单创建API", value: "订单创建API" }, { label: "获取配送方式API", value: "获取配送方式API" }, { label: "获取运费API", value: "获取运费API" }
+                        , { label: "获取订单物流轨迹API", value: "获取订单物流轨迹API" }, { label: "获取售后申请原因列表API", value: "获取售后申请原因列表API" }, { label: "售后服务单申请API", value: "售后服务单申请API" }, { label: "售后服务单取消API", value: "售后服务单取消API" }, { label: "获取售后服务单回寄地址API", value: "获取售后服务单回寄地址API" }, { label: "订单取消API", value: "订单取消API" }],
+                    "200": [{ label: "下单", value: "下单" }, { label: "订单结果查询", value: "订单结果查询" }, { label: "云打印面单", value: "云打印面单" }, { label: "订单更新", value: "订单更新" }],
+                    "400": [{ label: "获取Token", value: "access_token" }, { label: "刷新Token", value: "refresh_token" }, { label: "地址详情转换为京东地址", value: "jingdong.vop.address.convertFourAreaByDetailStr" }, { label: "搜索商品", value: "jingdong.vop.goods.searchSku" }, { label: "商品可采校验", value: "jingdong.vop.goods.getSkusAllSaleState" }, { label: "验证商品可售性", value: "jingdong.vop.goods.checkSkuSaleList" }, { label: "批量获取商品库存", value: "jingdong.vop.goods.getNewStockById" }
+                        , { label: "查询同类商品", value: "jingdong.vop.goods.getSimilarSkuList" }, { label: "查询商品图片", value: "jingdong.vop.goods.getSkuImageList" }, { label: "获取商品详情", value: "jingdong.vop.goods.getSkuDetailInfo" }, { label: "批量查询商品售卖价", value: "jingdong.vop.goods.getSellPrice" }, { label: "查询商品上下架状态", value: "jingdong.vop.goods.getSkuStateList" }, { label: "查询商品运费", value: "jingdong.vop.order.querySkuFreight" }, { label: "查询消息", value: "jingdong.vop.message.queryTransByVopNormal" }
+                        , { label: "删除消息", value: "jingdong.vop.message.deleteClientMsgByIdList" }, { label: "提交订单", value: "jingdong.vop.order.submitOrder" }, { label: "查询订单详情", value: "jingdong.vop.order.queryOrderDetail" }, { label: "查询配送信息", value: "jingdong.vop.order.queryDeliveryInfo" }, { label: "订单确认收货", value: "jingdong.vop.order.confirmReceiveByOrder" }, { label: "批量查询订单下商品售后权益", value: "jingdong.vop.afs.getGoodsAttributes" }, { label: "申请售后", value: "jingdong.vop.afs.createAfsApply" }
+                        , { label: "取消售后单", value: "jingdong.vop.afs.cancelAfsApply" }, { label: "填写运单信息", value: "jingdong.vop.afs.updateSendInfo" }, { label: "获取组件信息", value: "jingdong.vop.afs.getComponentUrl" }],
+                    "500": [{ label: "取消发货单", value: "取消发货单" }, { label: "发货单清关状态（回调）", value: "发货单清关状态（回调）" }, { label: "发货单确定（回调）", value: "发货单确定（回调）" }, { label: "确认发货单", value: "确认发货单" }, { label: "创建发货单", value: "创建发货单" }, { label: "查询发货单", value: "查询发货单" }],
+                    "1030": [{ label: "智能会话", value: "智能会话" }],
+                    "1100": [{ label: "京东融合收银台", value: "京东融合收银台" }],
+                    "1200": [{ label: "获取商品详情", value: "获取商品详情" },
+                    { label: "获取SKU价格", value: "获取SKU价格" },
+                    { label: "获取SKU库存状态", value: "获取SKU库存状态" },
+                    { label: "商品变更通知", value: "商品变更通知" },
+                    { label: "商品价格变更通知", value: "商品价格变更通知" },
+                    ],
+                    "1300": [{ label: "会员查询", value: "allinpay.shopoint.memberService.memberQuery" },
+                    { label: "会员注册", value: "allinpay.shopoint.memberService.memberRecharge" },
+                    { label: "发券", value: "allinpay.shopoint.couponService.couponSend" },
+                    ],
+                    "1500": [{ label: "生成Token", value: "生成Token" },
+                    { label: "刷新Token", value: "刷新Token" },
+                    { label: "获取指定订单详情", value: "获取指定订单详情" },
+                    { label: "批量解密", value: "批量解密" },
+                    { label: "订单发货", value: "订单发货" },
+                    { label: "获取指定售后单详情", value: "获取指定售后单详情" },
+                    { label: "消息通知", value: "消息通知" },
+                    ],
+                    "3000": [{ label: "团券", value: "团券" },
+                    { label: "退券", value: "退券" },
+                    { label: "发券通知", value: "发券通知" },
+                    ],
+                    "1400": [{ label: "获取微信小程序token", value: "获取微信小程序token" },
+                    { label: "获取商场微信小程序APPID", value: "获取商场微信小程序APPID" },
+                    ],
+                    "2000": [{ label: "绑定/解绑物流账号", value: "绑定/解绑物流账号" },
+                    { label: "获取所有绑定的物流账号", value: "获取所有绑定的物流账号" },
+                    { label: "生成运单", value: "生成运单" },
+                    { label: "获取支持的快递公司列表", value: "获取支持的快递公司列表" },
+                    { label: "取消运单", value: "取消运单" },
+                    { label: "查询运单轨迹", value: "查询运单轨迹" },
+                    { label: "配置面单打印员", value: "配置面单打印员" },
+                    { label: "获取运力id列表", value: "获取运力id列表" },
+                    { label: "发货信息录入", value: "发货信息录入" },
+                    ],
+                    "3100": [{ label: "卡密商品下单", value: "卡密商品下单" },
+                    { label: "直充商品下单", value: "直充商品下单" },
+                    { label: "获取商品详情", value: "获取商品详情" },
+                    { label: "获取商品列表", value: "获取商品列表" },
+                    { label: "订单查询", value: "订单查询" },
+                    { label: "商品库存校验", value: "商品库存校验" },
+                    { label: "获取商品充值模板", value: "获取商品充值模板" },
+                    ],
+                    "1600": [{ label: "获取应用授权调用凭证", value: "获取应用授权调用凭证" },
+                        { label: "获取会话密钥", value: "获取会话密钥" },
+                        { label: "免审修改商品接口", value: "免审修改商品接口" },
+                        { label: "创建/更新商品接口", value: "创建/更新商品接口" },
+                        { label: "上下架商品", value: "上下架商品" },
+                        { label: "查询订单信息", value: "查询订单信息" },
+                        { label: "查询退单信息", value: "查询退单信息" },
+                        { label: "同步退款审核结果", value: "同步退款审核结果" },
+                        { label: "同步库存", value: "同步库存" },
+                        { label: "推送核销状态", value: "推送核销状态" },
+                        { label: "撤销核销", value: "撤销核销" },
+                        { label: "验券准备", value: "验券准备" },
+                        { label: "验券", value: "验券" },
+                        { label: "发起退款", value: "发起退款" },
+                        { label: "查询券状态信息", value: "查询券状态信息" },
+                    ],
+                    "3500": [{ label: "直充下单", value: "直充下单" },
+                        { label: "查询余额", value: "查询余额" },
+                        { label: "订单查询", value: "订单查询" },
+                        { label: "话费下单", value: "话费下单" },
+                    ],
+                    "3600": [{ label: "权益包订单查询接口", value: "权益包订单查询接口" },
+                        { label: "PLUS权益对外校验", value: "PLUS权益对外校验" },
+                        { label: "权益包下单接口", value: "权益包下单接口" },
+                        { label: "权益对外退单接口", value: "权益对外退单接口" },
+                    ],
+                },
+                searchForm: {
+                    apiType: "400",
+                    searchID: "",
+                    method: "",
+                    traceID: "",
+                    code: "",
+                    isError: "",
+                    sTime: "",
+                    eTime: "",
+                    sDate: "",
+                    eDate: "",
+                    pageIndex: 1,
+                    pageSize: 10
+                },
+                tableData: {
+                    total: 0,
+                    data: [],
+                    isLoad: false
+                },
+                dialogLogVisible: false,
+                row: {},
+            },
+            mounted() {
+                const now = new Date();
+                var _now = new Date(now - 3 * 24 * 60 * 60 * 1000)
+                this.formDate = [this.formatTime1(_now, "yyyy-MM-dd") + " 00:00:00", this.formatTime1(now, "yyyy-MM-dd") + " 23:59:59"]
+                this.$nextTick(() => {
+                    this.getList(1);
+                });
+
+            },
+            methods: {
+                getList: function (index) {
+                    var that = this;
+                    this.searchForm.pageIndex = index;
+                    this.searchForm.sDate = this.formDate[0];
+                    this.searchForm.eDate = this.formDate[1];
+                    this.tableData.isLoad = true;
+                    $.ajax({
+                        type: "POST",
+                        data: this.searchForm,
+                        url: "/ThirdApiLog/GetList",
+                        success: function (res) {
+                            that.tableData.data = res.Data;
+                            that.tableData.total = res.Count;
+                            that.tableData.isLoad = false;
+                        },
+                        error: function (res) {
+
+                        }
+                    });
+                },
+                toLook: function (row) {
+                    this.row = row;
+                    this.dialogLogVisible = true;
+                },
+                formatTime(time, format = "yyyy-MM-dd HH:mm:ss") {
+                    return formatTime(time, format);
+                },
+                formatTime1(time, format = "yyyy-MM-dd HH:mm:ss") {
+                    return formatTime(time, format);
+                },
+                formateDate(dt, format = "yyyy-MM-dd HH:mm:ss") {
+                    let yyyy = dt.getFullYear()
+                    let MM = (dt.getMonth() + 1).toString().padStart(2, '0')
+                    let dd = dt.getDate().toString().padStart(2, '0')
+                    let HH = dt.getHours().toString().padStart(2, '0')
+                    let mm = dt.getMinutes().toString().padStart(2, '0')
+                    let ss = dt.getSeconds().toString().padStart(2, '0')
+                    let timeStr = format.replace("yyyy", yyyy).replace("MM", MM).replace("dd", dd)
+                        .replace("HH", HH).replace("mm", mm).replace("ss", ss)
+                    return timeStr
+                },
+                openDesc(row) {
+                    this.$nextTick(() => {
+                        if (this.isJSON(row.Request)) {
+                            $("#" + row.ID + "_request").JSONView(JSON.parse(row.Request));
+                            $("#" + row.ID + "_request").JSONView('collapse');
+                        } else {
+                            $("#" + row.ID + "_request").html(row.Request)
+                        }
+
+                        if (this.isJSON(row.Response)) {
+                            $("#" + row.ID + "_response").JSONView(JSON.parse(row.Response));
+                            $("#" + row.ID + "_response").JSONView('collapse');
+                        } else {
+                            $("#" + row.ID + "_response").html(row.Response)
+                        }
+                    });
+                },
+                isJSON(str) {
+                    if (typeof str == 'string') {
+                        try {
+                            var obj = JSON.parse(str);
+                            if (typeof obj == 'object' && obj) {
+                                return true;
+                            } else {
+                                return false;
+                            }
+
+                        } catch (e) {
+                            console.log('error：' + str + '!!!' + e);
+                            return false;
+                        }
+                    }
+                    console.log('It is not a string!')
+                },
+                capyData(text, event) {
+                    const clipboard = new Clipboard(event.target, {
+                        text: () => text
+                    })
+                    clipboard.on('success', () => {
+                        this.$message({
+                            message: '复制成功',
+                            type: 'success',
+                            offset: 60,
+                        });
+                        clipboard.off('error')
+                        clipboard.off('success')
+                        clipboard.destroy()
+                    })
+                    clipboard.on('error', () => {
+                        this.$message({
+                            message: '复制失败',
+                            type: 'error',
+                            offset: 60,
+                        });
+                        clipboard.off('error')
+                        clipboard.off('success')
+                        clipboard.destroy()
+                    })
+                    clipboard.onClick(event)
+                }
+            }
+        })
+    </script>
+}
+
+

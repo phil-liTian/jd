@@ -1,0 +1,580 @@
+﻿@{
+    ViewBag.BodyClass = "";
+    ViewBag.Title = "扫码缴费";
+}
+@section styles{
+    <style>
+        .noafter::after {
+            display: none;
+        }
+
+        .ZebraDialog .ZebraDialog_Buttons a.max95 {
+            max-width: 95px !important;
+            padding: 10px;
+        }
+
+        .ZebraDialog_ButtonsOuter_normal .ZebraDialog_Buttons {
+            -webkit-box-align: center;
+            -ms-flex-align: center;
+            align-items: center;
+        }
+    </style>
+}
+<div class="wrap">
+    <header class="hd_nav">
+        <a href="javascript:void(0);" class="icon-back_previous" data-back></a>
+        <h3 class="tit font18">@ViewBag.Title</h3>
+    </header>
+
+    <div class="carparking padb60">
+        <!--头部-->
+        <div class="pchose_select font12" id="ParkIndexLogo">
+            <div class="dis_box">
+                <div class="larea">
+                    <div class="pname f_color666">
+                        <i class="Sicon-addr-3"></i>
+                        <span class="pselectval" data-id="@(ViewBag.pid)">@(ViewBag.parkName)</span>
+                        <select id="pselect">
+                            @*<option>武汉IFS停车场1</option>
+                                <option>成都国金IFS停车场</option>
+                                <option>武汉IFS停车场</option>*@
+                        </select>
+                    </div>
+                </div>
+                <div class="fc_default font14 box_flex taR js-desc">缴费说明</div>
+            </div>
+        </div>
+        <!--扫码-->
+        <div class="scanbox">
+            <svg class="icon icon-scan"><use xlink:href="#icon-scan"></use></svg>
+            <div>扫一扫</div>
+        </div>
+        <p class="f_color999 font14 taC">请扫描停车小票，立缴停车费</p>
+        <div class="fixedbottom plogin">
+            <button class="p_login font14" id="btnLogin">登录享停车优惠</button>
+        </div>
+        <!--固底菜单-->
+        <div class="cofco-footer">
+            <div class="cofco-menu">
+                <ul class="clearfixed js-menu" id="homeMenu"></ul>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!--查询弹框-->
+<div class="mask"></div>
+<div class="p_searpop p_searpop1">
+    <div class="con">
+        <i class="p_glass shake animated infinite"></i>
+        <p class="font16 js_pop_parkName"></p>
+        <div class="p_probarbox">
+            @*width:80%*@
+            <div class="p_probar"><div style="" class="inner js_park_per"></div></div>
+            <div class="p_name font14"><span class="fc_default js_park_nowcount">3</span> / <em class="js_park_count">4</em></div>
+        </div>
+    </div>
+    <div class="p_btns dis_flex">
+        <button id="cancel">取消</button>
+    </div>
+</div>
+@section scripts{
+    @*<script src="@ScriptUrl("~/assets/js/parkfee/paybybarcode.js")"></script>*@
+    <script src="@ScriptUrl("~/assets/js/homemenu.js")"></script>
+    <script type="text/javascript">
+        //var detail = @Html.Raw(ViewBag.ParkDetail);
+        var parkidlist = [];
+        var parknamelist = {};
+        var hasFee = false;
+        var delayParkID = "";
+        var firstID = "";
+        var curParkID = "";
+        var isSeach = false;
+        var parkCount = 0;
+        var curCount = 1;
+        var Interval = null
+
+        try {
+            getLightUID(addUuidInfo);
+        } catch (e) {
+        }
+
+        var remainData = ('@Html.Raw(ViewBag.remainCount)' == '' ? {} : JSON.parse('@Html.Raw(ViewBag.remainCount)'));
+        if ($IsLogin) {
+            $("#btnLogin").hide();
+        }
+        var parklist =@Html.Raw(ViewBag.parkList);
+
+        function logoImage(logoDataNow) {
+            //logo
+            if (logoDataNow != null && logoDataNow[$(".pselectval").attr("data-id")] != null && logoDataNow[$(".pselectval").attr("data-id")] != "") {
+                readimg();
+                //窗口变化时实时读取上传图片的宽度大小
+                $(window).resize(function () {
+                    readimg();
+                })
+                function readimg() {
+                    var img = new Image();
+                    img.src = logoDataNow[$(".pselectval").attr("data-id")];
+                    img.onload = function () {
+                        var imgscale = (img.height) / (img.width);
+                        var wh = $("body").width();
+                        var ht = wh * imgscale;
+                        $("#ParkIndexLogo").css({ background: "url('" + logoDataNow[$(".pselectval").attr("data-id")] + "') no-repeat 0 0", backgroundSize: "100% auto", height: ht });
+                    }
+                }
+            }
+            else {
+                $("#ParkIndexLogo").attr("style", "");
+            }
+        }
+
+        var logoData = {};
+
+        if (parklist != null && parklist.m == 1 && parklist.d != null && parklist.d.length > 0) {
+            var html = '';
+            var list = parklist.d;
+            for (var i = 0; i < list.length; i++) {
+                html += '<option value="' + list[i].ID + '">' + list[i].ParkName + '</option>';
+                //if (list[i].ParkIndexLogo != "" && list[i].ParkIndexLogo != null) {
+                //    logoData[list[i].ID] = list[i].ParkIndexLogo;
+                //}
+                parkidlist.push(list[i].ID);
+                parknamelist[list[i].ID] = (list[i].ParkName);
+            }
+
+            //logo
+            //logoImage(logoData)
+
+             //停车场选择是否生成
+            if (list.length > 1) {
+                $("#pselect").html(html);
+                //选择停车场
+                $('#pselect').mobiscroll().select({
+                    headerText: '停车场选择',
+                    theme: 'ios',
+                    display: 'bottom',
+                    lang: "zh",
+                    onSet: function () {
+                        var text = $(".pname input").val();
+
+                        $("#pselect option").each(function (index, obj) {
+                            if ($(obj).html() == text) {
+                                $(".pselectval").attr("data-id", $(obj).val());
+                            }
+                        });
+
+                        var parkRemain = remainData[$(".pselectval").attr("data-id")] || '';
+                        if (parkRemain != '') {
+                            text += parkRemain;
+                        } else {
+                            var url = CreateWholeUrl("/home/index?pid=" + $(".pselectval").attr("data-id"));
+                            newGoToPage(url);
+                        }
+                        $(".pselectval").text(text);
+
+                        //加载按钮
+                        menu.parkDetail($(".pselectval").attr("data-id"), 7);
+                        //logo
+                        //logoImage(logoData)
+                    }
+                });
+            } else {
+                $("#pselect").empty();
+                $(".pselectval").addClass("noafter");//去掉小箭头
+            }
+        }
+
+        //var verSionNumber =@Html.Raw(ViewBag.VerSionNumber);
+
+        var parkid = @ViewBag.pid;//util.getQueryString('pid');
+
+        menu.parkDetail(parkid, 7);
+
+        function CallTel(str, title, tel) {
+            ui_ctrl.mcConfirm(str, title, function () {
+                var telList = tel;
+                if (telList.indexOf(',') !== -1) {
+                    telList = telList.split(',')[0];
+                }
+                if ($IsFromApp) {
+                    appNative.device.phoneCall(telList);
+                } else {
+                    window.location.href = 'tel:' + telList;
+                }
+                CallTel(str, title, tel);
+            }, "拨打客服电话");
+            $(".ZebraDialog_Button_1").hide();
+            $(".ZebraDialog_ButtonsOuter").addClass("ZebraDialog_ButtonsOuter_normal");
+            $(".ZebraDialog_Button_0").addClass("max95");
+        }
+
+        var postDataI = {
+            MallID: $mid,
+            parkid: parkid
+        };
+        invokeAPI($SiteDomain_API + "Park/GetInterfaceStatus", postDataI, {
+            successCallback: function (res) {
+                console.log(res);
+                if (res != null && res.d != null && res.d.isNormal) {
+                    return;
+                }
+                var title = "暂无法提供停车缴费服务";
+                var str = "请至停车场现场缴费，或咨询商场服务台。<br/><div style='color:#999;font-size:14px;margin-top:15px;'>(停车场缴费接口异常)</div>";
+                if (res != null && res.d != null && res.d.parkTel != null && res.d.parkTel != "") {
+                    CallTel(str, title, res.d.parkTel);
+                } else {
+                    ui_ctrl.mcConfirm(str, title);
+                    $(".ZebraDialog_Button_1,.ZebraDialog_Button_0").hide();
+                }
+            },
+            errorCallback: function (res) {
+
+            }
+        }, 1);
+
+       // console.log(logoData);
+        //缴费说明
+        $(document).on("click", ".js-desc", function () {
+            var url = CreateWholeUrl("/home/FeeDetails?pid=" + $(".pselectval").attr("data-id"));
+            newGoToPage(url);
+        });
+        var barCodeText = "";
+        $('.wrap').delegate(".scanbox", 'click', function () {
+            var _res = "";
+            try {
+                if ($IsFromMp) {
+                    mp.scanQRCode(1, 2, "", function (res) {
+                        _res = res;
+                        if (res.slice(0, 4) === "http") {
+                            location.href = res;
+                        } else {
+                            barCodeText = (res.split(',').length > 1 ? res.split(',')[1] : res);
+
+                            if ($.trim(barCodeText) == "" || barCodeText == null) {
+                                ui_ctrl.mcDialog("微信扫码为空,请稍候再试");
+                                return;
+                            }
+
+                            GoToFee($(".pselectval").attr("data-id"), barCodeText);
+                            //location.href = domain + $mid + '/parkfee/feedetails?pid=' + $(".pselectval").attr("data-id") + "&plate=&barcode=" + barCodeText;
+                        }
+                    });
+                } else if ($IsFromAli) {
+                    AlipayJSBridge.call('scan', {
+                        type: 'qr',
+                        actionType: 'scan'
+                    }, function (result) {
+                        var resO = result
+                        barCodeText = resO.codeContent || ''
+                        if (barCodeText.slice(0, 4) === "http") {
+                            location.href = barCodeText;
+                        } else {
+                            barCodeText = (barCodeText.split(',').length > 1 ? barCodeText.split(',')[1] : barCodeText);
+                            if ($.trim(barCodeText) == "" || barCodeText == null) {
+                                ui_ctrl.mcDialog("扫码为空,请稍候再试");
+                                return;
+                            }
+                            GoToFee($(".pselectval").attr("data-id"), barCodeText);
+                        }
+                    });
+                } else {
+                    ui_ctrl.mcDialog("扫码出现异常,请检查扫码环境");
+                }
+            }
+            catch (ex) {
+                var txt = $IsFromMp ? "微信" : ($IsFromAli ? "支付宝": "")
+                ui_ctrl.mcDialog(txt + "扫码出现异常,扫码得到的信息是：" + _res + "，异常信息是：" + ex.name + ", " + ex.message);
+            }
+        });
+
+        $(document).on("click", "#cancel", function (e) {
+            var $item = $("#cancel");
+            if ($item.hasClass("disabled")) {
+                return false;
+            }
+            $item.addClass("disabled");
+            clearInterval(Interval);
+            var hasFeeChangeInterval = setInterval(function () {
+                if (!isSeach) {
+                    clearInterval(hasFeeChangeInterval);
+                    hasFee = false;
+                    delayParkID = "";
+                    firstID = "";
+                    curParkID = "";
+                    isSeach = false;
+                    parkCount = 0;
+                    curCount = 1;
+                    Interval = null
+                    $(".mask").hide();
+                    $(".p_searpop1").hide();
+                    $item.removeClass("disabled");
+                }
+            }, 100);
+        });
+
+        function Pop_Open(className) {
+            var name = className || "";
+            if (name == "") { return; }
+            $(".mask").show();
+            $("." + name).show();
+        }
+
+        function ChangeDom(curParkName, curCount, Count) {
+            $(".js_pop_parkName").html("正在查询：" + curParkName);
+            $(".js_park_nowcount").html(curCount);
+            $(".js_park_count").html(Count);
+            var per = curCount * 100 / Count;
+            $(".js_park_per").css({ width: per + "%" });
+        }
+
+        function parkVisit(curpid, plate) {
+            var curParkName = parknamelist[curpid] || "";
+            if (curParkName != "") {
+                ChangeDom(curParkName, curCount, parkCount);
+            }
+            if ($(".p_searpop1").css("display") == "none") {
+                Pop_Open("p_searpop1");
+            }
+            GetParkFee(curpid, plate);
+        }
+
+        function GoToFee(curpid, plate) {
+            parkCount = (parkidlist == null ? 1 : parkidlist.length);//无车场列表或者只有一个车场时候直接跳转
+            curCount = 1;
+            curParkID = 0;
+            firstID = curpid;
+            if (parkCount == 1) {
+                var url = CreateWholeUrl("/ParkFee/FeeDetails?pid=" + curpid + "&plate=&barcode=" + encodeURIComponent(plate));
+                newGoToPage(url);
+                return;
+            }
+            else {
+                parkVisit(firstID, plate);//首次
+                Interval = setInterval(function () {
+                    if (!hasFee && !isSeach) {
+                        if (firstID == parkidlist[curParkID]) {
+                            curParkID++;
+                        }
+                        if (curCount > parkCount) {
+                            clearInterval(Interval);
+                            if (delayParkID != undefined && delayParkID != "") {//有超时的park时候
+                                var url = CreateWholeUrl("/ParkFee/FeeDetails?pid=" + delayParkID + "&plate=&barcode=" + encodeURIComponent(plate));
+                                newGoToPage(url);
+                                return true;
+                            }
+                            hasFee = false;
+                            delayParkID = "";
+                            firstID = "";
+                            curParkID = "";
+                            isSeach = false;
+                            parkCount = 0;
+                            curCount = 1;
+                            Interval = null
+                            $(".mask").hide();
+                            $(".p_searpop1").hide();
+                            $("#cancel").removeClass("disabled");
+                            var url = CreateWholeUrl("/Error/Error?pid=" + firstID + "&msg=") + "查费失败";
+                            newGoToPage(url);
+                            return
+                        }
+                        parkVisit(parkidlist[curParkID], plate);
+                    }
+                    if (hasFee) {
+                        clearInterval(Interval);
+                        var nowParkID = (curCount == 2 ? firstID : parkidlist[curParkID - 1]);
+                        $(".mask").hide();
+                        $(".p_searpop1").hide();
+                        $("#cancel").removeClass("disabled");
+                        hasFee = false;
+                        delayParkID = "";
+                        firstID = "";
+                        curParkID = "";
+                        isSeach = false;
+                        parkCount = 0;
+                        curCount = 1;
+                        Interval = null
+                        var url = CreateWholeUrl("/ParkFee/FeeDetails?pid=" + nowParkID + "&plate=&barcode=" + encodeURIComponent(plate));
+                        newGoToPage(url);
+                        return;
+                    }
+                }, 100);
+            }
+        }
+
+        //根据优惠金额查询费用
+        function GetParkFee(parkid, plate) {
+            isSeach = true;
+            var postData = {
+                MallID: $mid,
+                ParkID: parkid,
+                UID: 0,
+                PlateNo: "",
+                Barcode: plate != null ? decodeURIComponent(plate) : "",
+                FreeMinutes: 0,
+                FreeAmount: 0
+            };
+
+
+            invokeAPI($SiteDomain_API + "ParkFee/GetParkFeeV3", postData, {
+                timeout: 5000,//5秒超时
+                successCallback: function (res) {
+                    console.log("返回结果")
+                    hasFee = true;
+                    delayParkID = "";
+                    isSeach = false;
+                    if (parkid != firstID) {
+                        curParkID++;
+                    }
+                    curCount++;
+                },
+                errorCallback: function (res) {
+                    console.log(res);
+                    if (res.statusText == 'timeout') {
+                        if (delayParkID != undefined && delayParkID != "") {
+                            delayParkID = parkid;
+                        }
+                    }
+                    //车场特殊错误弹窗处理
+                    if (res.m == 1157) {
+                        //没查到结果
+                        hasFee = false;
+                    }
+
+                    if (res.m == 1129) {
+                        //有未付的订单
+                        hasFee = true;
+                    }
+
+                    isSeach = false;
+                    if (parkid != firstID) {
+                        curParkID++;
+                    }
+                    curCount++;
+                    //hasFee = false;
+                    //查询无反映
+                    //Pop_Open("p_searpop2");
+                },
+                showLoadingFun: function () {
+                    lib.showLoading();
+                },
+                hideLoadingFun: function () {
+                    lib.hideLoading();
+                },
+                async: true
+            }, 1);
+        }
+
+        //登录
+        $("#btnLogin").click(function () {
+            if ($mid <= 10000) {
+                if (_type == 1 || _type == 2) {
+                    appNative.user.login(window.location.href);
+                } else {
+                    newGoToPage(getLoginParam("扫码缴费"));
+                }
+            }
+            else {
+                newGoToPage(getLoginParam("扫码缴费"));
+            }
+        });
+
+        GaPageInit("Scan code payment", "扫码缴费");//ga插码
+
+
+        //app.onReady(function () {
+        //    if(!detail.d.IsUseNewPageBarcode)
+        //    {
+        //        $(".ScanCode").text('扫码支付');
+        //        $(".ScanCode").addClass('ScanBtn');
+        //        $(".ScanCode").removeClass('ScanCode');
+        //    }else{
+        //        if (detail != null && detail.d != null) {
+        //            if(detail.d.Templates.length>0){
+        //                $(".guide-detail").html('');
+        //                $.each(detail.d.Templates,function(i,e){
+        //                    var html =' <div class="guide-content">';
+        //                    html+=' <div class="clearfixed">'
+        //                    html+='<div class="code-msg">';
+        //                    html+=' <h3 class="font14">' + e.Title + '</h3>';
+        //                    html+=' <p>'+ e.Description +'</p>';
+        //                    html+='</div>';
+        //                    html+=' <img src="' + e.ImageUrl + '" alt="" />';
+        //                    html+='</div>';
+        //                    $(".guide-detail").append(html);
+        //                });
+        //            }
+        //            $(".guide-input").show();
+        //        }
+        //    }
+        //    $(".guide-detail").show();
+        //});
+
+        //$('.wrap').delegate(".ScanCode", 'click', function () {
+        //    var code = $('#CodeContent').val();
+        //    if (code.trim().length < 1) { ui_ctrl.showTip('请输入小票号'); return false; }
+        //    location.href =verSionNumber==1?domain + $mid + '/parkfee/feedetails?pid=' + util.getQueryString('pid') + "&plate=&barcode=" + code: domain + $mid + '/parkfee/feedetails?pid=' + util.getQueryString('pid') + "&plate=&barcode=" + code;
+
+        //});
+        //$('.wrap').delegate(".ScanBtn", 'click', function () {
+        //    var _res="";
+        //    try{
+        //        mp.scanQRCode(1, 2, "", function (res) {
+        //            _res=res;
+        //            if (res.slice(0, 4) === "http") location.href = res;
+        //            else location.href =verSionNumber==1? domain + $mid + '/parkfee/feedetails?pid=' + util.getQueryString('pid') + "&plate=&barcode=" + res.split(',')[1]:domain + $mid + '/parkfee/feedetails?pid=' + util.getQueryString('pid') + "&plate=&barcode=" + res.split(',')[1];
+        //        });
+        //    }
+        //    catch(ex)
+        //    {
+        //        ui_ctrl.mcDialog("微信扫码出现异常,扫码得到的信息是："+ _res +"，异常信息是："+ ex.name + ", " + ex.message);
+        //    }
+        //});
+
+
+
+        //var editBtn = function (res) {
+        //    $(".js-menu").empty();
+        //    var btnName = "";
+        //    var btnUrl = "";
+        //    var btnIcon = "";
+        //    var ParkBtnList = res.d.ParkingButtonList;
+        //    if (ParkBtnList.length > 0) {
+        //        var btnurldata = ParkBtnList.filter(function (item) { return (item.ButtonUrl != null && item.ButtonUrl.length > 0); });
+        //        if (btnurldata != null && btnurldata.length > 0) {
+        //            for (var i = 0; i < ParkBtnList.length; i++) {
+        //                btnUrl = ParkBtnList[i].ButtonUrl;
+        //                btnName = ParkBtnList[i].ButtonShowName;
+        //                btnIcon = '<i style="background-image:url(' + util.formatImgUrl(ParkBtnList[i].ButtonIcon, 300, 300, 1, 60, '_raw') + ');"></i>'
+
+        //                if (ParkBtnList[i].IsUsed) {
+        //                    $(".js-menu").append('<li class="footer_href" data-href="' + btnUrl + '">' + btnIcon + '<p class="tit">' + btnName + '</p></li>');
+        //                }
+        //            }
+        //        }
+        //    }
+        //}
+
+        //var parkDetail = function () {
+        //    var postData = {
+        //        ParkID: parkid
+        //    };
+
+        //    invokeAPI($SiteDomain_API + "Park/ParkDetail", postData, {
+        //        successCallback: function (res) {
+        //            if (res != null && res.d != null) {
+        //                editBtn(res);
+        //            }
+        //        },
+        //        errorCallback: function (res) {
+
+        //        }
+        //    }, 1);
+        //}
+
+        //parkDetail();
+
+
+
+    </script>
+}

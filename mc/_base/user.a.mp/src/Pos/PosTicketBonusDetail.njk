@@ -1,0 +1,624 @@
+{% extends "base/layout.njk" %}
+{% block title %}审核照片{% endblock %}
+
+{% block css %}
+    <style>
+        body {
+            min-width: 1650px;
+            overflow-x: auto;
+            overflow-y: auto;
+        }
+
+        .footer, .topbar {
+            display: none;
+        }
+
+        .page-container {
+            overflow: hidden;
+        }
+
+        .page-content {
+            height: 100%;
+            min-height: auto;
+            overflow: hidden;
+        }
+
+        .check_posticket {
+            position: relative;
+            height: 100%;
+        }
+
+        .fileupload {
+            position: relative;
+            float: left;
+            width: 700px;
+            background: #eee;
+        }
+
+        .svg_frame img {
+            vertical-align: middle;
+        }
+
+        .svg_box {
+            height: 100%;
+            overflow: hidden;
+        }
+
+            .svg_box img {
+                -webkit-transform-origin: 0px 0px;
+            }
+
+        .active-btn {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 46px;
+            background: rgba(0, 0, 0, .2);
+            text-align: center;
+            user-select: none;
+        }
+
+            .active-btn span {
+                padding: 10px;
+                margin-right: 10px;
+                color: #fff;
+            }
+
+                .active-btn span i {
+                    margin-right: 10px;
+                }
+
+            .active-btn .fa {
+                font-size: 26px;
+                cursor: pointer;
+            }
+
+                .active-btn .fa.disabled {
+                    color: #a5a5a5;
+                }
+
+        .form-typein {
+            float: left;
+            width: 686px;
+            margin-left: 20px;
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+
+        .hint {
+            color: #808080;
+            line-height: 1.8;
+            margin-top: 20px;
+        }
+
+        #formPosTicketBonus .col-md-3 {
+            width: 19%;
+        }
+
+        #formPosTicketBonus .col-md-9 {
+            width: 81%;
+        }
+
+        /* ai识别 */
+        .recognition {
+            position: absolute;
+            right: 0;
+            top: 0;
+            width: 200px;
+            background: rgba(0, 0, 0, 0.2);
+            color: #fff;
+        }
+
+            .recognition .action {
+                position: absolute;
+                top: 0;
+                right: 5px;
+                line-height: 24px;
+            }
+
+            .recognition .tit {
+                line-height: 24px;
+                margin-left: 5px;
+            }
+
+            .recognition .box {
+                position: relative;
+                padding: 5px;
+                border-top: 1px solid rgba(255, 255, 255, 0.15);
+            }
+
+                .recognition .box li:nth-child(2) {
+                    margin-right: 40px;
+                }
+
+                .recognition .box li:nth-child(3) {
+                    opacity: 0.75;
+                }
+
+                .recognition .box .adopt {
+                    position: absolute;
+                    bottom: 22px;
+                    right: 5px;
+                    line-height: 22px;
+                    background-color: #3598dc !important;
+                    color: #fff !important;
+                    font-size: 12px;
+                    padding: 0 5px;
+                }
+        /* ai识别 end */
+    </style>
+{% endblock %}
+
+{% block content %}
+<div class="portlet-body form check_posticket">
+    <div class="fileupload" data-provides="fileupload">
+        <div id="temp_imgs" style="display:none">
+            <!-- 图片列表由 JS 渲染 -->
+        </div>
+        <div class="svg_frame" id="svgFrame">
+            <div id="svgBox" class="svg_box">
+                <img src='' alt="" ondragstart="return false;">
+            </div>
+        </div>
+        <div class="active-btn">
+            <span class="fa fa-minus"></span>
+            <span class="fa fa-plus"></span>
+            <span class="fa fa-repeat"></span>
+            <span class="fa fa-rotate-left"></span>
+            <span class="fa fa-chevron-left"></span>
+            <span class="fa fa-chevron-right"></span>
+        </div>
+    </div>
+
+    <!-- BEGIN FORM-->
+    <form id="formPosTicketBonus" class="form-horizontal form-typein" action="#">
+        <input id="ID" name="ID" type="hidden" value="" />
+        <input id="NextID" type="hidden" value="" />
+        <input id="MallID" name="MallID" type="hidden" value="" />
+        <input id="Pstatus" type="hidden" value="" />
+        <input id="IsOpenInvoiceDiscern" type="hidden" value="0">
+        <div class="form-body" style="overflow: hidden auto;" id="divPosTicketDetailBody">
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">审核状态：</label>
+                        <div class="col-md-9">
+                            <label class="control-label" id="lab_Status"></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row" id="row-fail-reason" style="display:none;">
+                <div class="col-md-12">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">失败原因：</label>
+                        <div class="col-md-9">
+                            <label class="control-label" id="lab_VerifyMsg"></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="form-group" style="margin-bottom: 5px;">
+                        <label class="control-label col-md-3" style="padding-top: 0px;">会员信息：</label>
+                        <div class="col-md-9">
+                            <input type="hidden" id="CardNo" name="CardNo" value="" />
+                            <input type="hidden" id="UID" name="UID" value="" />
+                            <input type="hidden" id="Mobile" name="Mobile" value="" />
+                            <div style="height: 30px; text-align: left">
+                                <div style="float: left; width: 280px;">
+                                    <label> 会员卡号：</label>
+                                    <label id="lab_CardNo"></label>
+                                    <label id="lab_MallCardDetail" style="margin-left: 15px; cursor: pointer;">
+                                        <a style="color: blue;" href="javascript:void(0)" id="link_MallCardDetail">查看详情</a>
+                                    </label>
+                                </div>
+                                <div style="float: left; margin-left: 20px;">
+                                    <label> 手机号码：</label>
+                                    <label id="lab_Mobile"></label>
+                                </div>
+                            </div>
+                            <div style="height: 30px; text-align: left">
+                                <div style="float: left; width: 280px;">
+                                    <label>会员卡等级：</label>
+                                    <label id="lab_MallCardLevel"></label>
+                                </div>
+                                <div style="float: left; margin-left: 20px;">
+                                    <label> 当前积分：</label>
+                                    <label id="lab_MallCardBonus"></label>
+                                </div>
+                            </div>
+                            <div style="height: 30px; text-align: left">
+                                <div style="float: left; width: 280px;">
+                                    <label>绑卡时间：</label>
+                                    <label id="lab_BindTime"></label>
+                                </div>
+                                <div style="float: left; margin-left: 20px;">
+                                    <label>开卡时间：</label>
+                                    <label id="lab_ApplyTime"></label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">提交时间：</label>
+                        <div class="col-md-9">
+                            <label class="control-label" id="lab_CreateTime"></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">消费时间：</label>
+                        <div class="col-md-9">
+                            <label class="control-label" id="lab_TradeTime"></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">消费金额：</label>
+                        <div class="col-md-9">
+                            <label class="control-label" id="lab_Amount"></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">商户：</label>
+                        <div class="col-md-9">
+                            <label class="control-label" id="lab_ShopName"></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">支付方式：</label>
+                        <div class="col-md-9">
+                            <label class="control-label" id="lab_PayType"></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">交易流水号：</label>
+                        <div class="col-md-9">
+                            <label class="control-label" id="lab_SerialNo"></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">Pos机号：</label>
+                        <div class="col-md-9">
+                            <label class="control-label" id="lab_DeviceID"></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div id="divPayPromotionDetail" style="display:none;">
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">订单总金额：</label>
+                            <div class="col-md-9">
+                                <label class="control-label" id="lab_OrderTotalAmount"></label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">优惠明细：</label>
+                            <div class="col-md-9">
+                                <div class="tableinner table-responsive" id="divConsumePromotionDetail">
+                                    <table class="table table-striped table-bordered table-hover fixed_table">
+                                        <thead>
+                                            <tr>
+                                                <th style="width:100px">优惠类型</th>
+                                                <th style="width:150px">优惠说明</th>
+                                                <th style="width:80px">优惠金额</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="tbConsumePromotion"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">优惠总金额：</label>
+                            <div class="col-md-9">
+                                <label class="control-label" id="lab_PromotionTotalAmount"></label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">支付明细：</label>
+                            <div class="col-md-9">
+                                <div class="tableinner table-responsive" id="divConsumePayDetail">
+                                    <table class="table table-striped table-bordered table-hover fixed_table">
+                                        <thead>
+                                            <tr>
+                                                <th style="width:100px">支付方式</th>
+                                                <th style="width:150px">支付单号</th>
+                                                <th style="width:80px">支付金额</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="tbConsumePay"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-10">
+                    <div class="form-group">
+                        <label class="control-label col-md-3"></label>
+                        <div class="col-md-9">
+                            <a id="btnIsShowDetail" href="javascript:void(0);" data-IsShow="false" style="text-decoration:underline;cursor:pointer;color:blue;"><i class="icon-arrow-down"></i><span>展开详细字段</span></a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">备注：</label>
+                        <div class="col-md-9" style="width:400px">
+                            <label class="control-label" id="lab_Desc"></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-10">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">操作备注：</label>
+                        <div class="col-md-9">
+                            <textarea id="OpDesc" name="OpDesc" class="form-control" rows="4" placeholder="一百字以内，此字段仅做后端管理使用"></textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="form-actions fluid"></div>
+            <div class="row" id="row-bonus" style="display:none;">
+                <div class="col-md-12">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">获得积分：</label>
+                        <div class="col-md-9">
+                            <label class="control-label" id="lab_Bonus"></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row" id="row-approved-time" style="display:none;">
+                <div class="col-md-12">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">审批时间：</label>
+                        <div class="col-md-9">
+                            <label class="control-label" id="lab_ApprovedTime"></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row" id="row-reject-reason" style="display:none;">
+                <div class="col-md-12">
+                    <div class="form-group" style="margin-bottom: 5px;">
+                        <label class="control-label col-md-3">驳回理由：</label>
+                        <div class="col-md-9">
+                            <p class="form-control-static" id="lab_Reason"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row" id="row-approver" style="display:none;">
+                <div class="col-md-12">
+                    <div class="form-group" style="margin-bottom:0px;">
+                        <label class="control-label col-md-3">操作人帐号：</label>
+                        <div class="col-md-9">
+                            <label class="control-label" id="lab_Approver"></label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="form-actions">
+                <div class="row">
+                    <div class="col-md-10">
+                        <div class="col-md-offset-3 col-md-9">
+                            <button class="btn blue" id="btnExtSave" type="button">保存</button>
+                            <button class="btn blue" id="btnback" type="button">返回</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </form>
+    <!-- END FORM-->
+</div>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ SiteDomain_MPRes }}libs/hammer/1.0.3/hammer.min.js"></script>
+    <script src="{{ SiteDomain_MPStatic }}public/cms/mp/plugins/jquery-mousewheel/3.1.13/jquery.mousewheel.min.js"></script>
+    <script src="/assets/scripts/pos/posticketbonusedit.js"></script>
+    <script type="text/javascript">
+    var ConsumePayType = [
+                { key: 1, value: "现金" },
+                { key: 2, value: "支付宝" },
+                { key: 3, value: "微信" },
+                { key: 4, value: "银行卡" },
+                { key: 5, value: "平安付" },
+                { key: 6, value: "点评" },
+                { key: 8, value: "QQ钱包" },
+                { key: 9, value: "银联云支付" },
+                { key: 10, value: "支票" },
+                { key: 11, value: "储值卡" },
+                { key: 12, value: "优惠券" },
+                { key: 13, value: "白条" },
+                { key: 14, value: "云闪付支付" },
+                { key: 15, value: "数字人民币" },
+                { key: 16, value: "Visa卡" },
+                { key: 17, value: "万事达卡" },
+                { key: 18, value: "运通卡" },
+                { key: 7, value: "其他" }
+            ]
+        // Mock 数据
+        const mockData = {
+            mallID: Tools.GetParam('mallID'),
+            groupID: Tools.GetParam('groupID'),
+            posTicketBonus: {
+                ID: Tools.GetParam('id'),
+                CardNo: '',
+                UID: '',
+                Mobile: '',
+                CreateTime: '',
+                TradeTime: '',
+                Amount: 0,
+                Bonus: 0,
+                ShopName: '',
+                PayType: 1, PayTypeText: '',
+                SerialNo: '',
+                DeviceID: '',
+                Status: 0, StatusText: '',
+                VerifyMsg: '',
+                Reason: '',
+                Approver: '',
+                ApprovedTime: '',
+                Desc: '',
+                OpDesc: '',
+                OrderTotalAmount: 0,
+                PromotionTotalAmount: 0,
+                IsInvoiceAutomaticPass: false,
+                ConsumePromotionList: [],
+                ConsumePayList: [],
+                PosTicketPhotoList: []
+            },
+            mallCard: {
+                ID: '',
+                MallID: '',
+                CardTitle: '',
+                Bonus: 0,
+                CreateTime: '',
+                ApplyTime: ''
+            },
+            rdStr: '{}',
+            IsOpenInvoiceDiscern: 0
+        };
+        window.mockData = mockData;
+
+            var p = mockData.posTicketBonus;
+            var mc = mockData.mallCard;
+        function initPage() {
+            // 填充表单数据
+            document.getElementById('ID').value = p.Id;
+            document.getElementById('MallID').value = p.MallId;
+            document.getElementById('Pstatus').value = p.Status;
+            document.getElementById('IsOpenInvoiceDiscern').value = mockData.IsOpenInvoiceDiscern;
+            document.getElementById('CardNo').value = p.CardNo;
+            document.getElementById('UID').value = p.Uid;
+            document.getElementById('Mobile').value = p.Mobile;
+            document.getElementById('lab_Status').textContent = {0: '待审核', 1: '已通过', '-1': '已驳回', 2: '审核中', '-2': '审核失败'}[p.Status];
+            document.getElementById('lab_CardNo').textContent = p.CardNo;
+            document.getElementById('lab_Mobile').textContent = p.Mobile;
+            document.getElementById('lab_MallCardLevel').textContent = mc ? mc.CardTitle : '';
+            document.getElementById('lab_MallCardBonus').textContent = mc ? mc.Bonus : '';
+            document.getElementById('lab_BindTime').textContent = mc ? mc.CreateTime : '';
+            document.getElementById('lab_ApplyTime').textContent = mc ? mc.ApplyTime : '';
+            document.getElementById('lab_CreateTime').textContent = p.CreateTime;
+            document.getElementById('lab_TradeTime').textContent = p.TradeTime;
+            document.getElementById('lab_Amount').textContent = p.Amount;
+            document.getElementById('lab_ShopName').textContent = p.ShopName;
+            document.getElementById('lab_PayType').textContent = (ConsumePayType.find(item => item.key == p.PayType) || {}).value || '';
+            document.getElementById('lab_SerialNo').textContent = p.SerialNo;
+            document.getElementById('lab_DeviceID').textContent = p.DeviceId;
+            document.getElementById('lab_Desc').textContent = p.Desc;
+            document.getElementById('OpDesc').value = p.OpDesc;
+            document.getElementById('lab_OrderTotalAmount').textContent = p.OrderTotalAmount;
+            document.getElementById('lab_PromotionTotalAmount').textContent = p.PromotionTotalAmount;
+            if (p.Status == -2) {
+                document.getElementById('row-fail-reason').style.display = '';
+                document.getElementById('lab_VerifyMsg').textContent = p.VerifyMsg;
+            }
+            if (p.Status == 1 || p.Status == 2) {
+                document.getElementById('row-bonus').style.display = '';
+                document.getElementById('lab_Bonus').textContent = p.Bonus;
+                document.getElementById('row-approved-time').style.display = '';
+                document.getElementById('lab_ApprovedTime').textContent = p.ApprovedTime;
+            }
+            if (p.Status == -1) {
+                document.getElementById('row-bonus').style.display = '';
+                document.getElementById('lab_Bonus').textContent = p.Bonus;
+                document.getElementById('row-reject-reason').style.display = '';
+                document.getElementById('lab_Reason').textContent = p.Reason;
+            }
+            if (p.Approver) {
+                document.getElementById('row-approver').style.display = '';
+                document.getElementById('lab_Approver').textContent = p.Approver;
+            }
+            if (mc) {
+                document.getElementById('link_MallCardDetail').href = '/a/user/Member/MallMemberDetail?id=' + mc.Id + '&mallID=' + mc.MallId;
+            }
+            if(p.PosTicketPhotoList?.length > 0) {
+                p.PosTicketPhotoList.forEach(item => {
+                    let url = item.replace(/\//g, '')
+                    let Src = App.ImgBaseURL + App.img_folder + "/" + url.split('.')[0] + '_1500x1_3_100.' + url.split('.')[1]
+                    $('#temp_imgs').append(`<img src="${Src}" alt="">`)
+                })
+            }
+        }
+        
+
+        var rdStr = mockData.rdStr;
+        var shopName = p.ShopName;
+        var isInitValid = '0';
+
+        window.appInit = function () {
+            $.ajax({
+                type: "GET",
+                url: "/api/user/Pos/PosTicketBonusEdit/" + Tools.GetParam('id') + "?mallID=" + Tools.GetParam('mallID'),
+                success: function (res) {
+                    if(res.success && res.Data) {
+                        Object.assign(mockData, res.Data)
+                        mockData.posTicketBonus = res.Data.PosTicketBonus
+                        mockData.mallCard = res.Data.MallCard
+                        p = mockData.posTicketBonus;
+                        mc = mockData.mallCard;
+                        shopName = p.ShopName;
+                        rdStr = mockData.rdStr;
+                        initPage()
+                        $('#divPosTicketDetailBody').css({ height: $(window).height() - 45 });
+                        Edit.init();
+                    }
+                }
+            })
+        };
+    </script>
+{% endblock %}

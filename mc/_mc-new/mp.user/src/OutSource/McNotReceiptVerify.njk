@@ -1,0 +1,171 @@
+{% extends "base/layout.njk" %}
+{% block title %}拍照积分等待审核{% endblock %}
+{% block css %}
+    <link href="/assets/css/McPosTicketBonusEdit.css" rel="stylesheet"/>
+{% endblock %}
+{% block content %}
+    <div class="filecontent taC" id="verify">
+    <script type="text/template" id="verify-template">
+        {% raw %}
+        <div class="row" style="display:inline-block;width:589px;margin-left:5px;">
+            <div
+                class="col-md-12">
+                <!--标题-->
+                <div class="sticket_tit">
+                    <div class="box_flex">
+                        <div class="sysname"><img src="{{img1}}"/>小票审核系统</div>
+                        {% if actionType == 0 %}
+                            <div class="lastnum">
+                                今日已审核：<span class="f-blue">{{ verifyCount }}</span>单
+                            </div>
+                        {% endif %}
+                    </div>
+                    <div class="sname">
+                        <img src="{{img2}}"/>{{ currentuser }}<button
+                            type="button"
+                            id="btnReturnVerify"
+                            onclick="window.opener=null;window.open(' ', '_self');window.close();"
+                            class="btn green">退出审核</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!--无数据时-->
+        <div class="nodata">
+            <img src="{{img3}}">
+                <p class="tip">暂时没有需要您审核的小票哦~~</p>
+                <button class="refreshbtn" onclick="window.location.reload();">刷新</button>
+                <div class="counttime" id="timer"></div>
+            </div>
+        </div>
+        <!-- 提示信息 -->
+        <div id="divTipsForm" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                        <h4 class="modal-title">提示</h4>
+                    </div>
+                    <div id="divMsgd" class="modal-body">
+                        有新的拍照积分需要审核
+                    </div>
+                    <div class="modal-footer">
+                        <button
+                            type="button"
+                            id="btnReturnVerify"
+                            onclick="window.parent.opener=null;window.parent.open(' ', '_self'); window.parent.close();"
+                            class="btn green">退出审核</button>
+                        <div id="go-verify-container">
+                                    <a href="{{ GoUrl }}" class="btn green">去审核</a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- 提示信息 -->
+        {% endraw %}
+    </script>
+    </div>
+    {% endblock %}
+    {% block scripts %}
+        <script src="/assets/unpkg/notify.min.js"></script>
+        <script type="text/javascript">
+            window.appInit = function () { // Mock 数据
+                const mockData = {
+                    posTicketBonusID: 0,
+                    mRSRTaskID: 0,
+                    actionType: 0,
+                    verifyCount: 5,
+                    isReVerify: 0,
+                    currentuser: '审核员A',
+                    GoUrl: '/OutSource/McPosTicketBonusEdit',
+                    img1: App.ImgBaseURL + App.img_folder + '/69ech24f-c463-4ea1-a167-614f30498af7.png',
+                    img2: App.ImgBaseURL + App.img_folder + '/64efh32e-0958-4234-864c-cf0a532d625f.png',
+                    img3: App.ImgBaseURL + App.img_folder + '/6ce3ncac-c64f-4edc-a2ab-095737332e29.png',
+                };
+                var posTicketBonusID = mockData.posTicketBonusID;
+                var mRSRTaskID = mockData.mRSRTaskID;
+                let type = Tools.GetParam('type') || '';
+                $.ajax({
+                    type: "GET",
+                    url: "/api/user/OutSource/McNotReceiptVerify?type="+type,
+                    success: function (res) {
+                        
+                    },
+                    error: function (res) {
+                        
+                    }
+                });
+                // 渲染动态部分
+                (function () {
+                    var container = document.getElementById('verify');
+                    var template = document.getElementById('verify-template').innerHTML;
+                    var data = {
+                        ...mockData,
+                    };
+                    container.innerHTML = nunjucks.renderString(template, data);
+                })();
+                var maxtime = 30;
+                var CountDown = function () {
+                    if (maxtime > 0) {
+                        seconds = Math.floor(maxtime % 60);
+                        msg = seconds + " S后自动刷新";
+                        $("#timer").html(msg);
+                        -- maxtime;
+                    } else {
+                        window.location.reload();
+                    }
+                }
+                var myInterVal = setInterval(() => CountDown(), 1000);
+                // ///////////////handle Title////////////////////
+                var handleFn = {
+                    obj: null, // notify对象
+                    init: function (config) {
+                        let notify = new Notify({
+                            effect: 'flash',
+                            interval: config.interval, // 闪烁的间隔时间
+                            openurl: config.url || "",
+                            notification: {
+                                title: 'Notification!', // 通知的title
+                                icon: '', // Set notification icon, The default is Favicon
+                                body: 'You have a new message!', // 通知的内容
+                            },
+                            message: '有消息拉！',
+                            updateFavicon: { // 通知的字体颜色
+                                textColor: config.textColor || '#fff',
+                                // 通知图标按钮的颜色
+                                backgroundColor: config.bgColor || 'red'
+                            }
+                        })
+                        this.obj = notify; // 通知对象
+                        return this.obj
+                    },
+                    close: function () {
+                        this
+                            .obj
+                            .setFavicon('0')
+                            .clearTimer();
+                    },
+                    addTimer: function (data) {
+                        this
+                            .obj
+                            .setFavicon(data.num)
+                            .setTitle(data.title)
+                            .addTimer();
+                    }
+                }
+                // 初始化
+                handleFn.init({interval: 100})
+                // ///////////////handle Title End/////////////////////
+                if ((posTicketBonusID != undefined && posTicketBonusID > 0) || (mRSRTaskID != undefined && mRSRTaskID > 0)) {
+                    handleFn.addTimer({num: 1, title: '您有新的工单待处理'});
+                    $("#divTipsForm").modal("show");
+                    clearInterval(myInterVal);
+                }
+                // 绑定modal hide触发事件
+                $("#divTipsForm").on('hide.bs.modal', function () {
+                    myInterVal = setInterval(() => CountDown(), 1000);
+                });
+            }
+        </script>
+    {% endblock %}

@@ -1,0 +1,521 @@
+﻿/// <reference path="../ui_global.js" />
+;
+/*********************** 我的 *************************/
+var isHasUserGiftPackage = util.getLocalData('_IsHasUserGiftPackage') || 0;
+
+//禁止背景滚动事件
+$('.mask,.card-QRCode').on("touchmove", function (n) {
+    n.preventDefault()
+}, false);
+
+//使用会员卡
+//$("#use_card,#cardPhoto").click(function () {
+$(document).tapDelegate('#use_card,#cardPhoto', function () {
+    $('body').scrollTop(0);
+    $('.mask').addClass('fix-top');
+    $('.mask').show();
+    $('.card-QRCode').show();
+    $('.user-close').click(function () {
+
+        $('.mask').removeClass('fix-top');
+        $('.mask').hide();
+        $('.card-QRCode').hide();
+    });
+});
+$(".icon-wrong-o").tapDelegate(function () {
+    if ($(".exccode i").hasClass("icon-wrong-o")) {
+        $("#scancode").hide();
+        $("#curcode").show();
+    }
+});
+
+//积分查询
+$(document).tapDelegate('#u150,#pointMine', function () {
+    if (!util.isNullOrEmpty(util.getCookie($TokenName))) {
+        if (cardNo) {
+            var pointUrl = $('#u150').data('url') || pointListUrl;
+            //app.gotoPage(pointListUrl);
+            app.gotoPage(pointUrl);
+        } else {
+            ui_ctrl.mcDialog('未开通会员卡，是否去开通？', '确定', function () { app.gotoPage(obcUrl) }, '取消')
+        }
+    } else {
+        ui_ctrl.mcDialog('未登录，是否去登录？', '确定', function () { app.gotoPage(loginUrl) }, '取消')
+    }
+})
+
+//会员权益
+$(document).tapDelegate('#u151', function () {
+    if (!util.isNullOrEmpty(util.getCookie($TokenName))) {
+        if (cardNo) {
+            //app.gotoPage(userRightUrl);
+            app.gotoPage($(this).data('url'));
+        } else {
+            ui_ctrl.mcDialog('未开通会员卡，是否去开通？', '确定', function () { app.gotoPage(obcUrl) }, '取消')
+        }
+    }
+    else {
+        ui_ctrl.mcDialog('未登录，是否去登录？', '确定', function () { app.gotoPage(loginUrl) }, '取消')
+    }
+})
+
+//签到
+$('#checkIn').tapDelegate(function () {
+    if (!util.isNullOrEmpty(util.getCookie($TokenName))) {
+        if (cardNo) {
+            app.gotoPage(checkInUrl);
+        } else {
+            if (isOpenCheckIn) {
+                ui_ctrl.mcDialog('未开通会员卡，是否去开通？', '确定', function () { app.gotoPage(obcUrl) }, '取消')
+            } else {
+                app.gotoPage(notOpenCheckTipUrl);
+            }
+
+        }
+    }
+    else {
+        ui_ctrl.mcDialog('未登录，是否去登录？', '确定', function () { app.gotoPage(loginUrl) }, '取消')
+    }
+})
+
+var ref = true;
+//刷新会员卡信息
+$(document).tapDelegate('#refreshMember', function () {
+    if (ref) {
+        ref = false;
+        userCenter.refreshMember();
+    } else {
+        ui_ctrl.mcDialog('请稍后再试')
+    }
+    setTimeout(function () {
+        ref = true;
+    }, 10000)
+})
+
+$(document).tapDelegate('#delBtn', function () {
+    $('#newerAward').slideUp(500);
+})
+
+$(document).tapDelegate('#gotoLogin', function () {
+    app.gotoPage($LoginUrl);
+})
+
+//立即使用“我的会员卡”
+$(document).tapDelegate('#cardUseSmall', function () {
+    if (util.isNullOrEmpty(util.getCookie($TokenName))) {
+        app.gotoPage($LoginUrl);
+        return false;
+    }
+    $('#myCard').hide();
+    $('#myCardSmall').show();
+    $('#use_card').hide();
+})
+
+//关闭 “我的会员卡”页面
+$(document).tapDelegate('#myCardSmallColse', function () {
+    $('#myCardSmall').hide();
+    $('#myCard').show();
+})
+
+//将猫酷会员卡开到阿里卡包里
+$(document).tapDelegate('#link_aliCard', function () {
+    app.gotoPage($SiteDomain + $mid + '/LinkAliMemberCard');
+})
+
+var userCenter = {
+    //用户和会员卡信息
+    getMallCard: function (isRefres) {
+        if (util.isNullOrEmpty(util.getCookie($TokenName))) {
+            $('#divCardNoSmall').hide();
+            $('#notLogin').show();
+            $('#imgAvatar').addClass('pic-default');
+            if (!util.isNullOrEmpty(util.getCookie($TokenName))) {
+                userCenter.getNoticeFavoriteAndCheckinCount();
+            } else {
+                $('#checkinSpan').html('签到');
+            }
+            return;
+        }
+        else {
+            $('#divCardNoSmall').show();
+            $('#notLogin').hide();
+            //spa._fnPopStateHandler('#p=center_card');
+        }
+        $('#userInfo').show();
+        invokeAPI($SiteDomain_API + 'user/GetUserAndMallCard', { MallID: _mid }, {
+            successCallback: function (res) {
+                if (isRefres) {
+                    global.countCardProgressingdown("refres");
+                }
+                var cardTitle = res.d.CardTitle;
+                var bonus = res.d.Bonus;//会员总积分
+                var imgUserCard = '';
+                user_global.getAvatar('imgAvatar', res.d.Avatar);
+                //if (!util.isNullOrEmpty(user_global.getAvatar(res.d.Avatar))) {
+                //    var bg_mg = "background-image:url(" + user_global.getAvatar(res.d.Avatar) + ")!important";
+                //    $('#imgAvatar').attr('style', bg_mg);
+                //}
+                //else {
+                //    $('#imgAvatar').addClass('pic-defalut')
+                //}
+                var nName = res.d.NickName;
+                //昵称不再使用手机号显示，用户自行维护
+                //if (!util.isNullOrEmpty(res.d.Mobile)) {
+                //    nName = res.d.Mobile;
+                //}
+                $('#nickName').text(nName);
+                $('#cardTitle').text(cardTitle);
+                $('#bonus').text(bonus);
+                cardNo = res.d.CardNo;
+                $('#cardusedesc').text(res.d.CardUseDesc);
+
+                if (res.d.Gender == 1) {
+                    $('#nicksex').text("先生");
+                }
+                else if (res.d.Gender == 2) {
+                    $('#nicksex').text("女士");
+                }
+                //判断是否已开卡
+                //if (!util.isNullOrEmpty(cardNo)) {
+                if (res.d.SyncState == 2) {//开卡成功
+                    $('#cardMsg').show();
+                    $('#cardMsg1').show();
+                    //$('#cardBonus').show();
+                    $('#div_notexis').hide();
+                    $('#div_progressing').hide();
+                    $('#div_success').show();
+
+                    $('#cardPhotoD').hide();
+                    if (!util.isNullOrEmpty(res.d.CardPhoto)) {
+                        imgUserCard = util.formatImgUrl(res.d.CardPhoto, 710, 420);
+                        $('#cardPhoto').show();
+                        $('#cardPhoto').attr('src', imgUserCard);
+                    }
+                    else {
+                        imgUserCard = siteRes + 'mobile/css/1.0.0/images/card.png';
+                        $('#cardPhoto').attr('src', imgUserCard);
+                    }
+
+                    //二维码、条形码
+                    var barCode = res.d.BarCode;
+                    var qrCode = res.d.QrCode;
+                    if (!util.isNullOrEmpty(barCode)) {
+                        //$('#barCodeSmall').show();
+                        $('#barCode,#barCodeSmall').attr('src', barCodeUrl + "?code=" + barCode + "&w=710&h=140");
+                    } else {
+                        $('#barCodeBox,#barCode').hide();
+                    }
+                    if (!util.isNullOrEmpty(qrCode)) {
+                        $('#qrCode,#qrCodeSmall').attr('src', qrCodeUrl + "?code=" + qrCode + "&w=440&h=440");
+                    } else {
+                        $('#qrCode').hide();
+                    }
+                    //$('#barCode,#barCodeSmall').attr('src', barCodeUrl + "?code=" + cardNo + "&w=710&h=140");
+                    //$('#qrCode,#qrCodeSmall').attr('src', qrCodeUrl + "?code=" + cardNo + "&w=440&h=440");
+
+                    //是否支持解绑会员卡
+                    if (res.d.IsChangeMallCard) {//
+                        $('#unbind_card').show();
+                    }
+                    else {
+                        $('#unbind_card').hide();
+                    }
+
+                    //是否开启升降级攻略
+                    if (res.d.IsCardAutoUpgrade) {
+                        $('#gradeRaidersBox').html('<a id="gradeRaiders" data-href="' + raidersUrl + '" class="font16 viptips bg_box cor_f_2 border-222">升级攻略<em class="fr cor-66 font14">等级数据每天早上8点更新</em><i class="icon-arrow-r"></i></a>');
+                        //if (!($mid == 10118 || $mid == 10119)) {
+                        //    $("#gradeRaiders").attr("style", "display:block");
+                        //}
+                    }
+
+                    //会员卡卡号
+                    var cardnoArr = cardNo.split("");
+                    var cardnoformat = "";
+                    for (var i = 0; i < cardnoArr.length; i++) {
+                        if ((i + 1) % 4 != 0) {
+                            if (cardnoArr.length > i) {
+                                cardnoformat += cardnoArr[i];
+                            }
+                        } else {
+                            if (cardnoArr.length > i) {
+                                cardnoformat += (cardnoArr[i] + " ");
+                            }
+                        }
+                    }
+
+                    $('#cardNo').text("No. " + cardnoformat);
+                    $('#cardNoD').text("No. " + cardnoformat);
+                    $('#cardtitle').text(res.d.CardTitle);
+
+                    if (!util.isNullOrEmpty(cardnoformat)) {
+                        $('#cardNoSmallBox').html('<i class="vipicon"></i>No.<span id="cardNoSmall">' + cardnoformat + '</span>');
+                        $('#cardUseSmall').html('立即使用');
+                        $('#myCardSmall_QRCode').show();
+                    }
+
+                    userCenter.getUserGiftPackage();
+                    //if (isHasUserGiftPackage==0) {
+                    //}
+                }
+                else if (res.d.SyncState == 0) {//不存在
+                    $('#div_notexis').show();
+                    $('#div_progressing').hide();
+                    $('#div_success').hide();
+                    if (res.d.IsBindCard) {
+                        if ($('#bind-card').length <= 0) {
+                            $('#op-card').after('<button class="font16" id="bind-card" data-theme-hide="10119">关联现有卡</button>');
+                        }
+                        //if(!($mid==10118 || $mid==10119)){
+                        //    $('#bind-card').show();
+                        //}
+                    }
+                    if (res.d.IsThirdCRM && !res.d.IsOpenCard) {
+                        $('#op-card').hide();
+                    }
+                } else if (res.d.SyncState == 1) {//处理中
+                    $('#div_notexis').hide();
+                    $('#div_progressing').show();
+                    $('#div_success').hide();
+                } else if (res.d.SyncState == 3) {//失败
+                    $('#div_progressing').hide();
+                    $('#div_fail').show();
+                    var syncMsg = res.d.SyncMsg;
+                    if (!util.isNullOrEmpty(syncMsg)) {
+                        $('#div_fail_msg').html('会员卡开通失败，失败原因：' + syncMsg + '。请联系商场服务人员进行处理');
+                    }
+                }
+
+                //会员卡等级，升级状态
+                if (!util.isNullOrEmpty(res.d.CardTitleUP) && res.d.IsCardAutoUpgrade) {
+                    var updateBonus = res.d.UpdateBonus;
+                    var bonusPre = res.d.CardDegreedeBonus;
+                    var bonusNext = bonusPre + updateBonus;
+                    //如果当前积分 大于 卡最高等级所需的积分，则不显示进度条
+                    if (bonus > bonusNext || updateBonus == 0) {
+                        $('#cardBonus').hide();
+                    }
+                    $('#cardTitlePre').html(cardTitle);//会员卡当前等级
+                    $('#cardTitleNext').html(res.d.CardTitleUP);//会员卡下一等级
+                    $('#bonusPre').html(bonus);//会员卡当前等级所需的积分
+                    $('#bonusNext').html(bonusNext);//会员卡下一等级所需的积分
+                    $('#prog').attr('value', bonus).attr('max', bonusNext);//等级进度条
+                }
+                else {
+                    $('#cardBonus').hide();
+                }
+
+                if (!util.isNullOrEmpty(util.getCookie($TokenName))) {
+                    userCenter.getNoticeFavoriteAndCheckinCount();
+                } else {
+                    $('#checkinSpan').html('签到');
+                }
+
+                //顶部的背景图片处理
+                var userInfoBg = '';
+                if ($('#userInfoTop').attr('data-hascardbg') == 'True') {
+                    //if ($('#userInfoTop').data('bgtype') == 'UserCard') {
+                    userInfoBg = imgUserCard;
+                }
+                else if ($('#userInfoTop').data('bgtype') == 'Common') {
+                    if ($('#userInfoTop').data('userbg')) {
+                        userInfoBg = $('#userInfoTop').data('userbg');
+                    }
+                }
+                if (userInfoBg) {
+                    $('#userInfoTop').addClass('mine-hd-bg1 mine-hd-mask')
+                    if ($('#userInfoTop').data('userstyle') == '2') {
+                        $('#userInfoTop').removeClass('mine-hd-mask');
+                    }
+                    $('#userInfoTop').attr('style', 'background-image: url(' + userInfoBg + ')');
+                }
+            }, errorCallback: function () {
+
+            }
+        });
+    },
+    //获取未读消息数、关注品牌数、签到次数
+    getNoticeFavoriteAndCheckinCount: function () {
+        invokeAPI($SiteDomain_API + 'user/GetNoticeFavoriteAndCheckinCount', { MallID: _mid }, {
+            successCallback: function (res) {
+                $('#favoriteCount').text(res.d.BrandFavoriteCount);
+                var unRNC = res.d.UnReadNoticeCount;
+                $('#noticeCount').text(unRNC);
+                $('#center_notice_count').removeClass('mes-new');
+                if (unRNC > 0) {
+                    $('#Notice').find('.pic').addClass('Pmes-new');
+                    $('#center_notice_count').addClass('mes-new');
+                }
+
+                isOpenCheckIn = res.d.IsOpenCheckin;
+                //是否开启签到开关
+                if (res.d.IsOpenCheckin) {
+                    if (!res.d.IsCheckInToday) {
+                        $('#checkinCount').text("+1天");
+                        $('#checkinSpan').html('签到');
+                        $('#isCheckin').hide();
+                        return false;
+                    }
+                    $('#checkinCount').text(res.d.checkinCount + "天");
+                    $('#checkinSpan').html('已连续签到');
+                } else {
+                    $('#checkinSpan').html('签到');
+                }
+            }
+        })
+    },
+    //解绑会员卡
+    unBindMallCard: function () {
+        invokeAPI($SiteDomain_API + 'user/UnBindMallCardAsync', { MallID: _mid }, {
+            successCallback: function (res) {
+                userCenter.getMallCard();
+            }
+        })
+    },
+    //个人中心功能模块
+    getFunction: function (data) {
+        var tempFun = doT.template($('#Card_Function').html());
+        var html = tempFun(data)
+        $("#div_card_function").html(html);
+    },
+    //新人礼包
+    getUserGiftPackage: function () {
+        var postData = { MallID: _mid };
+        invokeAPI($SiteDomain_API + "user/GetUserGiftPackage", postData, {
+            successCallback: function (res) {
+                if (res.d.length > 0) {
+                    for (var i = 0; i < res.d.length; i++) {
+                        if (!res.d[i].IsGet) {
+                            $('#newerAward').slideDown(500);
+                            $('#gotoAward').html(res.d[i].GiftPackageName);
+                            $('#gotoAward').attr('data-href', $HomeUrl + "/promotion/detail?id=" + res.d[i].GiftPackageRefID);
+                        }
+                    }
+                }
+            },
+        })
+    },
+    //获取实时会员信息
+    refreshMember: function () {
+        invokeAPI($SiteDomain_API + 'user/GetMallCard', { MallID: _mid, ISRealBonus: true }, {
+            successCallback: function (res) {
+                $('#cardTitle').text(res.d.CardTitle);
+                $('#bonus').text(res.d.Bonus);
+            }, errorCallback: function () {
+
+            }, showLoadingFun: function () {
+                ui_ctrl.showLoading('加载中...')
+            }
+        });
+    },
+<<<<<<< HEAD
+=======
+    //将猫酷会员卡开到阿里卡包里
+    getMallCardStatus: function () {
+        var snsType = user_global.getSNSType();
+        invokeAPI($SiteDomain_API + 'MallCard/GetMallCardStatusV2', { MallID: _mid, OauthID: util.getCookie($OpenIDCookieName), SNSType: snsType }, {
+            successCallback: function (res) {
+                if (!res.d.IsISVMemberNormal) {
+                    $('#link_aliCard').show();
+                } else {
+                    $('#link_aliCard').hide();
+                }
+            }
+        })
+    },
+>>>>>>> koubei
+}
+
+//退出登录
+$(document).tapDelegate('#loginout', function () {
+    //$('#loginout').live('click', function () {
+    location.href = loginOutUrl;
+})
+
+//免费开卡
+$(document).tapDelegate('#btnOpenCard', function () {
+    //$('#btnOpenCard').live('click', function () {
+    location.href = openCardUrl;
+})
+
+//刷新
+$(document).tapDelegate('#refres', function () {
+    //$('#refres').live('click', function () {
+    // 30s内禁用按钮
+    if ($(this).hasClass('disabled')) { return false }
+    userCenter.getMallCard(true);
+})
+
+//开通会员卡
+$(document).tapDelegate('#op-card', function () {
+    //$('#op-card').click(function () {
+    app.gotoPage(obcUrl);
+})
+//关联现有卡
+$(document).tapDelegate('#bind-card', function () {
+    //$('#bind-card').click(function () {
+    app.gotoPage(obcUrl);
+    //$(this).attr('data-href', $RegisterUrl);
+})
+
+//解绑会员卡
+$(document).tapDelegate('#unbind_card', function () {
+    //$('#unbind_card').live('click', function () {
+    global.mcConfirm("确定换会员卡？", "换会员卡", function () {
+        app.gotoPage(ccUrl);
+        //userCenter.unBindMallCard();
+    });
+})
+
+/*********************** 完善资料 *************************/
+var cardInfo = {
+    //获取会员卡配置
+    getMallCardSetting: function () {
+        var snsType = user_global.getSNSType();
+        invokeAPI($SiteDomain_API + "mallcardsetting/GetForMemberCard", { MallID: _mid, SNSType: snsType }, {
+            successCallback: function (data) {
+                console.log(data)
+                //完善会员信息
+                fieldList = data.d.RequiredFieldsList;
+                var tempMC = doT.template($('#memberCard').html(), undefined);
+                var html = tempMC(fieldList)
+                $("#mcsList").prepend(html);
+                mallCardID = data.d.MallCardID;
+                //if ($('#Birthday').val() == '') {
+                //    $('#Birthday').val('1985-01-01');
+                //}
+                //初始化日期
+                lib.calendarInit();
+            }
+        });
+    },
+    //完善会员资料，获得的积分
+    getBonus: function () {
+        invokeAPI($SiteDomain_API + "Bonus/GetGainByBonusActionAsync", { MallID: _mid, BonusAction: 12 }, {
+            successCallback: function (data) {
+                var bonus = data.d;
+                if (!util.isNullOrEmpty(bonus) && bonus > 0) {
+                    $('#mscMsg').show();
+                    $('#mcsBonus').text(bonus);
+                }
+            }
+        })
+    }
+}
+
+//提交
+//$('#postCard').live('click', function () {tapDelegate
+$('#postCard').tapDelegate(function () {
+    var settings = global.getReturnString(fieldList);
+    if (!util.isNullOrEmpty(settings) && !settings) {
+        //util.mcDialog('')
+        return false;
+    }
+    var postData = { MallID: _mid, MallCardID: mallCardID, mcSetting: settings, OauthID: util.getCookie($OpenIDCookieName), DataSource: $ds };
+    invokeAPI($SiteDomain_API + "user/PostUser", postData, {
+        successCallback: function (data) {
+            app.backPage();
+        }
+    });
+})
+

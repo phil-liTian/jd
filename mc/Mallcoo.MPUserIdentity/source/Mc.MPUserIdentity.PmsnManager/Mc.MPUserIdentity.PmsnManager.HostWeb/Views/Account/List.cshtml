@@ -1,0 +1,239 @@
+﻿@using Mc.MPUserIdentity.Enum;
+@using Mc.MPUserIdentity.ContractModel;
+@using Mc.MPUserIdentity.AuthService.Client;
+@using Mc.MPUserIdentity.PmsnManager.HostWeb.Util;
+@using Mc.MPUserIdentity.PmsnManager.HostWeb.Core;
+@{
+    ViewBag.Title = "账号列表";
+    ViewBag.ParentMenuName = "系统设置";
+    ViewBag.ParentMenuUrl = Url.Action("Info", "Account");
+
+    List<string> cityList = ViewBag.cityList ?? new List<string>();
+
+    CMSUserSModel user = ViewBag.user ?? new CMSUserSModel();
+
+    List<Mc.Mall.GeneralEntity.Mall> mallList = ViewBag.MallEntityList ?? new List<Mc.Mall.GeneralEntity.Mall>();
+
+    List<Mc.Mall.GeneralEntity.Shop> shopList = ViewBag.ShopEntityList ?? new List<Mc.Mall.GeneralEntity.Shop>();
+
+    var isHasAddItem = AuthAPIClient.GetInstance.HavePermission(Mc.MPUserIdentity.Enum.PermissionList.CMSUserAdd.ToString());
+
+    var isHasAddMallList = AuthAPIClient.GetInstance.HavePermission(Mc.MPUserIdentity.Enum.PermissionList.MallListAdd.ToString());
+
+    var loadData = "0";
+    if (user.IdentityType == CMSUserType.InnerUser)
+    {
+        loadData = "1";
+    }
+    else if (user.IdentityType == CMSUserType.MallGroupUser || user.IdentityType == CMSUserType.GroupMallUser || user.IdentityType == CMSUserType.OperatingUser)
+    {
+        if (mallList.Count > 1)
+        {
+            loadData = "2";
+        }
+    }
+}
+
+
+<div class="row">
+    <div class="col-md-12">
+
+        <div class="topbreadcrumb clearfix">
+            <input type="hidden" id="hidIsInnerUse" value="@(loadData)" />
+            <div class="sub">@(ViewBag.Title)</div>
+            <div class="actions">
+                <!-- 判断是否 -->
+                @if (isHasAddItem)
+                {
+                    <a href="@Url.Action("EditV2", "Account")" class="green btn"><i class="icon-plus"></i>开设账号</a>
+                }
+
+                @if (isHasAddItem && (user.IdentityType == CMSUserType.MallUser || user.IdentityType == CMSUserType.OperatingUser || user.IdentityType == CMSUserType.MallGroupUser || user.IdentityType == CMSUserType.GroupMallUser))
+                {
+                    <a href="@Url.Action("Index", "OpenAccount")" class="green btn"><i class="icon-plus"></i>批量开帐号</a>
+                }
+
+                @if (isHasAddMallList && user.IdentityType == Mc.MPUserIdentity.Enum.CMSUserType.InnerUser)
+                {
+                    <a href="@Url.Action("List", "Operate")" class="green btn"><i class="icon-plus"></i>批量添加商场</a>
+                }
+                @if (isHasAddItem && (user.IdentityType == CMSUserType.OperatingUser || user.IdentityType == CMSUserType.MallUser || user.IdentityType == CMSUserType.MallGroupUser || user.IdentityType == CMSUserType.GroupMallUser))
+                {
+                    <a href="javascript:;" onclick="List.ExportOpenUser(0,0)" class="btn green btn-sm"><i class="icon-arrow-down"></i>导出 开户二维码</a>
+                    <span class="tooltips" data-placement="bottom" data-original-title="导出商场下所有未激活的单商家用户"><img src="/assets/img/help.png" alt="" /></span>
+                }
+            </div>
+        </div>
+
+        <div class="portlet box light-grey">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>搜索</div>
+            </div>
+            <div class="portlet-body form">
+                <form id="formInfo" action="#" class="horizontal-form form-horizontal">
+                    <div class="form-body" id="listWrap">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">商场名称</label>
+
+                                    <div class="input-group col-md-9">
+                                        @if (user.IdentityType == CMSUserType.InnerUser)
+                                        {
+                                            <input type="hidden" class="form-control" id="mallID" name="mallID">
+                                            <span class="input-group-btn inline">
+                                                <button id="btnClearMall" class="btn blue" type="button" title="清除当前选择的商场">清空</button>
+                                            </span>
+                                        }
+                                        else if (mallList != null && mallList.Count == 1)
+                                        {
+                                            var _mallEn = mallList.FirstOrDefault();
+                                            <select id="mallID" name="mallID" class="form-control">
+                                                <option value="@_mallEn.ID">[@_mallEn.ID]@_mallEn.Name</option>
+                                            </select>
+                                        }
+                                        else
+                                        {
+                                            <input type="hidden" class="form-control" id="mallID" name="mallID">
+                                            <input id="txt_mallName" type="text" placeholder="" class="form-control">
+                                        }
+                                    </div>
+
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">商家名称</label>
+                                    <div class="input-group col-md-9">
+                                        <input type="hidden" class="form-control" id="shopID" name="shopID">
+                                        <span class="input-group-btn inline">
+                                            <button id="btnClearShop" class="btn blue" type="button" title="清除当前选择的商户">清空</button>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">关键字</label>
+                                        <div class="input-group col-md-9">
+                                            <input type="text" placeholder="用户名、昵称、真实姓名" class="form-control" id="keywords">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">账户类型</label>
+                                    <div class="input-group col-md-9">
+                                        <select id="selIdentityType" class="form-control">
+                                            <option value="0">全部</option>
+                                            @{
+                                                var typeList = CommomBLL.GetUserTypeList1(user.IdentityType);
+                                                foreach (var item in typeList)
+                                                {
+                                                    <option value="@((int)item)">@(CommomBLL.GetUserType(item))</option>
+                                                }
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">状态</label>
+                                    <div class="input-group col-md-9">
+                                        <select id="status" class="form-control">
+                                            <option value="">请选择</option>
+                                            <option value="1">正常</option>
+                                            <option value="0">冻结</option>
+                                            <option value="-1">未激活</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-4">
+                                        是否存在安全风险
+                                    </label>
+                                    <div class="input-group col-md-8">
+                                        <select id="flag" class="form-control">
+                                            <option value="">请选择</option>
+                                            <option value="3">是</option>
+                                            <option value="0">否</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-actions fluid form-group">
+                                    <div class="col-md-4">
+                                        <div class="form-group">
+                                            <label class="col-md-3 control-label"></label>
+                                            <div class="col-md-9">
+                                                <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>搜索</button>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <input type="hidden" value="@WebConfig.SiteDomain_Mp" id="SiteDomain_Mp" />
+                <div class="caption"><i class="icon-user"></i>@ViewBag.Title </div>
+                @{
+                    <div class="actions">
+                        <a href="javascript:;" onclick="showExport()" class="btn green btn-sm"><i class="icon-arrow-down"></i>Excel导出账号列表</a>
+                    </div>
+                }
+            </div>
+            <div class="portlet-body" id="list">
+
+            </div>
+        </div>
+    </div>
+</div>
+<!-- 提示信息 BEGIN CONFIRM-->
+<div id="divMpConfirm" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div id="divMPMsg" class="modal-body">
+                导出已开始，请等待一段时间后去下载中心下载
+            </div>
+            <div class="modal-footer" id="downLoadUrlDiv">
+                <a id="link" style="cursor:pointer;" target="_blank" href="@WebConfig.SiteDomain_Mp/Export/ExportExcelList?mallID={MallId}&groupID=6">下载列表</a>
+            </div>
+        </div>
+    </div>
+</div>
+@section scripts
+{
+    <script src="/assets/scripts/account/list.js?v=2.2"></script>
+    <script type="text/javascript">
+        jQuery(document).ready(function () {
+            List.init();
+        });
+    </script>
+}

@@ -1,0 +1,238 @@
+﻿@using Mc.Mall.GeneralEntity;
+@using Mc.Custom.MP.WebSite.Util;
+@{
+    ViewBag.Title = "会员升降级黑名单";
+    //var HasPMS_ConfigEdit = CheckLoginUtil.IsHasPermission(Mc.Custom.MP.WebSite.Util.PermissionList.LeaseItemEdit);
+    //var HasPMS_ConfigDelete = CheckLoginUtil.IsHasPermission(Mc.Custom.MP.WebSite.Util.PermissionList.LeaseItemDelete);
+}
+
+@section css{
+    <style type="text/css">
+        .table thead > tr > th.text-right, .table tbody > tr > td.text-right { text-align: right; }
+        .table thead > tr > th.text-center, .table tbody > tr > td.text-center { text-align: center; }
+        .table tbody > tr > td > span { padding: 0 10px; }
+        .form-horizontal .control-label.text-left { text-align: left; }
+    </style>
+}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>@ViewBag.Title
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formList" class="form-horizontal">
+                    <div class="form-body">
+                        <input id="mallID" name="mallID" type="hidden" value="@ViewBag.MallID" />
+                        <div class="form-group">
+                            @*<label class="control-label col-md-1">用户ID：</label>
+                                <div class="col-md-2">
+                                    <input id="UID" name="UID" type="text" placeholder="用户ID" class="form-control">
+                                </div>*@
+                            <label class="control-label col-md-1">手机号：</label>
+                            <div class="col-md-2">
+                                <input id="Mobile" name="Mobile" type="text" placeholder="手机号" class="form-control">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-2 col-md-9">
+                            <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                @*<div class="caption"><i class="icon-reorder"></i>租借物品列表</div>*@
+                <div class="actions">
+                    @*@if (HasPMS_ConfigEdit)
+                        {*@
+                    <a data-href="@Url.Action("MallCardGradeChangeBlackListEdit", "MallCard",new { mallId = ViewBag.MallID })" href="javascript:void(0);" class="btn green btn-sm"><i class="icon-plus"></i>新增</a>
+                    @*<a data-href="@Url.Action("Import", "QROpenMallCard",new { mallid=ViewBag.MallID })" href="javascript:void(0);" class="btn green btn-sm"><i class="icon-plus"></i>导入</a>*@
+                    @*<a href="javascript:List.showSysFuncModal();" class="btn green btn-sm"><i class="icon-plus"></i>导入</a>*@
+                    @*}*@
+                    <a href="javascript:void(0);" class="btn green btn-sm" onclick="List.getList();"><i class="icon-refresh"></i>刷新</a>
+                    @*<a href="javascript:List.exportZip();" class="btn green btn-sm" data-target="modal"><i class="icon-plus"></i>导出二维码文件</a>*@
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList" style="overflow: hidden !important">
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 删除Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1" role="dialog" aria-labelledby="deleteModalTitle">
+    <div class="modal-dialog" role="document" style="width:300px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true"></span></button>
+                <h4 class="modal-title" id="deleteModalTitle">提示</h4>
+            </div>
+            <div class="modal-body form-horizontal">
+                <h4>确认删除此项？</h4>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="List.deleteFunc();">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts
+{
+    <script type="text/javascript">
+        var mallID = '@ViewBag.MallID';
+        //var uploadFileInit = ;
+        var List = function () {
+            var pageContent = $('#divList');
+            var _pageIndex = 1;
+            var _sortType;
+            var _id = 0;
+            var getList = function (pageIndex) {
+                if (typeof pageIndex !== "undefined") {
+                    _pageIndex = pageIndex;
+                }
+                var postData = {
+                    pageIndex: _pageIndex || 1,
+                    pageSize: 10,
+                    jsFunc: "List.getList",
+                    uid: $("#UID").val(),
+                    mobile: $("#Mobile").val(),
+                    //status: $('#Status').val(),
+                    mallID: @ViewBag.MallID,
+                    //sortType: _sortType
+                };
+
+                App.blockUI(pageContent, false);
+
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    async: false,
+                    url: Menu.siteUrl + "mallcard/MallCardGradeChangeBlackListView",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+
+                        if (res != null && res != "") {
+                            $("#divList").html(res);
+                        }
+                        fixedTableColumn();
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            };
+
+            var sort = function (type) {
+                //偶数倒序，奇数正序
+                _sortType = type % 2 == 1 ? type - 1 : type + 1;
+                getList();
+            }
+
+            var outShelvesModal = function (id) {
+                _id = id;
+                $('#outShelvesModal').modal('show');
+            }
+
+            var gotoUserMP = function (id) {
+
+                var host = location.host.substring(location.host.indexOf('.'));
+
+                var url = "https://user" + host + "/Member/MallMemberDetail/" + id + "?mallID=" + mallID + "&groupID=1";
+                window.open(url, "_blank");
+            }
+
+            var deleteModal = function (id) {
+                _id = id;
+                $('#deleteModal').modal('show');
+            }
+
+            var deleteFunc = function () {
+                App.blockUI(pageContent, false);
+
+                $.ajax({
+                    type: "POST",
+                    data: {
+                        MallID: mallID,
+                        ID: _id,
+                    },
+                    async: false,
+                    url: Menu.siteUrl + "mallcard/MallCardGradeChangeBlackListDelete",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res.success) {
+                            getList(_pageIndex);
+                        } else {
+                            App.showTips('操作失败，' + res.msg);
+                        }
+                        $('#deleteModal').modal('hide');
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        $('#deleteModal').modal('hide');
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            }
+
+            var edit = function (id) {
+
+            }
+
+            var form = $("#formList");
+            var handleForm = function () {
+                var error = $('.alert-danger', form);
+                var success = $('.alert-success', form);
+
+                $('#Keyword').keypress(function (e) {
+                    if (e.which == 13) {
+                        getList();
+                    }
+                });
+
+                $("#btnSearch").click(function () {
+                    getList();
+                });
+            }
+
+            return {
+                init: function () {
+                    handleForm();
+                    getList();
+                },
+                pageIndex: _pageIndex,
+                getList: getList,
+                //sort: sort,
+                deleteModal: deleteModal,
+                deleteFunc: deleteFunc,
+                gotoUserMP: gotoUserMP,
+            };
+        }();
+
+        Window.appInit = function () {
+            List.getList();
+            $('#btnSearch').click(function () {
+                List.getList(1);
+            });
+        };
+
+
+    </script>
+}

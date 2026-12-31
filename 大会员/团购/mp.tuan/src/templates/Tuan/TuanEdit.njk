@@ -1,0 +1,1825 @@
+{% extends "layout.njk" %}
+{% set title = "编辑团购"  %}
+{% set tuan = tuanOffer or {BeginTime: '', EndTime: '', ShowBeginTime: '', ShowEndTime: '', Type: 1, GroupExpire: 1440, Version: 0, BigImage: ''} %}
+
+
+{% block css %}
+<style type="text/css">
+    .deduction {
+        display: flex;
+        align-items: center;
+    }
+
+
+    .deductScore {
+        display: flex;
+        align-items: center;
+    }
+
+    .deduction .required {
+        color: #e02222;
+        font-size: 12px;
+        padding-left: 2px;
+    }
+
+    .deduction > input {
+        width: 150px;
+        margin-right: 20px;
+    }
+
+    .deduction span.help-block {
+        position: absolute;
+        bottom: -26px;
+        font-size: 12px;
+        background: none;
+    }
+
+    .deduction .setNum {
+        margin: 0 20px 0 0;
+        border: 1px solid #ddd;
+        display: flex;
+        align-items: center;
+    }
+
+        .deduction .setNum span {
+            display: inline-block;
+            width: 34px;
+            height: 34px;
+            text-align: center;
+            cursor: pointer;
+            font-size: 20px;
+            background: #f4f4f4;
+        }
+
+        .deduction .setNum input {
+            width: 80px;
+            height: 34px;
+            line-height: 34px;
+            text-align: center;
+        }
+
+    .groupExpires .form-group {
+        margin-bottom: 5px;
+        display: inline-block;
+        margin-right: 5px;
+        width: 105px;
+        margin-left: 0;
+    }
+
+    .groupExpires .help-block {
+        position: absolute;
+    }
+
+    .groupExpires select, .groupExpires input {
+        border: 1px solid #e5e5e5;
+    }
+
+    .martop20 {
+        margin-top: 20px;
+    }
+
+    .setNumerr span.help-block {
+        position: absolute;
+        bottom: -40px;
+        font-size: 12px;
+        background: none;
+    }
+
+    .setNumberShow {
+        background-color: #cccccc !important;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div id="tuanEditContainer">
+    <!-- 加载中提示 -->
+    <div id="loadingTip" style="text-align: center; padding: 50px;">
+        <i class="icon-spinner icon-spin icon-3x"></i>
+        <p>正在加载数据...</p>
+    </div>
+</div>
+
+<!-- 模板内容（隐藏） -->
+<script type="text/template" id="tuanEditTemplate">
+{% raw %}
+    {% set expireDay = tuan.GroupExpire / 60 / 24 %}
+    {% set expireHour = tuan.GroupExpire / 60 % 24 %}
+    {% set expireMinute = tuan.GroupExpire % 60 %}
+
+    <div class="row">
+        <div class="col-md-12">
+            <div class="portlet box green">
+                <div class="portlet-title">
+                    <div class="caption"><i class="icon-user"></i>{{ title }}</div>
+                </div>
+                <div class="portlet-body form">
+                    <!-- BEGIN FORM-->
+                    <form id="formTuan" class="form-horizontal" action="#">
+                        <input id="mallID" name="MallID" type="hidden" value="{{ mallID }}" />
+                        <input id="id" name="ID" type="hidden" value="{{ tuan.ID }}" />
+                        <input id="initVersion" type="hidden" value="{{ tuan.Version }}" />
+                        <input id="tuanGoodsCount" type="hidden" value="{% if giList and giList.length > 0 %}{{ giList.length }}{% else %}0{% endif %}" />
+                        <input id="hidTuanShopIDList" type="hidden" value="{{ hidShopIdList }}">
+                        <input id="hidSupportMallCommissionValue" type="hidden" value="{% if isSupportMallCommission %}1{% else %}0{% endif %}">
+
+                        <input id="hideIsCanMixedPay" type="hidden" value="{% if globalConfig.CanMixedPay == true %}1{% else %}0{% endif %}" />
+                        <input id="isHasGroupType" type="hidden" value="{% if hasGroupPermission and isOpenPaiedGroupService %}1{% else %}0{% endif %}" />
+
+                        <div class="form-body">
+                            <fieldset>
+                                <legend>基本信息</legend>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>团购名称：</label>
+                                            <div class="col-md-9">
+                                                <input id="name" name="Name" type="text" placeholder="" class="form-control" value="{{ tuan.Name }}" maxlength="21">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {% if tuan.ID > 0 and linkUrl %}
+                                    <div class="row">
+                                        <div class="col-md-6">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-3">链接地址：</label>
+                                                <div class="col-md-9">
+                                                    <input id="linkAddress" type="text" placeholder="" class="form-control" value="{{ linkUrl }}" readonly="readonly">
+                                                </div>
+                                                <div class="help-block" style="margin-top: 0;">
+                                                    <button id="btnCopy" class="btn blue" type="button" onclick="Edit.doCopyLinkUrl()">复制链接</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                {% endif %}
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>团购类型：</label>
+                                            <div class="col-md-9">
+                                                <select id="type" name="Type" class="form-control" {% if tuan.ID > 0 %}disabled="disabled"{% endif %}>
+                                                    <option value="1" {% if tuan.Type == 1 %}selected{% endif %}>团购</option>
+                                                    <option value="3" {% if tuan.Type == 3 %}selected{% endif %}>秒杀</option>
+
+                                                    {% if tuan.ID <= 0 %}
+                                                        {% if hasGroupPermission and isOpenPaiedGroupService %}
+                                                            {% if not isCopyTuan or not hasShareProfitPermission or not isGlobalEnableShareProfit or not tuan.EnableShareProfit or tuan.EnableShareProfit == false %}
+                                                                 <option value="2" {% if tuan.Type == 2 %}selected{% endif %}>拼团</option>
+                                                            {% endif %}
+                                                        {% endif %}
+                                                    {% else %}
+                                                        <option value="2" {% if tuan.Type == 2 %}selected{% endif %}>拼团</option>
+                                                    {% endif %}
+                                                </select>
+                                            </div>
+                                            <div class="help-block text-muted" id="groupWarnInfo" style="color:red;">注意:拼团功能仅支持小程序</div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>归属分类：</label>
+                                            <div class="col-md-9">
+                                                <select id="category" name="Category" class="form-control"></select>
+                                                <input type="hidden" id="categoryId" name="CategoryId" value="{% if tuan.CategoryId > 0 %}{{ tuan.CategoryId.toString() }}{% endif %}" />
+                                            </div>
+                                            <div class="help-block text-muted" style="display:{% if tuan.ShelfStatus == 1 %}none{% else %}block{% endif %}">
+                                                <ul>
+                                                    <li>
+                                                        <a style="color:blue;cursor:pointer;" id="btnCreateCategory">创建分类</a>
+                                                    </li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+
+                                <div class="row" id="divGroupPeople">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>成团人数：</label>
+                                            <div class="col-md-6">
+                                                <input id="groupPeopleNumber" name="GroupPeopleNumber" type="text" class="form-control" value="{{ tuan.GroupPeopleNumber }}" maxlength="3" {% if tuan.ID > 0 %}disabled="disabled"{% endif %}>
+
+                                                <div class="help-block text-muted" id="buylimitNum">请填写2-100的数字,建议成团人数在3人以内,以便快速成团</div>
+                                            </div>
+                                            <div class="help-block text-muted">
+                                                <ul>
+                                                    <li>
+                                                        <label><input type="checkbox" value="" id="isFormedAtMaturity" name="IsFormedAtMaturity" {% if tuan.IsFormedAtMaturity %}checked{% endif %} {% if tuan.ID > 0 %}disabled="disabled"{% endif %} />允许人数未满到期成团</label>
+                                                    </li>
+                                                </ul>
+                                            </div>
+
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row" id="divGroupExpires">
+                                    <div class="col-md-9">
+                                        <div style="margin-right: -15px;margin-left: -15px;margin-bottom: 15px;" id="groupIsShowError">
+                                            <label class="control-label col-md-2">拼团有效期：<span class="required"></span></label>
+                                            <div class="col-md-9">
+                                                <input type="hidden" value="{{ tuan.GroupExpire }}" name="GroupExpire" id="groupExpire" />
+                                                <div style="display:flex;">
+                                                    <div class="groupExpires" style="display:flex;align-items:center;">
+
+                                                        <div class="form-group">
+
+                                                            <select id="groupExpiresDay" name="GroupExpiresDay" {% if tuan.ID > 0 %}disabled="disabled"{% endif %} style="width:100px;padding:6px 12px;height:34px;border: 1px solid #e5e5e5;">
+                                                                <option value="0" {% if expireDay == 0 %}selected{% endif %}>0</option>
+                                                                <option value="1" {% if expireDay == 1 or (tuan.ID <= 0 and not isCopyTuan) %}selected{% endif %}>1</option>
+                                                                <option value="2" {% if expireDay == 2 %}selected{% endif %}>2</option>
+                                                                <option value="3" {% if expireDay == 3 %}selected{% endif %}>3</option>
+                                                                <option value="4" {% if expireDay == 4 %}selected{% endif %}>4</option>
+                                                                <option value="5" {% if expireDay == 5 %}selected{% endif %}>5</option>
+                                                                <option value="6" {% if expireDay == 6 %}selected{% endif %}>6</option>
+                                                                <option value="7" {% if expireDay == 7 %}selected{% endif %}>7</option>
+                                                            </select>
+                                                        </div>
+                                                        <span style="margin-right:10px;">日</span>
+                                                    </div>
+                                                    <div class="groupExpires" style="display:flex;align-items:center;">
+                                                        <div class="form-group">
+                                                            <input id="groupExpiresHour" name="GroupExpiresHour" type="text" value="{{ expireHour }}" {% if tuan.ID > 0 %}disabled="disabled"{% endif %} autocomplete="off" style="width:100px;padding:6px 12px;height:34px;">
+                                                        </div>
+                                                        <span style="margin-right:10px;">时</span>
+                                                    </div>
+                                                    <div class="groupExpires" style="display:flex;align-items:center;">
+
+                                                        <div class="form-group">
+                                                            <input id="groupExpiresMinute" name="GroupExpiresMinute" type="text" value="{{ expireMinute }}" {% if tuan.ID > 0 %}disabled="disabled"{% endif %} autocomplete="off" style="width:100px;padding:6px 12px;height:34px;">
+                                                        </div>
+                                                        <span style="margin-right:10px;">分</span>
+                                                    </div>
+
+                                                </div>
+                                                <div class="help-block text-muted martop20">若设置1日,用户开团后,需要在1日内成团,超时则拼团失败.建议尽量缩短拼团有效期.</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+
+
+                                <div class="row">
+                                    <div class="col-md-6">
+
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>团购库存：</label>
+                                            <div class="col-md-9">
+                                                {% if tuan.ID > 0 %}
+                                                    <div id="spinner4">
+                                                        <div class="input-group" style="width:180px;">
+                                                            <div class="spinner-buttons input-group-btn">
+                                                                <button type="button" class="btn spinner-up blue" onclick="Edit.setStock(1)">
+                                                                    <i class="icon-plus"></i>
+                                                                </button>
+                                                            </div>
+                                                            <input id="stock" name="Stock" type="text" class="spinner-input form-control" readonly="" value="{{ tuan.Stock }}" style="text-align:center">
+                                                            <div class="spinner-buttons input-group-btn">
+                                                                <button type="button" class="btn spinner-down red" onclick="Edit.setStock(0)">
+                                                                    <i class="icon-minus"></i>
+                                                                </button>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                {% else %}
+                                                    <input id="stock" name="Stock" type="text" placeholder="" class="form-control" value="{{ tuan.Stock }}" maxlength="6">
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>总限购设置：
+                                             <span class="tooltips" data-placement="bottom" data-original-title="限制单用户可购买此团购的总数"><img src="/a/tuan/assets/img/help.png" alt="" /></span>
+                                            </label>
+                                            <div class="col-md-9">
+                                                {% if tuan.ID > 0 or isCopyTuan == true %}
+                                                    <input id="buyLimit" name="BuyLimit" type="text" class="form-control" value="{% if tuan.BuyLimit > 0 %}{{ tuan.BuyLimit.toString() }}{% endif %}" {% if tuan.BuyLimit == 0 %}disabled="disabled"{% endif %} maxlength="6">
+                                                {% else %}
+                                                    <input id="buyLimit" name="BuyLimit" type="text" placeholder="请输入大于0的整数" class="form-control" value="" maxlength="6">
+                                                {% endif %}
+                                                <div class="help-block text-muted" id="buylimitNum">注意：当心已选卡券是否本身有限购限制</div>
+                                                <div class="checkbox-list" id="cyclicalLimitDiv">
+                                                    <div style="display:inline-flex;align-items:center">
+                                                        <label class="checkbox-inline" style="margin-left: 20px;">
+                                                            <input id="cyclicalLimitCb" name="CyclicalLimitCb" type="checkbox"
+                                                            {% if (tuan.ID > 0 or isCopyTuan == true) and isOpenCyclicBuyLimit %}checked{% endif %} />周期性限购
+                                                        </label>
+                                                        <div id="cyclicLimitDiv" style="{% if isOpenCyclicBuyLimit %}{% else %}display: none{% endif %}">
+                                                            <div style="display:flex;margin-left:15px;margin-top:15px;">
+                                                                <div style="display:flex;align-items:center;">
+                                                                    <div class="form-group">
+                                                                        <select id="cyclicLimitType" name="CyclicLimitType" style="width:100px;padding:6px 12px;height:34px;border: 1px solid #e5e5e5;">
+                                                                            <option value="1" {% if buyLimitParam and buyLimitParam.DayBuyLimit > 0 %}selected{% endif %}>每日</option>
+                                                                            <option value="2" {% if buyLimitParam and buyLimitParam.WeekBuyLimit > 0 %}selected{% endif %}>每周</option>
+                                                                            <option value="3" {% if buyLimitParam and buyLimitParam.MonthBuyLimit > 0 %}selected{% endif %}>每月</option>
+                                                                        </select>
+                                                                    </div>
+                                                                    <span style="margin-right:25px;margin-left:25px;">限购</span>
+                                                                </div>
+
+                                                                <div style="display:flex;align-items:center;">
+                                                                    <div class="form-group">
+                                                                        <input id="cyclicLimit" name="CyclicLimit" type="text" value="{{ cyclicLimitQuantity }}"
+                                                                               autocomplete="off" style="width:100px;padding:6px 12px;height:34px;">
+                                                                    </div>
+                                                                    <span style="margin-left:25px;">件</span>
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <div style="display:inline-flex;align-items:center">
+                                                        <label class="checkbox-inline" style="margin-left: 20px;">
+                                                            <input id="singleOrderLimitCb" name="SingleOrderLimitCb" type="checkbox"
+                                                            {% if (tuan.ID > 0 or isCopyTuan == true) and isOpenSingleBuyLimit %}checked{% endif %} />单笔订单限购
+                                                        </label>
+
+                                                        <div id="singleLimitDiv" style=" {% if isOpenSingleBuyLimit %}{% else %}display: none{% endif %}">
+                                                            <div style="display:flex;align-items:center;">
+                                                                <div class="form-group" style="padding-left:30px;padding-top:10px;">
+                                                                    <input id="singleBuyLimit" name="SingleBuyLimit" type="text" value="{{ buyLimitParam.SingleBuyLimit }}"
+                                                                           autocomplete="off" style="width:100px;padding:6px 12px;height:34px;">
+                                                                </div>
+                                                                <span style="margin-left:25px;">件</span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="help-block text-muted">
+                                                <ul>
+                                                    <li>
+                                                        <label><input type="checkbox" value="" id="buyMaxLimit" name="BuyMaxLimit" {% if (tuan.ID > 0 or isCopyTuan == true) and tuan.BuyLimit == 0 %}checked{% endif %} />不限</label>
+                                                    </li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>起购数量：</label>
+                                            <div class="col-md-9">
+                                                <input id="buyMinLimit" name="BuyMinLimit" type="text" placeholder="请输入大于0的整数" class="form-control" value="{{ tuan.BuyMinLimit }}" maxlength="6" {% if tuan.ID > 0 %}disabled="disabled"{% endif %}>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>支持退款1：</label>
+                                            <div class="col-md-9" id="refundswitch">
+                                                <div class="make-switch has-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                    {% if tuan.CanRefund or tuan.ExpireAutoRefund %}
+                                                        <input name="CanRefundSwitch" id="CanRefundSwitch" type="checkbox" class="toggle" checked="checked" value="true" {% if tuan.ID > 0 %}disabled="disabled"{% endif %} />
+                                                    {% else %}
+                                                        <input name="CanRefundSwitch" id="CanRefundSwitch" type="checkbox" class="toggle" value="true" {% if tuan.ID > 0 %}disabled="disabled"{% endif %} />
+                                                    {% endif %}
+                                                </div><span for="CanRefundSwitch" style="display:inline;padding-left:10px;" class="help-block"></span>
+                                                <div class="help-block text-muted" style="{% if tuan.CanRefund or tuan.ExpireAutoRefund %}{% else %}display: none{% endif %}" id="autoRefund">
+                                                    <label class="checkbox-inline">
+                                                        <input type="checkbox" id="CanRefund" name="CanRefund" data-name="随时退"
+                                                        {% if tuan.CanRefund %}checked{% endif %}
+                                                        {% if tuan.ID > 0 %}disabled="disabled"{% endif %} /> 随时退
+                                                    </label>
+                                                    <label class="checkbox-inline" style="margin-left: 10px;">
+                                                        <input type="checkbox" id="ExpireAutoRefund" name="ExpireAutoRefund" data-name="过期自动退"
+                                                        {% if tuan.ExpireAutoRefund %}checked{% endif %}
+                                                        {% if tuan.ID > 0 %}disabled="disabled"{% endif %} /> 过期自动退
+                                                    </label>
+                                                    <div class="help-block text-muted">第三方券只支持过期自动退款，并且请保证与猫酷券系统内过期时间一致，否则可能造成损失。</div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row" id="checkRefundAuditDiv" style="{% if tuan.CanRefund %}{% else %}display: none{% endif %}">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">退款审核：</label>
+                                            <div class="col-md-9">
+                                                <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                    {% if tuan.NeedRefundAudit and tuan.NeedRefundAudit == false %}
+                                                        <input name="NeedRefundAudit" id="needRefundAudit" type="checkbox" class="toggle" value="true" {% if tuan.ID > 0 %}disabled="disabled"{% endif %} />
+                                                    {% else %}
+                                                        <input name="NeedRefundAudit" id="needRefundAudit" type="checkbox" class="toggle" checked="checked" value="true" {% if tuan.ID > 0 %}disabled="disabled"{% endif %} />
+                                                    {% endif %}
+                                                </div>
+                                                <div class="help-block text-muted">用户提交退款申请后，需后台审核通过方可退款，关闭则自动退款。为保证交易资金安全性建议开启（仅限随时退）</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+
+                                <div class="row" style="{% if isOpenBuyerMsg %}{% else %}display: none{% endif %}">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">买家留言是否必填：</label>
+                                            <div class="col-md-9">
+                                                <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                    {% if tuan.BuyerMessageRequired %}
+                                                        <input name="BuyerMessageRequired" id="buyerRequired" type="checkbox" class="toggle" checked="checked" value="true" />
+                                                    {% else %}
+                                                        <input name="BuyerMessageRequired" id="buyerRequired" type="checkbox" class="toggle" value="true" />
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" style="{% if isOpenBuyerMsg %}{% else %}display: none{% endif %}">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">买家留言显示标题：</label>
+                                            <div class="col-md-9">
+                                                <input id="buyerMsgTitle" name="BuyerMessagetitle" type="text" placeholder='' class="form-control" value="{{ tuan.BuyerMessageTitle }}">
+                                                <div class="help-block text-muted">指买家下单页面显示的买家留言标题，为空则默认显示"买家留言"</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" style="{% if isOpenBuyerMsg %}{% else %}display: none{% endif %}">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">买家留言提示文案：</label>
+                                            <div class="col-md-9">
+                                                <input id="buyerMsgTip" name="BuyerMessageTip" type="text" placeholder='' class="form-control" value="{{ tuan.BuyerMessageTip }}">
+                                                <div class="help-block text-muted">为空则默认提示"请输入您要留言的信息"</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required"></span>市场价：</label>
+                                            <div class="col-md-6">
+                                                {% if tuan.MarketPrice > 0 %}
+                                                    <input id="marketPrice" name="MarketPrice" type="text" placeholder="" class="form-control" value="{{ tuan.MarketPrice }}" maxlength="8">
+                                                {% else %}
+                                                    <input id="marketPrice" name="MarketPrice" type="text" placeholder="" class="form-control" maxlength="8">
+                                                {% endif %}
+                                                <div class="help-block text-muted">非必填项，为空则在团购列表页和详情页不显示"划线价"</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row" id="divOrderShare" style="{% if (tuan.ID <= 0 and hasShareProfitPermission and isGlobalEnableShareProfit) or (tuan.ID > 0 and tuan.EnableShareProfit and tuan.EnableShareProfit == true) %}{% else %}display: none{% endif %}">
+                                    <div class="col-md-6">
+                                        <div class="form-group" style="margin-bottom:25px;">
+                                            <label class="control-label col-md-3">支持分账：</label>
+                                            <div class="col-md-6" id="enableShareProfitSwitch">
+                                                <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                    {% if (tuan.ID > 0 or (isCopyTuan and tuan.ID <= 0 and hasShareProfitPermission) and isGlobalEnableShareProfit) and tuan.EnableShareProfit and tuan.EnableShareProfit == true %}
+                                                        <input name="EnableShareProfit" id="enableShareProfit" type="checkbox" class="toggle" checked="checked" value="true" {% if tuan.ID > 0 %}disabled="disabled"{% endif %} />
+                                                    {% else %}
+                                                        <input name="EnableShareProfit" id="enableShareProfit" type="checkbox" class="toggle" value="true" {% if tuan.ID > 0 %}disabled="disabled"{% endif %} />
+                                                    {% endif %}
+                                                </div>
+                                                <span>开启后团购订单支持商场抽佣，支持按券核销商户分账<label style="color:red;">（需升级最新版小程序）</label></span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {% if tuan.ID > 0 %}
+                                    {% if (globalConfig.CanMixedPay or tuan.IsAllowScoreDeduct) and (not tuan.EnableShareProfit or tuan.EnableShareProfit == false) %}
+                                        <div class="row" id="divDeductScore">
+                                            <div class="col-md-6">
+                                                <div class="form-group" style="margin-bottom:25px;">
+                                                    <label class="control-label col-md-3"><span class="required">*</span>支持混合支付：</label>
+                                                    <div class="col-md-6" id="scoreDeductSwitch">
+                                                        <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+
+                                                            {% if tuan.IsAllowScoreDeduct %}
+                                                                <input name="IsAllowScoreDeduct" id="isAllowScoreDeduct" type="checkbox" class="toggle" checked="checked" value="true" disabled="disabled" />
+                                                            {% else %}
+                                                                <input name="IsAllowScoreDeduct" id="isAllowScoreDeduct" type="checkbox" class="toggle" value="true" disabled="disabled" />
+                                                            {% endif %}
+                                                            <input type="hidden" name="MinDeductAmount" id="minDeductAmount" placeholder="" class="form-control" value="{{ tuan.MinDeductAmount }}" />
+                                                            <input type="hidden" name="MinDeductScore" id="minDeductScore" placeholder="" class="form-control" value="{{ tuan.MinDeductScore }}" />
+                                                            <input type="hidden" name="MaxDeductScore" id="maxDeductScore" placeholder="" class="form-control" value="{{ tuan.MaxDeductScore }}" />
+                                                        </div>
+
+                                                        <span id="scoreDeductRule" style="{% if tuan.IsAllowScoreDeduct %}{% else %}display: none{% endif %}">（当前{{ tuan.MinDeductScore }}积分可抵{{ (tuan.MinDeductAmount * 0.01).toFixed(2) }}元）</span>
+                                                        <span style="color:red;">该功能仅支持小程序</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    {% endif %}
+                                {% else %}
+                                    {% if globalConfig.CanMixedPay %}
+                                        <div class="row" id="divDeductScore" style="{% if not tuan.EnableShareProfit or tuan.EnableShareProfit == false %}{% else %}display: none{% endif %}">
+                                            <div class="col-md-6">
+                                                <div class="form-group" style="margin-bottom:25px;">
+                                                    <label class="control-label col-md-3"><span class="required">*</span>支持混合支付：</label>
+                                                    <div class="col-md-6" id="scoreDeductSwitch">
+                                                        <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                            {% if isCopyTuan == true and tuan.IsAllowScoreDeduct == true and (not tuan.EnableShareProfit or tuan.EnableShareProfit == false) %}
+                                                                <input name="IsAllowScoreDeduct" id="isAllowScoreDeduct" type="checkbox" class="toggle" checked="checked" value="true" />
+                                                            {% else %}
+                                                                <input name="IsAllowScoreDeduct" id="isAllowScoreDeduct" type="checkbox" class="toggle" value="true" />
+                                                            {% endif %}
+                                                            <input type="hidden" name="MinDeductAmount" id="minDeductAmount" placeholder="" class="form-control" value="{{ globalConfig.MinDeductAmount }}" />
+                                                            <input type="hidden" name="MinDeductScore" id="minDeductScore" placeholder="" class="form-control" value="{{ globalConfig.MinDeductScore }}" />
+                                                            <input type="hidden" name="TuanPayScore" id="tuanPayScore" placeholder="" class="form-control" value="{% if isCopyTuan %}0{% else %}{{ tuan.TuanPayScore }}{% endif %}" />
+                                                            <input type="hidden" name="GroupPayScore" id="groupPayScore" placeholder="" class="form-control" value="{% if isCopyTuan %}0{% else %}{{ tuan.GroupPayScore }}{% endif %}" />
+                                                            <input type="hidden" name="GroupMasterPayScore" id="groupMasterPayScore" placeholder="" class="form-control" value="{% if isCopyTuan %}0{% else %}{{ tuan.GroupMasterPayScore }}{% endif %}" />
+                                                        </div>
+                                                        <span id="scoreDeductRule" style="{% if tuan.IsAllowScoreDeduct %}{% else %}display: none{% endif %}">（当前{{ globalConfig.MinDeductScore }}积分可抵{{ (globalConfig.MinDeductAmount * 0.01).toFixed(2) }}元）</span>
+                                                        <span style="color:red;">该功能仅支持小程序</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    {% endif %}
+                                {% endif %}
+
+                                <div class="row" id="divTuanPrice">
+                                    <div class="col-md-9">
+                                        <div class="form-group " style="margin-bottom:25px;">
+                                            <label class="control-label col-md-2"><span class="required">*</span>团购价：</label>
+                                            <div class="deduction col-md-9">
+                                                <input id="price" name="Price" type="text" placeholder="" class="form-control originalPriceInfo" value="{{ tuan.Price }}" maxlength="8" {% if tuan.ID > 0 %}disabled="disabled"{% endif %}>
+
+                                                <div class="deductScore" style="{% if (globalConfig.CanMixedPay or tuan.ID > 0) and tuan.IsAllowScoreDeduct  %}{% else %}display: none{% endif %}">
+                                                    <span>需支付：</span>
+                                                    <div class="setNum setNumerr">
+                                                        <span id="minusTuanBtn" data-tuanType="Tuan" class="minusButton" style="-moz-user-select:none; -webkit-user-select:none;-ms-user-select:none;user-select:none;">-</span>
+                                                        {% if not isCopyTuan %}
+                                                            <input type="text" name="TuanPayAmount" id="tuanPayAmount" placeholder="" class="form-control payAmountInfo"
+                                                                   value="{% if isCompatFullScore %}{{ tuan.TuanPayAmount }}{% else %}{{ tuan.Price - tuan.MaxDeductAmount }}{% endif %}" {% if tuan.ID > 0 %}disabled="disabled"{% endif %}>
+                                                        {% else %}
+                                                            <input type="text" name="TuanPayAmount" id="tuanPayAmount" placeholder="" class="form-control payAmountInfo"
+                                                                   value="{{ tuan.Price }}" {% if tuan.ID > 0 %}disabled="disabled"{% endif %}>
+                                                        {% endif %}
+
+                                                        <span id="plusTuanBtn" data-tuanType="Tuan" class="plusButton" style="-moz-user-select:none; -webkit-user-select:none;-ms-user-select:none;user-select:none;">+</span>
+                                                    </div>
+                                                    {% if not isCopyTuan %}
+                                                        <span id="txtTuanPayScore" data-name="useScore" data-Score="{{ tuan.TuanPayScore }}">元+{% if isCompatFullScore %}{{ tuan.TuanPayScore }}{% else %}{{ tuan.MaxDeductScore }}{% endif %}积分</span>
+                                                    {% else %}
+                                                        <span id="txtTuanPayScore" data-name="useScore" data-Score="0">元+0积分</span>
+                                                    {% endif %}
+
+                                                    {% if tuan.ID > 0 %}
+                                                        {% if tuan.IsAllowScoreDeduct and isCompatFullScore and tuan.IsAllowDynamicDeduct == true and (tuan.TuanPayScore > 0 or tuan.MaxDeductScore > 0) %}
+                                                            <div class="help-block text-muted" data-name="scoreMes" style="margin-left:10px;color:#3598dc;">
+                                                                (用户可在0-{% if isCompatFullScore %}{{ tuan.TuanPayScore }}{% else %}{{ tuan.MaxDeductScore }}{% endif %}积分区间自由调节)
+                                                            </div>
+                                                        {% endif %}
+                                                    {% else %}
+                                                        {% if globalConfig.CanMixedPay %}
+                                                            <div class="help-block text-muted" data-name="scoreMes" style="margin-left:10px;color:#3598dc;display:none;"></div>
+                                                        {% endif %}
+                                                    {% endif %}
+                                                </div>
+
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+
+                                <div class="row" id="divGroupPrice">
+                                    <div class="col-md-9">
+                                        <div class="form-group " style="margin-bottom:25px;">
+                                            <label class="control-label col-md-2"><span class="required">*</span>拼团价：</label>
+                                            <div class="deduction col-md-9">
+                                                <input id="groupPrice" name="GroupPrice" type="text" placeholder="" class="form-control originalPriceInfo" value="{{ tuan.GroupPrice }}" maxlength="8" {% if tuan.ID > 0 %}disabled="disabled"{% endif %}>
+
+                                                <div class="deductScore" style="{% if (globalConfig.CanMixedPay or tuan.ID > 0 ) and tuan.IsAllowScoreDeduct  %}{% else %}display: none{% endif %}">
+
+                                                    <span>需支付：</span>
+                                                    <div class="setNum setNumerr">
+                                                        <span id="minusGroupBtn" data-tuanType="Group" class="minusButton" style="-moz-user-select:none; -webkit-user-select:none;-ms-user-select:none;user-select:none;">-</span>
+                                                        {% if not isCopyTuan %}
+                                                            <input type="text" name="GroupPayAmount" id="groupPayAmount" placeholder="" class="form-control payAmountInfo"
+                                                                   value="{% if isCompatFullScore %}{{ tuan.GroupPayAmount }}{% else %}{{ tuan.GroupPrice - tuan.MaxDeductAmount }}{% endif %}" {% if tuan.ID > 0 %}disabled="disabled"{% endif %}>
+                                                        {% else %}
+                                                            <input type="text" name="GroupPayAmount" id="groupPayAmount" placeholder="" class="form-control payAmountInfo"
+                                                                   value="{{ tuan.GroupPrice }}" {% if tuan.ID > 0 %}disabled="disabled"{% endif %}>
+                                                        {% endif %}
+                                                        <span id="plusGroupBtn" data-tuanType="Group" class="plusButton" style="-moz-user-select:none; -webkit-user-select:none;-ms-user-select:none;user-select:none;">+</span>
+                                                    </div>
+                                                    {% if not isCopyTuan %}
+                                                        <span id="txtGroupPayScore" data-name="useScore" data-Score="{{ tuan.GroupPayScore }}">元+{% if isCompatFullScore %}{{ tuan.GroupPayScore }}{% else %}{{ tuan.MaxDeductScore }}{% endif %}积分</span>
+                                                    {% else %}
+                                                        <span id="txtGroupPayScore" data-name="useScore" data-Score="0">元+0积分</span>
+                                                    {% endif %}
+
+                                                    {% if tuan.ID > 0 %}
+                                                        {% if tuan.IsAllowScoreDeduct and isCompatFullScore and tuan.IsAllowDynamicDeduct == true and (tuan.GroupPayScore > 0 or tuan.MaxDeductScore > 0) %}
+                                                            <div class="help-block text-muted" data-name="scoreMes" style="margin-left:10px;color:#3598dc;">
+                                                                (用户可在0-{% if isCompatFullScore %}{{ tuan.GroupPayScore }}{% else %}{{ tuan.MaxDeductScore }}{% endif %}积分区间自由调节)
+                                                            </div>
+                                                        {% endif %}
+                                                    {% else %}
+                                                        {% if globalConfig.CanMixedPay %}
+                                                            <div class="help-block text-muted" data-name="scoreMes" style="margin-left:10px;color:#3598dc;display:none;"></div>
+                                                        {% endif %}
+                                                    {% endif %}
+
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" id="divGroupMasterPrice">
+                                    <div class="col-md-9">
+                                        <div class="form-group " style="margin-bottom:25px;">
+                                            <label class="control-label col-md-2">拼主价：</label>
+                                            <div class="deduction col-md-9">
+                                                <input id="groupMasterPrice" name="GroupMasterPrice" type="text" placeholder="" class="form-control originalPriceInfo" value="{% if tuan.GroupMasterPrice > 0 %}{{ tuan.GroupMasterPrice.toString() }}{% endif %}" maxlength="8" {% if tuan.ID > 0 %}disabled="disabled"{% endif %}>
+
+                                                <div class="deductScore" style="{% if (globalConfig.CanMixedPay or tuan.ID > 0 ) and tuan.IsAllowScoreDeduct  %}{% else %}display: none{% endif %}">
+
+                                                    <span>需支付：</span>
+                                                    <div class="setNum setNumerr">
+                                                        <span id="minusGroupMaster" data-tuanType="GroupMaster" class="minusButton" style="-moz-user-select:none; -webkit-user-select:none;-ms-user-select:none;user-select:none;">-</span>
+                                                        {% if not isCopyTuan %}
+                                                            <input type="text" name="GroupMasterPayAmount" id="groupMasterPayAmount" placeholder="" class="form-control payAmountInfo"
+                                                                   value="{% if isCompatFullScore %}{{ tuan.GroupMasterPayAmount }}{% else %}{% if tuan.GroupMasterPrice > 0 %}{{ tuan.GroupMasterPrice - tuan.MaxDeductAmount }}{% else %}0{% endif %}{% endif %}" {% if tuan.ID > 0 %}disabled="disabled"{% endif %}>
+                                                        {% else %}
+                                                            <input type="text" name="GroupMasterPayAmount" id="groupMasterPayAmount" placeholder="" class="form-control payAmountInfo"
+                                                                   value="{{ tuan.GroupMasterPrice }}" {% if tuan.ID > 0 %}disabled="disabled"{% endif %}>
+                                                        {% endif %}
+                                                        <span id="plusGroupMaster" data-tuanType="GroupMaster" class="plusButton" style="-moz-user-select:none; -webkit-user-select:none;-ms-user-select:none;user-select:none;">+</span>
+                                                    </div>
+                                                    {% if not isCopyTuan %}
+                                                        <span id="txtGroupMasterPayScore" data-name="useScore" data-Score="{{ tuan.GroupMasterPayScore }}">元+{% if isCompatFullScore %}{{ tuan.GroupMasterPayScore }}{% else %}{% if tuan.GroupMasterPrice > 0 %}{{ tuan.MaxDeductScore }}{% else %}0{% endif %}{% endif %}积分</span>
+                                                    {% else %}
+                                                        <span id="txtGroupMasterPayScore" data-name="useScore" data-Score="0">元+0积分</span>
+                                                    {% endif %}
+
+                                                    {% if tuan.ID > 0 %}
+                                                        {% if tuan.IsAllowScoreDeduct and isCompatFullScore and tuan.IsAllowDynamicDeduct == true and (tuan.GroupMasterPayScore > 0 or tuan.MaxDeductScore > 0) %}
+                                                            <div class="help-block text-muted" data-name="scoreMes" style="margin-left:10px;color:#3598dc;">
+                                                                (用户可在0-{% if isCompatFullScore %}{{ tuan.GroupMasterPayScore }}{% else %}{{ tuan.MaxDeductScore }}{% endif %}积分区间自由调节)
+                                                            </div>
+                                                        {% endif %}
+                                                    {% else %}
+                                                        {% if globalConfig.CanMixedPay %}
+                                                            <div class="help-block text-muted" data-name="scoreMes" style="margin-left:10px;color:#3598dc;display:none;"></div>
+                                                        {% endif %}
+                                                    {% endif %}
+
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                {% if globalConfig.CanMixedPay or (tuan.ID > 0 and tuan.IsAllowScoreDeduct) %}
+                                    <div class="row" id="divDynamicDeduct" style="{% if tuan.IsAllowScoreDeduct %}{% else %}display: none{% endif %}">
+                                        <div class="col-md-6">
+                                            <div class="form-group" style="margin-bottom:25px;">
+                                                <label class="control-label col-md-3"><span class="required">*</span>动态抵扣积分：</label>
+                                                <div class="col-md-6" id="dynamicDeductSwitch">
+
+                                                    <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                        {% if tuan.IsAllowDynamicDeduct and tuan.IsAllowDynamicDeduct == false %}
+                                                            <input name="IsAllowDynamicDeduct" id="isAllowDynamicDeduct" type="checkbox" class="toggle" value="true" {% if tuan.ID > 0 %}disabled="disabled"{% endif %} />
+                                                        {% else %}
+                                                            <input name="IsAllowDynamicDeduct" id="isAllowDynamicDeduct" type="checkbox" class="toggle" checked="checked" value="true" {% if tuan.ID > 0 %}disabled="disabled"{% endif %} />
+                                                        {% endif %}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                {% endif %}
+
+                                <div class="row">
+                                    <div class="col-md-9">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2">团购生效时间：<span class="required"></span></label>
+                                            <div class="col-md-9">
+                                                <div class="form-group" id="div_tuanTime">
+                                                    <div class="col-md-3">
+                                                        <div class="input-group date form_datetime">
+                                                            <input id="beginTime" name="BeginTime" type="text" size="16" readonly="" class="form-control" placeholder="开始时间"
+                                                                   value="{{ tuan.BeginTime.toString().substr(0, 10) }}" autocomplete="off">
+                                                            <span class="input-group-btn">
+                                                                <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button>
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-md-2">
+                                                        <input id="beginTime_time" type="text" class="form-control inputmask_as_time" value="{% if tuan.ID > 0 %}{{ tuan.BeginTime.toString().substr(11, 8) }}{% else %}00:00:00{% endif %}" />
+                                                    </div>
+                                                    <div class="col-md-3">
+                                                        <div class="input-group date form_datetime">
+                                                            <input id="endTime" name="EndTime" type="text" size="16" readonly="" class="form-control" placeholder="结束时间"
+                                                                   value="{{ tuan.EndTime.toString().substr(0, 10) }}" autocomplete="off">
+                                                            <span class="input-group-btn">
+                                                                <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button>
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-md-2">
+                                                        <input id="endTime_time" type="text" class="form-control inputmask_as_time" value="{% if tuan.ID > 0 %}{{ tuan.EndTime.toString().substr(11, 8) }}{% else %}23:59:59{% endif %}" />
+                                                    </div>
+                                                </div>
+                                                <div class="help-block text-muted">推荐有效时间在1个小时以内</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" style="display: none">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">仅支持平安付：</label>
+                                            <div class="col-md-6">
+                                                <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                    {% if tuan.AllowPaPayOnly %}
+                                                        <input name="AllowPaPayOnly" id="allPaPayOnly" type="checkbox" class="toggle" checked="checked" />
+                                                    {% else %}
+                                                        <input name="AllowPaPayOnly" id="allPaPayOnly" type="checkbox" class="toggle" />
+                                                    {% endif %}
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-9">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2">会员权限限制：</label>
+                                            <div class="col-md-9">
+                                                <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                    {% if tuan.NeedMallCard %}
+                                                        <input name="NeedMallCard" id="needMallCard" type="checkbox" class="toggle" checked="checked" value="true" {% if tuan.ID > 0 %}disabled="disabled"{% endif %} />
+                                                    {% else %}
+                                                        <input name="NeedMallCard" id="needMallCard" type="checkbox" class="toggle" value="true" {% if tuan.ID > 0 %}disabled="disabled"{% endif %} />
+                                                    {% endif %}
+                                                </div>
+                                                <div class="checkbox-list" id="mallCardCheckboxDiv" style="white-space:normal;display:{% if tuan.NeedMallCard %}block;{% else %}none;{% endif %}">
+                                                    {% for mcc in cardList %}
+                                                        <label class="checkbox-inline" style="margin-left: 20px;">
+                                                            <input type="checkbox" name="MallCardTypes" data-name="{{ mcc.Name }}"
+                                                                   value="{{ mcc.Id }}" {% if tuan.MallCardTypes %}{% for cardType in tuan.MallCardTypes %}{% if cardType.Id == mcc.Id %}checked{% endif %}{% endfor %}{% endif %}
+                                                            {% if tuan.ID > 0 %}disabled="disabled"{% endif %} />{{ mcc.Name }}
+                                                        </label>
+                                                    {% endfor %}
+                                                    {% for pmc in paidMembercardLevelList %}
+                                                        <label class="checkbox-inline pmcLevels" style="margin-left: 20px; {% if isOpenMembershipOnlyService and not tuan.PaidMembersOnly %}{% else %}display:none{% endif %}">
+                                                            <input type="checkbox" name="PaidMemberCardLevels" data-name="{{ pmc.Name }}"
+                                                                   value="{{ pmc.Id }}" {% if tuan.PaidMemberCardLevels and tuan.NeedMallCard %}{% for cardLevel in tuan.PaidMemberCardLevels %}{% if cardLevel.Id == pmc.Id %}checked{% endif %}{% endfor %}{% endif %}
+                                                            {% if tuan.ID > 0 %}disabled="disabled"{% endif %} />{{ pmc.Name }}
+                                                        </label>
+                                                    {% endfor %}
+
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" id="divPaidMembersOnly" style="{% if (isOpenMembershipOnlyService or (tuan.PaidMembersOnly and isCopyTuan == false)) %}{% else %}display:none{% endif %}">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">付费会员专享：</label>
+                                            <!--商场没开通付费会员专享功能，修改时候，如果团购设置了付费会员专享，就不可编辑-->
+                                            {% if not isOpenMembershipOnlyService and tuan.PaidMembersOnly %}
+                                                <div class="col-md-2">
+                                                    <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                        <input name="PaidMembersOnly" id="paidMembersOnly" type="checkbox" class="toggle" checked="checked" value="true" disabled="disabled">
+                                                    </div>
+                                                </div>
+                                                <div class="col-md-7">
+                                                    <span class="help-block text-muted" style="color: red;margin-left:-25px">(商场付费会员功能已过期）</span>
+                                                </div>
+                                            {% else %}
+                                                <div class="col-md-2" id="paidMembersOnlySwitch">
+                                                    <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                        {% if tuan.PaidMembersOnly %}
+                                                            <input name="PaidMembersOnly" id="paidMembersOnly" type="checkbox" class="toggle" checked="checked" value="true" {% if tuan.ID > 0 %}disabled="disabled"{% endif %} />
+                                                        {% else %}
+                                                            <input name="PaidMembersOnly" id="paidMembersOnly" type="checkbox" class="toggle" value="true" {% if tuan.ID > 0 %}disabled="disabled"{% endif %} />
+                                                        {% endif %}
+                                                    </div>
+
+                                                    <div class="checkbox-list" id="paidMemberGradesChecxBoxDiv" style="{% if tuan.PaidMembersOnly %}{% else %}display:none{% endif %}">
+                                                        {% for pmc in paidMembercardLevelList %}
+                                                            <label class="checkbox-inline" style="margin-left: 20px;">
+                                                                <input type="checkbox" name="PaidMemberCardLevels" data-name="{{ pmc.Name }}"
+                                                                       value="{{ pmc.Id }}" {% set hasLevel = false %}{% if tuan.PaidMemberCardLevels %}{% for level in tuan.PaidMemberCardLevels %}{% if level.Id == pmc.Id %}{% set hasLevel = true %}{% endif %}{% endfor %}{% endif %}{% if hasLevel or (tuan.PaidMemberCardLevels == null and tuan.PaidMembersOnly) %}checked{% endif %}
+                                                                {% if tuan.ID > 0 %}disabled="disabled"{% endif %} />{{ pmc.Name }}
+                                                            </label>
+                                                        {% endfor %}
+                                                    </div>
+                                                </div>
+
+                                                <div class="help-block text-muted" id="groupWarnInfo" style="color:red;">开启后需首先满足以下付费会员条件</div>
+                                            {% endif %}
+                                        </div>
+                                    </div>
+                                </div>
+
+
+
+                                <div class="row" id="divOpenMemberCardDiscount" style="{% if tuan.Type != 2 and tuan.EnableShareProfit == false %}{% else %}display: none{% endif %}">
+                                    <div class="col-md-6">
+                                        <div class="form-group" style="margin-bottom:25px;">
+                                            <label class="control-label col-md-3">会员优惠价：</label>
+                                            <div class="col-md-6" id="memberCardDiscountSwitch">
+                                                <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                    {% if tuan.IsOpenMemberLevelDiscount == true %}
+                                                        <input name="IsOpenMemberLevelDiscount" id="isOpenMemberLevelDiscount" type="checkbox" class="toggle" checked="checked" value="true" {% if tuan.ID > 0 %}disabled="disabled"{% endif %} />
+                                                    {% else %}
+                                                        <input name="IsOpenMemberLevelDiscount" id="isOpenMemberLevelDiscount" type="checkbox" class="toggle" value="true" {% if tuan.ID > 0 %}disabled="disabled"{% endif %} />
+                                                    {% endif %}
+
+                                                </div>
+                                                <span>开启后不同会员等级可享受专享优惠价</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+
+                                {% for mcc in paidMembercardLevelList %}
+                                    {% set hasDiscount = false %}{% if tuan.IsOpenMemberLevelDiscount and tuan.PaidMemberCardDiscount %}{% for discount in tuan.PaidMemberCardDiscount %}{% if discount.Id == mcc.Id %}{% set hasDiscount = true %}{% endif %}{% endfor %}{% endif %}{% if tuan.ID <= 0 or isCopyTuan or (tuan.IsOpenMemberLevelDiscount and tuan.PaidMemberCardDiscount and hasDiscount) %}
+                                        <div class="row paidMemberCardDiscountStyle" style="{% if tuan.Type != 2 and tuan.IsOpenMemberLevelDiscount %}{% else %}display: none{% endif %}">
+                                            <div class="col-md-9">
+                                                <div class="form-group " style="margin-bottom:25px;">
+                                                    <label class="control-label col-md-2">{{ mcc.Name + '：' }}</label>
+                                                    {% set paidMemberTuanPrice = 0 %}
+                                                    {% set paidMemberPayAmount = 0 %}
+                                                    {% set paidMemberPayScore = 0 %}
+
+                                                    {% if isExistTuanInfo and tuan.PaidMemberCardDiscount %}
+                                                        {% set paidMemberCardInfo = null %}{% for discount in tuan.PaidMemberCardDiscount %}{% if discount.Id == mcc.Id %}{% set paidMemberCardInfo = discount %}{% endif %}{% endfor %}
+                                                        {% if paidMemberCardInfo %}
+                                                            {% set paidMemberTuanPrice = paidMemberCardInfo.Price %}
+                                                            {% set paidMemberPayAmount = paidMemberCardInfo.PayAmount %}
+                                                            {% set paidMemberPayScore = paidMemberCardInfo.PayScore %}
+                                                        {% endif %}
+
+                                                    {% endif %}
+
+                                                    <div class="deduction col-md-9">
+                                                        <input id="{{ 'memberCard' + mcc.Id }}" data-cardId="{{ mcc.Id }}" data-cardName="{{ mcc.Name }}" type="text" placeholder="" class="form-control originalPriceInfo" value="{% if paidMemberTuanPrice > 0 %}{{ paidMemberTuanPrice.toString() }}{% endif %}" maxlength="8" {% if tuan.ID > 0 %}disabled="disabled"{% endif %}>
+
+                                                        <div class="deductScore" style="{% if (globalConfig.CanMixedPay or tuan.ID > 0 ) and tuan.IsAllowScoreDeduct %}{% else %}display: none{% endif %}">
+
+                                                            <span>需支付：</span>
+                                                            <div class="setNum setNumerr">
+                                                                <span class="minusButton" style="-moz-user-select:none; -webkit-user-select:none;-ms-user-select:none;user-select:none;">-</span>
+
+                                                                {% if not isCopyTuan %}
+                                                                    <input type="text" placeholder="" class="form-control payAmountInfo"
+                                                                           value="{% if isCompatFullScore %}{{ paidMemberPayAmount }}{% else %}{{ paidMemberTuanPrice - tuan.MaxDeductAmount }}{% endif %}" {% if tuan.ID > 0 %}disabled="disabled"{% endif %}>
+                                                                {% else %}
+                                                                    <input type="text" placeholder="" class="form-control payAmountInfo"
+                                                                           value="{{ paidMemberTuanPrice }}" {% if tuan.ID > 0 %}disabled="disabled"{% endif %}>
+                                                                {% endif %}
+                                                                <span id="plusGroupBtn" data-tuanType="memberCard" class="plusButton" style="-moz-user-select:none; -webkit-user-select:none;-ms-user-select:none;user-select:none;">+</span>
+                                                            </div>
+                                                            {% if not isCopyTuan %}
+                                                                <span data-name="useScore" data-Score="{{ paidMemberPayScore }}">元+{% if isCompatFullScore %}{{ paidMemberPayScore }}{% else %}{{ tuan.MaxDeductScore }}{% endif %}积分</span>
+                                                            {% else %}
+                                                                <span data-name="useScore" data-Score="0">元+0积分</span>
+                                                            {% endif %}
+
+                                                            {% if tuan.ID > 0 %}
+                                                                {% if tuan.IsAllowScoreDeduct and isCompatFullScore and tuan.IsAllowDynamicDeduct == true and (paidMemberPayScore > 0 or tuan.MaxDeductScore > 0) %}
+                                                                    <div class="help-block text-muted" data-name="scoreMes" style="margin-left:10px;color:#3598dc;">
+                                                                        (用户可在0-{% if isCompatFullScore %}{{ paidMemberPayScore }}{% else %}{{ tuan.MaxDeductScore }}{% endif %}积分区间自由调节)
+                                                                    </div>
+                                                                {% endif %}
+                                                            {% else %}
+                                                                {% if globalConfig.CanMixedPay %}
+                                                                    <div class="help-block text-muted" data-name="scoreMes" style="margin-left:10px;color:#3598dc;display:none;"></div>
+                                                                {% endif %}
+                                                            {% endif %}
+
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    {% endif %}
+                                {% endfor %}
+
+                                {% for mcc in cardList %}
+                                    {% set hasMallDiscount = false %}{% if tuan.IsOpenMemberLevelDiscount and tuan.MallCardDiscount %}{% for discount in tuan.MallCardDiscount %}{% if discount.Id == mcc.Id %}{% set hasMallDiscount = true %}{% endif %}{% endfor %}{% endif %}{% if tuan.ID <= 0 or isCopyTuan or (tuan.IsOpenMemberLevelDiscount and tuan.MallCardDiscount and hasMallDiscount) %}
+                                        <div class="row memberCardDiscountStyle" style="{% if tuan.Type != 2 and tuan.IsOpenMemberLevelDiscount %}{% else %}display: none{% endif %}">
+                                            <div class="col-md-9">
+                                                <div class="form-group " style="margin-bottom:25px;">
+                                                    <label class="control-label col-md-2">{{ mcc.Name + '：' }}</label>
+                                                    {% set memberTuanPrice = 0 %}
+                                                    {% set memberPayAmount = 0 %}
+                                                    {% set memberPayScore = 0 %}
+
+                                                    {% if isExistTuanInfo and tuan.MallCardDiscount %}
+                                                        {% set memberCardInfo = null %}{% for discount in tuan.MallCardDiscount %}{% if discount.Id == mcc.Id %}{% set memberCardInfo = discount %}{% endif %}{% endfor %}
+                                                        {% if memberCardInfo %}
+                                                            {% set memberTuanPrice = memberCardInfo.Price %}
+                                                            {% set memberPayAmount = memberCardInfo.PayAmount %}
+                                                            {% set memberPayScore = memberCardInfo.PayScore %}
+                                                        {% endif %}
+
+                                                    {% endif %}
+
+
+                                                    <div class="deduction col-md-9">
+                                                        <input id="{{ 'memberCard' + mcc.Id }}" data-cardId="{{ mcc.Id }}" data-cardName="{{ mcc.Name }}" type="text" placeholder="" class="form-control originalPriceInfo" value="{% if memberTuanPrice > 0 %}{{ memberTuanPrice.toString() }}{% endif %}" maxlength="8" {% if tuan.ID > 0 %}disabled="disabled"{% endif %}>
+
+                                                        <div class="deductScore" style="{% if (globalConfig.CanMixedPay or tuan.ID > 0 ) and tuan.IsAllowScoreDeduct %}{% else %}display: none{% endif %}">
+
+                                                            <span>需支付：</span>
+                                                            <div class="setNum setNumerr">
+                                                                <span class="minusButton" style="-moz-user-select:none; -webkit-user-select:none;-ms-user-select:none;user-select:none;">-</span>
+                                                                {% if not isCopyTuan %}
+                                                                    <input type="text" placeholder="" class="form-control payAmountInfo"
+                                                                           value="{% if isCompatFullScore %}{{ memberPayAmount }}{% else %}{{ memberTuanPrice - tuan.MaxDeductAmount }}{% endif %}" {% if tuan.ID > 0 %}disabled="disabled"{% endif %}>
+                                                                {% else %}
+                                                                    <input type="text" placeholder="" class="form-control payAmountInfo"
+                                                                           value="{{ memberTuanPrice }}" {% if tuan.ID > 0 %}disabled="disabled"{% endif %}>
+                                                                {% endif %}
+                                                                <span data-tuanType="memberCard" class="plusButton" style="-moz-user-select:none; -webkit-user-select:none;-ms-user-select:none;user-select:none;">+</span>
+                                                            </div>
+                                                            {% if not isCopyTuan %}
+                                                                <span data-name="useScore" data-Score="{{ memberPayScore }}">元+{% if isCompatFullScore %}{{ memberPayScore }}{% else %}{{ tuan.MaxDeductScore }}{% endif %}积分</span>
+                                                            {% else %}
+                                                                <span data-name="useScore" data-Score="0">元+0积分</span>
+                                                            {% endif %}
+
+                                                            {% if tuan.ID > 0 %}
+                                                                {% if tuan.IsAllowScoreDeduct and isCompatFullScore and tuan.IsAllowDynamicDeduct == true and (memberPayScore > 0 or tuan.MaxDeductScore > 0) %}
+                                                                    <div class="help-block text-muted" data-name="scoreMes" style="margin-left:10px;color:#3598dc;">
+                                                                        (用户可在0-{% if isCompatFullScore %}{{ memberPayScore }}{% else %}{{ tuan.MaxDeductScore }}{% endif %}积分区间自由调节)
+                                                                    </div>
+                                                                {% endif %}
+                                                            {% else %}
+                                                                {% if globalConfig.CanMixedPay %}
+                                                                    <div class="help-block text-muted" data-name="scoreMes" style="margin-left:10px;color:#3598dc;display:none;"></div>
+                                                                {% endif %}
+                                                            {% endif %}
+
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    {% endif %}
+                                {% endfor %}
+
+                                <div class="row">
+                                    <div class="col-md-9">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2">券列表：</label>
+                                            <div class="col-md-9">
+
+                                                {% if tuan.ID <= 0 %}
+                                                    <div id="addCouponBtn" style="margin-top:10px;margin-bottom:10px;">
+                                                        <a class="btn btn-xs green" onclick="Edit.addCoupon({{ mallID }})"><i class="icon-plus icon-white"></i>添加券</a>
+                                                        <span style="margin-left:10px;">每个团购最多可添加200张券</span>
+                                                    </div>
+                                                {% endif %}
+
+                                                <div id="couponListDiv">
+                                                    <table id="tbCoupon" class="table table-striped table-bordered table-hover">
+                                                        <thead>
+                                                            <tr>
+                                                                <th>类型</th>
+                                                                <th>券编号</th>
+                                                                <th width="150px">券名称</th>
+                                                                {% set isShowShareTh = (tuan.ID > 0 or (tuan.ID <= 0 and isCopyTuan and hasShareProfitPermission)) and tuan.EnableShareProfit and tuan.EnableShareProfit == true %}
+                                                                <th class="CouponShare" style="{% if isShowShareTh %}{% else %}display: none{% endif %}"> 券单价（元）</th>
+                                                                <th class="CouponShare" style="{% if isShowShareTh %}{% else %}display: none{% endif %}">商场抽佣比例</th>
+                                                                <th class="CouponShare" style="{% if isShowShareTh %}{% else %}display: none{% endif %}">单张券商场抽佣（元）</th>
+                                                                <th class="CouponShare" style="{% if isShowShareTh %}{% else %}display: none{% endif %}">单张券商户分账（元）</th>
+                                                                <th>库存</th>
+                                                                <th>发放方</th>
+                                                                <th>支持口令验证</th>
+                                                                <th>是否第三方券</th>
+                                                                <th>有效期</th>
+                                                            </tr>
+                                                        </thead>
+                                                        <tbody>
+                                                            {% for gi in giList %}
+                                                                <tr>
+                                                                    <td data-name="CardVoucherTypeName">{{ gi.Extended.CouponType }}</td>
+                                                                    <td data-name="CardVoucherNo">{{ gi.Extended.CouponRuleNo }}</td>
+                                                                    <td data-name="Name">{{ gi.Extended.CouponName }}</td>
+                                                                    <td data-name="CouponAmountTd" class="CouponShare" style="{% if isShowShareTh %}{% else %}display: none{% endif %}">{{ gi.Extended.CouponAmount }}</td>
+                                                                    <td data-name="MallCommissionRateTd" class="CouponShare" style="display:flex;{% if isShowShareTh %}{% else %}display: none{% endif %}">
+
+                                                                        {% if gi.Extended.Verification == '商场' %}
+                                                                            <span style="padding-left:10px;">----</span>
+                                                                        {% else %}
+                                                                            {{ gi.Extended.MallCommissionRate }}
+                                                                            <span style="padding-left:10px;">%</span>
+                                                                        {% endif %}
+                                                                    </td>
+                                                                    <td data-name="MallCommissionTd" class="CouponShare" style="{% if isShowShareTh %}{% else %}display: none{% endif %}">
+                                                                        {% if gi.Extended.Verification == '商场' %}
+                                                                            <span style="padding-left:10px;">----</span>
+                                                                        {% else %}
+                                                                            {{ gi.Extended.MallCommission }}
+                                                                        {% endif %}
+                                                                    </td>
+                                                                    <td data-name="ShareTd" class="CouponShare" style="{% if isShowShareTh %}{% else %}display: none{% endif %}">{{ gi.Extended.ShopShareAmount }}</td>
+                                                                    <td data-name="StoreCount">{{ gi.Extended.StoreOverGount }}</td>
+                                                                    {% if gi.Extended.Verification == '商场' %}
+                                                                        <td data-name="Provide">{{ gi.Extended.Verification }}</td>
+                                                                    {% else %}
+                                                                        <td data-name="Provide">
+                                                                            <a class='btn btn-xs green' onclick="Edit.showShopList('{{ gi.Extended.ProvideShopList | urlencode }}')">
+                                                                                <i class='icon-reorder icon-white'></i>{{ gi.Extended.Verification }}
+                                                                            </a>
+                                                                        </td>
+                                                                    {% endif %}
+                                                                    <td data-name="IsSupportPassword">{{ gi.Extended.IsPwdForVerify }}</td>
+                                                                    <td data-name="IsThirdVCode">{{ gi.Extended.IsThirdVCode }}</td>
+                                                                    <td data-name="YXQ">
+                                                                        {{ gi.Extended.YXQ }}
+                                                                        <input type="hidden" data-isfiexeddate="{{ gi.Extended.IsFixedDate }}" id="{{ gi.Extended.CouponRuleNo }}" value="{{ gi.Extended.FixedDateEnd }}" />
+                                                                    </td>
+                                                                </tr>
+                                                            {% endfor %}
+                                                        </tbody>
+                                                    </table>
+                                                </div>
+                                                <div class="help-block text-muted" id="shareWarnInfoDiv" style="{% if (tuan.ID <= 0 and hasShareProfitPermission and isGlobalEnableShareProfit or tuan.ID > 0) and tuan.EnableShareProfit and tuan.EnableShareProfit == true %}{% else %}display: none{% endif %}">
+                                                    <span>注意：</span><br />
+                                                    <span>1、目前分账时效最长180天，超出时效将导致分账失败，因此在配置券有效期时需要注意；</span><br />
+                                                    <span>2、单张券商场抽佣=券单价*抽佣比例，保留两位小数后向下取整；</span><br />
+                                                    <span>3、券核销商户均需提前配置好收款商户号，否则可能导致分账失败；</span><br />
+                                                    <span>4、由于券支持被核销后撤销核销，分账截止时间需晚于券撤销核销截止时间；</span><br />
+                                                    <span>5、一笔团购订单如果关联多张券，此团购任意券被核销即可进行分账（仅对核销券的实付金额进行分账）；</span><br />
+                                                    <span>6、鉴于单笔支付单存在分账次数限制，单笔订单团购限购数量X团购券数量不能超过20；</span>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </fieldset>
+                            <fieldset>
+                                <legend>描述内容</legend>
+                                <div class="row">
+                                    <div class="col-md-10">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2"><span class="required">*</span>团购头图：</label>
+                                            <div class="col-md-3">
+                                                <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                    <div class="fileupload-new thumbnail" style="">
+                                                        {% set src = tuan.BigImage %}
+                                                        {% if not src %}{% set src = defaultSrc %}{% endif %}
+                                                        <img id="imgBigImage" style="width: 369px;height:205px" defaultsrc="{{ defaultSrc }}" src="{{ src }}" alt="" />
+                                                    </div>
+                                                    <div>
+                                                        <input type="file" accept="image/*" class="bigImageUploadifyRef" key="bigImageUploadifyRef" />
+                                                        <button class="btn" id="btnRemoveBigImage" style="width:56px;height:25px; margin:5px 0 0 2px;">删除</button>
+                                                        <input id="bigImage" name="BigImage" type="hidden" class=" m-wrap" value="{{ tuan.BigImage }}" photowidth="" photoheight="">
+                                                    </div>
+                                                    <div id="divQueueForUploadifyBigImage" style="margin-top:5px;"></div>
+                                                </div>
+                                                <span class="label label-danger">注意!</span>
+                                                {% if globalConfig.ImageShowType == 1 %}
+                                                    <span style="margin:10px auto;">请上传比例为1:1的图片，建议尺寸：<em class="redstar">750*750</em>；图片格式支持：PNG、JPG、JPEG；最大支持4M</span>
+                                                    <input type="hidden" id="hidImageShowType" value="1" />
+                                                {% else %}
+                                                    <span style="margin:10px auto;">图片尺寸：<em class="redstar">738*410</em>；图片格式支持：PNG、JPG、JPEG；最大支持4M</span>
+                                                    <input type="hidden" id="hidImageShowType" value="0" />
+                                                {% endif %}
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-10">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2">
+                                            </label>
+                                            <div class="col-md-6">
+                                                <div class="checkbox-list">
+                                                    <label class="checkbox-inline">
+                                                        <input type="checkbox" id="ckSmallImage" style="margin-left:0" {% if tuan.SmallImage %}checked{% endif %} />设置列表小图
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" id="divSmallImage" style="{% if tuan.SmallImage %}{% else %}display:none{% endif %}">
+                                    <div class="col-md-10">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2"></label>
+                                            <div class="col-md-6">
+                                                <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                    <div class="fileupload-new thumbnail" style="width: 120px">
+                                                        {% set src1 = tuan.SmallImage %}
+                                                        {% if not src1 %}{% set src1 = defaultSrc %}{% endif %}
+                                                        <img id="imgSmallImage" style="width: 120px;height:120px" defaultsrc="{{ defaultSrc }}" src="{{ src1 }}" alt="" />
+                                                    </div>
+                                                    <div>
+                                                        <input type="file" accept="image/*" class="smallImageUploadifyRef" key="smallImageUploadifyRef" />
+                                                        <button class="btn" id="btnRemoveSmallImage" style="width:56px;height:25px; margin:5px 0 0 2px;">删除</button>
+                                                        <input id="smallImage" name="SmallImage" type="hidden" class="m-wrap" value="{{ tuan.SmallImage }}" photowidth="" photoheight="">
+                                                    </div>
+                                                    <div id="divQueueForUploadifySmallImage" style="margin-top:5px;"></div>
+                                                </div>
+                                                <span class="label label-danger">注意!</span>
+                                                <span style="margin:10px auto;">建议图片尺寸：<em class="redstar">360*360</em>；图片格式支持：PNG、JPG、JPEG；最大支持4M</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-10">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2 lab-detail"><span class="required">*</span>{% if tuan.Type == 1 %}团购详情11：{% else %}秒杀详情：{% endif %}</label>
+                                            <div class="col-md-9">
+                                                <textarea id="detail" name="Detail" class="form-control" style="width:800px;height:400px">{{ tuanDetail.Detail }}</textarea>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-10">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2"><span class="required">*</span>购买须知：</label>
+                                            <div class="col-md-9">
+                                                <textarea id="readme" name="Readme" class="form-control" placeholder="购买须知" style="width:800px;height:400px">{{ tuanDetail.Readme }}</textarea>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </fieldset>
+                            <fieldset>
+                                <legend>上线设置</legend>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">团购展示设置：</label>
+                                            <div class="col-md-9">
+                                                <label><input type="checkbox" value="" id="isNotShow" name="IsNotShow" {% if tuan.IsNotShow %}checked{% endif %} />不在团购列表中展示</label>
+                                                <div class="help-block text-muted">勾选后，该团购不在客户端团购以及对应分类列表下展示</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">是否支持分享：</label>
+                                            <div class="col-md-9">
+                                                <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                    {% if tuan.AllowShare == null or tuan.AllowShare == true %}
+                                                        <input name="AllowShare" id="isAllowShare" type="checkbox" class="toggle" checked="checked" value="true" />
+                                                    {% else %}
+                                                        <input name="AllowShare" id="isAllowShare" type="checkbox" class="toggle" value="true" />
+                                                    {% endif %}
+                                                </div>
+
+                                                <div class="help-block text-muted">关闭后，小程序端将不再支持用户转发和分享朋友圈</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" id="showTime">
+                                    <div class="col-md-9">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2">团购展示时间：<span class="required"></span></label>
+                                            <div class="col-md-9">
+                                                <div class="form-group">
+                                                    <div class="col-md-3">
+                                                        <div class="input-group date form_datetime">
+                                                            <input id="showBeginTime" name="ShowBeginTime" type="text" size="16" readonly="" class="form-control" placeholder="开始时间"
+                                                                   value="{{ tuan.ShowBeginTime.toString().substr(0, 10) }}" autocomplete="off">
+                                                            <span class="input-group-btn">
+                                                                <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button>
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-md-2">
+                                                        <input id="showBeginTime_time" type="text" class="form-control inputmask_as_time" value="{% if tuan.ID > 0 %}{{ tuan.ShowBeginTime.toString().substr(11, 8) }}{% else %}00:00:00{% endif %}" />
+                                                    </div>
+                                                    <div class="col-md-3">
+                                                        <div class="input-group date form_datetime">
+                                                            <input id="showEndTime" name="ShowEndTime" type="text" size="16" readonly="" class="form-control" placeholder="结束时间"
+                                                                   value="{{ tuan.ShowEndTime.toString().substr(0, 10) }}" autocomplete="off">
+                                                            <span class="input-group-btn">
+                                                                <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button>
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                    <div class="col-md-2">
+                                                        <input id="showEndTime_time" type="text" class="form-control inputmask_as_time" value="{% if tuan.ID > 0 %}{{ tuan.ShowEndTime.toString().substr(11, 8) }}{% else %}23:59:59{% endif %}" />
+                                                    </div>
+                                                </div>
+                                                <div class="help-block text-muted">团购在用户端列表上展示的时间段</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" id="div_preSaled">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">预设购买人数：</label>
+                                            <div class="col-md-6">
+                                                <input id="preSaled" name="PreSaled" type="text" placeholder="" class="form-control" value="{{ tuan.PreSaled }}" maxlength="6">
+                                                <div class="help-block text-muted">可以预先设定团购已被多少人购买，不影响库存</div>
+                                            </div>
+                                            <div class="help-block text-muted">
+                                                <ul>
+                                                    <li>
+                                                        <label><input type="checkbox" value="" id="isHidePresetBuy" name="IsHidePresetBuy" {% if tuan.IsHidePresetBuy %}checked{% endif %} />隐藏团购人数</label>
+                                                    </li>
+                                                    <li>
+                                                        <span>勾选后团购列表页和详情页均不展示参与团购的人数</span>
+                                                    </li>
+                                                </ul>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" id="div_remark">
+                                    <div class="col-md-9">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2">特殊标签：</label>
+                                            <div class="col-md-9">
+                                                <table id="tbRemark" class="table table-striped table-bordered table-hover">
+                                                    <thead>
+                                                        <tr>
+                                                            <th>文字</th>
+                                                            <th>排序</th>
+                                                            <th><a class="btn btn-xs green" onclick="Edit.addRemark()"><i class="icon-plus icon-white"></i>添加</a></th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        {% if tuan.Remarks %}
+                                                            {% for r in tuan.Remarks %}
+                                                                <tr>
+                                                                    <td data-name="Text">{{ r.Text }}</td>
+                                                                    <td data-name="Order">{{ r.Order }}</td>
+                                                                    <td>
+                                                                        <a class="btn btn-xs green" onclick="Edit.editRemark(this)"><i class="icon-edit"></i>编辑</a>
+                                                                        <a class="btn btn-xs btn-danger" onclick="Edit.delRemark(this)"><i class="icon-trash"></i>删除</a>
+                                                                    </td>
+                                                                </tr>
+                                                            {% endfor %}
+                                                        {% endif %}
+                                                    </tbody>
+                                                </table>
+                                                <div class="help-block text-muted">可自由添加文字在列表内展示，如：减20，7.5折，超低价 等</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>团购排序：</label>
+                                            <div class="col-md-6">
+                                                <input id="weight" name="Weight" type="text" placeholder="" class="form-control" value="{{ tuan.Weight }}" maxlength="4">
+                                                <div class="help-block text-muted">1为最低，Max无上限</div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </fieldset>
+                            <fieldset>
+                                <legend>分享信息</legend>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">小程序分享图：</label>
+                                            <div class="col-md-6">
+                                                <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                    <div class="fileupload-new thumbnail" style="">
+                                                        {% set src2 = tuanDetail.SharePicture  %}
+                                                        {% if not src2 %}{% set src2 = defaultSrc %}{% endif %}
+                                                        <img id="imgSharePicture" style="width: 360px;height:200px" defaultsrc="{{ defaultSrc }}" src="{{ src2 }}" alt="" />
+                                                    </div>
+                                                    <div>
+                                                        <input type="file" accept="image/*" class="LogoUploadifyRefSharePictureRef" key="LogoUploadifyRefSharePictureRef" />
+                                                        <button class="btn" id="btnRemoveSharePicture" style="width:56px;height:25px; margin:5px 0 0 2px;">删除</button>
+                                                        <input id="sharePicture" name="SharePicture" type="hidden" class=" m-wrap" value="{{ tuanDetail.SharePicture }}" photowidth="" photoheight="">
+                                                    </div>
+                                                    <div id="divQueueForUploadifySharePicture" style="margin-top:5px;"></div>
+                                                </div>
+                                                <span class="label label-danger">注意!</span>
+                                                <span style="margin:10px auto;">图片尺寸：<em class="redstar">500*400</em>；图片格式支持：PNG、JPG、JPEG；最大支持4M</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">转发标题：</label>
+                                            <div class="col-md-6">
+                                                <input id="shareTitle" name="Sharetitle" type="text" placeholder="" class="form-control" value="{{ tuanDetail.ShareTitle }}" maxlength="100">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">转发内容：</label>
+                                            <div class="col-md-6">
+                                                <input id="shareContent" name="ShareContent" type="text" placeholder="" class="form-control" value="{{ tuanDetail.ShareContent }}" maxlength="100">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">H5分享图：</label>
+                                            <div class="col-md-6">
+                                                <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                    <div class="fileupload-new thumbnail" style="">
+                                                        {% set srcH5 = tuanDetail.HSharePicture %}
+                                                        {% if not srcH5 %}{% set srcH5 = defaultSrc %}{% endif %}
+                                                        <img id="imgH5SharePicture" style="width: 360px;height:200px" defaultsrc="{{ defaultSrc }}" src="{{ srcH5 }}" alt="" />
+                                                    </div>
+                                                    <div>
+                                                        <input type="file" accept="image/*" class="h5SharePictureUploadifyRef" key="h5SharePictureUploadifyRef" />
+                                                        <button class="btn" id="btnRemoveH5SharePicture" style="width:56px;height:25px; margin:5px 0 0 2px;">删除</button>
+                                                        <input id="h5SharePicture" name="HSharePicture" type="hidden" class=" m-wrap" value="{{ tuanDetail.HSharePicture }}" photowidth="" photoheight="">
+                                                    </div>
+                                                    <div id="divQueueForUploadifyH5SharePicture" style="margin-top:5px;"></div>
+                                                </div>
+                                                <span class="label label-danger">注意!</span>
+                                                <span style="margin:10px auto;">图片尺寸：<em class="redstar">200*200</em>；图片格式支持：PNG、JPG、JPEG；最大支持2M</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">转发标题：</label>
+                                            <div class="col-md-6">
+                                                <input id="h5ShareTitle" name="HShareTitle" type="text" placeholder="" class="form-control" value="{{ tuanDetail.HShareTitle }}" maxlength="100">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">转发内容：</label>
+                                            <div class="col-md-6">
+                                                <input id="h5ShareContent" name="HShareContent" type="text" placeholder="" class="form-control" value="{{ tuanDetail.HShareContent }}" maxlength="100">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+
+                            </fieldset>
+                            {% if tuanLogList and tuanLogList.length > 1 %}
+                                <fieldset>
+                                    <legend>操作记录</legend>
+                                    <div class="row">
+                                        <div class="col-md-9">
+                                            <div class="form-group" style="overflow-y:auto; overflow-x:auto; width:1200px; height:300px;">
+                                                {% for dic in tuanLogList %}
+                                                    {% set operate = loop.index0 == tuanLogList.length - 1 and '创建为' or '修改为' %}
+                                                    <div class="col-md-9">
+                                                        <table id="" style="border-bottom:1px solid #ccc;margin-bottom:10px;width:1160px">
+                                                            <thead>
+                                                                <tr>
+                                                                    <td>操作人：{{ dic.Creator }}</td>
+                                                                </tr>
+                                                            </thead>
+                                                            <tbody>
+                                                                {% for item in dic %}
+                                                                    {% if item.key != 'Creator' %}
+                                                                        <tr>
+                                                                            <td>{{ item.key }} {{ operate }} {{ item.value }}</td>
+                                                                        </tr>
+                                                                    {% endif %}
+                                                                {% endfor %}
+
+                                                            </tbody>
+                                                        </table>
+                                                    </div>
+                                                {% endfor %}
+                                            </div>
+
+                                        </div>
+                                    </div>
+                                </fieldset>
+                            {% endif %}
+                        </div>
+                        <div class="form-actions fluid">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="col-md-offset-3 col-md-9">
+                                        <button id="btnSave" class="btn green" type="button" {% if tuan.ShelfStatus == 1 %}disabled{% endif %}>保存</button>
+                                        <button id="btnClear" class="btn default" type="reset">重置</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                    <!-- END FORM-->
+                </div>
+            </div>
+        </div>
+    </div>
+{% endraw %}
+</script>
+<!--弹出层[领券]-->
+<div id="divShowCoupon" class="modal fade" role="dialog" aria-hidden="true" style="z-index:10">
+    <div class="modal-dialog  modal-full">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">领取内容</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="formCoupon" role="form" class="form-horizontal">
+                            <div class="form-body">
+                                <input type="hidden" id="sortNum" />
+                                <div class="row">
+                                    <label class="col-md-2 control-label">内容：</label>
+                                    <div class="col-md-9">
+                                        <div class="col-md-12">
+                                            <div class="radio-list">
+                                                <label class="radio-inline">
+                                                    <input type="radio" name="cardVoucherRadios" id="cardVoucherRadio" value="券" checked> 券
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                </div>
+
+
+
+                                <div id="divShowCardVoucher">
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="btnConfirm" class="btn blue" type="button" onclick="Edit.doAddContent();">保存</button>
+                <button data-dismiss="modal" class="btn default" type="button">关闭</button>
+            </div>
+        </div>
+        <!-- /.modal-content -->
+    </div>
+    <!-- /.modal-dialog -->
+</div>
+<!--弹出层[设置库存]-->
+<div id="divSetStock" tabindex="-1" class="modal fade" style="display: none;">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 id="hxSetStock" class="modal-title">设置库存</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <form id="formStock" role="form" class="form-horizontal">
+                    <div class="col-md-12">
+                        <div class="form-body">
+                            <div class="form-group">
+                                <div class="col-md-9">
+                                    <input id="setStock" name="SetStock" type="text" placeholder="大于0的整数" class="form-control" maxlength="5">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button id="btnPost" class="btn blue" type="button" onclick="Edit.doSetStock()">确认修改</button>
+            </div>
+        </div>
+
+    </div>
+    <!-- /.modal-content -->
+</div>
+<!--弹出层[特殊标签]-->
+<div id="divShowRemark" tabindex="-1" class="modal fade" style="display: none;">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">设置标签</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="formRemark" role="form" class="form-horizontal">
+                            <div class="form-body">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">文字：</label>
+                                    <div class="col-md-9">
+                                        <input id="text" name="Text" type="text" placeholder="" class="form-control" maxlength="5">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">排序：</label>
+                                    <div class="col-md-9">
+                                        <input id="order" name="Order" type="text" placeholder="" class="form-control" maxlength="5">
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+
+            </div>
+            <div class="modal-footer">
+                <button id="btnPost" class="btn blue" type="button" onclick="Edit.doAddOrEditRemark()">保存</button>
+                <button data-dismiss="modal" class="btn default" type="button">关闭</button>
+            </div>
+        </div>
+        <!-- /.modal-content -->
+    </div>
+    <!-- /.modal-dialog -->
+</div>
+
+<!--弹出层[操作记录]-->
+<div id="divShowLog" tabindex="-1" class="modal fade" style="display: none;">
+    <div class="modal-dialog" style="width:800px">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 id="tolTitle" class="modal-title">操作记录</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row">
+                    <div class="col-md-12" id="divContent">
+                    </div>
+                </div>
+
+            </div>
+
+        </div>
+    </div>
+</div>
+<!-- 商户列表弹框开始 -->
+<div id="divShowSelShop" class="modal fade" role="dialog" aria-hidden="true">
+    <div class="modal-dialog  modal-full">
+        <div class="modal-content" style="min-height:552px;">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">适用商户选择</h4>
+            </div>
+            <div class="modal-body" style="height: -moz-calc(100vh -200px); height: -webkit-calc(100vh - 220px); height: calc(100vh - 220px); padding: 0;margin-right:1px;">
+                <div class="row" style="height:100%;">
+                    <div class="col-md-12" style="height:100%;">
+                        <form id="formSelShops" role="form" class="form-horizontal" style="height:100%;">
+                            <div class="form-body" style="height:100%;padding:0;">
+                                <div id="dsShopsGroupContent" style="height:100%;min-height:500px;margin-left:10px;">
+                                    <iframe src="" style="width:100%;height:100%;border:0 none;" id="iframeActivityShopSel">
+                                    </iframe>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- 商户列表弹框结束 -->
+
+<!-- 创建分类开始 -->
+<div id="divCreateCategory" tabindex="-1" class="modal fade" style="display: none;">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">新增分类</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <form id="formTuanCategory" role="form" class="form-horizontal">
+                    <div class="col-md-12">
+                        <div class="form-body">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-4"><span class="required requiredV2">*</span>分类名称：</label>
+                                        <div class="col-md-5">
+                                            <input id="txtCategoryName" name="CategoryName" type="text" placeholder="4个字以内" maxlength="4" class="form-control">
+                                            <span class="help-block text-muted"></span>
+                                        </div>
+                                        <div class="help-block text-muted">
+                                            <ul>
+                                                <li>
+                                                    <label>限4个字</label>
+                                                </li>
+                                            </ul>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-4">权重：</label>
+                                        <div class="col-md-5">
+                                            <input id="txtCategoryWeight" name="CategoryWeight" type="text" maxlength="4" class="form-control">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-4">描述：</label>
+                                        <div class="col-md-8">
+                                            <textarea id="txtDes" class="form-control" rows="3"></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button id="btnSaveCategory" class="btn blue" type="button">保存</button>
+                <button data-dismiss="modal" class="btn default" type="button">取消</button>
+            </div>
+        </div>
+
+    </div>
+    <!-- /.modal-content -->
+</div>
+<!-- 创建分类结束 -->
+{% endblock %}
+
+{% block scripts %}
+<script src="/a/tuan/assets/scripts/plugins/jquery-inputmask/jquery.inputmask.bundle.min.js"></script>
+<script type="text/javascript">
+    var arrCouponData = new Array();
+    var couponInDateData = new Array();
+
+    // 渲染模板到真实DOM
+    function renderTemplate(data) {
+        {# if (!data || !data.tuanOffer) {
+            $('#loadingTip').html('<p style="color: red;">数据加载失败，请刷新页面重试</p>');
+            return;
+        } #}
+
+        if ( data.tuanOffer?.BigImage ) {
+            data.tuanOffer.BigImage = formatImgUrl(data.tuanOffer.BigImage);
+        }
+
+        // 准备模板数据
+        var templateData = {
+            title:  data.id ? '团购编辑' : '新增团购',
+            mallID: window.mallID || Tools.GetParam('mallID') || '0',
+            tuan: data.tuanOffer || {BeginTime: '', EndTime: '', ShowBeginTime: '', ShowEndTime: '', Type: 1, GroupExpire: 1440, Version: 0, BigImage: ''},
+            giList: data.goodsInfoList || [],
+            tuanDetail: data.tuanDetail || {},
+            hidShopIdList: data.hidShopIdList || '',
+            isSupportMallCommission: data.isSupportMallCommission || false,
+            globalConfig: data.globalConfigInfo || {},
+            hasGroupPermission: data.hasGroupPermission || false,
+            isOpenPaiedGroupService: data.isOpenPaiedGroupService || false,
+            isCopyTuan: data.isCopyTuan || false,
+            hasShareProfitPermission: data.hasShareProfitPermission || false,
+            isGlobalEnableShareProfit: data.isGlobalEnableShareProfit || false,
+            linkUrl: data.linkUrl || '',
+            defaultSrc: '//i1.mallcoo.cn/mc/35cab87c-dd16-4cca-8890-1d3f12ccd7f8_500x1_3_0_0.jpg',
+            isOpenBuyerMsg: true
+        };
+
+        // 获取模板内容
+        var template = $('#tuanEditTemplate').html();
+        const result = nunjucks.renderString(template, templateData)
+
+        $('#tuanEditContainer').html(result);
+        Tools.CreateJs('http://i0.mallcoo.net/public/cms/mp/plugins/bootstrap-switch/static/js/bootstrap-switch.min.js', function() {});
+        
+        // 存储数据到全局变量供后续使用
+        window.tuanInitData = data;
+        window.categoryListData = data.categoryList || [];
+        window.globalConfig = data.globalConfigInfo || {};
+        window.isCopyTuan = data.isCopyTuan || false;
+        window.hasGroupPermission = data.hasGroupPermission || false;
+        window.isOpenPaiedGroupService = data.isOpenPaiedGroupService || false;
+        window.isSupportMallCommission = data.isSupportMallCommission || false;
+        
+        // 初始化编辑器
+        initEditors();
+        
+        // 绑定事件
+        bindEvents();
+        
+        // 加载业务JS
+        Tools.CreateJs('/a/tuan/assets/scripts/tuan/tuanEdit.js', function () {
+            if (window.tuanInitData) {
+                Edit.tuanInitData = window.tuanInitData;
+            }
+            if ($("#hidTuanShopIDList").val() != ""){
+                Edit.selShopIdList = $("#hidTuanShopIDList").val().split(',');
+            }
+            Edit.init();
+        });
+    }
+    
+    // 初始化编辑器
+    function initEditors() {
+        $('#detail').xheditor({
+            tools: 'skin1',
+            width: 800,
+            height: 400,
+            cleanPaste: 2,
+            inlineScript: false,
+            internalScript: false,
+            linkTag: false,
+            onPaste: function (res) {
+                res = res.replace(/<img.*?(?:>|\/>)/gi, '');
+                return res;
+            },
+            loadCSS: "//res.mallcoo.net/libs/xheditor/1.1.14/xheditorResetSet.css",
+            upImgUrl: "!//res.mallcoo.net/libs/xheditor/1.1.14/upload.html", upImgExt: "jpg,jpeg,gif,png",
+        });
+        $('#readme').xheditor({
+            tools: 'skin1',
+            width: 800,
+            height: 400,
+            cleanPaste: 2,
+            inlineScript: false,
+            internalScript: false,
+            linkTag: false,
+            onPaste: function (res) {
+                res = res.replace(/<img.*?(?:>|\/>)/gi, '');
+                return res;
+            },
+            loadCSS: "//res.mallcoo.net/libs/xheditor/1.1.14/xheditorResetSet.css",
+            upImgUrl: "!//res.mallcoo.net/libs/xheditor/1.1.14/upload.html", upImgExt: "jpg,jpeg,gif,png",
+        });
+    }
+    
+    // 绑定事件
+    function bindEvents() {
+        // 触发change事件更新UI状态
+        $('#type').trigger('change');
+        $('#canRefund').trigger('change');
+    }
+    
+    window.appInit = function () {
+        
+        // 获取mallID
+        window.mallID = Tools.GetParam('mallID') || '0';
+        
+        // 获取ID参数（编辑模式）
+        var id = Tools.GetParam('id');
+        
+        // 构建请求URL，如果有ID参数则带上
+        var requestUrl = '/api/tuan/Tuan/TuanEdit';
+        if (id) {
+            requestUrl += '?id=' + id + '&mallID=' + window.mallID;
+        } else {
+            renderTemplate({})
+            return
+        }
+        
+        // 先加载接口数据
+        fetch(requestUrl)
+            .then(res => res.json())
+            .then(data => {
+                if (data.m === 1 && data.d) {
+                    // 使用模板渲染页面
+                    console.log('data.d', data.d);
+                    renderTemplate(data.d);
+                } else {
+                    $('#loadingTip').html('<p style="color: red;">数据加载失败：' + (data.message || '未知错误') + '</p>');
+                }
+            })
+            .catch(err => {
+                console.error('加载初始化数据失败:', err);
+                $('#loadingTip').html('<p style="color: red;">数据加载失败，请刷新页面重试</p>');
+            });
+    }
+</script>
+{% endblock %}

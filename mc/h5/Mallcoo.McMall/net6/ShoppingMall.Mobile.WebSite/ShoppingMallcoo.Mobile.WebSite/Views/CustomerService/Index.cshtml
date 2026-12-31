@@ -1,0 +1,131 @@
+﻿@{
+    ViewBag.Title = "客服";
+}
+
+@section styles{
+    <style type="text/css">
+        #YSF-BTN-HOLDER {
+            display: none;
+        }
+
+        .u-entry {
+            width: 177px;
+            height: 225px;
+            margin: 150px auto;
+            display: none;
+        }
+
+            .u-entry p {
+                text-align: center;
+                padding: 10px;
+                font-size: 14px;
+                color: #2c2c2c;
+            }
+
+        .div_Content {
+            width: 220px;
+            height: auto;
+            margin: 110px auto;
+            display: none;
+            text-align: center;
+            font-size: 14px;
+            word-break: break-all;
+        }
+
+            .div_Content p {
+                width: 280px;
+                text-align: center;
+                padding: 10px;
+                font-size: 16px;
+                color: #333333;
+                line-height: 30px;
+                margin-left: -20px;
+            }
+
+            .div_Content img {
+                width: 200px;
+                height: 200px;
+            }
+    </style>
+}
+
+@Html.Partial("Header", "客服")
+<div class="u-entry" id="div_EnterInto">
+    <img src="@Request.GetCurrentDomain()assets/images/common/group.png" />
+    <p>点击进入客服</p>
+</div>
+<div class="div_Content" id="div_Info">
+    <img src="@Request.GetCurrentDomain()assets/images/common/kfDefault.png" />
+    <p>
+        抱歉，该功能即将上线，敬请期待！<br />
+        如有问题请联系商场客服人员
+    </p>
+</div>
+
+@section scripts{
+    <script type="text/javascript">
+        var isOK = false;
+        invokeAPIAsync("/Config/GetMallConfigByMallID",
+            { MallID: mallId },
+            true,
+            'post',
+            function(res) {
+
+                //0. 查询不到数据
+                if (!res.d || util.isNullOrEmpty(res.d)){
+                    $("#div_Info").show();
+                    return;
+                }
+                //1.不开通客服功能
+                if ( res.d.CustServiceStatus == 2) {
+                    //当后台没有配置直线客服时，直接在页面展示提示信息
+                    if (!util.isNullOrEmpty(res.d.QiyukfCode2))
+                        $("#div_Info>p").html(res.d.QiyukfCode2);
+
+                    $("#div_Info").show();
+                    return;
+                }
+
+                //2.老数据，没有CustServiceStatus字段的商城
+                //如果QiyukfCode有值，则转入第三方客服
+                //如果QiyukfCode无值，则显示默认内容
+                if (util.isNullOrEmpty(res.d.CustServiceStatus)) {
+                    if (util.isNullOrEmpty(res.d.QiyukfCode)) {
+                        $("#div_Info").show();
+                        return;
+                    }
+                }
+                $("#div_EnterInto").show();
+                var script = document.createElement("script");
+                script.type = "text/javascript";
+                script.src = decodeURIComponent(res.d.QiyukfCode);
+                document.getElementsByTagName("head")[0].appendChild(script);
+
+                script.onload = function() {
+                    config();
+                }
+            });
+
+        //配置客服信息
+        function config() {
+            ysf.config({
+                "uid": util.getCookie('_uid'),
+                "data": JSON.stringify([
+                    { "index": 0, "key": "uid", "label": "UID", "value": util.getCookie('_uid') },
+                    { "key": "mobile_phone", "value": util.queryStringToObj(util.getCookie('_userInfo')).mobile }
+                ])
+            });
+            isOK = true;
+        }
+
+        //绑定 进入客服 按钮
+        $(document).tapDelegate("#div_EnterInto",
+            function() {
+                if (!isOK) {
+                    dialog("正在为您处理数据中，请稍后再试");
+                    return;
+                }
+                location.href = ysf.url();
+            });
+    </script>
+}

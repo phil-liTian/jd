@@ -1,0 +1,304 @@
+﻿@using Mc.Mall.Entity;
+@using Mc.Mall.Enum;
+@using Mc.Mall.MP.WebSite.Util
+@using Mc.Mall.MP.Business;
+@{
+    Layout = null;
+    var list = ViewBag.list as List<Shop>;
+
+    //可以排序的字段信息
+    string sf = ViewBag.SortFiled ?? "";
+    //排序方式：升序、降序
+    string sd = ViewBag.SortDirection ?? "";
+    bool hasEdit = CheckLoginUtil.IsHasPermission(PermissionList.ShopEdit);
+    bool hasDelete = CheckLoginUtil.IsHasPermission(PermissionList.ShopDelete);
+    bool hasShopFrozen = CheckLoginUtil.IsHasPermission(PermissionList.ShopFrozen);
+    bool hasShopNormal = CheckLoginUtil.IsHasPermission(PermissionList.ShopNormal);
+    bool isBaseNavigate2 = ViewBag.isBaseNavigate2 ?? false;
+    bool isAdvancedMap = ViewBag.isAdvancedMap ?? false;
+}
+<div class="tableinner fixed_table">
+    <table class="table table-bordered table-hover">
+        @if (list != null && list.Count() > 0)
+        {
+            <thead>
+                <tr>
+                    <th>
+                        <input type="checkbox" id="chkAll" />
+                    </th>
+                    <th>ID</th>
+                    <th>商户名称</th>
+                    <th>商户别名</th>
+                    <th>业态</th>
+                    <th>楼层/铺位号</th>
+                    <th>服务区</th>
+                    <th>Logo</th>
+                    <th>头图</th>
+                    <th>关键信息状况</th>
+                    <th>展示状态</th>
+                    <th class="@(sf.Equals("Rank") ? "sorting_" + sd : "sorting")" onclick="List.toggleSort(this, 'Rank')"><span>排序权重&nbsp;&nbsp;<i class="sorticon"></i></span></th>
+                    <th class="@(sf.Equals("PraiseSum") ? "sorting_" + sd : "sorting")" onclick="List.toggleSort(this, 'PraiseSum')"><span>点赞数&nbsp;&nbsp;<i class="sorticon"></i></span></th>
+                    <th class="@(sf.Equals("CommentCount") ? "sorting_" + sd : "sorting")" onclick="List.toggleSort(this, 'CommentCount')"><span>评论数&nbsp;&nbsp;<i class="sorticon"></i></span></th>
+                    <th class="@(sf.Equals("UpdateTime") ? "sorting_" + sd : "sorting")" onclick="List.toggleSort(this, 'UpdateTime')"><span>最后修改&nbsp;&nbsp;<i class="sorticon"></i></span></th>
+                    <th>状态</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var shop in list)
+                {
+                    <tr>
+                        <td>
+                            @if ((int)shop.Status == 1)
+                            {
+                                <input type="checkbox" class="chkId" name="SId" value="@shop.ID" />
+                            }
+                        </td>
+                        <td>@(shop.ID)</td>
+                        <td>@(shop.Name)</td>
+                        <td>@(shop.SecondaryName)</td>
+                        <td>@(shop.CommercialTypeName)</td>
+                        <td>
+                            @if (shop.ShopFloorList != null && shop.ShopFloorList.Count > 0)
+                            {
+                                var url = "";
+                                if (isAdvancedMap)
+                                {
+                                    url = Url.Action("EditV2WithService", "Shop", new { mallID = shop.MallID, shopID = shop.ID, groupID = ViewBag.groupID, locate = "floorDoorNo" });
+                                }
+                                else if (isBaseNavigate2)
+                                {
+                                    url = "https://www.cmappax.com/mallcoo/#/?pid=" + shop.MallID + "&floorId=" + shop.ShopFloorList[0].FloorID;
+                                }
+                                else
+                                {
+                                    url = string.Format("{0}a/floor/MallFP/FloorPlan/?mallID={1}&floorID={2}", Mc.Mall.MP.WebSite.WebConfig.SiteDomain_MP, shop.MallID, shop.ShopFloorList[0].FloorID);
+                                }
+                                if (isAdvancedMap)
+                                {
+                                    <a href="@url" target="_blank" class="btn default btn-xs purple">
+                                        @foreach (ShopFloor sff in shop.ShopFloorList)
+                                        {
+                                            if (string.IsNullOrEmpty(sff.FloorName))
+                                            {
+                                                @sff.DoorNo;
+                                            }
+                                            else if (string.IsNullOrEmpty(sff.DoorNo))
+                                            {
+                                                @sff.FloorName;
+                                            }
+                                            else if (!string.IsNullOrEmpty(sff.FloorName) && !string.IsNullOrEmpty(sff.DoorNo))
+                                            {
+                                                @(sff.FloorName)<span>,</span> @(sff.DoorNo);
+                                            }
+                                            <br />
+                                        }
+                                    </a>
+                                }
+                                else
+                                {
+                                <a data-href="@url" target="_blank" href="javascript:void(0);" class="btn default btn-xs purple">
+                                    @foreach (ShopFloor sff in shop.ShopFloorList)
+                                    {
+                                        if (string.IsNullOrEmpty(sff.FloorName))
+                                        {
+                                            @sff.DoorNo;
+                                        }
+                                        else if (string.IsNullOrEmpty(sff.DoorNo))
+                                        {
+                                            @sff.FloorName;
+                                        }
+                                        else if (!string.IsNullOrEmpty(sff.FloorName) && !string.IsNullOrEmpty(sff.DoorNo))
+                                        {
+                                            @(sff.FloorName)<span>,</span> @(sff.DoorNo);
+                                        }
+                                        <br />
+                                    }
+                                </a>
+                                }
+                            }
+                            else
+                            {
+                                if (hasEdit)
+                                {
+                                    var url = "";
+                                    if (isAdvancedMap)
+                                    {
+                                        url = Url.Action("EditV2WithService", "Shop", new { mallID = shop.MallID, shopID = shop.ID, groupID = ViewBag.groupID, locate = "floorDoorNo" });
+                                    }
+                                    else if (isBaseNavigate2)
+                                    {
+                                        url = "https://www.cmappax.com/mallcoo/#/?pid=" + shop.MallID;
+                                    }
+                                    else
+                                    {
+                                        url = string.Format("{0}a/floor/MallFP/FloorPlan/?mallID={1}", Mc.Mall.MP.WebSite.WebConfig.SiteDomain_MP, shop.MallID);
+                                    }
+                                    if (isAdvancedMap)
+                                    {
+                                        <a href="@url" target="_blank" class="btn default btn-xs purple"><i class="icon-edit"></i>设置</a>
+                                    }
+                                    else
+                                    {
+                                    <a data-href="@url" target="_blank" href="javascript:void(0);" class="btn default btn-xs purple"><i class="icon-edit"></i>设置</a>
+                                    }
+                                }
+                            }
+                        </td>
+                        <td>@(shop.ServiceAreaName)</td>
+                        <td>
+                            <img src='@Mc.Web.Util.ImageUtility.GetPhotoByUrl(shop.Logo,50,50)' style="width:50px;height:50px;" />
+                        </td>
+                        <td>
+                            <img src='@Mc.Web.Util.ImageUtility.GetPhotoByUrl(shop.Photo,50,50)' style="width:50px;height:50px;" />
+                        </td>
+                        <td>
+                            @{
+                                var tip = "";
+                                List<string> tips = new List<string>();
+                                if (string.IsNullOrEmpty(shop.Logo))
+                                {
+                                    tips.Add("缺logo");
+                                }
+                                if (string.IsNullOrEmpty(shop.Photo))
+                                {
+                                    tips.Add("缺头图");
+                                }
+                                if (shop.TelphoneList == null || shop.TelphoneList.Count == 0)
+                                {
+                                    tips.Add("缺电话");
+                                }
+                                if (string.IsNullOrEmpty(shop.Desc))
+                                {
+                                    tips.Add("缺简介");
+                                }
+                                if (shop.ShopFloorList == null || shop.ShopFloorList.Count == 0)
+                                {
+                                    tips.Add("缺落位");
+                                }
+                                if (string.IsNullOrEmpty(shop.Name) || string.IsNullOrEmpty(shop.PinYin) || shop.CommercialTypeID == 0 || shop.SubCommercialTypeID == 0)
+                                {
+                                    tips.Add("缺必填项");
+                                }
+                                if (tips.Count > 0)
+                                {
+                                    tip = string.Join("、", tips);
+                                }
+                                else
+                                {
+                                    tip = "完整";
+                                }
+                            }
+                            @tip
+                        </td>
+                        <td @if (hasEdit) { <text> onclick='showShelfOff(@shop.ID, "@shop.ShelfOff","@Url.Encode(shop.Name)");' </text> }>
+                            @if (shop.ShelfOff)
+                            {
+                                <span class="badge badge-warning" style="cursor:pointer">下架</span>}
+                            else
+                            {
+                                <span class="badge badge-success" style="cursor:pointer">上架</span>
+                            }
+                        </td>
+                        <td> <a onclick="showChangeRank(@shop.ID,@shop.Rank);" style="cursor:pointer"> @(shop.Rank)</a></td>
+                        <td>@(shop.PraiseSum)</td>
+                        <td>@(shop.CommentCount)</td>
+                        <td>@shop.UpdateTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ，@(string.IsNullOrEmpty(shop.Updator) ? shop.Creator : shop.Updator)</td>
+
+                        @if (hasShopFrozen && hasShopNormal)
+                        {
+                            <td onclick='showChangeStatus(@shop.ID, @((int)shop.Status),"@Url.Encode(shop.Name)");'>
+                                @switch (shop.Status)
+                                {
+                                    case Mc.Mall.Enum.Status.Normal:
+                                        <span class="badge badge-success" style="cursor:pointer">正常</span>
+                                        break;
+                                    case Mc.Mall.Enum.Status.Freezed:
+                                        <span class="badge badge-warning" style="cursor:pointer">冻结</span>
+                                        break;
+                                    case Mc.Mall.Enum.Status.Deleted:
+                                        <span class="badge" style="cursor:pointer">删除</span>
+                                        break;
+                                    default:
+                                        break;
+                                }
+                            </td>
+                        }
+                        else
+                        {
+                            if (hasShopFrozen)
+                            {
+                                if (shop.Status == Mc.Mall.Enum.Status.Normal)
+                                {
+                                    <td onclick='showChangeStatus(@shop.ID, @((int)shop.Status),"@Url.Encode(shop.Name)");'>
+                                        <span class="badge badge-success" style="cursor:pointer">正常</span>
+                                    </td>
+                                }
+                                else
+                                {
+                                    <td>
+                                        <span class="badge badge-warning">冻结</span>
+                                    </td>
+                                }
+                            }
+                            else if (hasShopNormal)
+                            {
+                                if (shop.Status == Mc.Mall.Enum.Status.Freezed)
+                                {
+                                    <td onclick='showChangeStatus(@shop.ID, @((int)shop.Status),"@Url.Encode(shop.Name)");'>
+                                        <span class="badge badge-warning" style="cursor:pointer">冻结</span>
+                                    </td>
+                                }
+                                else
+                                {
+                                    <td>
+                                        <span class="badge badge-success">正常</span>
+                                    </td>
+                                }
+                            }
+                            else
+                            {
+                                <td>
+                                    @switch (shop.Status)
+                                    {
+                                        case Mc.Mall.Enum.Status.Normal:
+                                            <span class="badge badge-success" >正常</span>
+                                            break;
+                                        case Mc.Mall.Enum.Status.Freezed:
+                                            <span class="badge badge-warning">冻结</span>
+                                            break;
+                                        case Mc.Mall.Enum.Status.Deleted:
+                                            <span class="badge" >删除</span>
+                                            break;
+                                        default:
+                                            break;
+                                    }
+                                </td>
+                            }
+                        }
+
+                        <td>
+                            @if (hasEdit)
+                            {
+                                <a href="@Url.Action("EditV2WithService", "Shop", new { mallID = shop.MallID, shopID = shop.ID, groupID = ViewBag.groupID })" target="_blank" class="btn default btn-xs purple"><i class="icon-pencil"></i>编辑</a>
+                            }
+                            @if (hasDelete)
+                            {
+                                <a href="javascript:void(0);" class="btn default btn-xs blue " onclick='changeStatus(@shop.ID,"@Url.Encode(shop.Name)");'><i class="icon-trash"></i>删除</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        }
+        else
+        {
+            <tbody>
+                <tr>
+                    <td style="text-align: center">暂无数据....</td>
+                </tr>
+            </tbody>
+        }
+    </table>
+</div>
+@Html.Raw(ViewBag.pager)

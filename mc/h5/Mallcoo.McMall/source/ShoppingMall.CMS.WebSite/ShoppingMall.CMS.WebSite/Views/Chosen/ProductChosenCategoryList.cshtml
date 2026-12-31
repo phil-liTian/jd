@@ -1,0 +1,547 @@
+﻿@using ShoppingMall.CMS.BusinessModel;
+@using ShoppingMall.Enum;
+@using ShoppingMall.CMS.WebSite.Core;
+@{
+    ViewBag.Title = "商品精选";
+    ViewBag.ParentMenuName = "精选";
+    //ViewBag.ParentMenuUrl = Url.Action("ItemChosenCategoryList", "Chosen", new { mallID = ViewBag.mallID });
+
+    bool IsEdit = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.ProductChosenCategoryEdit);
+    bool ISDel = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.ProductChosenCategoryDelete);
+
+    ProductSource productSource = ViewBag.IsPCL == 1 ? ProductSource.PublicProduct : ProductSource.SelfCreated;
+
+    var isPcl = ViewBag.isPcl + "" == "1";
+
+}
+
+@Html.Partial("BreadCrumb")
+<style type="text/css">
+    .line li a {
+        position: relative;
+        max-width: 95%;
+        padding: 0 10px 0 18px;
+    }
+
+    .line li span.button.ico_docu {
+        position: absolute;
+        top: 0;
+        left: 0;
+    }
+
+    .line li span {
+        display: inline-block;
+        width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    #lblI_Name {
+        margin-right: 10px;
+        text-align: left;
+    }
+
+    .table-responsive {
+        overflow-x: hidden;
+    }
+
+    .modal #list {
+        max-height: 600px;
+    }
+
+    #divCategoryTree #divCategoryTree_1 {
+        max-height: 550px;
+        overflow: hidden;
+        overflow-y: auto;
+    }
+
+    .ztree li span.button.chk.checkbox_true_part {
+        background: url("/assets/img/checkboxpart.png")
+    }
+</style>
+<div class="row">
+    <div class="col-md-3">
+        <div class="portlet green box">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-cogs"></i>聚合分类</div>
+                <div class="tools">
+                    <a class="collapse" href="javascript:;"></a>
+                    <a class="reload" href="javascript:;" onclick="RefreshTree();"></a>
+                </div>
+            </div>
+            <div class="portlet-body">
+                <input id="MallID" name="MallID" type="hidden" value="@ViewBag.mallID" />
+                <input id="MallName" name="MallName" type="hidden" value="@ViewBag.mallName" />
+
+                <div class="row">
+                    @*<div class="col-md-1">
+                        </div>*@
+                    @if (IsEdit)
+                    {
+                        <div class="col-md-2">
+                            <a href="javascript:void(0);" class="btn default btn-sm green" onclick="addCategory();"><i class="icon-plus"></i>分类</a>
+                        </div>
+                        <div class="col-md-3">
+                            <a href="javascript:void(0);" id="AddProductChoson" class="btn default btn-sm blue" onclick="addItem(this);" style="width:88px;"><i class="icon-plus"></i>商品</a>
+                        </div>
+                    }
+                    <div class="col-md-2">
+                        <a href="javascript:void(0);" id="MoveUpNode" class="btn default btn-sm purple" onclick="MoveUpNode();"><i class="icon-arrow-up"></i>上移</a>
+                    </div>
+                    <div class="col-md-2">
+                        <a href="javascript:void(0);" id="MoveDownNode" class="btn default btn-sm purple" onclick="MoveDownNode();"><i class="icon-arrow-down"></i>下移</a>
+                    </div>
+                    @if (!isPcl)
+                    {
+                        <div class="col-md-2">
+                            <a href="javascript:void(0);" id="DelNode" onclick="DelNode();" class="btn default btn-sm"><i class="icon-trash"></i>删除</a>
+                        </div>
+                    }
+                </div>
+                @*ztree*@
+                <div id="divCategoryTree" class="ztree">
+
+                </div>
+            </div>
+        </div>
+    </div>
+    <div id="divEditHeader" class="col-md-9" style="display:none;">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div id="divCaption" class="caption"></div>
+                <div class="actions">
+                </div>
+            </div>
+            <div class="portlet-body">
+                @*分类编辑 begin*@
+                <div class="table-responsive" id="divCategoryEdit" style="display:none;">
+                    <!-- BEGIN FORM-->
+                    <form id="formCategory" class="form-horizontal" action="#">
+                        <input name="ProductSource" type="hidden" value="@((int)productSource)" />
+                        <input id="C_ID" name="ID" type="hidden" value="0" />
+                        <input id="C_ParentID" name="ParentID" type="hidden" value="0" />
+                        <input id="NodeLevel" type="hidden" value="0" />
+                        <input id="MallID" name="MallID" type="hidden" value="@ViewBag.mallID" />
+                        <input id="MallName" name="MallName" type="hidden" value="@ViewBag.mallName" />
+                        <div class="form-body">
+                            <!--/row-->
+                            <div class="row">
+                                <div class="col-md-9">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">标题：<span class="required">*</span></label>
+                                        <div class="col-md-9">
+                                            <input id="C_Name" name="Name" type="text" placeholder="" class="form-control" value="">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!--/row-->
+                            <div class="row">
+                                <div class="col-md-9">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">内容类型：<span class="required">*</span></label>
+                                        <div class="col-md-9">
+                                            <select id="ContentType" name="ContentType" class="form-control">
+                                                <option selected value="">请选择</option>
+                                                @{
+                                                    var contentTypeDict = ShoppingMall.CMS.WebSite.Core.Util.ShoppingMall_DataDict.ContentTypeDict;
+                                                    if (contentTypeDict != null)
+                                                    {
+                                                        foreach (var dict in contentTypeDict)
+                                                        {
+                                                            <option value="@((int)dict.Key)">@dict.Value</option>
+                                                        }
+                                                    }
+                                                }
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row" id="copyDiv">
+                                <div class="col-md-9">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">链接地址：</label>
+                                        <div class="col-md-9">
+                                            <div class="input-group input-group-sm">
+                                                <input type="text" class="form-control" id="copyVal" value="" aria-label="..." readonly>
+                                                <div class="input-group-btn">
+                                                    <button type="button" class="btn blue copyBtn" data-clipboard-text="" data-clipboard-action="copy" data-clipboard-target="" style="">复制</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!--/row-->
+                            <div class="row">
+                                <div class="col-md-9">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">首页展示：</label>
+                                        <div class="col-md-9">
+                                            <div style="float:left;">
+                                                <input type="checkbox" id="IsDisplayOnIndexType" name="IsDisplayOnIndexType" class="make-switch" data-on="success" data-off="warning">
+                                            </div>
+                                            <div id="div_DisplayOnIndexCount" style="display:none;">
+                                                <label class="control-label col-md-6">设置首页展示数量：</label>
+                                                <div class="col-md-3">
+                                                    <input name="DisplayOnIndexCount" type="number" step="1" placeholder="" class="form-control" value="8">
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-offset-3 col-md-9" style="color:red;font-size:12px;" id="divMsg">
+                                            开启后会直接展示在首页，建议精选商品全部配置好后再开启。
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!--/row-->
+                            <div class="row">
+                                <div class="col-md-9">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">显示方式：<span class="required">*</span></label>
+                                        <div class="col-md-9">
+                                            <input id="oldDisplayType" name="oldDisplayType" type="hidden" value="">
+                                            <select id="DisplayType" name="DisplayType" class="form-control">
+                                                <option selected value="">请选择</option>
+                                                @{
+                                                    var displayTypeDict = ShoppingMall.CMS.WebSite.Core.Util.ShoppingMall_DataDict.DisplayTypeDict;
+                                                    if (displayTypeDict != null)
+                                                    {
+                                                        foreach (var dict in displayTypeDict)
+                                                        {
+                                                            <option value="@((int)dict.Key)">@dict.Value</option>
+                                                        }
+                                                    }
+                                                }
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!--/row-->
+                            <div class="row">
+                                <div class="col-md-9">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"></label>
+                                        <div class="col-md-9">
+                                            @{
+                                                var displayTypephotoDict = ShoppingMall.CMS.WebSite.Core.Util.ShoppingMall_DataDict.DisplayTypePhotoDict;
+                                                if (displayTypephotoDict != null)
+                                                {
+                                                    foreach (var dict in displayTypephotoDict)
+                                                    {
+                                                        <img id="displayTypephoto@((int)dict.Key)" class="CategoryPhoto" style="display:none;" src="@dict.Value" alt="" />
+                                                    }
+                                                }
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!--/row-->
+                            <!--row-->
+                            <div class="row">
+                                <div class="col-md-9">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">上传装饰图：</label>
+                                        <div class="col-md-9">
+                                            <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                <div class="fileupload-new thumbnail" style="width: 200px;min-height:200px;">
+                                                    <img id="imgPhoto_Decorate" style="width: 500px; min-height:200px"
+                                                         alt="" />
+                                                </div>
+                                                <div id="updloadBtnDiv_Decorate">
+                                                    <input id="PhotoUploadify_Decorate" type="file" style="width: 100px; display: none;" />
+                                                    <input id="I_Photo_Decorate" name="Photo_Decorate" type="hidden" class="m-wrap">
+                                                    <input id="PhotoDelete_Decorate" type="button" class="uploadifive-delete" style="margin-left:10px" value="删除" />
+                                                </div>
+                                                <div id="divQueueForUploadify_Decorate" style="margin-top: 5px;"></div>
+                                            </div>
+                                            <span class="label label-danger">注意!</span>
+                                            <span style="margin: 10px auto;">图片尺寸限制：640*640；图片格式支持：PNG、GIF；最大支持1M</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!--/row-->
+                        </div>
+                        <div class="form-actions fluid">
+                            <div class="row">
+                                <div class="col-md-9">
+                                    <div class="col-md-offset-3 col-md-9">
+                                        @if (IsEdit)
+                                        {
+                                            <button id="btnSaveCategory" class="btn green" type="button">保存</button>
+                                        }
+                                        @if (ISDel)
+                                        {
+                                            <button id="btnDelCategory" class="btn red" type="button">删除</button>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                    <!-- END FORM-->
+                </div>
+                @*分类编辑 end*@
+
+                @*商品编辑 begin*@
+                <div class="table-responsive" id="divItemEdit" style="display:none;">
+                    <!-- BEGIN FORM-->
+                    <form id="formItem" class="form-horizontal" action="#">
+                        <input name="ProductSource" type="hidden" value="@((int)productSource)" />
+                        <input id="I_ID" name="ID" type="hidden" value="0" />
+                        <input id="I_ItemID" name="ItemID" type="hidden" value="0" />
+                        <input id="I_Price" name="Price" type="hidden" value="0" />
+                        <input id="I_Point" name="Point" type="hidden" value="0" />
+                        <input id="I_MarketPrice" name="MarketPrice" type="hidden" value="0" />
+                        <input id="I_CategoryID" name="CategoryID" type="hidden" value="0" />
+                        <input id="I_CategoryName" name="CategoryName" type="hidden" value="" />
+                        <input id="MallID" name="MallID" type="hidden" value="@ViewBag.mallID" />
+                        <input id="MallName" name="MallName" type="hidden" value="@ViewBag.mallName" />
+                        <input id="I_ContentType" name="I_ContentType" type="hidden" value="" />
+                        <input id="I_Type" name="I_Type" type="hidden" value="" />
+                        <div class="form-body">
+                            <!--/row-->
+                            <div class="row" id="btn_ChosenProduct">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <div class="col-md-9">
+                                            <label class="control-label col-md-1"></label>
+                                            <span class="input-group-btn" id="">
+                                                <a class="btn default btn-lg green" data-toggle="modal" onclick="showItemModalClick();" href="#itemSelectModal">导入商品</a>
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!--/row-->
+                            <div class="row" id="divCode">
+                                <div class="col-md-9">
+                                    <div class="form-group">
+                                        <label id="lblI_CodeCaption" class="control-label col-md-3">商品编码：<span class="required">*</span></label>
+                                        <div class="col-md-9">
+                                            <label id="lblI_Code" class="control-label"></label>
+                                            <input id="I_Code" name="Code" type="hidden" placeholder="" class="form-control" value="">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!--/row-->
+                            <div class="row" id="divName">
+                                <div class="col-md-9">
+                                    <div class="form-group">
+                                        <label id="lblI_NameCaption" class="control-label col-md-3">商品名称：<span class="required">*</span></label>
+                                        <div class="input-group col-md-9">
+                                            <label id="lblI_Name" class="control-label"></label>
+                                            <input id="I_Name" name="Name" type="hidden" placeholder="" class="form-control" value="">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!--/row-->
+                            <div id="divMarketPrice" class="row">
+                                <div class="col-md-9">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">市场价：</label>
+                                        <div class="col-md-9">
+                                            <label id="lblI_MarketPrice" class="control-label"></label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="divPrice" class="row">
+                                <div class="col-md-9">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">价格：</label>
+                                        <div class="col-md-9">
+                                            <label id="lblI_Price" class="control-label"></label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="divPoint" class="row">
+                                <div class="col-md-9">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">积分：</label>
+                                        <div class="col-md-9">
+                                            <label id="lblI_Point" class="control-label"></label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!--/row-->
+                            <div class="row">
+                                <div class="col-md-9">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">首页展示：</label>
+                                        <div class="col-md-9">
+                                            <input type="checkbox" id="IsDisplayOnIndex" name="IsDisplayOnIndex" class="make-switch" data-on="success" data-off="warning">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!--/row-->
+                            <div class="row DisplayOnIndexConfig IsFollowProductConfig">
+                                <div class="col-md-9">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">标题：<span class="required">*</span></label>
+                                        <div class="col-md-9">
+                                            <input id="I_Title" name="Title" type="text" maxlength="20" class="form-control" value="">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!--/row-->
+                            <div class="row DisplayOnIndexConfig">
+                                <div class="col-md-9">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">图片：<span class="required">*</span></label>
+                                        <div class="col-md-9">
+                                            <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                <div class="fileupload-new thumbnail" style="width: 200px;min-height:200px;">
+                                                    <img id="imgPhoto" style="width: 500px; min-height:200px"
+                                                         alt="" />
+                                                </div>
+                                                <div id="updloadBtnDiv">
+                                                    <input id="PhotoUploadify" type="file" style="width: 100px; display: none;" />
+                                                    <input id="I_Photo" name="Photo" type="hidden" class="m-wrap">
+                                                </div>
+                                                <div id="divQueueForUploadify" style="margin-top: 5px;"></div>
+                                            </div>
+                                            <span class="label label-danger">注意!</span>
+                                            <span style="margin: 10px auto;">@*图片尺寸限制：640*1368；*@图片格式支持：PNG、JPG、GIF、JPEG、BMP；最大支持1M</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 跳转链接配置 -->
+                            <div class="row" id="div_Sysfunction" style="display:none;">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-2">跳转链接：</label>
+                                        <div class="col-md-6 sysfunction">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-actions fluid">
+                            <div class="row">
+                                <div class="col-md-9">
+                                    <div class="col-md-offset-3 col-md-9">
+                                        @if (IsEdit)
+                                        {
+                                            <button id="btnSaveItem" class="btn green" type="button">保存</button>
+                                        }
+                                        @if (ISDel)
+                                        {
+                                            <button id="btnDelItem" class="btn red" type="button" style="display:none">删除</button>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                    <!-- END FORM-->
+                </div>
+                @*商品编辑 end*@
+            </div>
+        </div>
+    </div>
+</div>
+
+@*新增精选商品时的选择模块Start*@
+<div id="itemSelectModal" class="modal fade bs-modal-lg" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog" style="width:56%; height:100%;position: absolute;left: 26%;margin: 0px !important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 id="lblSelTitle" class="modal-title">选择商品</h4>
+            </div>
+            <div class="modal-body">
+                <form id="itemSelectFormInfo" action="#" class="horizontal-form">
+                    <div class="form-body" data-always-visible="1" data-rail-visible1="1">
+                        <div class="row">
+                            <div class="form-group col-md-12">
+                                @if (productSource == ProductSource.SelfCreated)
+                                {
+                                    <label class="control-label" style="float: left;margin-top: 8px">选择商户：</label>
+                                    <div class="col-md-3">
+                                        <select name="shops" class="form-control select2me">
+                                            <option value="0">全部</option>
+                                            @foreach (var item in ViewData["Shops"] as List<Mall.Entity.Shop>)
+                                            {
+                                                <option value="@item.ID">@item.Name</option>
+                                            }
+                                        </select>
+                                    </div>
+                                    <label class="control-label" style="float: left;margin-top: 8px">选择商品库：</label>
+                                    <div class="col-md-3">
+                                        <select name="pclChannnels" class="form-control select2me">
+                                            <option value="-2">全部</option>
+                                            <option value="-1">自建</option>
+                                            @foreach (var item in ViewData["Channels"] as List<ProductChannelModel>)
+                                            {
+                                                <option value="@item.ID">公共商品库-@item.Name</option>
+                                            }
+                                        </select>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <label class="control-label" style="float: left;margin-top: 8px">选择商品库：</label>
+                                    <div class="col-md-3">
+                                        <select name="pclChannnels" class="form-control select2me">
+                                            <option value="-2">全部</option>
+                                            @foreach (var item in ViewData["Channels"] as List<ProductChannelModel>)
+                                            {
+                                                <option value="@item.ID">@item.Name</option>
+                                            }
+                                        </select>
+                                    </div>
+                                }
+
+                                <input type="text" id="keyword" placeholder="商品编码、商品名称" class="form-control input-medium inline" />
+                                <button id="btnSearchItem" class="btn blue" type="button"><i class="icon-search"></i>搜索</button>
+                                <br /><label class="control-label" style="color:red;">请勾选您需要添加的商品</label>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="table-responsive" id="list"></div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn blue" onclick="batchAddItem()" style="">选择</button>
+                <button type="button" data-dismiss="modal" class="btn default">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+@*新增精选商品时的选择模块End*@
+@section scripts{
+    <script src="~/assets/plugins/clipboard.js/clipboard.min.js"></script>
+    <script src="@(ShoppingMall.CMS.WebSite.Core.WebConfig.Site_MP)assets/scripts/sysfunction/commonsysfunction.js" type="text/javascript"></script>
+    <script src="~/assets/scripts/chosen/productchosencategorylist.js?v=20200518143653"></script>
+    <script src="~/assets/plugins/ztree-v3.5.16/jquery.ztree.all-3.5.min.js"></script>
+    <link href="~/assets/css/select2/select2.css" rel="stylesheet" />
+    <script src="~/assets/scripts/select2/select2.min.js"></script>
+    <script type="text/javascript">
+        //跳转链接配置
+        var isPcl ="@ViewBag.IsPCL";
+        var sysfunctionData = '';
+        var m_url="@WebConfig.SiteDoamin_Shopping_M";
+        jQuery(document).ready(function () {
+            ProductChosenCategoryList.init();
+
+        });
+    </script>
+}

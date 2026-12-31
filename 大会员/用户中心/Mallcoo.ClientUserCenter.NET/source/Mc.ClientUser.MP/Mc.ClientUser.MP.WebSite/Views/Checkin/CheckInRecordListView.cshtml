@@ -1,0 +1,195 @@
+﻿@using Mc.ClientUser.MP.WebSite.Util;
+@using Mc.ClientUser.Entity;
+@using Mc.ClientUser.Enum;
+@using Mc.Mall.Enum;
+@using Mc.Mall.Entity;
+@using Mc.MPUserIdentity.ContractModel;
+@{
+    Layout = null;
+    var checkinrecordlist = ViewBag.list == null ? new List<CheckInRecord>() : ViewBag.list as List<CheckInRecord>;
+    bool isHas = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.UserEdit);
+
+    #region CMSUser处理
+    var cmsUser = ViewBag.CMSUser == null ? new CMSUserSModel() : ViewBag.CMSUser as CMSUserSModel;
+    bool isSName = false;
+    bool isSNickName = false;
+    bool isSIdCardNumber = false;
+    bool isSMobile = false;
+    bool isSHomeAddress = false;
+    bool isSEmail = false;
+    bool isSCarNumber = false;
+    if (cmsUser.ID > 0
+        && cmsUser.DataPermission != null
+        && cmsUser.DataPermission.IsSensitiveFieldControl
+        && cmsUser.DataPermission.IsSensitiveFieldQuery
+        && cmsUser.DataPermission.SensitiveFieldNameList != null && cmsUser.DataPermission.SensitiveFieldNameList.Count > 0)
+    {
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("Name"))
+        {
+            isSName = true;
+        }
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("IdCardNumber"))
+        {
+            isSIdCardNumber = true;
+        }
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("Mobile"))
+        {
+            isSMobile = true;
+        }
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("HomeAddress"))
+        {
+            isSHomeAddress = true;
+        }
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("Email"))
+        {
+            isSEmail = true;
+        }
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("CarNumber"))
+        {
+            isSCarNumber = true;
+        }
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("NickName"))
+        {
+            isSNickName = true;
+        }
+    }
+    #endregion
+
+}
+<div class="tableinner fixed_table">
+    <table class="table table-bordered table-hover">
+        @if (checkinrecordlist != null && checkinrecordlist.Count() > 0)
+        {
+            <thead>
+                <tr>
+                    <th>签到时间</th>
+                    <th>会员卡号</th>
+                    <th>用户昵称</th>
+                    <th>手机号</th>
+                    <th>签到天数</th>
+                    <th>设置奖励</th>
+                    <th>奖励领取情况</th>
+                    <th>奖励发放情况</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var sc in checkinrecordlist)
+                {
+                    <tr>
+                        <td>@sc.CheckinTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        <td>@sc.CardNo</td>
+                        @if (isSNickName)
+                        {
+                            <td>@(Mc.ClientUser.Util.Common.ReplaceWithSpecialChars(sc.NickName, 1, 0, isReplace: true))</td>
+                        }
+                        else
+                        {
+                            <td>@sc.NickName</td>
+                        }
+                        @if (isSMobile)
+                        {
+                            <td>@(Mc.ClientUser.Util.Common.ReplaceWithSpecialChars(sc.Mobile, 3, 4, isReplace: true))</td>
+                        }
+                        else
+                        {
+                            <td>@sc.Mobile</td>
+                        }
+                        <td>@(sc.ContinuousDayCount==0?"未统计":sc.ContinuousDayCount.ToString())</td>
+                        @{
+                            if (sc.RewardType.HasValue)
+                            {
+                                if (sc.RewardType == RewardType.Bonus)
+                                {
+                                    <td>@("积分（" + sc.Points + "）")</td>
+                                }
+                                else if (sc.RewardType == RewardType.CardVoucher)
+                                {
+                                    <td>@(sc.CouponRewardTitle + "（" + sc.CouponCount + "张）")</td>
+                                }
+                                else if (sc.RewardType == RewardType.Lottery)
+                                {
+                                    <td>@(sc.LotteryName + "（" + sc.LotteryCount + "次）")</td>
+                                }
+                                else
+                                {
+                                    <td></td>
+                                }
+                            }
+                            else
+                            {
+                                <td></td>
+                            }
+                        }
+                        @{
+                            if (sc.GetStatus == 1)
+                            {
+                                <td>已领取</td>
+                            }
+                            else if (sc.GetStatus == 2)
+                            {
+                                <td>未领取</td>
+                            }
+                            else
+                            {
+                                <td></td>
+                            }
+                        }
+                        @{
+                            if (sc.GiveStatus == 1)
+                            {
+                                <td>发放成功</td>
+                                <td></td>
+                            }
+                            else if (sc.GiveStatus == 2)
+                            {
+                                <td>发放失败</td>
+                                if (sc.RewardType.HasValue)
+                                {
+                                    if (sc.RewardType == RewardType.Bonus)
+                                    {
+                                        <td>
+                                            @*<a href="javascript:void(0)" name="OppUserBonusAdd" class="btn btn-xs"><i class="icon-user"></i>人工积分</a>*@
+                                            <a href="javascript:void(0)" name="Resend" data-ID="@sc.ID" data-MallID="@sc.MallID" class="btn btn-xs"><i class="icon-repeat"></i>重发</a>
+                                            <a href="javascript:void(0)" name="LockOverErrMessage" data-Message="@sc.GiveFailMsg" class="btn btn-xs"><i class="icon-search"></i>查看失败原因</a>
+                                        </td>   
+                                    }
+                                    else if (sc.RewardType == RewardType.CardVoucher|| sc.RewardType == RewardType.Lottery)
+                                    {
+                                        <td>
+                                            <a href="javascript:void(0)" name="Resend" data-ID="@sc.ID" data-MallID="@sc.MallID" class="btn btn-xs"><i class="icon-repeat"></i>重发</a>
+                                            <a href="javascript:void(0)" name="LockOverErrMessage" data-Message="@sc.GiveFailMsg" class="btn btn-xs"><i class="icon-search"></i>查看失败原因</a>
+                                        </td>
+                                    }
+                                    else
+                                    {
+                                        <td></td>
+                                    }
+                                }
+                                else
+                                {
+                                    <td></td>
+                                }
+                            }
+                            else
+                            {
+                                <td></td>
+                                <td></td>
+                            }
+                        }
+                        
+                    </tr>
+                }
+            </tbody>
+        }
+        else
+        {
+            <tbody>
+                <tr>
+                    <td style="text-align: center">暂无数据....</td>
+                </tr>
+            </tbody>
+        }
+    </table>
+</div>
+@Html.Raw(ViewBag.pager)

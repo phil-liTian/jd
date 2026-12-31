@@ -1,0 +1,150 @@
+# This workflow will do a clean install of node dependencies, build the source code and run tests across different versions of node
+# For more information see: https://help.github.com/actions/language-and-framework-guides/using-nodejs-with-github-actions
+
+name: RTKQ OpenAPI Codegen
+defaults:
+  run:
+    working-directory: ./packages/rtk-query-codegen-openapi
+
+on: [push, pull_request]
+
+jobs:
+  changes:
+    name: Check for changes
+    runs-on: ubuntu-latest
+    outputs:
+      codegen: ${{ steps.filter.outputs.codegen }}
+    steps:
+      - uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+      - uses: dorny/paths-filter@d1c1ffe0248fe513906c8e24db8ea791d46f8590 # v3.0.3
+        id: filter
+        with:
+          filters: |
+            codegen:
+              - 'packages/rtk-query-codegen-openapi/**'
+              - 'yarn.lock'
+              - '.github/workflows/test-codegen.yml'
+
+  build:
+    needs: [changes]
+    if: ${{ needs.changes.outputs.codegen == 'true' }}
+
+    defaults:
+      run:
+        working-directory: ./packages/rtk-query-codegen-openapi
+
+    runs-on: ${{ matrix.os }}
+
+    name: 'Build artifact: ${{ matrix.os }} + Node ${{ matrix.node-version }}'
+
+    strategy:
+      matrix:
+        node-version: ['24.x']
+        os: [ubuntu-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+
+      - name: Setup Node ${{ matrix.node-version }}
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'yarn'
+
+      - name: Install dependencies
+        run: yarn install
+
+      - name: Pack
+        run: yarn pack
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        id: artifact-upload-step
+        with:
+          name: package
+          path: ./packages/rtk-query-codegen-openapi/package.tgz
+
+      - name: Did we fail?
+        if: failure()
+        run: ls -lR
+
+  test:
+    needs: build
+    defaults:
+      run:
+        working-directory: ./packages/rtk-query-codegen-openapi
+    name: 'Test build artifact: ${{ matrix.os }} + Node ${{ matrix.node-version }}'
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [24.x]
+        os: [ubuntu-latest]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+
+      - name: Setup Node ${{ matrix.node-version }}
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'yarn'
+
+      - name: Download artifact
+        id: download-artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: ./packages/rtk-query-codegen-openapi
+          name: package
+
+      - name: Install dependencies
+        run: yarn install
+
+      - name: Install build artifact
+        run: yarn add ./package.tgz
+
+      - name: Remove path alias
+        run: sed -i -e /@remap-prod-remove-line/d ./tsconfig.json
+
+      - name: Run tests
+        run: yarn test
+        env:
+          TEST_DIST: true
+
+      - name: Did we fail?
+        if: failure()
+        run: ls -R
+
+  are-the-types-wrong:
+    name: Check package definition with are-the-types-wrong
+
+    needs: [build]
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [24.x]
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@93cb6efe18208431cddfb8368fd83d5badbf9bfd # v5
+
+      - name: Use node ${{ matrix.node-version }}
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: 'yarn'
+
+      - name: Install deps
+        run: yarn install
+
+      - name: Download artifact
+        id: download-artifact
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: ./packages/rtk-query-codegen-openapi
+          name: package
+
+      - name: Run are-the-types-wrong
+        run: yarn dlx @arethetypeswrong/cli@0.18.2 ./package.tgz --format table --exclude-entrypoints cli

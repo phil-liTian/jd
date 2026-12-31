@@ -1,0 +1,151 @@
+﻿
+@{
+    ViewBag.Title = "积分明细";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+
+}
+
+@section styles{
+    <link href="@StyleUrl("~/assets/cydyc/css/cydyc.css")" rel="stylesheet" />
+    <style type="text/css">
+        body {
+            background: url(../../assets/cydyc/imgs/bg.png) no-repeat;
+            background-size: cover;
+            background-attachment: fixed;
+        }
+    </style>
+}
+
+
+<div class="wrap">
+    <!--进度条-->
+    <div class="processbar">
+        <div class="inner dis_flex">
+            <div class="bar cur">
+                <div class="numbox">
+                    <span id="minnum">0</span>
+                </div>
+                <div class="btxt">累积积分</div>
+            </div>
+            <div class="bar cur">
+                <div class="numbox">
+                    <span>50,000</span>
+                </div>
+                <div class="btxt" onclick="numbox1();"><img src="../../assets/cydyc/imgs/proicon.png" width="25px"></div>
+            </div>
+            <div class="bar">
+                <div class="numbox">
+                    <span id="maxnum">80,000</span>
+                </div>
+                <div class="btxt" onclick="numbox2();"><img src="../../assets/cydyc/imgs/proicon.png" width="25px"></div>
+            </div>
+            <div class="progress_num"><div class="ipro" id="progress_num" style="width:0%;"></div></div>
+        </div>
+    </div>
+    <h3 class="pro_stit">积分信息<span class="fr"><em>总积分：</em><span id="total_point">--</span></span></h3>
+    <!--列表-->
+    <div class="jf-list" id="list">
+    </div>
+</div>
+
+<script type="text/x-do-template" id="list_temp">
+    {{?it!=null}}
+    {{~it:item}}
+    <div class="item dis_flex">
+        <div class="bar"><h3 class="font14 ellipsis">积分类型 {{=item.ACTION}}</h3><p class="time">{{=item.TXDATE}} {{=item.TXTIME}}</p></div>
+        {{?item.BONUS>=0}}
+        <div class="box_flex taR"><span class="score f-green">+{{=item.BONUS}}</span><cite>{{=item.STORENAME}}</cite></div>
+        {{??}}
+        <div class="box_flex taR"><span class="score f-brown">{{=item.BONUS}}</span><cite>{{=item.STORENAME}}</cite></div>
+        {{?}}
+    </div>
+    {{~}}
+    {{?}}
+</script>
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script type="text/javascript">
+        var $SiteDomain_VIP_WebSite = '@WebConfig.SiteDomain_VIP_WebSite';
+
+        function numbox1() {
+            app.gotoPage("https://m.mallcoo.cn/a/open/User/V2/OAuth/CardInfo?AppID=5c24a29088ce7e3a48822803&PublicKey=Amsmou&CallbackUrl=http://vip.cyjoycity.smartmorse.com/myaccumulative.html");
+        }
+        function numbox2() {
+            app.gotoPage("https://m.mallcoo.cn/a/open/User/V2/OAuth/CardInfo?AppID=5c24a29088ce7e3a48822803&PublicKey=Amsmou&CallbackUrl=http://vip.cyjoycity.smartmorse.com/myaccumulative.html");
+        }
+
+        var page = {
+            event: function () {
+                page.getTotalPoint();
+                page.getMemberSalesList();
+            },
+            getMemberSalesList: function () {
+                var postData = {
+                    MallID: $mid
+                }
+                invokeAPI($SiteDomain_API + "cydyc/GetMemberPlusSalesListByTime", postData, {
+                    successCallback: function (res) {
+                        var data = JSON.parse(res.d);
+                        var html = doT.template($('#list_temp').html())(data.data);
+                        if (util.isNullOrEmpty(html)) {
+                            html = "<div class=\"font14 taC mart10\">暂无数据</div>";
+                        }
+                        $('#list').html(html);
+                    },
+                    errorCallback: function (err) {
+                        //跳转到付费会员开通页
+                        app.gotoPage($SiteDomain + $mid + "/cydyc/memberplus");
+                    },
+
+                });
+            },
+            getTotalPoint: function () {
+                var postData = {
+                    MallID: $mid
+                }
+                invokeAPI($SiteDomain_API + "cydyc/GetBount", postData, {
+                    successCallback: function (res) {
+                        var data = JSON.parse(res.d);
+                        var bonus = Number(data.data.bonus);
+                        var progressnum = 0;
+                        $('#total_point').html(data.data.bonus);
+                        //计算进度条
+                        if (bonus > 50000) {
+                            if (bonus > 80000) {
+                                progressnum = 1;
+                            } else {
+                                progressnum = 0.5 + ((bonus - 50000) / (30000 * 2));
+                            }
+                        } else {
+                            progressnum = bonus / (50000 * 2);
+                        }
+                        progressnum = progressnum * 100;
+                        $('#progress_num').css('width', progressnum + '%');
+                    },
+                    errorCallback: function (err) {
+                        console.log(err);
+                    },
+
+                });
+            }
+        }
+        app.onAction(function () {
+
+        })
+
+
+        app.onReady(function () {
+            var userid = util.getCookie("_uid");
+            if (util.isNullOrEmpty(userid)) {
+                var regparam = "_ops_id=20000&_ops_data=" + encodeURIComponent("积分明细") + "&";
+                let loginUrl = $SiteDomain_UserCenter_WebSite + $mid + '/login/?'+regparam+'redirectUrl=' + encodeURIComponent(window.location.href);
+                app.gotoPage(loginUrl);
+            } else {
+                page.event();
+            }
+
+
+        })
+    </script>
+}

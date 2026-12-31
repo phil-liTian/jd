@@ -1,0 +1,310 @@
+﻿@using Mc.Mall.Entity;
+@using Mc.Mall.Enum;
+@using Mc.Mall.MP.Business;
+@using Mc.Web.Util;
+@{
+    var defaultReply = ViewBag.Model as WeixinDefaultReplyInfo;
+
+    ViewBag.Title = defaultReply.ID > 0 ? "编辑默认回复" : "新增默认回复";
+    bool isHas = Mc.Mall.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(Mc.Mall.MP.WebSite.Util.PermissionList.WeixinDefaultReplyEdit);
+}
+
+@*@Html.Partial("BreadCrumb")*@
+@if (defaultReply != null)
+{
+    <div class="row">
+        <div class="col-md-12">
+            <div class="portlet box green">
+                <div class="portlet-title">
+                    <div class="caption"><i class="icon-user"></i>@ViewBag.Title</div>
+                </div>
+                <div class="portlet-body form">
+                    <!-- BEGIN FORM-->
+                    <form id="formWeixinDefaultReply" class="form-horizontal" action="#">
+                        <div class="form-body">
+                            <div class="row" style="display:none">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">默认回复：<span class="required">*</span></label>
+                                        <div class="col-md-9">
+                                            <input id="Keyword" data-id="@defaultReply.ID" data-mallid="@ViewBag.mallID" data-refid="@defaultReply.RefID" data-cmstype="@defaultReply.CmsType" name="Keyword" type="text" placeholder="" class="form-control" value="@defaultReply.DefaultReply">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!--/row-->
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">类型：</label>
+                                        <div class="col-md-9">
+                                            @*<select id="DefaultReplyType" name="DefaultReplyType" class="form-control">
+                                                <option value="text" @(defaultReply.CmsType == "text" ? "selected" : "")>文本</option>
+                                                <option value="article" @(defaultReply.CmsType == "article" ? "selected" : "")>多图文</option>
+                                            </select>*@
+                                           <div id="DefaultReplyType" class="radio-list">
+                                               <label class="radio-inline">
+                                                   <input type="radio" name="radioText" id="radioText" value="text" @(defaultReply.CmsType == "text" || string.IsNullOrWhiteSpace(defaultReply.CmsType) ? "checked" : "")> 文本
+                                               </label>
+                                               <label class="radio-inline">
+                                                   <input type="radio" name="radioText" id="radioArticle" value="article" @(defaultReply.CmsType == "article" ? "checked" : "")> 多图文
+                                               </label>
+                                           </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!--/row-->
+                            <div class="row" id="textWrap" style="display:none;">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>回复内容：</label>
+                                        <div class="col-md-9">
+                                            <textarea id="DefaultReplyTypeContent" name="Content" class="form-control" rows="4">@Html.Raw(defaultReply.Text)</textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!--/row-->
+                            <div class="row" id="articleWrap" style="display:none;">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>选择素材：</label>
+                                        <div class="col-md-9">
+                                            <div id="articleItem"></div>
+                                            <div class="btn green" id="editArticleBtn">
+                                                选择素材
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!--/row-->
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">状态：</label>
+                                        <div class="col-md-9">
+                                            <select id="Status" name="Status" class="form-control select2" style="width: 90px;">
+                                                @{
+                                                    foreach (var ct in DataDict.WeixinStatusDict)
+                                                    {
+                                                        <option value="@((int)ct.Key)" @(ct.Key == defaultReply.Status ? "selected" : "")>@(ct.Value)</option>
+                                                    }
+                                                }
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!--/row-->
+                        </div>
+                        <div class="form-actions fluid">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="col-md-offset-3 col-md-9">
+                                        @if (isHas)
+                                        {
+                                            <button id="btnSave" class="btn green" type="button">保存</button>
+                                            <button id="btnClear" class="btn default" type="reset">重置</button>
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                    <!-- END FORM-->
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="dialog-mask"></div>
+
+<div id="htmlModal" class="modal fade">
+    <div class="modal-dialog" style="max-width:1280px;width: 100%!important;">
+        <button type="button" class="close" data-dismiss="modal" aria-hidden="true" style="position:absolute;top:58px;right:35px;z-index:2;"></button>
+        <div class="modal-content">
+            <iframe id="ArticleModal" frameborder="0" width="100%" height="680"></iframe>
+        </div>
+    </div>
+</div>
+
+@section scripts
+{
+    <script>
+
+        //提供iframe中保存选中图文消息ID
+        function setTemplateId(id) {
+            $("#menuList .current").attr("data-refid", id);
+            $("#htmlModal").modal("hide");
+            getArticle(id);
+        }
+
+        //提供iframe中取消图文消息
+        function cancleTemplateId() {
+            $("#htmlModal").modal("hide");
+        }
+
+        //
+        function getArticle(id) {
+            var url = "/weixin/DoArticleTemplateGet";
+            $.ajax({
+                type: "POST",
+                dataType: 'json',
+                data: { "id": id },
+                url: url,
+                success: function (res) {
+                    var model = res.data;
+                    console.log(model);
+                    if (model) {
+                        var htmlStr = '<div class="weixinItem" data-refid=' + id + '><div class="picks_container"><ul class="editList">';
+                        for (var key in model.ArticleList) {
+                            htmlStr += '<li><div class="first editModel"><div class="photo"><img src="'
+                                        + model.ArticleList[key].Thumb
+                                        + '"></div><h4 data-category="" data-type="" data-refid class="photo_bottom">'
+                                        + model.ArticleList[key].Title
+                                        + '</h4><input type="hidden" name="hidWebImg" value="" autocomplete="off"></div></li>';
+                        }
+
+                        htmlStr += '</ul></div></div>';
+                        $("#Keyword").attr("data-refid", id);
+                        $("#articleItem").html($(htmlStr));
+                    }
+                },
+                error: function (res) {
+
+                }
+            });
+        }
+
+        //
+        function DefaultReplyType(val) {
+            switch (val) {
+                case "text":
+                    $("#articleWrap").hide();
+                    $("#textWrap").show();
+                    break;
+                case "article":
+                    $("#textWrap").hide();
+                    $("#articleWrap").show();
+                    var refID = $("#Keyword").attr("data-refid");
+                    if (refID != undefined && refID != "") {
+                        getArticle(refID);
+                    }
+                    break;
+            }
+        }
+
+        //radio change 事件
+        function DefaultReplyTypeChange() {
+            var val;
+            if ($("#radioText").is(":checked")) {
+                val = $("#radioText").val();
+            }
+            else if ($("#radioArticle").is(":checked")) {
+                val = $("#radioArticle").val();
+            }
+            else {
+                return;
+            }
+            $("#Keyword").attr("data-cmsType", val);
+            DefaultReplyType(val);
+        }
+
+
+        //提供iframe中编辑多图文
+        function editArticleHref() {
+            $("#ArticleModal").attr("src", "/Weixin/ArticleTemplateEdit?mallID=@ViewBag.mallID" + "&isFromMenuEdit=true");
+        }
+
+        function gotoArticleModal() {
+            $("#ArticleModal").attr("src", "/Weixin/ArticleTemplateModal/?mallID=@ViewBag.mallID");
+        }
+
+        //更新文本区域
+        function updataFormCurrentData() {
+            var cmsType = $("#Keyword").attr("data-cmsType");
+            $("#cmsTypeSelect").val(cmsType);
+            //$("#DefaultReplyType").trigger("change");
+            DefaultReplyTypeChange();
+            DefaultReplyType(cmsType);
+        }
+
+        Window.appInit = function () {
+            //文本
+            $("#radioText").bind("change", function () {
+                DefaultReplyTypeChange();
+            });
+            //多图文
+            $("#radioArticle").bind("change", function () {
+                DefaultReplyTypeChange();
+            });
+
+            //默认回复类型选择
+            //$("#DefaultReplyType").bind("change", function () {
+            //    var val = $(this).val();
+            //    $("#Keyword").attr("data-cmsType", val);
+            //    DefaultReplyType(val);
+            //});
+
+            //选择素材
+            $("#editArticleBtn").bind("click", function () {
+                $("#htmlModal").modal("show");
+                $("#ArticleModal").attr("src", "/Weixin/ArticleTemplateModal/?mallID=@ViewBag.mallID");
+            });
+
+            updataFormCurrentData();
+
+            //提交保存
+            $("#btnSave").bind("click", function () {
+                var $keyword = $("#Keyword");
+                var mallID = $keyword.attr("data-mallid");
+                var id = $keyword.attr("data-id");
+                var status = $("#Status").val();
+
+                var cmsType = $keyword.attr("data-cmsType");
+                if (cmsType == undefined || cmsType == " ") {
+                    alert("请选择类型!")
+                    return false;
+                }
+
+                var text = $("#DefaultReplyTypeContent").val();
+                var refID = $keyword.attr("data-refid");
+
+                if (cmsType == "text") {
+                    if (!text.trim()) {
+                        alert("请输入回复内容!")
+                        return false;
+                    }
+                } else if (cmsType == "article") {
+                    if (refID == undefined || refID == "") {
+                        alert("请关联素材!")
+                        return false;
+                    }
+                }
+
+                var postData = { "mallID": mallID, "id": id, "cmsType": cmsType, "refID": refID, "text": escape(text), "status": status };
+
+                $.ajax({
+                    type: "POST",
+                    url: "/weixin/DoDefaultReplySave",
+                    dataType: 'json',
+                    data: postData,
+                    success: function (res) {
+                        App.showTips(res.success ? "保存成功！" : res.err, 1500, function () {
+                            if (res.success) {
+
+                                window.location.href = "/weixin/DefaultReplyEdit/?id=" + res.data.ID + "&mallID=" + mallID +"&groupID=" + App.getQueryStringByName('groupID');
+                            }
+                        });
+                    },
+                    error: function () {
+                        App.showTips('操作失败，请重试！');
+                    }
+                })
+            });
+        }
+    </script>
+}

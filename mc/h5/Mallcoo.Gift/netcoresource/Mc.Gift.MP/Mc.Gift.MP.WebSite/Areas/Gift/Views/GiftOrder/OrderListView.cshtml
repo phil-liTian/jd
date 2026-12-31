@@ -1,0 +1,260 @@
+﻿@using Mc.Mall.Enum;
+@using Mc.Gift.MP.WebSite.Util
+@using Mc.Gift.MP.Business
+@using Mc.Mall.Code;
+@using Mc.Gift.Enum;
+@{
+    Layout = null;
+    var sortBy = ViewBag.SortBy;
+    var sortDirection = ViewBag.SortDirection;
+    var isMixedPay = CommonBLL.IsMixedPayMall(ViewBag.MallID);
+}
+@model IEnumerable<Mc.Gift.Entity.GiftOrder>
+<div class="tableinner fixed_table">
+    <table class="table table-striped table-bordered table-hover">
+        <thead>
+            <tr id="headTitle">
+                <th>订单号</th>
+                <th>礼品名称</th>
+                <th>礼品编号</th>
+                <th>库存来源</th>
+                <th>礼品分类</th>
+                <th>第三方礼品编码</th>
+                <th>姓名(昵称)</th>
+                <th>手机号</th>
+                <th>会员卡号</th>
+                <th>兑换数量</th>
+                <th>兑换时间</th>
+                @if (isMixedPay)
+                {
+                    <th>物流方式</th>
+                    <th>发货状态</th>
+                    <th>收货信息</th>
+                }
+
+                <th>支付方式</th>
+                <th>支付积分</th>
+
+                <th>支付金额</th>
+
+                <th>优惠金额</th>
+
+                <th align="center">支付状态</th>
+                <th align="center">扣参与次数状态</th>
+                <th align="center">扣优惠状态</th>
+                <th align="center">是否有退款</th>
+                <th>退还数量</th>
+                <th>退还积分</th>
+                <th>退还金额</th>
+                <th>退还优惠</th>
+                <th align="center">扣积分状态</th>
+                <th align="center">发券状态</th>
+                <th align="center">订单状态</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+
+
+        <tbody>
+            @if (Model == null || !Model.Any())
+            {
+                <tr>
+                    <td colspan="24" style="text-align: center;">暂无数据</td>
+                </tr>
+            }
+            else
+            {
+                foreach (var order in Model)
+                {
+        <tr>
+            <td>@order.OrderNo</td>
+            <td>@order.GiftName</td>
+            <td>@order.GiftID</td>
+            <td>@(DataDict.GiftTypeDict[order.GiftType])</td>
+            <td>@(order.GiftCategoryName ?? "")</td>
+            <td>@(order.GiftNo ?? "")</td>
+            <td>@(string.IsNullOrEmpty(order.UserName)?"": order.UserName)</td>
+            <td>@order.Mobile</td>
+            <td>@order.CardNo</td>
+            <td>
+                @order.RealCount
+                @if (order.RefundCount > 0)
+                {
+                    <span style="color:red;">(已退@(order.RefundCount))</span>
+                }
+            </td>
+            <td>@(order.CreateTime.ToString("yyyy-MM-dd HH:mm:ss"))</td>
+            @if (isMixedPay)
+            {
+                <td>@order.ExpressType.GetDesc()</td>
+                if (order.ShipStatus == ShipStatus.Unknow)
+                {
+                    <td>--</td>
+                }
+                else
+                {
+                    <td><span class="label label-sm @(CommonBLL.GetPayStatusCss((int)order.ShipStatus))">@order.ShipStatus.GetDesc()</span></td>
+                }
+                var address = order.ExpressType == ExpressType.SelfPickUp ? "--" : (order.ShippingName + "   " + order.ShippingMobile + order.ProvincialAreas + "   " + order.ShippingAddress);
+                <td style="max-width: 250px;white-space: nowrap;overflow: hidden;text-overflow: ellipsis;" title="@address">@address</td>
+            }
+            <td>@order.GiftPayType.Description()</td>
+            <td>@((order.ReduceFeeStatus == ReduceFeeStatus.UnKnow || order.ReduceFeeStatus == ReduceFeeStatus.Reduced || order.ReduceFeeStatus == ReduceFeeStatus.PartReturned || order.ReduceFeeStatus == ReduceFeeStatus.Returned) ? order.RealFee.ToString("F0") : "-")</td>
+
+            @if (order.PayStatus != OrderPayStatus.Payed && order.PayStatus != OrderPayStatus.Refund && order.PayStatus != OrderPayStatus.PartRefund)
+            {
+                <td>--</td>
+            }
+            else
+            {
+                <td>@order.PayMoney</td>
+            }
+
+
+            @if (order.DiscountDeductStatus != DiscountDeductStatus.Deducted && order.DiscountDeductStatus != DiscountDeductStatus.Return && order.DiscountDeductStatus != DiscountDeductStatus.ReturnTimeout)
+            {
+                <td>--</td>
+            }
+            else
+            {
+                <td>@order.DiscountMoney.ToString("F2")</td>
+            }
+
+            @if (order.PayStatus == OrderPayStatus.UnKnow)
+            {
+                <td> -- </td>
+            }
+            else
+            {
+                <td><span class="label label-sm @(CommonBLL.GetPayStatusCss((int)order.PayStatus))">@order.PayStatus.GetDesc()</span></td>
+            }
+            @if (order.DiscountCoreDeductStatus == DiscountCoreDeductStatus.Un)
+            {
+                <td>--</td>
+            }
+            else
+            {
+                <td style="text-align:center">
+                    <span class="label label-sm @(CommonBLL.GetDiscountCoreDeductStatusCss(order.DiscountCoreDeductStatus))"> @order.DiscountCoreDeductStatus.GetDesc()</span>
+                </td>
+            }
+            @if (order.DiscountDeductStatus == DiscountDeductStatus.Un)
+            {
+                <td>--</td>
+            }
+            else
+            {
+                <td style="text-align:center">
+                    <span class="label label-sm @(CommonBLL.GetDiscountDeductStatusCss(order.DiscountDeductStatus))"> @order.DiscountDeductStatus.GetDesc()</span>
+                </td>
+            }
+            @if (order.IsHasRefund)
+            {
+
+                <td> <a class="btn default btn-xs blue" data-href="@Url.Action("List","RefundOrder",new { mallID = ViewBag.MallID,orderNo = order.OrderNo })" target="_blank" href="#" onclick="return false"><i class="icon-eye-open"></i>是</a></td>
+            }
+            else
+            {
+                <td>否</td>
+            }
+            <td>
+                @(order.RefundCount > 0? order.RefundCount.ToString():"--")
+            </td>
+            <td>
+                @(order.RefundBonus > 0? order.RefundBonus.ToString():"--")
+            </td>
+            <td>@(order.RefundAmount > 0? order.RefundAmount.ToString("F2"):"--")</td>
+            <td>@(order.DiscountDeductStatus == DiscountDeductStatus.Return? "-"+order.DiscountMoney.ToString("F2") : "--")</td>
+            @if (order.ReduceFeeStatus == ReduceFeeStatus.UnKnow)
+            {
+                <td style="text-align:center"> -- </td>
+                <td style="text-align:center"> -- </td>
+            }
+
+            else
+            {
+                if (order.GiftPayType == GiftPayType.MixedPayment && order.RealFee == 0)
+                {
+                    <td style="text-align:center"> -- </td>
+                }
+                else
+                {
+                    <td style="text-align:center"><span class="label label-sm @(CommonBLL.GetOtherStatusCss((int)order.ReduceFeeStatus))">@order.ReduceFeeStatus.GetDesc()</span></td>
+                }
+                if (order.ExpressType == ExpressType.SelfPickUp)
+                {
+                    <td style="text-align:center"><span class="label label-sm @(CommonBLL.GetOtherStatusCss((int)order.SendCouponStatus))">@order.SendCouponStatus.GetDesc()</span></td>
+                }
+                else
+                {
+                    <td style="text-align:center"> -- </td>
+                }
+
+            }
+
+            <td style="text-align:center">
+                <span class="label label-sm @(CommonBLL.GetStatusCss((int)order.Status))">
+                    @if (order.GiftPayType == GiftPayType.MixedPayment && order.Status == OrderStatus.Exchanging)
+                    {
+                        @:支付中
+                    }
+                    else
+                    {
+                        @(order.Status.GetDesc())
+                    }
+                </span>
+            </td>
+
+            @if (order.ReduceFeeStatus == ReduceFeeStatus.UnKnow)
+            {
+                <td style="text-align:center"> -- </td>
+            }
+            else
+            {
+                <td style="text-align:center">
+                    @if (order.Status != OrderStatus.Success)
+                    {
+                        if (order.ReduceFeeStatus == ReduceFeeStatus.Timeout)
+                        {
+                            <a href="javascript:void(0);" class="btn default btn-xs purple" onclick="RecordList.commonDeal(@order.ID,1);"><i class="icon-magic"></i>手动处理</a>
+                        }
+                        if (order.ExpressType != ExpressType.Express && (order.GiftPayType == GiftPayType.BonusPayment && order.ReduceFeeStatus == ReduceFeeStatus.Reduced) && (order.DiscountCoreDeductStatus == DiscountCoreDeductStatus.Un || order.DiscountCoreDeductStatus == DiscountCoreDeductStatus.Deducted))
+                        {
+                            if (order.SendCouponStatus == SendCouponStatus.UnSendCoupon || order.SendCouponStatus == SendCouponStatus.SendCouponTimeout)
+                            {
+                                <a href="javascript:void(0);" class="btn default btn-xs purple" onclick="RecordList.reSendCoupon(@order.ID);"><i class="icon-magic"></i>补发券</a>
+                                <a href="javascript:void(0);" class="btn default btn-xs purple" onclick="RecordList.commonDeal(@order.ID,3);"><i class="icon-magic"></i>手动处理</a>
+                            }
+                        }
+                        if (order.ExpressType != ExpressType.Express && (order.PayStatus == OrderPayStatus.Payed) && (order.DiscountCoreDeductStatus == DiscountCoreDeductStatus.Un || order.DiscountCoreDeductStatus == DiscountCoreDeductStatus.Deducted))
+                        {
+                            if (order.SendCouponStatus == SendCouponStatus.UnSendCoupon || order.SendCouponStatus == SendCouponStatus.SendCouponTimeout)
+                            {
+                                <a href="javascript:void(0);" class="btn default btn-xs purple" onclick="RecordList.reSendCoupon(@order.ID);"><i class="icon-magic"></i>补发券</a>
+                                <a href="javascript:void(0);" class="btn default btn-xs purple" onclick="RecordList.commonDeal(@order.ID,3);"><i class="icon-magic"></i>手动处理</a>
+                            }
+                            else
+                            {
+                                <a href="javascript:void(0);" class="btn default btn-xs purple" onclick="RecordList.commonDeal(@order.ID,2);"><i class="icon-magic"></i>手动处理</a>
+                            }
+                        }
+                    }
+                    else if (order.Status == OrderStatus.Success && order.SendCouponStatus == SendCouponStatus.PartCoupon && (order.CouponList == null || order.CouponList.Count == 0))
+                    {
+                        <a href="javascript:void(0);" class="btn default btn-xs purple" onclick="RecordList.reSendCoupon(@order.ID);"><i class="icon-magic"></i>补发券</a>
+                        <a href="javascript:void(0);" class="btn default btn-xs purple" onclick="RecordList.commonDeal(@order.ID,3);"><i class="icon-magic"></i>手动处理</a>
+                    }
+                    @if (order.Status == OrderStatus.Success && order.ShipStatus == ShipStatus.NotShip&&!order.IsHasRefund)
+                    {
+                        <a href="javascript:void(0);" class="btn default btn-xs purple" onclick="RecordList.doShip(@order.ID);"><i class="icon-magic"></i>确认发货</a>
+                    }
+                    <a href="javascript:void(0);" class="btn default btn-xs purple" onclick="RecordList.showRecordListLog(@order.ID);"><i class="icon-eye-open"></i>查看日志</a>
+                </td>
+            }
+        </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+@Html.Raw(ViewBag.pager)

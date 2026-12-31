@@ -1,0 +1,131 @@
+<script type="text/template" id="coupondonation-listview-template">
+    {% raw %}
+    <div class="x-responsive table-responsive">
+        <table class="table table-hover">
+            <tr>
+                <th>券渠道</th>
+                <th>券属性</th>
+                <th>券类型</th>
+                <th>项目券模板编号</th>
+                <th>券名称</th>
+                <th>券码</th>
+                <th>赠与人手机号</th>
+                <th>赠与人UID</th>
+                <th>赠与发起时间</th>
+                <th>受赠人手机号</th>
+                <th>受赠人UID</th>
+                <th>受赠领取时间</th>
+                <th>转赠状态</th>
+            </tr>
+            <tbody>
+                {% if list and list.length > 0 %}
+                    {% for item in list %}
+                    <tr>
+                        <td>{{ item.PlatformTypeDesc }}</td>
+                        <td>{{ item.LevelTypeDesc }}</td>
+                        <td>{{ item.TypeDesc }}</td>
+                        <td>{{ item.CVRNo }}</td>
+                        <td>{{ item.CVIName }}</td>
+                        <td>{{ item.VCode }}</td>
+                        <td>{{ item.BestowMobile }}</td>
+                        <td>
+                            {% if item.BestowUserUrl %}
+                                <a target="_blank" href="{{ item.BestowUserUrl }}">{{ item.BestowUserID }}</a>
+                            {% else %}
+                                {{ item.BestowUserID }}
+                            {% endif %}
+                        </td>
+                        <td>{{ item.CreateTime }}</td>
+                        <td>{{ item.AcceptMobile }}</td>
+                        <td>
+                            {% if item.AcceptUserUrl %}
+                                <a target="_blank" href="{{ item.AcceptUserUrl }}">{{ item.AcceptUserID }}</a>
+                            {% else %}
+                                {{ item.AcceptUserID }}
+                            {% endif %}
+                        </td>
+                        <td>{{ item.AcceptTime }}</td>
+                        <td>{{ item.DonationStateDesc }}</td>
+                    </tr>
+                    {% endfor %}
+                {% else %}
+                    <tr>
+                        <td colspan="999" style="text-align: center;">暂无数据</td>
+                    </tr>
+                {% endif %}
+            </tbody>
+        </table>
+    </div>
+    <div>{{ pagerHtml | safe }}</div>
+    {% endraw %}
+</script>
+
+<script type="text/javascript">
+    window.renderCouponDonationListView = function (targetId, data, config) {
+        var container = document.getElementById(targetId || 'list');
+        if (!container) return;
+
+        data = data || {};
+        config = config || {};
+        var list = data.list || data.Data || data.DonationPageList || [];
+        var vCodeShow = typeof config.VCodeShow === 'undefined' ? 0 : config.VCodeShow;
+
+        var normalizeTime = function (val) {
+            if (!val) return '';
+            if (typeof val === 'string') return val;
+            try {
+                return moment(val).format("YYYY-MM-DD HH:mm:ss");
+            } catch (e) {
+                return val + '';
+            }
+        };
+
+        var formatVCode = function (item) {
+            try {
+                if (window.SiteUtils && typeof window.SiteUtils.FormatMPVCode === 'function') {
+                    return window.SiteUtils.FormatMPVCode(item.VCode, item.UseState, vCodeShow);
+                }
+                if (window.vcodeCommon && typeof window.vcodeCommon.format === 'function') {
+                    return window.vcodeCommon.format(item.VCode || '', ' ');
+                }
+            } catch (e) {}
+            return item.VCode || '';
+        };
+
+        var normalizedList = list.map(function (item) {
+            var mallID = item.MallID || item.mallID || '';
+            var bestowUserID = item.BestowUserID || '';
+            var acceptUserID = item.AcceptUserID || '';
+
+            var userBase = (window.Site_MP_User || '').replace(/\/?$/, '/');
+            var userInfoPrefix = userBase + "Member/UserInfoDetail?mallID=" + mallID + "&userid=";
+
+            var bestowUserUrl = bestowUserID ? (userInfoPrefix + bestowUserID) : '';
+            var acceptUserUrl = acceptUserID && Number(acceptUserID) > 0 ? (userInfoPrefix + acceptUserID) : '';
+
+            return {
+                PlatformTypeDesc: item.PlatformTypeDesc || item.PlatformTypeName || '',
+                LevelTypeDesc: item.LevelTypeDesc || '',
+                TypeDesc: item.TypeDesc || '',
+                CVRNo: item.CVRNo || '',
+                CVIName: item.CVIName || '',
+                VCode: formatVCode(item),
+                BestowMobile: item.BestowMobile || '',
+                BestowUserID: bestowUserID,
+                BestowUserUrl: bestowUserUrl,
+                CreateTime: normalizeTime(item.CreateTime),
+                AcceptMobile: item.AcceptMobile || '',
+                AcceptUserID: acceptUserID,
+                AcceptUserUrl: acceptUserUrl,
+                AcceptTime: item.AcceptTime ? normalizeTime(item.AcceptTime) : '',
+                DonationStateDesc: item.DonationStateDesc || ''
+            };
+        });
+
+        var template = document.getElementById('coupondonation-listview-template').innerHTML;
+        container.innerHTML = nunjucks.renderString(template, {
+            list: normalizedList,
+            pagerHtml: data.pagerHtml || data.pager || ''
+        });
+    };
+</script>

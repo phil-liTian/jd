@@ -1,0 +1,157 @@
+
+<template>
+    <el-form @submit.native.prevent="submitForm" :model="formData" ref="formDataRef" size="large" clearable
+        label-width="200px">
+        <el-form-item label="应用ID" prop="account" :rules="{ required: true, message: '请输入应用ID', trigger: 'blur' }">
+            <el-input class="wd-400" v-model="formData.account" placeholder="应用ID，由平台提供"></el-input>
+        </el-form-item>
+        <el-form-item label="应用Secret" prop="secret" :rules="{ required: true, message: '请输入应用Secret', trigger: 'blur' }">
+            <el-input class="wd-400" v-model="formData.secret" placeholder="应用Secret，由平台提供"></el-input>
+        </el-form-item>
+       
+        <el-form-item label="销方税号" prop="salesTaxNo" :rules="{ required: true, message: '请输入销方税号', trigger: 'blur' }">
+            <el-input class="wd-400" v-model="formData.salesTaxNo" placeholder="请输入销方税号"></el-input>
+        </el-form-item>
+        <el-form-item label="销方名称" prop="salesTaxName" :rules="{ required: true, message: '请输入销方名称', trigger: 'blur' }">
+            <el-input class="wd-400" v-model="formData.salesTaxName" placeholder="请输入销方名称"></el-input>
+        </el-form-item>
+        <el-form-item label="销方地址" prop="company.address">
+            <el-input class="wd-400" v-model="formData.company.address" placeholder="请输入销方地址"></el-input>
+        </el-form-item>
+        <el-form-item label="销方电话" prop="company.linkMobile">
+            <el-input class="wd-400" v-model="formData.company.linkMobile" placeholder="请输入销方电话"></el-input>
+        </el-form-item>
+        <el-form-item label="销方开户银行" prop="company.bankName">
+            <el-input class="wd-400" v-model="formData.company.bankName" placeholder="请输入销方开户银行"></el-input>
+        </el-form-item>
+        <el-form-item label="销方银行账号" prop="company.bankNo">
+            <el-input class="wd-400" v-model="formData.company.bankNo" placeholder="请输入销方银行账号"></el-input>
+        </el-form-item>
+        
+        <el-form-item label="发票类型" prop="company.invoiceTypeCode"
+            :rules="{ required: true, message: '请选择发票类型', trigger: 'blur' }">
+            <el-select v-model="formData.company.invoiceTypeCode" :style="{ width: '400px' }" placeholder="请选择发票类型">
+                <el-option label="全电票普通发票" :value="'02'"></el-option>
+                <el-option label="全电票专用发票" :value="'01'"></el-option>
+            </el-select>
+        </el-form-item>
+
+
+        <el-form-item label="开票人姓名" prop="company.kprName"
+            :rules="{ required: true, message: '请输入开票人姓名', trigger: 'blur' }">
+            <el-input class="wd-400" v-model="formData.company.kprName" placeholder="请输入开票人姓名"></el-input>
+        </el-form-item>
+
+        <el-form-item label="不动产详细地址" prop="company.deviceNo">
+            <el-input class="wd-400" v-model="formData.company.deviceNo" placeholder="请输入不动产详细地址"></el-input>
+        </el-form-item>
+        <el-form-item label="跨地市标识" prop="company.invoiceTerminalCode">
+            <el-select v-model="formData.company.invoiceTerminalCode" :style="{ width: '400px' }" placeholder="请选择跨地市标识">
+                <el-option label="否" :value="'N'"></el-option>
+                <el-option label="是" :value="'Y'"></el-option>
+            </el-select>
+        </el-form-item>
+        <el-form-item label="产权证书号" prop="company.devAppSecret">
+            <el-input class="wd-400" v-model="formData.company.devAppSecret" placeholder="请输入产权证书号,无法提供请输入无"></el-input>
+        </el-form-item>
+        <el-form-item label="单位" prop="company.taxControlUrl">
+            <el-select v-model="formData.company.taxControlUrl" :style="{ width: '400px' }" placeholder="请选择单位">
+                <el-option label="平方千米" value="平方千米"></el-option>
+                <el-option label="平方米" value="平方米"></el-option>
+                <el-option label="公顷" value="公顷"></el-option>
+                <el-option label="亩" value="亩"></el-option>
+                <el-option label="h㎡" value="h㎡"></el-option>
+                <el-option label="k㎡" value="k㎡"></el-option>
+                <el-option label="㎡" value="㎡"></el-option>
+            </el-select>
+        </el-form-item>
+
+        <el-form-item>
+            <el-button type="primary" native-type="submit">保 存</el-button>
+        </el-form-item>
+    </el-form>
+</template>
+
+<script lang="ts">
+import { defineComponent, ref, onMounted, watch } from 'vue';
+import { getInvoiceConfig } from '@/api/invoice'
+
+
+export default defineComponent({
+    props: {
+        data: {
+            type: Object,
+            required: true
+        },
+        mallid: {
+            type: Number,
+            required: true
+        }
+    },
+    name: 'PlatForm27',
+    setup(props, context) {
+        const formData = ref({
+            company: {} as any
+        } as any)
+        const formDataRef = ref<any>(null)
+
+        const submitForm = (flag) => {
+            formDataRef.value.validate((valid: any, fields: any) => {
+                // 触发父组件的提交事件
+                    context.emit('invoiceCheckHandle', formData.value,valid,flag);
+            })
+
+        }
+
+        onMounted(async () => {
+            console.log('onMounted', props.data)
+            let result: any = await getInvoiceConfig({ ...props.data, mallid: props.mallid })
+            if (result.m == 1 && result.d.bizCode) {
+                formData.value = result.d.data
+            }
+            context.emit('invoiceInitHandle', result.d.data,formDataRef.value);
+        })
+
+        watch(() => props.data, (newValue) => {
+            // 监听实时变化
+            // console.log(newValue.platform)
+        }, { immediate: true, deep: true });
+
+        return {
+            formData,
+            submitForm,
+            formDataRef
+        };
+    },
+});
+</script>
+
+<style scoped>
+.avatar-uploader .avatar {
+    width: 178px;
+    height: 178px;
+    display: block;
+}
+</style>
+<style>
+.avatar-uploader .el-upload {
+    border: 1px dashed #ccc;
+    border-radius: 6px;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+    transition: var(--el-transition-duration-fast);
+}
+
+.avatar-uploader .el-upload:hover {
+    border-color: var(--el-color-primary);
+}
+
+.el-icon.avatar-uploader-icon {
+    font-size: 28px;
+    color: #8c939d;
+    width: 178px;
+    height: 178px;
+    text-align: center;
+}
+</style>

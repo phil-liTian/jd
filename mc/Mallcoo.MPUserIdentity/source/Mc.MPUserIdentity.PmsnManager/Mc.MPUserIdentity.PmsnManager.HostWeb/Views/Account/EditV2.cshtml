@@ -1,0 +1,617 @@
+﻿@using Mc.MPUserIdentity.Entity;
+@using Mc.MPUserIdentity.Enum;
+@using Mc.MPUserIdentity.PmsnManager.HostWeb.Util;
+@using Mc.MPUserIdentity.ContractModel;
+
+@{
+    CMSUserSModel currentUser = ViewBag.user ?? new CMSUserSModel();//当前登录用户
+    var isInnserUser = currentUser.IdentityType == CMSUserType.InnerUser ? "1" : "0";//1是；0否
+                                                                                     //List<long> currentSiteList = ViewBag.CurrentRoleSiteList ?? new List<long>();//当前登录用户SiteIDList
+
+    CMSUser user = ViewBag.SelUser ?? new CMSUser();//选择的用户
+    var iscopy = Request.QueryString["iscopy"] == "1";
+
+    List<RoleGroupV2> roleGroups = ViewBag.roleList ?? new List<RoleGroupV2>();//角色列表
+
+    //是否是超级用户
+    bool isSuperAdmin = currentUser.RoleIDList.Contains(1); //Mc.MPUserIdentity.AuthService.Client.AuthAPIClient.GetInstance.IsSuperModelAdmin(userid: currentUser.ID, rid: 1);//currentUser.IsSupperAdmin;//
+
+    //查找商场与商户
+
+    var cityList = ViewBag.cityList as List<string>;
+    var mallList = ViewBag.mallList as List<Mc.Mall.GeneralEntity.Mall>;
+    var shopList = ViewBag.shopList as List<Mc.Mall.GeneralEntity.Shop>;
+    var groupList = ViewBag.groupList as List<Mc.Mall.Entity.MallGroup>;
+    var subGroupList = ViewBag.subGroupList as List<Mc.Mall.Entity.MallSubGroup>;
+
+    var selUserMNameList = ViewBag.SelUserMallName as List<string>;
+    var selUserSNameList = ViewBag.SelUserShopName as List<string>;
+    var selUserGroupNameList = ViewBag.selUserGroupName as List<string>;
+    var selUserSubGroupNameList = ViewBag.selUserSubGroupName as List<string>;
+
+    DataPermissionModel dataPermission = ViewBag.dataPermission ?? new DataPermissionModel();
+    List<BasicDataModel> SensitiveFieldList = ViewBag.SensitiveFieldList as List<BasicDataModel>;
+    List<BasicDataModel> DataControleList = ViewBag.DataControleList as List<BasicDataModel>;
+}
+
+<style>
+    .form-group .checkbox-inline {
+        padding-left: 0 !important;
+        margin-right: 10px
+    }
+
+        .form-group .checkbox-inline:first-child {
+            padding-left: 10px !important
+        }
+
+    .help-inline {
+        margin-left: 5px;
+        margin-top: 20px
+    }
+</style>
+<link rel="stylesheet" href="/assets/css/pages/Edit/roleSelect.css" />
+<link rel="stylesheet" href="/assets/css/pages/Edit/dataControle.css" />
+<div class="row">
+    <div class="col-md-12">
+
+        <form id="formInfo" action="#" class="form-horizontal">
+
+            <div class="portlet box">
+                <div class="portlet-title">
+                    <div class="caption"><i class="fa fa-user"></i> 账号信息</div>
+                    <input type="hidden" id="isInnerUser" value="@(isInnserUser)">
+                    <input type="hidden" id="selUserId" value="@user.ID">
+                    @if (iscopy)
+                    {
+                        <input type="hidden" id="copyUserID" value="@ViewBag.CopyUserID">
+                    }
+
+                </div>
+                <div class="portlet-body form">
+                    <div class="form-body">
+                        <input name="name" type="text" style="z-index: -999;height: 0;width:0;border:0" />
+                        <input name="password" type="password" style="z-index: -999;height: 0;width:0;border:0" />
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">
+                                        账号<span class="required">*</span>
+                                    </label>
+                                    <div class="col-md-9">
+                                        @if (user.ID > 0)
+                                        {
+                                            <input class="form-control" disabled type="text" value="@user.Name" id="Name" name="Name" />
+                                            <input type="hidden" name="ID" value="@user.ID" />
+                                        }
+                                        else
+                                        {
+                                            <input class="form-control" type="text" value="@user.Name" placeholder="帐号区分大小写" id="Name" name="Name" />
+                                            <input type="hidden" name="ID" value="@user.ID" />
+                                        }
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">
+                                        昵称
+                                    </label>
+                                    <div class="col-md-9">
+                                        <input class="form-control" autocomplete="off" type="text" value="@user.NickName" name="NickName" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        @if (user.ID > 0)
+                        {
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">是否修改密码：</label>
+                                        <div class="col-md-9">
+                                            <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                <input id="modifyPassword" name="modifyPassword" type="checkbox" class="toggle" />
+                                            </div>
+                                            <a id="btn_randomPwd" class="btn-link" hidden>生成随机密码并复制</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        @{
+                            var display = user.ID > 0 ? "none" : "block";
+                        }
+                        <div class="row" id="passwordRow" style="display:@display">
+                            <div class="col-md-6">
+                                <input type="hidden" id="oldPwd" value="" />
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">
+                                        密码<span class="required">*</span>
+                                    </label>
+                                    <div class="col-md-9" style="position:relative;">
+                                        <input id="password" autocomplete="new-password" placeholder="密码区分大小写" class="form-control" type="password" value="" name="Password" />
+                                        <i id="input_clear" class="glyphicon glyphicon-eye-close input-clear" style="display: block;position: absolute;right: 25px;top: 7px;"></i>
+                                        @if (user.ID <= 0)
+                                        {
+                                            <div class="col-md-8" style="margin-top:5px;padding:0;">
+                                                <a id="btn_randomPwd" class="btn-link">生成随机密码并复制</a>
+                                            </div>
+                                        }
+                                    </div>
+
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">
+                                        确认密码<span class="required">*</span>
+                                    </label>
+                                    <div class="col-md-9" style="position:relative;">
+                                        <input id="password1" class="form-control" autocomplete="new-password" type="password" placeholder="密码区分大小写" value="" name="Password1" />
+                                        <i id="input_clear1" class="glyphicon glyphicon-eye-close input-clear" style="display: block;position: absolute;right: 25px;top: 7px;"></i>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group" id="passwordRule">
+                                    <label class="control-label col-md-1" style="width:12.5%">
+
+                                    </label>
+                                    <div class="col-md-10" style="width:87.5%">
+                                        <div style="background-color:#eee;padding:5px;color:#707979">
+                                            密码规则：<br />
+                                            1、修改密码不能与之前五次密码重复;<br />
+                                            2、密码长度必须不少于8位，不多于32位，且不能包含空格;<br />
+                                            3、密码必须是同时包含大写字母(A-Z)、小写字母(a-z)、数字(0-9)和特殊符号(!@("@")#$%^&*()_\-+=<>.?:)等四种字符的组合;<br />
+                                            4、不能使用您的用户名作为密码的全部或一部分;<br />
+                                            5、密码中不能包含mallcoo、mall等有特殊意义的字符串;<br />
+                                            6、密码中不能包含111、aaa、123、qwe等带有明显规律的字符串;
+                                        </div>
+
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">
+                                        真实姓名
+                                    </label>
+                                    <div class="col-md-9">
+                                        <input class="form-control" autocomplete="off" type="text" value="@user.RealName" id="RealName" name="RealName" />
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">
+                                        手机<span id="spPhone" class="required">*</span>
+                                    </label>
+                                    <div class="col-md-9">
+                                        <input class="form-control" autocomplete="off" type="text" value="@user.Mobile" id="txtMobile" name="Mobile" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">
+                                        公司/单位
+                                    </label>
+                                    <div class="col-md-9">
+                                        <input class="form-control" autocomplete="off" type="text" value="@user.Company" name="Company" />
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">
+                                        邮箱<span id="spEmail" class="required">*</span>
+                                    </label>
+                                    <div class="col-md-9">
+                                        <input class="form-control" autocomplete="off" id="Email" type="text" value="@user.Email" name="Email" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">
+                                        用户类型 <span class="tooltips" data-placement="bottom" data-original-title="单商场用户：商场内部管理账号<br />单商家用户：各商家管理端账号"><img src="/assets/img/help.png" alt="" /></span><span class="required">*</span>
+                                    </label>
+                                    <div class="col-md-9">
+                                        <select id="identityType" class="form-control" name="IdentityType">
+                                            <option value="">请选择</option>
+                                            @foreach (var dict in CommomBLL.GetCMSUserType(currentUser.IdentityType, isSuperAdmin))
+                                            {
+                                                <option @(dict.Key == user.IdentityType ? "selected" : "") value="@((int)dict.Key)">@dict.Value</option>
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3 isPosArea">
+                                        用户付费类型<span class="tooltips" data-placement="bottom" data-original-title="仅限BI使用,管理员可更改"><img src="/assets/img/help.png" alt="" /></span><span class="required">*</span>
+                                    </label>
+                                    <div class="col-md-9">
+                                        <select id="PayType" name="PayType" class="form-control select2 " @(!isSuperAdmin ? "disabled" : "")>
+                                            @{
+                                                foreach (var ct in CommomBLL.CMSUserPayTypeDict)
+                                                {
+                                                    <option value="@(ct.Key)" @(ct.Key == user.PayType ? "selected" : "")>@(ct.Value)</option>
+                                                }
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        @if (user.ID > 0 && !string.IsNullOrWhiteSpace(user.GoogleAuthSecretKey))
+                        {
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">
+                                            动态口令:
+                                        </label>
+                                        <div class="col-md-4">
+                                            <label id="googleAuthSecretKey" class="form-control" style="width:55%; float:left;border:none">已绑定</label>
+                                            <button id="btnUnBind" class="btn default" type="button">解绑</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </div>
+
+            </div>
+            <div class="portlet box">
+                <div class="portlet-title" style="margin-bottom:15px">
+                    <div class="caption"><i class="fa fa-lock"></i> 权限配置</div>
+                </div>
+            </div>
+            <ul class="nav nav-tabs" id="myTab">
+                <li class="active"><a href="#tab1" data-toggle="tab">角色配置</a></li>
+                <li><a href="#tab2" data-toggle="tab">数据权限配置</a></li>
+            </ul>
+
+            <div class="tab-content">
+                <div id="tab1" class="tab-pane active">
+                    <div class="portlet-body form" id="divroleList">
+                        <div class="row">
+                            @if (user.IdentityType != CMSUserType.SupplierUser)
+                            {
+                                if (currentUser.IdentityType == CMSUserType.MallUser || currentUser.IdentityType == CMSUserType.GroupMallUser || currentUser.IdentityType == CMSUserType.OperatingUser || currentUser.IdentityType == CMSUserType.MallGroupUser)
+                                {
+                                    //此商场选择器用于非集团用户选择商场
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">
+                                                商场
+                                            </label>
+                                            <div class="col-md-9">
+                                                <select id="mallIDList" class="form-control select2me" onchange="selMallIDListChanged(true)" name="MallIDList" multiple>
+                                                    @if (mallList != null && mallList.Count > 0)
+                                                    {
+                                                        foreach (var mall in mallList)
+                                                        {
+                                                            <option value="@mall.ID" @(user.MallIDList.Contains(mall.ID) ? "selected" : "")>[@mall.ID]@(mall.Name)</option>
+                                                        }
+                                                    }
+                                                </select>
+                                                <input type="hidden" id="mallName" name="MallName" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                                if (currentUser.IdentityType == CMSUserType.InnerUser)
+                                {
+                                    //此商场选择器专用于内部用户开设其他用用户选择商场
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">
+                                                商场
+                                            </label>
+                                            <div class="col-md-9">
+                                                <input type="hidden" id="mallIDList1" name="MallIDList" value="@string.Join(",", user.MallIDList)" class="form-control select2">
+                                                <input type="hidden" id="mallName" name="MallName" value="@(user.MallIDList.Count > 0 ? string.Join(",", selUserMNameList) : "")" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                                if (currentUser.IdentityType == CMSUserType.MallGroupUser || currentUser.IdentityType == CMSUserType.OperatingUser)
+                                {
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">
+                                                集团
+                                            </label>
+                                            <div class="col-md-9">
+                                                <select id="groupIDList" class="form-control select2me" name="GroupIDList">
+                                                    @if (groupList != null && groupList.Count > 0)
+                                                    {
+                                                        //添加一个空选项  防止初次加载即选中
+                                                        <option value=""></option>
+                                                        foreach (var group in groupList)
+                                                        {
+                                                            <option value="@group.ID" @(user.GroupIDList.Contains(group.ID) ? "selected" : "")>[@group.ID]@(group.Name)</option>
+                                                        }
+                                                    }
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    //此商场选择器专用于集团用户选择商场
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">
+                                                商场
+                                            </label>
+                                            <div class="col-md-9" style="margin-top: 5px;">
+                                                <div id="seller_DivModal" class="select-link col-md-8" style="color:#3D95E1;font-size:16px;cursor:pointer;" type="button">
+                                                    已选择<span class="has-Business-Select-Num">@(user.MallIDList != null && user.MallIDList.Count > 0 ? user.MallIDList.Count : 0)</span>家商场,点击修改
+                                                </div>
+                                            </div>
+                                            <input type="hidden" id="mallName2" name="MallName" value="@(user.MallIDList != null && user.MallIDList.Count > 0 ? string.Join(",", selUserMNameList) : "")" />
+                                            <input type="hidden" id="mallIDList2" name="MallIDList" value="@(user.MallIDList != null && user.MallIDList.Count > 0 ? string.Join(",", user.MallIDList) : "")" />
+                                            <input type="hidden" id="subGroupIDList" name="SubGroupIDList" value="@(user.SubGroupIDList != null && user.SubGroupIDList.Count > 0 ? string.Join(",", user.SubGroupIDList) : "")" />
+                                        </div>
+                                    </div>
+                                }
+                                if (currentUser.IdentityType == CMSUserType.ShopUser || currentUser.IdentityType == CMSUserType.GroupShopUser)
+                                {
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">
+                                                店铺
+                                            </label>
+                                            <div class="col-md-9">
+                                                <select id="shopIDList" class="form-control select2me" name="ShopIDList" multiple>
+                                                    @foreach (var shop in shopList)
+                                                    {
+                                                        <option value="@shop.ID" @(user.ShopIDList.Contains(shop.ID) ? "selected" : "")>@shop.Name</option>
+                                                    }
+                                                </select>
+                                                <input type="hidden" id="shopName" name="ShopName" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="col-md-6">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">
+                                                店铺
+                                            </label>
+                                            <div class="col-md-9">
+                                                <input type="hidden" id="shopIDList1" name="ShopIDList" value="@string.Join(",", user.ShopIDList)" class="form-control select2">
+                                                <input type="hidden" id="shopName" name="ShopName" value="@(user.ShopIDList.Count > 0 ? string.Join(",", selUserSNameList) : "")" />
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                            }
+                        </div>
+                        <div class="roleBox">
+                            <label><i>*</i>选择角色</label>
+                            <div id="roleIDList" class="role-right">
+
+                                @foreach (var roleGroup in roleGroups)
+                                {
+                                    <div class="role-item">
+                                        <h4>@roleGroup.Name<span class="fa fa-angle-up" data-toggle="collapse" data-target="#multiCollapseExample1-@roleGroup.ID" aria-expanded="true" aria-controls="multiCollapseExample1-@roleGroup.ID"></span></h4>
+                                        <div>
+                                            <ul class="in show" id="multiCollapseExample1-@roleGroup.ID">
+
+                                                @if (roleGroup.roles != null && roleGroup.roles.Count > 0)
+                                                {
+                                                    foreach (var role in roleGroup.roles)
+                                                    {
+                                                        if (role.ID == 1)
+                                                        {
+                                                            continue;
+                                                        }
+                                                        <li data-toggle="tooltip" data-placement="top" id="RoleIDList" name="RoleIDList" value="@role.ID" data-name="@role.Name" class=@(user.RoleIDList.Contains(role.ID) ? "checked" : "")>@role.Name</li>
+                                                    }
+                                                }
+                                            </ul>
+                                        </div>
+                                    </div>
+                                }
+
+                                <input type="hidden" id="roleName" name="RoleName" />
+                                <span class="help-inline">请在上述角色当中选择最适合当前帐号的工作职责</span>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+                <div id="tab2" class="tab-pane">
+                    <div class="row">
+                        <div class="col-md-10">
+                            <div class="form-group">
+                                <div class="col-md-6">
+                                    <label class="control-label col-md-4">数据内容控制：</label>
+                                    <div class="col-md-8 ">
+                                        <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                            <input id="IsDataControl" type="checkbox" class="toggle" @(dataPermission.IsDataControl ? "checked='checked'" : "") />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-10">
+                            <div class="form-group" name="divDataControl">
+                                <div class="col-md-6">
+                                    <label class="control-label col-md-4">数据控制范围：</label>
+                                    <div class="col-md-8">
+                                        <div class="check-group-box" id="clist">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-10">
+                            <div class="form-group" name="divDataControl">
+                                <div class="col-md-6">
+                                    <label class="control-label col-md-4">数据控制方式：</label>
+                                    <div class="col-md-8">
+                                        <div class="checkbox-list" id="">
+                                            <label class="checkbox-inline" style="margin-left: 10px; padding-right: 20px;">
+                                                <input id="IsControlQuery" type="checkbox" @(dataPermission.IsControlQuery ? "checked='checked'" : "") style="padding-left: -10px; padding-right: 50px;" />限制数据查看
+                                            </label>
+                                            <label class="checkbox-inline">
+                                                <input id="IsControlExport" type="checkbox" @(dataPermission.IsControlExport ? "checked='checked'" : "") />限制数据导出
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-10">
+                            <div class="form-group" name="divDataControl">
+                                <div class="col-md-8">
+                                    <label class="control-label col-md-3">数据控制时间：</label>
+                                    <div class="col-md-8" style="padding-left:10px">
+                                        <input class="form-control" style="width:60px; float:left;margin-right:5px" type="text" id="DataControlByMonth" value="@dataPermission.DataControlByMonth" placeholder="" onkeyup="value=value.replace(/[^\d]/g,'')" onblur="value=value.replace(/[^\d]/g,'')" maxlength="3" />
+                                        <span style="line-height:33px;">月内数据<span style="color:red">可查看或导出</span>，超过时间后限制导出和查看</span>
+                                        @*<span class="help-block text-muted">注：如不填写，则数据不支持查看和导出</span>*@
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    @* 一条线 *@
+                    <div style="border: 1px dashed #ada1a1; border-width: 1px 0 0 0; height: 1px; margin-bottom: 20px; "></div>
+
+                    <div class="row">
+                        <div class="col-md-10">
+                            <div class="form-group">
+                                <div class="col-md-6">
+                                    <label class="control-label col-md-4">隐私字段控制：</label>
+                                    <div class="col-md-8">
+                                        <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                            <input id="IsSensitiveFieldControl" type="checkbox" class="toggle" @(dataPermission.IsSensitiveFieldControl ? "checked='checked'" : "") />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-10">
+                            <div class="form-group" name="divSensitiveFieldControl">
+                                <div>
+                                    <label class="control-label col-md-4" style="width:17%">隐私字段设置：</label>
+                                    <div class="col-md-8 fieldBox">
+                                        <ul class="in show">
+                                            @foreach (var fieldData in SensitiveFieldList)
+                                            {
+                                                <li data-toggle="tooltip" data-placement="top" name="SensitiveFieldList" value="@fieldData.Code" data-name="@fieldData.Desc" class=@(dataPermission.SensitiveFieldList.Contains(Convert.ToInt32(fieldData.Code)) ? "checked" : "")>@fieldData.Name</li>
+                                            }
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-10">
+                            <div class="form-group" name="divSensitiveFieldControl">
+                                <div class="col-md-6">
+                                    <label class="control-label col-md-4">字段脱敏范围：</label>
+                                    <div class="col-md-8">
+                                        <div class="checkbox-list" id="">
+                                            <label class="checkbox-inline" style="margin-left: 10px; padding-right: 20px;">
+                                                <input id="IsSensitiveFieldQuery" type="checkbox" @(dataPermission.IsSensitiveFieldQuery ? "checked='checked'" : "") style="padding-left: -10px; padding-right: 50px;" />列表查看脱敏
+                                            </label>
+                                            <label class="checkbox-inline">
+                                                <input id="IsSensitiveFieldExport" type="checkbox" @(dataPermission.IsSensitiveFieldExport ? "checked='checked'" : "") />数据导出脱敏
+                                            </label>
+                                        </div>
+                                        <div><span class="help-block text-muted">注：勾选后隐私数据将脱敏处理，隐私字段加* 隐藏</span></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-actions fluid">
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="col-md-offset-3 col-md-9" style="display:@((user.RoleIDList.Contains(1) && !currentUser.RoleIDList.Contains(1))?"none":"block");">
+                            <button class="btn green" type="button" id="btnSave"><i class="icon-pencil"></i> 保存</button>
+                            <button type="reset" class="btn default"> 重置</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </form>
+    </div>
+</div>
+<div id="seller_Modal" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialogMall">
+        <div class="modal-content" id="seller_Content">
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="randomPwdModal" tabindex="-1" style="display: none;">
+    <div class="modal-dialog modal-sm">
+        <div class="modal-content">            
+            <div class="modal-body">
+                随机密码已生成并复制
+            </div>
+        </div>
+    </div>
+</div>
+@section scripts
+{
+    <script src="/assets/plugins/crypto/secret.js"></script>
+    <script src="/assets/scripts/account/editV2.js?v=10.9"></script>
+    <script src="/assets/scripts/account/datacontrole.js"></script>
+    <script type="text/javascript">
+        jQuery(document).ready(function () {
+            EditV2.init();
+        });
+
+        $('[data-toggle="tooltip"]').tooltip()
+        $(".roleBox ul li").click(function () {
+            if ($(this).hasClass("checked")) {
+                $(this).removeClass("checked")
+            } else {
+                $(this).addClass("checked")
+            }
+        })
+
+        $(".fieldBox ul li").click(function () {
+            if ($(this).hasClass("checked")) {
+                $(this).removeClass("checked")
+            } else {
+                $(this).addClass("checked")
+            }
+        })
+        var dataList =@Html.Raw(Json.Encode(ViewBag.DataControleList));
+        DataControl.Init('clist', dataList)
+    </script>
+}

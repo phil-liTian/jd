@@ -1,0 +1,199 @@
+﻿@{
+    ViewBag.Title = "兑换确认";
+    ViewBag.BodyClass = "bodyClass";
+}
+
+@section styles{
+    @*<link href="@StyleUrl("~/areas/gift/assets/css/intgr_reset.css")" rel="stylesheet">*@
+    <link href="@StyleUrl("~/areas/gift/assets/css/smc_Integral.css")" rel="stylesheet">
+    <link href="@StyleUrl("~/areas/gift/assets/css/intgrfont.css")" rel="stylesheet">
+    <style>
+        .disabled {
+            background-color: #999 !important;
+            color: #fff;
+        }
+    </style>
+}
+
+<script type="text/template" id="giftDetail">
+    <%if(giftInfo){%>
+    <div class="cfir-acorn">
+        <div class="item dis_box">
+            <div class="pic">
+                <img src="<%=util.formatImgUrl(giftInfo.p, 40, 40, 1)%>">
+            </div>
+            <div class="caption box_flex">
+                <p class="tit"><%=giftInfo.n%></p>
+                <p class="info"><%=giftInfo.b%><em> 积分</em></p>
+            </div>
+        </div>
+        <%if(giftInfo.es!=3 && giftInfo.sec>1){%>
+        <div class="item">
+            <span class="txt">兑换数量</span>
+            <div class="nuber fr mc_count">
+                <span class="minus minus_disabled"></span>
+                <input id="s-inpu" type="text" class="num" value="1" data-maxcount="<%=giftInfo.sec%>">
+                <span class="plus"></span>
+            </div>
+        </div>
+        <%}%>
+        <div class="item">
+            <span class="txt">兑换积分</span>
+            <span class="txt fr"><%=giftInfo.b%> 积分</span>
+        </div>
+        <div class="item" id="pwd_con" style="display:none">
+            <span class="txt">兑换密码</span>
+            <input type="text" class="fr acron-pass" placeholder="输入积分兑换密码" id="pwd">
+        </div>
+    </div>
+    <footer class="cfir-foot">
+        <span class="des" style="width:50%">合计:<em><%=giftInfo.b%></em>积分</span>
+        <%if (true){switch (giftInfo.es){case 1:%>
+        <button class="cfir-foot-btn fr disabled" onclick="page.doExchange()">立即兑换</button>
+        <%break;case 2:%>
+        <button class="cfir-foot-btn fr disabled">已兑换</button>
+        <%break;case -1:%>
+        <button class="cfir-foot-btn fr disabled">已兑完</button>
+        <%break;case 3:%>
+        <button class="cfir-foot-btn fr disabled">不能兑换</button>
+        <%break;case 4:%>
+        <button class="cfir-foot-btn fr disabled">敬请期待</button>
+        <%break;case 5:%>
+        <button class="cfir-foot-btn fr disabled">已结束</button>
+        <%break;%>
+        <%}}%>
+    </footer>
+    <%}%>
+
+</script>
+
+<div class="wrap">
+    <!--头部菜单-->
+    <header class="hd_nav">
+        <div class="navbar_sear">
+            <a class="icon-back_previous" data-back></a>
+            <h3 class="tit font18">@ViewBag.Title</h3>
+        </div>
+    </header>
+    <div class="all-scroll">
+
+    </div>
+</div>
+@section scripts{
+    <script src="@(WebConfig.SiteDomain_Res)libs/mc-count/mc-count.js"></script>
+    <script>
+        $st_rid = util.getQueryString('gid');
+        $login_url = $login_url + "&_ops_id=2&_ops_data=" + $st_rid;
+        var page = {
+            gift: {},
+            mallCard: null,
+            ini: function () {
+                var postData = { mid: $mid, gid: util.getQueryString("gid") };
+                var _this = this;
+                invokeAPI($SiteDomain_API + "giftmanager/GetGiftInfoDetail", postData, {
+                    successCallback: function (res) {
+                        _this.gift = res.d;
+                        var templateId = "giftDetail";
+                        var html = new EJS({ text: $('#' + templateId).html() }).render({ giftInfo: _this.gift, mid: $mid });
+                        $("header").after(html);
+                        //加载会员卡
+                        _this.getMallCard();
+                        $('.mc_count').mcCount({ max: !_this.gift.cm ? 1 : _this.gift.sec, callback: function (v) { callback(v); } });
+                    },
+                    errorCallback: function (res) {
+                        if (res.Code == 320) { app.gotoPage($login_url); return false; }
+                        lib.showError(res.e);
+                    },
+                    showLoadingFun: function () {
+                        lib.showLoading("加载中");
+                    },
+                    hideLoadingFun: function () {
+                        lib.hideLoading();
+                    }
+                }, 1);
+            },
+            doExchange: function () {
+                if ($("button").hasClass("disabled"))
+                    return;
+
+                //检查是否是会员
+                if (this.mallCard == null || (this.mallCard.CardNo || "") == "") {
+                    this.notVip();
+                    return;
+                }
+
+                var num = $(".num").val() || 1;
+                var goodsBonus = num * parseFloat(this.gift.b);
+                var cardPwd = $("#pwd").val() || "";
+                if (goodsBonus > this.mallCard.Bonus) {
+                    ui_ctrl.mcAlert("您本次兑换的礼品数量为" + num + "个，需消耗的积分为" + goodsBonus + "，您当前积分为" + this.mallCard.Bonus + "，积分不足！");
+                    return;
+                }
+
+                var msg = "本次兑换的礼品数量为" + num + "个，需消耗的积分为" + goodsBonus + "，您当前积分为" + this.mallCard.Bonus + "。";
+
+                ui_ctrl.mcConfirm(msg, "兑换确认", function () {
+                    var postData = { mid: $mid, gid: util.getQueryString("gid"), c: num, s: _type, pwd: $("#pwd").val() };
+                    invokeAPI($SiteDomain_API + "giftmanager/DoExchange", postData, {
+                        successCallback: function (res) {
+                            var url = "@(WebConfig.MUrl)/@MallID/Coupon/Details?couponID=" + res.cids[0];
+                            if (num > 1) {
+                                var url = "@(WebConfig.MUrl)/@MallID/coupon/index";
+                            }
+                            app.gotoPage(url);
+                        },
+                        errorCallback: function (res) {
+                            if (res.Code == 320) { app.gotoPage($login_url); return false; }
+                            ui_ctrl.mcAlert(res.e, "兑换失败");
+                        },
+                        showLoadingFun: function () {
+                            lib.showLoading("加载中");
+                        },
+                        hideLoadingFun: function () {
+                            lib.hideLoading();
+                        }
+                    }, 1);
+                }, "确认兑换", function () { }, "取消")
+            },
+            getMallCard: function () {
+                var _this = this;
+                var postData = { MallID: $mid, ISRealBonus: true };
+                invokeAPI($SiteDomain_API + "giftmanager/GetMallCard", postData, {
+                    successCallback: function (res) {
+                        _this.mallCard = res.d;
+                        $("button").removeClass("disabled");
+                    },
+                    errorCallback: function (res) {
+                        _this.mallCard = res.d;
+                        if (res.Code == 320) { app.gotoPage($login_url); return false; }
+
+                        if (res.e == "未开通线上会员卡" || (_this.mallCard.CardNo || "" == "")) {
+                            _this.notVip();
+                        }
+                        else
+                            lib.showError(res.e);
+                    },
+                    showLoadingFun: function () {
+                        lib.showLoading("加载中");
+                    },
+                    hideLoadingFun: function () {
+                        lib.hideLoading();
+                    }
+                }, 1);
+            },
+            notVip: function () {
+                ui_ctrl.mcConfirm("您未开通线上会员卡，是否现在去开通？", "", function () {
+                    app.gotoPage($SiteDomain_UserCenter_WebSite + $mid + "/center");
+                }, "确认", function () { $("button").removeClass("disabled"); }, "取消")
+            }
+        }
+
+        function callback(v) {
+            $(".cfir-foot .des em").text(v * parseFloat(page.gift.b).toFixed(2).replace(/\.?0+$/, ""))
+        }
+
+        app.onAction(function () {
+            page.ini();
+        })
+    </script>
+}

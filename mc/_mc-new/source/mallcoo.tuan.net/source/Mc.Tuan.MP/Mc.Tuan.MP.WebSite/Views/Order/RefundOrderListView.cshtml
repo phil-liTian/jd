@@ -1,0 +1,169 @@
+﻿@using Mc.Tuan.Entity;
+@using Mc.Tuan.MP.Business;
+@using Mc.Tuan.MP.WebSite.Util;
+@using Mc.Mall.Enum;
+@using Mc.Tuan.Enum;
+@using Mc.Mall.Code;
+@using Mc.Tuan.Entity.ViewModels
+@{
+    Layout = null;
+    var refundOrderList = ViewBag.RefundOrderList == null ? new List<RefundOrderViewModel>() : ViewBag.RefundOrderList as List<RefundOrderViewModel>;
+    Mc.Tuan.MP.WebSite.Models.DesensitizationModel desensitizationModel = ViewBag.DesensitizationModelView ?? new Mc.Tuan.MP.WebSite.Models.DesensitizationModel();
+}
+<div class="tableinner fixed_table">
+    <table class="table table-striped table-bordered table-hover dataTable">
+        <thead>
+            <tr>
+                <th><input type="checkbox" id="selectAll" /></th>
+                <th style="text-align: center" width="45px">订单单号</th>
+                <th style="text-align: center" width="45px">退款单号</th>
+                <th style="text-align: center" width="45px">退款内容</th>
+                <th style="text-align: center" width="45px">团购类型</th>
+                <th style="text-align: center" width="45px">团购ID</th>
+                <th style="text-align: center" width="200px">订单名称</th>
+                <th style="text-align: center" width="100px">用户名</th>
+                <th style="text-align: center" width="100px">手机号</th>
+                <th style="text-align: center" width="150px">申请时间</th>
+                @*<th style="text-align: center" width="150px">购买数量</th>*@
+                <th style="text-align: center" width="150px">退款金额(元)</th>
+                <th style="text-align: center" width="150px">退还积分</th>
+                <th style="text-align: center" width="150px">退款时间</th>
+                <th style="text-align: center" width="150px">支付渠道</th>
+                <th style="text-align: center" width="170px">退款原因</th>
+                <th style="text-align: center" width="70px">状态</th>
+                <th style="text-align: center" width="70px">审批人账号</th>
+                @*<th style="text-align: center">券状态</th>*@
+                <th style="text-align: center">操作</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @if (refundOrderList != null && refundOrderList.Count() > 0)
+            {
+                foreach (var t in refundOrderList)
+                {
+                    string statusCss = CommonBLL.GetStatusCss((int)t.RefundStatus);
+                    string refundStatusDesc =t.RefundStatus.GetDesc();
+            <tr>
+                <td class="text-align: center">
+                    @if (t.RefundStatus == OrderRefundStatus.Auditing)
+                    {
+                        <input type="checkbox" name="refund" data-id="@t.ID" />
+                    }
+                </td>
+                <td style="text-align: center">@t.OrderId</td>
+                <td style="text-align: center">@t.ID</td>
+                <td style="text-align: center">
+                    <a onclick="List.getCouponsView('@t.OrderId','','@t.ID')" class="btn default btn-xs purple"><i class="icon-search"></i>查看全部</a>
+                </td>
+                <td style="text-align: center">@t.TuanType.GetDesc()</td>
+                <td style="text-align: center">@t.TuanId</td>
+                <td style="text-align: center">@t.TuanName</td>
+                        <td style="text-align: center">@(Mc.Tuan.MP.WebSite.Util.CommonBLL.ReplaceWithSpecialChars(t.NickName, 1, 0, isReplace: desensitizationModel.IsNickName))</td>
+                        <td style="text-align: center">@(Mc.Tuan.MP.WebSite.Util.CommonBLL.ReplaceWithSpecialChars(t.UserMobile, 3, 4, isReplace: desensitizationModel.IsSMobile))</td>
+                <td style="text-align: center">@t.ApplyTime.ToString("yyyy-MM-dd HH:mm")</td>
+                @*<td style="text-align: center">@t.BuyCount</td>*@
+                <td style="text-align: center">@t.Cash</td>
+                <td style="text-align: center">@t.Score</td>
+                <td style="text-align: center">@(t.RefundTime == DateTime.MinValue ? "" : t.RefundTime.ToString("yyyy-MM-dd HH:mm"))</td>
+                <td style="text-align: center">
+                            @(t.Cash > 0 ? t.ChannelDesc : "--")
+                </td>
+                <td style="text-align: center" title="@t.RefundReason">@(t.RefundReason.Length > 30 ? t.RefundReason.Substring(0, 28) : t.RefundReason)</td>
+
+                <td style="text-align: center;">
+                    @if (t.Score > 0)
+                    {
+                        if (t.RefundStatus == OrderRefundStatus.AuditSuccess || (t.RefundStatus == OrderRefundStatus.Refunded && t.ScoreRefundStatus != OrderResourceStatus.Returned))
+                        {
+                            <div style="text-align:left;display: flex;align-items: center;font-size:12px;">
+                                @("积分:" + t.ScoreRefundStatusDesc)
+                                @if (t.ScoreRefundStatus == OrderResourceStatus.ReturnFailed)
+                                {
+                                    <a onclick="List.reTryReturnScore('@t.ID')" class="btn default btn-xs purple">重试</a>
+                                }
+                            </div>
+                            <div style="text-align:left;font-size:12px;">@("金额:" + refundStatusDesc)</div>
+                        }
+                        else
+                        {
+                            @refundStatusDesc;
+                        }
+                    }
+
+                    else
+                    {
+                        @refundStatusDesc;
+                    }
+                </td>
+                <td style="text-align: center">@(t.AuditUser ?? "")</td>
+                <td style="text-align: center">
+                    @if (CheckLoginUtil.IsHasPermission(TuanPermissionList.refundOrder_Edit))
+                    {
+                        if (t.RefundStatus == OrderRefundStatus.Auditing)
+                        {
+                            if (t.RefundFlow == OrderRefundFlow.PayCenter)
+                            {
+                                <a onclick="List.doRefundAudit('@t.ID','@((int)OrderRefundStatus.AuditSuccess)')" class="btn default btn-xs purple"><i class="icon-ok"></i>同意退款</a>
+                            }
+                            else if (t.RefundFlow == OrderRefundFlow.FullScore)
+                            {
+                                <a onclick="List.doRefundAudit('@t.ID','@((int)OrderRefundStatus.AuditSuccess)')" class="btn default btn-xs purple"><i class="icon-ok"></i>同意退款</a>
+                            }
+                            else
+                            {
+                                <a onclick="List.doRefundAudit('@t.ID','@((int)OrderRefundStatus.Refunded)')" class="btn default btn-xs purple"><i class="icon-ok"></i>已退款</a>
+                            }
+                            <a onclick="List.doRefundAudit('@t.ID','@((int)OrderRefundStatus.AuditFail)')" class="btn default btn-xs purple"><i class="icon-undo"></i>驳回</a>
+                        }
+                        else if (t.RefundStatus == OrderRefundStatus.AuditSuccess)
+                        {
+                            <a onclick="List.doSignReturnResult('@t.ID')" class="btn default btn-xs purple">标记</a>
+                            <a href="@(WebConfig.SiteDomain_PayCenter + "RefundOrder/List/?MallId=" +t.MallId + "&groupID=3&orderno="+t.OrderId)"
+                               class="btn default btn-xs purple" target="_blank">处理</a>
+                        }
+                        else if (t.RefundStatus == OrderRefundStatus.Refunded && t.Score > 0 && t.ScoreRefundStatus != OrderResourceStatus.Returned)
+                        {
+                            <a onclick="List.doSignReturnResult('@t.ID')" class="btn default btn-xs purple">标记</a>
+                            <a href="@(WebConfig.SiteDomain_PayCenter + "RefundOrder/List/?MallId=" +t.MallId + "&groupID=3&orderno="+t.OrderId)"
+                               class="btn default btn-xs purple" target="_blank">处理</a>
+                        }
+
+                        else
+                        { <text><span style="color: gray">无</span></text>}
+                }
+                else
+                {
+                    <text><span style="color: gray">无</span></text>
+                }
+                </td>
+            </tr>
+                    @*<tr>
+                            <table>
+                                <thead>
+                                    <tr>
+                                        <th style="text-align: center" width="45px">支付单号</th>
+                                        <th style="text-align: center" width="200px">订单名称</th>
+                                        <th style="text-align: center" width="200px">用户，手机号</th>
+
+                                    </tr>
+                                </thead>
+
+                                <tbody>
+                                    <tr id="oi_@(t.ID)"><td>1</td><td>2</td><td>3</td></tr>
+                                </tbody>
+                            </table>
+                        </tr>*@
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="14" style="text-align: center;">暂无数据</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@Html.Raw(ViewBag.pager)

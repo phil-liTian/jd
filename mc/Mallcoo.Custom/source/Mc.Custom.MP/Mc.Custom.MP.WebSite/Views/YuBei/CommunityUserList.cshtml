@@ -1,0 +1,215 @@
+﻿
+
+
+@{
+    ViewBag.Title = "黑名单管理";
+    var circles = ViewBag.circles as List<Mc.Custom.Entity.Community.JoinProject>;
+    var topics = ViewBag.topics as List<Mc.Custom.Entity.Community.JoinProject>;
+}
+@section css{
+    <style>
+        .tdTooltip {
+            width: 100%;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+        }
+
+            .tdTooltip:hover {
+                cursor: pointer;
+            }
+
+        .tooltip .tooltip-inner {
+            white-space: initial;
+            word-break: break-all;
+        }
+    </style>
+}
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>查询
+                </div>
+                <div class="tools">
+                    <a class="collapse" href="javascript:;"></a>
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formSearch" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">手机号</label>
+                                    <div class="col-md-9">
+                                        <input id="mobile" name="mobile" type="text" placeholder="手机号" class="form-control input-medium" autocomplete="off">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">状态</label>
+                                    <div class="col-md-9">
+                                        <select class="form-control select2me input-medium" id="status" name="status">
+                                            <option value="">请选择状态</option>
+                                            <option value="1">正常</option>
+                                            <option value="0">冻结</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">加入圈子</label>
+                                    <div class="col-md-9">
+                                        <select class="form-control select2me input-medium" id="circleId" name="circleId">
+                                            <option value="">请选择圈子</option>
+                                            @foreach (var item in circles)
+                                            {
+                                                <option value="@item.ID">@item.Name</option>
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">参与话题</label>
+                                    <div class="col-md-9">
+                                        <select class="form-control select2me input-medium" id="topicId" name="topicId">
+                                            <option value="">请选择话题</option>
+                                            @foreach (var item in topics)
+                                            {
+                                                <option value="@item.ID">@item.Name</option>
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-actions fluid">
+                                <div class="col-md-offset-1 col-md-11">
+                                    <button id="btnSearch" class="btn green" type="button" onclick="page.getList();"><i class="icon-search"></i>查询</button>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-reorder"></i>用户列表
+                </div>
+                <div class="actions">
+                    @*<button class="btn green btn-sm" onclick="page.addOwner()"><i class="icon-plus"></i>添加</button>*@
+                </div>
+            </div>
+            <div class="portlet-body" id="divList">
+
+            </div>
+        </div>
+    </div>
+</div>
+@section scripts
+{
+    <script type="text/javascript">
+        $(document).ajaxComplete(function () {
+            $("[data-toggle='tooltip']").tooltip();
+        });
+        var page = function () {
+            var getList = function (pageIndex) {
+                var pageContent = $('#divList');
+                App.blockUI(pageContent, false);
+
+                var postData = {
+                    mobile: $.trim($("#mobile").val()),
+                    circleId: $("#circleId").val(),
+                    topicId: $("#topicId").val(),
+                    status: $("#status").val(),
+                    jsFunc: "page.getList",
+                    pageIndex: (pageIndex == null) ? 1 : pageIndex,
+                    pageSize: App.PageSize
+                };
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    url: "/YuBei/CommunityUserListView?mallID=" + Menu.mallID,
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res != null && res != "") {
+                            $('#divList').html(res);
+                        } else {
+                            $('#divList').html("暂无数据");
+                        }
+                        fixedTableColumn();
+                    },
+                    error: function (res) {
+                    }
+                });
+            }
+            //更改状态
+            var updateOwnerStatus = function (id, status) {
+                var pageContent = $('#divList');
+                var message = "";
+                if (status == 0) {
+                    message = "确定禁止用户在社群板块进行一切操作（发布、点赞、领券、加入圈子等）吗？"
+                } else if (status == 1) {
+                    message = "确定恢复用户在社群板块进行一切操作（发布、点赞、领券、加入圈子等）吗？"
+                } else {
+                    App.showTips('参数错误');
+                    return
+                }
+                var postData = {
+                    mallid: Menu.mallID,
+                    id: id,
+                    status: status
+                }
+                if (confirm(message)) {
+                    App.blockUI(pageContent, false);
+                    $.ajax({
+                        type: "POST",
+                        data: postData,
+                        url: "/YuBei/UpdateUserStatus",
+                        success: function (res) {
+                            if (res != null && res != "") {
+                                App.showTips(res.IsSuccess ? "操作成功！" : res.err, 1500, function () {
+                                    getList()
+                                });
+                            } else {
+                                App.showTips('操作失败');
+                            }
+                            App.unblockUI(pageContent);
+                        },
+                        error: function (res) {
+                            App.unblockUI(pageContent);
+                            App.showTips('操作失败');
+                        }
+                    });
+                }
+
+
+            }
+            return {
+                getList: getList,
+                updateOwnerStatus: updateOwnerStatus
+            }
+
+        }();
+        Window.appInit = function () {
+            page.getList()
+        }
+    </script>
+}

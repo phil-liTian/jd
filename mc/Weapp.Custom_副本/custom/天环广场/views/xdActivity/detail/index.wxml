@@ -1,0 +1,144 @@
+<wxs module="category" src="./category.wxs"></wxs>
+<mc-head backdelta="1" title="{{activityData.Name}}" />
+<swiper class="page-main" current="{{currentSwiperIndex}}" bind:change="onSwiperChange">
+  <swiper-item wx:for="{{activityLevels}}" wx:key="index" wx:for-item="level" catchtouchmove="onSwiperTouchMove">
+    <view class="page-content theme-skin-{{level.SkinIndex}}" style="{{wrapStyle}};--skin-main-bg: url({{level.BackgroundImage}});">
+      <scroll-view scroll-y class="main-scroll-view" bindscrolltolower="loadMoreRights" data-index="{{index}}" lower-threshold="100">
+        <!-- 消费等级卡片区域 -->
+        <view class="consumption-level-card">
+          <!-- 向左箭头 - 当有上一级时显示 -->
+          <image mode="heightFix" src="{{level.skinConfig.achievementLeftArrowImage}}" class="arrow-icon left" wx:if="{{level.skinConfig.achievementLeftArrowImage && currentSwiperIndex > 0}}" catchtap="onPrevLevel" />
+          <!-- 向右箭头 - 当有下一级时显示 -->
+          <image mode="heightFix" src="{{level.skinConfig.achievementRightImage}}" class="arrow-icon right" wx:if="{{level.skinConfig.achievementRightImage && currentSwiperIndex < activityLevels.length - 1}}" catchtap="onNextLevel" />
+          <view class="level-content">
+            <view class="level-info">
+              <view class="achievement-decorations">
+                <!-- <image src="{{level.skinConfig.achievementTopRightImage}}" class="top-right-icon" />
+                <view class="level-number">{{index + 1}}</view> -->
+                <view class="level-name">{{level.Name}}</view>
+              </view>
+              <view class="consumption-requirement" wx:if="{{level.medalDetail && !level.medalDetail.nextValue2 && level.medalDetail.processValue >= 100}}">
+                您已达成在以下业态消费：
+                <text class="category-text" bindtap="showCategoryPopup">{{category.getLimitedCategoryNames(categories)}}</text>
+              </view>
+              <view class="consumption-requirement" wx:else>
+                <block wx:if="{{level.medalDetail.nextValue2}}">
+                  升级至本等级还需在任意{{level.medalDetail.targetCount2 }}个业态：
+                  <text class="category-text" bindtap="showCategoryPopup">{{category.getLimitedCategoryNames(categories)}}</text>
+                </block>
+                <block wx:else>
+                  升级至本等级还需在任意业态：
+                  <text class="category-text" bindtap="showCategoryPopup">{{category.getLimitedCategoryNames(categories)}}</text>
+                </block>
+              </view>
+              <view class="level-progress">
+                <view class="progress-bar">
+                  <view class="progress-fill" style="width: {{level.medalDetail.processValue || 0}}%"></view>
+                </view>
+              </view>
+              <view class="consumption-amount" wx:if="{{level.medalDetail.nextValue > 0 || level.medalDetail.nextValue2 > 0}}">
+                <text decode>再消费 ¥{{common.toThousands(level.medalDetail.nextValue <= 0 ? 1 : level.medalDetail.nextValue) }}, 即可达标</text>
+              </view>
+              <view class="consumption-amount" wx:else>
+                <text decode>{{level.medalDetail.remark}}</text>
+              </view>
+            </view>
+            <view class="level-image">
+              <mc-image src="{{level.Image || level.skinConfig.achievementLeftImage}}" folder="_row" />
+            </view>
+          </view>
+          <view class="progress-separator"></view>
+          <!-- 会员等级标识 -->
+          <view class="membership-level">
+            <image class="level-bar left" wx:if="{{index === 0}}" src="{{level.skinConfig.image2}}"></image>
+            <image class="level-bar left" wx:else src="{{level.skinConfig.image3}}"></image>
+            <image class="level-bar right" src="{{level.skinConfig.image3}}" wx:if="{{index !== activityLevels.length - 1}}"></image>
+            <image class="level-point" src="{{level.skinConfig.image1}}"></image>
+            <view class="current-level">LV{{index + 1}}</view>
+            <view class="pre-level" wx:if="{{index !== 0}}">LV{{index}}</view>
+            <view class="next-level" wx:if="{{index !== activityLevels.length - 1}}">
+              LV{{index + 2}}
+            </view>
+          </view>
+        </view>
+        <!-- 会员权益区域 -->
+        <view class="member-benefits">
+          <benefits-tabs activityContent="{{level.activityContent || []}}" currentIndex="{{level.currentBenefitIndex || 0}}" bind:change="handleBenefitChange" data-index="{{index}}" />
+          <!-- 优惠券列表 -->
+          <view class="coupon-list">
+            <!-- 加载状态 -->
+            <view class="loading-container" wx:if="{{level.rightsLoading}}">
+              <text class="loading-text">加载中...</text>
+            </view>
+            <!-- 权益列表 -->
+            <view class="coupon-item" wx:for="{{level.rightsList}}" wx:key="CouponId" wx:for-item="coupon" wx:for-index="couponIndex">
+              <view class="coupon-card" data-item="{{coupon}}" data-level-index="{{index}}" bind:tap="onCouponClick">
+                <view class="coupon-image">
+                  <mc-image src="{{coupon.Icon}}" class="coupon-image" />
+                </view>
+                <view class="coupon-details">
+                  <view class="coupon-header">
+                    <view class="coupon-center">
+                      <view class="coupon-title">{{coupon.Name || coupon.CouponName}}</view>
+                      <view view class="coupon-description">{{coupon.Description }}</view>
+                    </view>
+                    <view class="coupon-status {{level.ProgressStatus !== 1 ? 'disabled' : ''}}">
+                      <text wx:if="{{level.ProgressStatus !== 1}}">{{level.ProgressStatus === 0 ? '未达标' : '等级不符合'}}</text>
+                      <text wx:else>查看详情</text>
+                    </view>
+                  </view>
+                </view>
+              </view>
+            </view>
+            <!-- 空状态 -->
+            <view class="empty-state" wx:if="{{!level.rightsLoading && !level.rightsList.length}}">
+              <text class="empty-text">暂无权益</text>
+            </view>
+            <!-- 底部加载状态 -->
+            <view class="load-more" wx:if="{{level.rightsList.length > 0 && level.rightsLoadingMore}}">
+              <text class="load-more-text">加载中...</text>
+            </view>
+            <view class="load-more" wx:if="{{level.rightsList.length > 0 && !level.rightsHasMore}}">
+              <text class="load-more-text">没有更多了</text>
+            </view>
+          </view>
+        </view>
+      </scroll-view>
+    </view>
+  </swiper-item>
+</swiper>
+<wxs module="common" src="../../../extra/wxs/common.wxs" />
+<mc-popup bottom="center" panel-class="panel {{type}}" isShow="{{showSuccess}}" title="">
+  <image class="status-icon" wx:if="{{type === 'success'}}" src="https://i1.mallcoo.cn/sp_mall/8722pfc4-9e09-4a1d-9a44-608519e284e7.png" />
+  <!-- <image wx:else class="status-icon" src="https://i1.mallcoo.cn/sp_mall/8b29p977-816e-4c11-857d-b4c2270d8e19.png" /> -->
+  <view class="title">
+    {{type === 'success' ? '领取成功': '领取失败'}}
+    <view wx:if="{{type === 'success'}}">
+      <view wx:if="{{currentItem.Type !== 1}}" bindtap="gotoPage" data-url="{{couponUrl}}">
+        请前往卡包查看
+      </view>
+    </view>
+    <view class="tips" wx:else>{{errorMsg }}</view>
+  </view>
+  <view class="tips2" wx:if="{{type === 'success' && currentItem.Type === 1}}">
+    前往门店使用微信支付即默认抵扣
+    <view class="mt-10">查看券可前往：</view>
+    <view>微信-我-订单与卡包-券卡票证-优惠券</view>
+  </view>
+  <view class="bottom-container">
+    <view wx:if="{{type === 'success' && currentItem.Type === 1}}"></view>
+    <view class="confirm-btn" wx:elif="{{type === 'success' && currentItem.Type === 2}}" bindtap="gotoPage" data-url="{{couponUrl}}">
+      确定
+    </view>
+    <view wx:else class="cancel-btn" catchtap="closeHandler">请返回重试</view>
+  </view>
+  <image class="close-icon" slot="bottom" src="https://i1.mallcoo.cn/sp_mall/882bp370-3bee-4361-aec8-d65ade65e110.png" catchtap="closeHandler" />
+</mc-popup>
+<!-- 业态列表弹窗 -->
+<mc-popup isShow="{{showCategoryModal}}" bind:close="closeCategoryModal" title="" bottom="center" maskTapClose="{{true}}" panel-class="category-popup" panelStyle="width: 600rpx;">
+  <view class="category-modal-content">
+    <view class="modal-title">以下业态</view>
+    <view>{{category.getLimitedCategoryNames(categories)}}</view>
+    <view class="primary-btn" bindtap="closeCategoryModal">确认</view>
+  </view>
+</mc-popup>

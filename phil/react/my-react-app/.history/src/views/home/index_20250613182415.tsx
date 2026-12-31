@@ -1,0 +1,31 @@
+/*
+ * @Author: phil
+ * @Date: 2025-06-13 17:06:26
+ */
+import { useEffect, useState } from "react";
+
+export function Home() {
+  let [count, setCount] = useState(1);
+  useEffect(() => {
+    console.log("mount");
+
+    return () => {
+      console.log("unmount");
+    };
+  }, []);
+
+  useEffect(() => {
+    console.log("count change");
+  }, [count]);
+
+  useEffect(() => {
+    console.log("useEffect");
+  });
+
+  return (
+    <div>
+      <p>{count}</p>
+      <button onClick={() => setCount(++count)}>add</button>
+    </div>
+  );
+}

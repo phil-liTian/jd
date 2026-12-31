@@ -1,0 +1,416 @@
+{% extends "base/layout.njk" %}
+{% block title %}车场优惠定制{% endblock %}
+
+{% block css %}
+    <style>
+        .pt7 {
+            padding-top: 7px;
+        }
+
+        input {
+            padding: 0 10px;
+            height: 24px;
+            border-radius: 4px;
+            margin-right: 5px;
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+<div class="row" id="a-container">
+    <script type="text/template" id="a-template">
+       {% raw %}
+        <div class="col-md-12">
+            <div class="portlet box green">
+                <div class="portlet-title">
+                    <div class="caption"><i class="icon-user"></i>{{ title }}</div>
+                </div>
+                <div class="portlet-body form">
+                    <!-- BEGIN FORM-->
+                    <form id="formEdit" class="form-horizontal" action="#" novalidate="novalidate">
+                        <input id="mallID" name="MallID" type="hidden" value="{{ mallID }}" />
+                        <input id="parkID" name="ParkID" type="hidden" value="{{ parkID }}" />
+                        <input id="id" name="ID" type="hidden" value="{{ model.ID }}" />
+                        <div class="form-body">
+                            <ul class="nav nav-tabs custom_nav" id="nav-tabs-container">
+                                <li><a href="javascript:void(0);" data-href="{{ firstTabUrl }}">权益配置</a></li>
+                                {% for setItem in parkDiscountSetting %}
+                                    {% if setItem.BackUrl.indexOf('?') > -1 %}
+                                        {% set url = setItem.BackUrl + '&ParkID=' + parkID + '&groupID=6' %}
+                                    {% else %}
+                                        {% set url = setItem.BackUrl + '?ParkID=' + parkID + '&groupID=6' %}
+                                    {% endif %}
+                                    {% if url.toLowerCase().indexOf('/xfcmemberright') > -1 %}
+                                        <li class="active"><a href="javascript:void(0);" data-href="{{ url }}">{{ setItem.DiscountName }}</a></li>
+                                    {% else %}
+                                        <li><a href="javascript:void(0);" data-href="{{ url }}">{{ setItem.DiscountName }}</a></li>
+                                    {% endif %}
+                                {% endfor %}
+                            </ul>
+                            <div style="margin-bottom: 15px;">注：优先级从高到低(使用配置大于0的会员权益配置)</div>
+
+                            <div class="form-group">
+                                <label class="control-label col-md-2"> 智选：</label>
+                                <div class="form-group col-md-10">
+                                    <div class="row">
+                                        <div class="col-md-9 btnTitleMinWidth">
+                                            <div id="IsIntellegent-switch" class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                <input name="IsIntellegent" id="IsIntellegent" type="checkbox" class="toggle" {% if model.IsIntellegent %}checked{% endif %}/>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row" style="margin-top:10px;">
+                                        <div class="col-md-9 btnTitleMinWidth">
+                                            <p>当用户有需实付金额时，如用户有可用的会员权益，在进入订单页时默认为用户选中会员权益以使用</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- 分类型1 - 固定时间段 -->
+                            {% set memberRightType1 = null %}
+                            {% for mr in model.MemberRights %}
+                                {% if mr.TimeType == 1 %}
+                                    {% set memberRightType1 = mr %}
+                                {% endif %}
+                            {% endfor %}
+                            <div class="form-group" data-group="Fixed_1">
+                                <label class="control-label col-md-2">固定时间段：</label>
+                                <div class="col-md-10">
+                                    <div class="col-md-2">
+                                        <input id="StartTime" name="StartTime" type="text" class="Wdate form-control" style="height:200%" value="{{ memberRightType1.BeginTime if memberRightType1 and memberRightType1.BeginTime else defaultStartTime }}" onfocus="WdatePicker({ dateFmt: 'yyyy-MM-dd HH:mm:ss', isShowClear: false, readOnly: true })">
+                                    </div>
+                                    <div class="col-md-2">
+                                        <input id="EndTime" name="EndTime" type="text" class="Wdate form-control" style="height:200%" value="{{ memberRightType1.EndTime if memberRightType1 and memberRightType1.EndTime else defaultEndTime }}" onfocus="WdatePicker({ dateFmt: 'yyyy-MM-dd HH:mm:ss', isShowClear: false, readOnly: true })">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-group" data-group="Fixed_MemberRights_1">
+                                <label class="control-label col-md-2"></label>
+                                <div class="col-md-10 allowances-pl" id="member-rights-1-container">
+                                    {% for item in cards %}
+                                        {% set rightInfo1 = null %}
+                                        {% if memberRightType1 and memberRightType1.MemberRights %}
+                                            {% for mr in memberRightType1.MemberRights %}
+                                                {% if mr.CardTypeID == item.ID or mr.MemberLevel == item.Title %}
+                                                    {% set rightInfo1 = mr %}
+                                                {% endif %}
+                                            {% endfor %}
+                                        {% endif %}
+                                        <div class="form-group memberRight marLft0">
+                                            <label class="control-label memberLevel" data-id="{{ item.ID }}">
+                                                {{ item.Title }}
+                                            </label>
+                                            <div class="radio-list">
+                                                <div class="from-group">
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="{{ item.ID }}_MemberRight_1" value="Cash" {% if not rightInfo1 or rightInfo1.RightType == 'Cash' %}checked{% endif %}> 现金补贴
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="{{ item.ID }}_MemberRightAmount_1" name="{{ item.ID }}_MemberRightAmount_1" class="required number" type="text" placeholder="" value="{{ fenToYuan(rightInfo1.MemberAmount) if rightInfo1 else '0' }}">元
+                                                        <span for="{{ item.ID }}_MemberRightAmount_1" class="help-block"></span>
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="{{ item.ID }}_MemberRight_1" value="Time" {% if rightInfo1 and rightInfo1.RightType == 'Time' %}checked{% endif %}> 免费停车时长
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="{{ item.ID }}_MemberRightTime_1" name="{{ item.ID }}_MemberRightTime_1" class="required digits" type="text" placeholder="" value="{{ rightInfo1.MemberTime if rightInfo1 else '0' }}">分钟
+                                                        <span for="{{ item.ID }}_MemberRightTime_1" class="help-block"></span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+
+                            <!-- 分类型2 - 法定节假日 -->
+                            <div class="form-group" data-group="Fixed_2">
+                                <label class="control-label col-md-2">法定节假日：</label>
+                            </div>
+                            {% set memberRightType2 = null %}
+                            {% for mr in model.MemberRights %}
+                                {% if mr.TimeType == 2 %}
+                                    {% set memberRightType2 = mr %}
+                                {% endif %}
+                            {% endfor %}
+                            <div class="form-group" data-group="Fixed_MemberRights_2">
+                                <label class="control-label col-md-2"></label>
+                                <div class="col-md-10 allowances-pl" id="member-rights-2-container">
+                                    {% for item in cards %}
+                                        {% set rightInfo2 = null %}
+                                        {% if memberRightType2 and memberRightType2.MemberRights %}
+                                            {% for mr in memberRightType2.MemberRights %}
+                                                {% if mr.CardTypeID == item.ID or mr.MemberLevel == item.Title %}
+                                                    {% set rightInfo2 = mr %}
+                                                {% endif %}
+                                            {% endfor %}
+                                        {% endif %}
+                                        <div class="form-group memberRight marLft0">
+                                            <label class="control-label memberLevel" data-id="{{ item.ID }}">
+                                                {{ item.Title }}
+                                            </label>
+                                            <div class="radio-list">
+                                                <div class="from-group">
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="{{ item.ID }}_MemberRight_2" value="Cash" {% if not rightInfo2 or rightInfo2.RightType == 'Cash' %}checked{% endif %}> 现金补贴
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="{{ item.ID }}_MemberRightAmount_2" name="{{ item.ID }}_MemberRightAmount_2" class="required number" type="text" placeholder="" value="{{ fenToYuan(rightInfo2.MemberAmount) if rightInfo2 else '0' }}">元
+                                                        <span for="{{ item.ID }}_MemberRightAmount_2" class="help-block"></span>
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="{{ item.ID }}_MemberRight_2" value="Time" {% if rightInfo2 and rightInfo2.RightType == 'Time' %}checked{% endif %}> 免费停车时长
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="{{ item.ID }}_MemberRightTime_2" name="{{ item.ID }}_MemberRightTime_2" class="required digits" type="text" placeholder="" value="{{ rightInfo2.MemberTime if rightInfo2 else '0' }}">分钟
+                                                        <span for="{{ item.ID }}_MemberRightTime_2" class="help-block"></span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+
+                            <!-- 分类型3 - 周末休息日配置 -->
+                            {% set memberRightType3 = null %}
+                            {% for mr in model.MemberRights %}
+                                {% if mr.TimeType == 3 %}
+                                    {% set memberRightType3 = mr %}
+                                {% endif %}
+                            {% endfor %}
+                            <div class="form-group" data-group="Fixed_3">
+                                <label class="control-label col-md-2">周末休息日配置：</label>
+                                <div class="col-md-10" id="week-list-3-container">
+                                    <div class="checkbox-list">
+                                        {% for day in daysList %}
+                                            <label class="checkbox-inline">
+                                                <input type="checkbox" data-type="{{ day[0] }}" name="WeekList" value="{{ day[0] }}" {% if memberRightType3 and memberRightType3.WeekList.indexOf(day[0]) >= 0 %}checked{% endif %} onchange="WeekListChange3">{{ day[1] }}
+                                            </label>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-group" data-group="Fixed_MemberRights_3">
+                                <label class="control-label col-md-2"></label>
+                                <div class="col-md-10 allowances-pl" id="member-rights-3-container">
+                                    {% for item in cards %}
+                                        {% set rightInfo3 = null %}
+                                        {% if memberRightType3 and memberRightType3.MemberRights %}
+                                            {% for mr in memberRightType3.MemberRights %}
+                                                {% if mr.CardTypeID == item.ID or mr.MemberLevel == item.Title %}
+                                                    {% set rightInfo3 = mr %}
+                                                {% endif %}
+                                            {% endfor %}
+                                        {% endif %}
+                                        <div class="form-group memberRight marLft0">
+                                            <label class="control-label memberLevel" data-id="{{ item.ID }}">
+                                                {{ item.Title }}
+                                            </label>
+                                            <div class="radio-list">
+                                                <div class="from-group">
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="{{ item.ID }}_MemberRight_3" value="Cash" {% if not rightInfo3 or rightInfo3.RightType == 'Cash' %}checked{% endif %}> 现金补贴
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="{{ item.ID }}_MemberRightAmount_3" name="{{ item.ID }}_MemberRightAmount_3" class="required number" type="text" placeholder="" value="{{ fenToYuan(rightInfo3.MemberAmount) if rightInfo3 else '0' }}">元
+                                                        <span for="{{ item.ID }}_MemberRightAmount_3" class="help-block"></span>
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="{{ item.ID }}_MemberRight_3" value="Time" {% if rightInfo3 and rightInfo3.RightType == 'Time' %}checked{% endif %}> 免费停车时长
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="{{ item.ID }}_MemberRightTime_3" name="{{ item.ID }}_MemberRightTime_3" class="required digits" type="text" placeholder="" value="{{ rightInfo3.MemberTime if rightInfo3 else '0' }}">分钟
+                                                        <span for="{{ item.ID }}_MemberRightTime_3" class="help-block"></span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+
+                            <!-- 分类型4 - 其他星期配置 -->
+                            {% set memberRightType4 = null %}
+                            {% for mr in model.MemberRights %}
+                                {% if mr.TimeType == 4 %}
+                                    {% set memberRightType4 = mr %}
+                                {% endif %}
+                            {% endfor %}
+                            <div class="form-group" data-group="Fixed_4">
+                                <label class="control-label col-md-2">其他星期配置：</label>
+                                <div class="col-md-10" id="week-list-4-container">
+                                    <div class="checkbox-list">
+                                        {% for day in daysList %}
+                                            <label class="checkbox-inline">
+                                                <input type="checkbox" data-type="{{ day[0] }}" name="WeekListOther" value="{{ day[0] }}" {% if memberRightType4 and memberRightType4.WeekList.indexOf(day[0]) >= 0 %}checked{% endif %}>{{ day[1] }}
+                                            </label>
+                                        {% endfor %}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-group" data-group="Fixed_MemberRights_4">
+                                <label class="control-label col-md-2"></label>
+                                <div class="col-md-10 allowances-pl" id="member-rights-4-container">
+                                    {% for item in cards %}
+                                        {% set rightInfo4 = null %}
+                                        {% if memberRightType4 and memberRightType4.MemberRights %}
+                                            {% for mr in memberRightType4.MemberRights %}
+                                                {% if mr.CardTypeID == item.ID or mr.MemberLevel == item.Title %}
+                                                    {% set rightInfo4 = mr %}
+                                                {% endif %}
+                                            {% endfor %}
+                                        {% endif %}
+                                        <div class="form-group memberRight marLft0">
+                                            <label class="control-label memberLevel" data-id="{{ item.ID }}">
+                                                {{ item.Title }}
+                                            </label>
+                                            <div class="radio-list">
+                                                <div class="from-group">
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="{{ item.ID }}_MemberRight_4" value="Cash" {% if not rightInfo4 or rightInfo4.RightType == 'Cash' %}checked{% endif %}> 现金补贴
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="{{ item.ID }}_MemberRightAmount_4" name="{{ item.ID }}_MemberRightAmount_4" class="required number" type="text" placeholder="" value="{{ fenToYuan(rightInfo4.MemberAmount) if rightInfo4 else '0' }}">元
+                                                        <span for="{{ item.ID }}_MemberRightAmount_4" class="help-block"></span>
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="{{ item.ID }}_MemberRight_4" value="Time" {% if rightInfo4 and rightInfo4.RightType == 'Time' %}checked{% endif %}> 免费停车时长
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="{{ item.ID }}_MemberRightTime_4" name="{{ item.ID }}_MemberRightTime_4" class="required digits" type="text" placeholder="" value="{{ rightInfo4.MemberTime if rightInfo4 else '0' }}">分钟
+                                                        <span for="{{ item.ID }}_MemberRightTime_4" class="help-block"></span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-actions fluid">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="col-md-offset-3 col-md-9">
+                                        <button id="btnSave" class="btn green" type="button">保存</button>
+                                        <button id="btnClear" class="btn default" type="reset">重置</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                    <!-- END FORM-->
+                </div>
+            </div>
+        </div>
+       {% endraw %}
+    </script>
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+    <script src="/assets/datePicker/WdatePicker.js"></script>
+    <script type="text/javascript">
+        var parkID = Tools.GetParam('ParkID') || "";
+        var mallID = Tools.GetParam('mallID') || "";
+
+        function loadData(callback) {
+            var data = {
+                title: '车场优惠定制',
+                mallID: mallID,
+                parkID: parkID,
+                model: {
+                    ID: "",
+                    IsIntellegent: false,
+                    MemberRights: []
+                },
+                cards: [],
+                parkDiscountSetting: [],
+                firstTabUrl: '',
+                daysList: [
+                    [1, '周一'],
+                    [2, '周二'],
+                    [3, '周三'],
+                    [4, '周四'],
+                    [5, '周五'],
+                    [6, '周六'],
+                    [0, '周日']
+                ],
+                defaultStartTime: mpGlobalUtils.getTodayStart(),
+                defaultEndTime: mpGlobalUtils.getTodayEnd()
+            };
+
+            // 构建权益配置页面URL
+            data.firstTabUrl = '/ParkExtend/ParkFeeEdit?ids=' + parkID + '&mallID=' + mallID + '&groupID=6';
+
+            // 并发请求接口
+            var memberReq = $.ajax({
+                type: "POST",
+                url: mpGlobalUtils.createRequestPath("/DiscountManage/XFCMemberRight"),
+                data: {
+                    parkID: parkID,
+                    mallID: mallID
+                }
+            });
+
+            var discountSettingReq = $.ajax({
+                type: "POST",
+                url: mpGlobalUtils.createRequestPath("/DiscountCore/GetDiscountCoreConfig"),
+                data: {
+                    parkID: parkID,
+                    mallID: mallID
+                }
+            });
+
+            var cardLevelReq = $.ajax({
+                type: "POST",
+                url: mpGlobalUtils.createRequestPath("/DiscountCore/GetMemberCardInfoByMallID"),
+                data: {
+                    mallID: mallID
+                }
+            });
+
+            memberReq.done(function (res) {
+                if (res && res.m === 1) {
+                    var resData = res.d;
+                    if (resData.Model) {
+                        data.model = resData.Model;
+                    }
+                }
+            });
+
+            discountSettingReq.done(function (res) {
+                if (res && res.m === 1) {
+                    data.parkDiscountSetting = res.d || [];
+                }
+            });
+
+            cardLevelReq.done(function (res) {
+                if (res && res.m === 1) {
+                    data.cards = res.d || [];
+                }
+            });
+
+            // 所有接口都完成后一起渲染
+            $.when(memberReq, discountSettingReq, cardLevelReq).done(function () {
+                mpGlobalUtils.renderNjkTemplate({
+                    containerId: 'a-container',
+                    templateId: 'a-template',
+                    data: data
+                });
+                callback();
+            });
+        }
+
+        window.appInit = function () {
+            loadData(function () {
+                mpGlobalUtils.loadPluginStyle(['switch']);
+                Tools.CreateJs('/assets/scripts/discountmanage/XFCMemberRight.js', function () {
+                    Edit.init();
+                });
+            });
+        }
+    </script>
+{% endblock %}

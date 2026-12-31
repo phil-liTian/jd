@@ -1,0 +1,155 @@
+export const trackRouter = [
+  {
+    path: 'dataCenter/appid/index',
+    name: 'appid',
+    component: () => import('@/views/DataCenter/appid/appid.vue'),
+    meta: { name: 'APPID列表', points: 'BIM_M0015' },
+  },
+  {
+    path: 'dataCenter/appid/interface',
+    name: 'apiinterface',
+    component: () => import('@/views/DataCenter/appid/interface.vue'),
+    meta: { name: 'API接口列表', points: 'BIM_M0016' },
+  },
+
+  {
+    path: 'dataCenter/import/interface/statistics',
+    name: 'apiImportStatistics',
+    component: () => import('@/views/DataCenter/api/statistics.vue'),
+    meta: { name: 'API导入数据统计', points: '后台_API数据权限_导入数据统计' },
+  },
+  {
+    path: 'dataCenter/import/interface/filter',
+    name: 'apiImportStatistics',
+    component: () => import('@/views/DataCenter/api/filter.vue'),
+    meta: { name: 'API数据过滤', points: 'BIM_M0022' },
+  },
+  {
+    path: 'dataCenter/import/excel/:category/upload',
+    name: 'excelImportTask',
+    component: () => import('@/views/DataCenter/excel/upload.vue'),
+    meta: { name: 'Excel文件_导入', points: 'BIM_F0027' },
+  },
+  {
+    path: 'dataCenter/import/excel/statistics',
+    name: 'excelImportStatistics',
+    component: () => import('@/views/DataCenter/excel/statistics.vue'),
+    meta: { name: 'Excel数据统计', points: 'BIM_M0007' },
+  },
+  {
+    path: 'dataCenter/import/mp/statistics',
+    name: 'mpImportStatistics',
+    component: () => import('@/views/DataCenter/mp/statistics.vue'),
+    meta: { name: 'MP数据统计', points: 'BIM_M0011' },
+  },
+  {
+    path: 'dataCenter/import/interface/detail',
+    name: 'apiImportDetail',
+    component: () => import('@/views/DataCenter/api/detail.vue'),
+    meta: { name: 'API导入明细', points: 'BIM_M0012' },
+  },
+  {
+    path: 'dataCenter/import/excel/files',
+    name: 'excelImportTaskList',
+    component: () => import('@/views/DataCenter/excel/files.vue'),
+    meta: { name: 'Excel文件列表', points: 'BIM_M0006' },
+  },
+  {
+    path: 'dataCenter/targetMeasure',
+    name: 'targetMeasure',
+    component: () => import('@/views/DataCenter/targetMeasure/index.vue'),
+    meta: { name: '经营目标值', points: 'BIM_M0013' },
+  },
+  {
+    path: 'dataCenter/targetMeasure/:code',
+    name: 'targetMeasureDataDetail',
+    component: () => import('@/views/DataCenter/targetMeasure/detail.vue'),
+    meta: { name: '数据明细', points: 'BIM_M0013' },
+  },
+  {
+    path: 'track/Logs',
+    name: 'trackLogs',
+    component: () => import('@/views/Track/log.vue'),
+    meta: { name: '埋点结果查询', points: 'BIM_M0014' },
+  },
+  {
+    path: 'track/pagevisit/log',
+    name: 'pageVisitLog',
+    component: () => import('@/views/Track/pageVisitLog.vue'),
+    meta: { name: '埋点结果查询', points: 'BIM_M0014' },
+  },
+  {
+    path: 'track/marks',
+    name: 'trackMarks',
+    component: () => import('@/views/Track/mark.vue'),
+    meta: { name: '埋点列表', points: '后台_埋点管理_埋点列表' },
+  },
+  {
+    path: 'track/marks/add/:trackType',
+    name: 'batchAddtrackMarks',
+    component: () => import('@/views/Track/batchAddMark.vue'),
+    meta: { name: '埋点列表', points: '后台_埋点管理_埋点列表' },
+  },
+  {
+    path: 'track/error/statistics',
+    name: 'abnormalStatistics',
+    component: () => import('@/views/Track/statistics.vue'),
+    meta: { name: '埋点异常数据', points: 'BIM_M0019' },
+  },
+  {
+    path: 'track/earlywarn',
+    name: 'abnormalStatistics',
+    component: () => import('@/views/Track/earlywarn.vue'),
+    meta: { name: '埋点异常预警配置', points: 'BIM_M0020' },
+  },
+  {
+    path: 'track/modules',
+    name: 'trackModules',
+    component: () => import('@/views/Track/module.vue'),
+    meta: { name: '功能模块维护', points: 'BIM_M0017' },
+  },
+  {
+    path: 'track/pageComponent',
+    name: 'trackPageComponent',
+    component: () => import('@/views/Track/pageComponent.vue'),
+    meta: { name: '自定义页面组件维护', points: 'BIM_M0018' },
+  },
+  {
+    path: 'track/pagevisit',
+    name: 'trackpagevisit',
+    component: () => import('@/views/Track/pageVisit.vue'),
+    meta: { name: '页面维护（B端）', points: 'BIM_M0023' },
+  },
+  {
+    path: 'track/b/module',
+    name: 'bizmodule',
+    component: () => import('@/views/Track/bizmodule.vue'),
+    meta: { name: '业务模块维护（B端）', points: 'BIM_M0024' },
+  },
+  {
+    path: 'track/thirdPartyApp',
+    name: 'thirdPartyApp',
+    component: () => import('@/views/ThirdPartyApp/index.vue'),
+    meta: { name: '第三方应用维护', points: 'ThirdPartyAPP_view' },
+  },
+
+  // 可视化圈选
+  {
+    path: 'track/circleSelect',
+    name: 'circleSelect',
+    component: () => import('@/views/Track/CircleSelect/index.vue'),
+    meta: { name: '可视化圈选', points: '' },
+  },
+  {
+    path: 'track/circlemarks',
+    name: 'circlemarks',
+    component: () => import('@/views/Track/CircleMark/mark.vue'),
+    meta: { name: '已圈选列表', points: '' },
+  },
+  {
+    path: 'track/uncirclemarks',
+    name: 'uncirclemarks',
+    component: () => import('@/views/Track/CircleMark/uncirclemarks.vue'),
+    meta: { name: '未圈选列表', points: '' },
+  },
+]

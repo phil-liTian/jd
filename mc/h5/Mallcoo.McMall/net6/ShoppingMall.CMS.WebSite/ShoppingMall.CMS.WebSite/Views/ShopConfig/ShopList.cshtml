@@ -1,0 +1,520 @@
+﻿@using ShoppingMall.CMS.WebSite.Util
+@using ShoppingMall.Entity;
+@using ShoppingMall.CMS.BusinessModel.Config;
+
+@*@model ShoppingMall.CMS.WebSite.Models.OrderIndexModel*@
+@{
+    ViewBag.Title = "商户列表";
+    ViewBag.ParentMenuName = "商户管理";
+    bool noInAuthManage = !MPAccountAuthUtil.CheckInAccountAuth(ViewBag.mallID);
+
+    MallConfig mallConfig = ViewBag.MallConfig == null ? new MallConfig() : ViewBag.MallConfig as MallConfig;
+    bool canConfigRebate = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.RebateConfig);
+
+    List<GetSharePayAccountForDDLModel> sharePayAccountList = ViewBag.SharePayAccountList;
+
+
+}
+
+@Html.Partial("MaintTips")
+
+@Html.Partial("BreadCrumb")
+<style>
+    /*模态框遮罩层会把模态框盖住，特加此样式*/
+    .modal-backdrop {
+        z-index: 0 !important;
+    }
+
+    .radio-list .radio-inline {
+        width: 120px;
+    }
+
+    .batchSettings {
+        border-bottom: 1px solid #ebe2e2;
+    }
+</style>
+<style type="text/css">
+    .table td {
+        white-space: nowrap;
+    }
+</style>
+
+<div class="row">
+    <div class="col-md-12">
+        <!-- BEGIN Portlet PORTLET-->
+        <div class="portlet box red-sunglo">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>查询
+                </div>
+                <div class="tools">
+                    <a href="javascript:;" class="collapse" data-original-title="" title="">
+                    </a>
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="form1" class="form-horizontal">
+                    <input id="MallID" name="MallID" type="hidden" value="@ViewBag.MallID" autocomplete="off">
+                    <div class="form-body">
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">商户名称：</label>
+                            <div class="col-md-6">
+                                <input id="ShopName" name="ShopName" type="text" class="form-control" placeholder="请输入商户名称" autocomplete="off">
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">状态：</label>
+                            <div class="col-md-6">
+                                <select id="Status" name="Status" class="form-control" data-placeholder="全部" autocomplete="off">
+                                    <option value="0">全部</option>
+                                    <option value="1">启用</option>
+                                    <option value="2">禁用</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">用户消费积分：</label>
+                            <div class="col-md-6">
+                                <select id="IsConsume" name="IsConsume" class="form-control" data-placeholder="全部" autocomplete="off">
+                                    <option value="0">全部</option>
+                                    <option value="1">是</option>
+                                    <option value="2">否</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">商场审核退款：</label>
+                            <div class="col-md-6">
+                                <select id="CanApproveReturn" name="CanApproveReturn" class="form-control" data-placeholder="全部" autocomplete="off">
+                                    <option value="0">全部</option>
+                                    <option value="1">是</option>
+                                    <option value="2">否</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">商户楼层：</label>
+                            <div class="col-md-2">
+                                <select id="floor" name="floor" class="form-control">
+                                    <option value="">请选择</option>
+                                </select>
+                            </div>
+
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-3 col-md-9">
+                            <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <!-- END Portlet PORTLET-->
+    </div>
+</div>
+
+
+
+<div class="portlet box light-grey ">
+</div>
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-reorder"></i>商户列表
+                    @if (ViewBag.MallConfig == null)
+                    {
+                        <label style="color:red;">(未配置基础配置)</label>
+                    }
+                </div>
+                <div class="actions">
+                    @if (noInAuthManage)
+                    {
+                        <a href="javascript:void(0);" id="shopSelect" class="btn green btn-sm"><i class="icon-plus"></i>&nbsp;商户入驻</a>
+                    }
+                    <a onclick="shoplist.excelData();" id="outPut" class="btn green btn-sm"><i class="icon-arrow-down"></i>导出商户列表</a>
+                    @if (noInAuthManage)
+                    {
+                        <a id="a_settingModel" class="btn green btn-sm"><i class="icon-settings"></i>配置</a>
+                    }
+                    <a href="javascript:void(0);" class="btn green btn-sm" onclick="shoplist.getShowShopList(1);"><i class="icon-refresh"></i>刷新</a>
+                </div>
+            </div>
+            <div class="tab-content">
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!--弹出层[商户板块配置]-->
+<div id="div_ShowShopPlate" class="modal fade" aria-hidden="true">
+    <div class="modal-dialog" style="width:60%; margin: 30px auto!important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <input type="hidden" id="CanConfigRebate" name="CanConfigRebate" value="@(canConfigRebate?1:0)">
+                <h4 class="modal-title">商户板块配置</h4>
+            </div>
+            <div class="modal-body">
+                <div class="portlet-body">
+                    <div class="row" style="margin-bottom:15px;">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="col-md-3 control-label">C端首页展示：</label>
+                                <div class="col-md-8">
+                                    @{
+                                        string checkedStr = string.Empty;
+                                        string valueStr = "false";
+                                        if (mallConfig.IsShowShopList.HasValue && mallConfig.IsShowShopList.Value)
+                                        {
+                                            checkedStr = "checked=\"checked\"";
+                                            valueStr = "true";
+                                        }
+                                    }
+                                    <input id="IsShowShopList" name="IsShowShopList" value="@valueStr" type="hidden" />
+                                    <input type="checkbox" id="ckbIsShowShopList" name="ckbIsShowShopList" @checkedStr class="make-switch" data-on="success" data-off="warning">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row" style="margin-bottom:15px;">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="col-md-3 control-label">配置C端首页商户板块标题：</label>
+                                <div class="col-md-8">
+                                    <input id="ShowShopTitle" name="ShowShopTitle" maxlength="15" type="text" value="@mallConfig.ShowShopTitle" class="form-control" placeholder="请输入C端首页商户板块标题" autocomplete="off">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row" style="margin-bottom:15px;">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="col-md-3 control-label">商户列表链接地址：</label>
+                                @{
+                                    string shopListUrl = string.Format("{0}shoplist?mid={1}", ShoppingMall.CMS.WebSite.Core.WebConfig.SiteDoamin_Shopping_M, ViewBag.mallID);
+                                }
+                                <label class="col-md-8 control-label">@shopListUrl</label>
+                            </div>
+                        </div>
+                    </div>
+
+                    @if (canConfigRebate)
+                    {
+                        <div class="portlet-body">
+                            <div class="portlet">
+                                <div class="portlet">
+                                    <div class="portlet-title">
+                                        <div class="caption">合单分账配置</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row" style="margin-bottom:15px;">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label class="col-md-3 control-label">开启分账功能：</label>
+                                        <div class="col-md-8">
+                                            @{
+                                                string checkedStrT = string.Empty;
+                                                string valueStrT = "false";
+                                                if (mallConfig.IsOpenRebate)
+                                                {
+                                                    checkedStrT = "checked=\"checked\"";
+                                                    valueStrT = "true";
+                                                }
+                                            }
+                                            <input id="IsOpenRebate" name="IsOpenRebate" value="@valueStrT" type="hidden" />
+                                            <input type="checkbox" id="ckbIsOpenRebate" name="ckbIsShowShopList" @checkedStrT class="make-switch" data-on="success" data-off="warning">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            @{
+                                string IsDisplayAccountSetting = mallConfig.IsOpenRebate ? "style=margin-bottom:15px;" : "style=display:none;margin-bottom:15px;";
+                            }
+
+                            <div class="row" id="MallMainAccountRow" style="margin-bottom:15px; display:none;">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label class="col-md-3 control-label">商场收款账号ID：</label>
+                                        <div class="col-md-4">
+                                            <input id="MallMainAccount" name="MallMainAccount" maxlength="10" onkeyup="this.value=this.value.replace(/\D/g,'')" type="text" value="@mallConfig.MallMainAccount" class="form-control" placeholder="请输入商场账号ID" autocomplete="off">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div style="display:none;">
+                                <div class="row" id="JDSendPostFeeAccountRow" @IsDisplayAccountSetting>
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label class="col-md-3 control-label">平台运费账号：</label>
+                                        <div class="col-md-4">
+                                            <input id="JDSendPostFeeAccount" name="JDSendPostFeeAccount" maxlength="10" onkeyup="this.value=this.value.replace(/\D/g,'')" type="text" value="@mallConfig.JDSendPostFeeAccount" class="form-control" placeholder="请配置京东速配运费收款账户ID" autocomplete="off">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row" id="PlatformAccountRow" @IsDisplayAccountSetting>
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label class="col-md-3 control-label">公共商品库收款账号：</label>
+                                        <div class="col-md-4">
+                                            <input id="PlatformAccount" name="PlatformAccount" maxlength="10" onkeyup="this.value=this.value.replace(/\D/g,'')" type="text" value="@mallConfig.PlatformAccount" class="form-control" placeholder="请配置公共商品库收款账户ID" autocomplete="off">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            </div>
+                        </div>
+                    }
+
+                    <div class="portlet-body">
+                        <div class="portlet">
+                            <div class="portlet">
+                                <div class="portlet-title">
+                                    <div class="caption"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row" style="margin-bottom:15px;">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">支持商场抽佣：</label>
+                                    <div class="col-md-8">
+                                        @{
+                                            string checkedStrT2 = string.Empty;
+                                            string valueStrT2 = "false";
+                                            if (mallConfig.SupportMallBrokerage)
+                                            {
+                                                checkedStrT2 = "checked=\"checked\"";
+                                                valueStrT2 = "true";
+                                            }
+                                        }
+                                        <input id="SupportMallBrokerage" name="SupportMallBrokerage" value="@valueStrT2" type="hidden" />
+                                        <input type="checkbox" id="ckbSupportMallBrokerage" name="ckbSupportMallBrokerage" @checkedStrT2 class="make-switch" data-on="success" data-off="warning">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row" style="margin-bottom:15px;">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label"></label>
+                                    <div class="col-md-8">
+                                        <span style="color:#cccccc;">开启后支持商场从商户订单交易（电子卡券类商品除外）中按比例进行抽佣</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        @{
+                            string IsDisplayMallBrokerage = mallConfig.SupportMallBrokerage ? "" : "style=display:none;";
+                        }
+                        <div id="MallBrokerageContent" @IsDisplayMallBrokerage>
+                            <div class="row" style="margin-bottom:15px;">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label class="col-md-3 control-label">商场抽佣收款账户：</label>
+                                        <div class="col-md-4">
+                                            <select id="MallBrokerageAccount" name="MallBrokerageAccount" class="form-control" data-placeholder="请选择" autocomplete="off">
+                                                @foreach (var item in sharePayAccountList)
+                                                {
+                                                    string selectedStr = item.MchId.ToString() == mallConfig.MallBrokerageAccount ? " selected " : "";
+                                                    <option value="@item.MchId" @selectedStr>@(item.MchId + "[" + item.Name + "]" + "[" + item.AccountTypeDesc + "]")</option>
+                                                }
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row" style="margin-bottom:15px;">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label class="col-md-3 control-label">商场统一抽佣比例：</label>
+                                        <div class="col-md-4" style="display:flex;">
+                                            <input id="OldMallBrokerageScale" name="OldMallBrokerageScale" type="hidden" value="@mallConfig.MallBrokerageScale" />
+                                            <input id="MallBrokerageScale" name="MallBrokerageScale" maxlength="10" onkeyup="shoplist.mallBrokerageScaleInputChange(this.value)" type="text" value="@mallConfig.MallBrokerageScale" class="form-control mall-brokerage-scale" placeholder="请输入0到30的整数" autocomplete="off">
+                                            <span style="display:flex;align-items:center;margin:0 5px;">%</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row" style="margin-bottom:15px;">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label class="col-md-3 control-label"></label>
+                                        <div class="col-md-8">
+                                            <span style="color:#cccccc;">根据用户订单实付金额按比例进行抽佣，如果单商户已配置分佣比例则以单商户配置为准</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row" style="margin-bottom:15px;display:none;" id="MallBrokerageTip">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label class="col-md-3 control-label"></label>
+                                        <div class="col-md-8">
+                                            <span style="color:red;">注：修改商场统一抽佣比例，将会影响商场下所有商户的抽佣比例，请谨慎操作</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="btn_settingOK" class="btn blue" style="">确定</button>
+                <button type="button" class="btn default" style="" data-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!--批量设置弹窗-->
+<div id="div_batchSettinsModal" class="modal fade" aria-hidden="true">
+    <div class="modal-dialog" style="width:30%; margin: 30px auto!important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">批量设置</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <form role="form" id="form1" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="form-group batchSettings">
+                            <label class="control-label col-md-3">状态</label>
+                            <div class="col-md-8">
+                                <div class="radio-list">
+                                    <label class="radio-inline">
+                                        <input type="radio" name="radio_Status" value="1">
+                                        批量开启
+                                    </label>
+                                    <label class="radio-inline">
+                                        <input type="radio" name="radio_Status" value="2">
+                                        批量关闭
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-group batchSettings">
+                            <label class="control-label col-md-3">用户消费积分</label>
+                            <div class="col-md-8">
+                                <div class="radio-list">
+                                    <label class="radio-inline">
+                                        <input type="radio" name="radio_ConsumeBonus" value="1">
+                                        批量启用
+                                    </label>
+                                    <label class="radio-inline">
+                                        <input type="radio" name="radio_ConsumeBonus" value="2">
+                                        批量禁用
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-group batchSettings">
+                            <label class="control-label col-md-3">商场审核退款</label>
+                            <div class="col-md-8">
+                                <div class="radio-list">
+                                    <label class="radio-inline">
+                                        <input type="radio" name="radio_AuditRefund" value="1">
+                                        批量开启
+                                    </label>
+                                    <label class="radio-inline">
+                                        <input type="radio" name="radio_AuditRefund" value="2">
+                                        批量关闭
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-group batchSettings">
+                            <label class="control-label col-md-3">商场自营商户</label>
+                            <div class="col-md-8">
+                                <div class="radio-list">
+                                    <label class="radio-inline">
+                                        <input type="radio" name="radio_Self" value="1">
+                                        批量是
+                                    </label>
+                                    <label class="radio-inline">
+                                        <input type="radio" name="radio_Self" value="2">
+                                        批量否
+                                    </label>
+                                </div>
+                            </div>
+                        </div>
+
+                        @if (mallConfig.IsProductChangeOnSale.HasValue && mallConfig.IsProductChangeOnSale.Value)
+                        {
+                            <div class="form-group batchSettings">
+                                <label class="control-label col-md-3">商品上架审核</label>
+                                <div class="col-md-8">
+                                    <div class="radio-list">
+                                        <label class="radio-inline">
+                                            <input type="radio" name="radio_PutawayAutid" value="1">
+                                            批量是
+                                        </label>
+                                        <label class="radio-inline">
+                                            <input type="radio" name="radio_PutawayAutid" value="2">
+                                            批量否
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" onclick="shoplist.batchUpdate()" class="btn blue" style="">确定</button>
+                <button type="button" class="btn default" style="" data-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@* -----------选择商户控件----------- *@
+<div id="seller_Modal" class="modal fade" tabindex="-1" data-keyboard="false">
+    <div class="modal-dialogShop">
+        <div class="modal-content" id="seller_Content">
+        </div>
+    </div>
+</div>
+
+
+
+@section scripts
+{
+    <script src="~/assets/plugins/clipboard.js/clipboard.min.js"></script>
+    <script type="text/javascript" src="~/assets/scripts/shopconfig/shoplist.js?v=@ShoppingMall.CMS.WebSite.Core.WebConfig.JS_VERSION"></script>
+    <script type="text/javascript">
+        // 回车键按下触发
+        $(document).keydown(function (event) {
+            if (event.keyCode == 13) {
+                $("#btnSearch").click();
+                return false;
+            }
+        });
+        $(document).ready(function () {
+            shoplist.init();
+            var clipboard = new Clipboard('.copyBtn');
+            clipboard.on('success', function (e) {
+                App.showTips("复制成功");
+            });
+        });
+    </script>
+}
+

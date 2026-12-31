@@ -1,0 +1,826 @@
+﻿@using Mc.ClientUser.MP.WebSite.Util;
+@using Mc.ClientUser.Entity;
+@using Mc.ClientUser.Enum;
+@using Mc.Mall.Enum;
+@using Mc.ClientUser.MP.Business.DataDict;
+@using Mc.Mall.Entity;
+@using Mc.MPUserIdentity.ContractModel;
+@{
+    Layout = null;
+    var list = ViewBag.list == null ? new List<MallCard>() : ViewBag.list as List<MallCard>;
+    var mallCardSetting = ViewBag.mallCardSetting == null ? new MallCardSetting() : ViewBag.mallCardSetting as MallCardSetting;
+    List<MemberCardConfig> memberCardConfigList = ViewBag.memberCardConfigList ?? new List<MemberCardConfig>();
+    List<UserInfo> userinfolist = ViewBag.userinfolist == null ? new List<UserInfo>() : ViewBag.userinfolist as List<UserInfo>;
+    bool isHas = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.MallMemberEdit);
+    bool isHasDetail = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.MallMemberDetail);
+    var mallConfig = ViewBag.mallConfig == null ? new MallConfig() : ViewBag.mallConfig as MallConfig;
+    var isAliPay = false;
+    if (mallConfig.CRMSNSTypeList != null && mallConfig.CRMSNSTypeList.Count > 0)
+    {
+        var crmSNSType = mallConfig.CRMSNSTypeList.FirstOrDefault(t => t == Mc.Mall.Enum.SNSType.AliPay);
+        isAliPay = crmSNSType == Mc.Mall.Enum.SNSType.AliPay ? true : false;
+    }
+    List<long> mallCardSnsUidList = ViewBag.mallCardSnsUidList == null ? new List<long>() : ViewBag.mallCardSnsUidList as List<long>;
+    List<MemberTag> membertaglist = ViewBag.membertaglist ?? new List<MemberTag>();
+    var mallList = ViewBag.MallList == null ? new List<Mall>() : ViewBag.MallList as List<Mall>;
+
+    #region CMSUser处理
+    var cmsUser = ViewBag.CMSUser == null ? new CMSUserSModel() : ViewBag.CMSUser as CMSUserSModel;
+    bool isSName = false;
+    bool isSIdCardNumber = false;
+    bool isSMobile = false;
+    bool isSHomeAddress = false;
+    bool isSEmail = false;
+    bool isSCarNumber = false;
+    if (cmsUser.ID > 0
+        && cmsUser.DataPermission != null
+        && cmsUser.DataPermission.IsSensitiveFieldControl
+        && cmsUser.DataPermission.IsSensitiveFieldQuery
+        && cmsUser.DataPermission.SensitiveFieldNameList != null && cmsUser.DataPermission.SensitiveFieldNameList.Count > 0)
+    {
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("Name"))
+        {
+            isSName = true;
+        }
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("IdCardNumber"))
+        {
+            isSIdCardNumber = true;
+        }
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("Mobile"))
+        {
+            isSMobile = true;
+        }
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("HomeAddress"))
+        {
+            isSHomeAddress = true;
+        }
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("Email"))
+        {
+            isSEmail = true;
+        }
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("CarNumber"))
+        {
+            isSCarNumber = true;
+        }
+    }
+    #endregion
+}
+<script>
+    $(function () { $("[data-toggle='tooltip']").tooltip(); });
+
+</script>
+<div class="tableinner fixed_table">
+    <table class="table table-bordered table-hover">
+        @if (list != null && list.Count() > 0)
+        {
+            <thead>
+                <tr>
+                    @*<th style="width:8px;"><input type="checkbox" class="group-checkable" data-set="#list .checkboxes" /></th>*@
+                    <th>用户id</th>
+                    <th>会员卡号</th>
+                    <th>外部编号</th>
+                    <th>手机</th>
+                    <th>会员等级</th>
+                    <th>开卡时间 <span class="tooltips" data-placement="right" data-toggle="tooltip" data-original-title="会员开通会员卡的时间"><img src="/assets/img/help.png" style="display:inline !important;" alt=""></span></th>
+                    <th>绑定时间 <span class="tooltips" data-placement="right" data-toggle="tooltip" data-original-title="会员卡与线上用户身份绑定的时间"><img src="/assets/img/help.png" style="display:inline !important;" alt=""></span></th>
+                    <th>激活时间</th>
+                    <th>当前积分</th>
+                    <th>开卡商场</th>
+                    <th>开卡来源</th>
+                    @if (isAliPay)
+                    {
+                        <th>支付宝会员卡</th>
+                    }
+                    <th>是否绑定</th>
+                    <th>标签</th>
+                    @{
+                        List<MallCardFieldsSetting> mallcardfieldssettinglist = new List<MallCardFieldsSetting>();
+                        if (mallCardSetting.RequiredFieldsList != null && mallCardSetting.RequiredFieldsList.Count > 0)
+                        {
+                            mallcardfieldssettinglist.AddRange(mallCardSetting.RequiredFieldsList);
+                        }
+                        if (mallCardSetting.ProfileFieldsList != null && mallCardSetting.ProfileFieldsList.Count > 0)
+                        {
+                            mallcardfieldssettinglist.AddRange(mallCardSetting.ProfileFieldsList);
+                        }
+                    }
+                    @if (mallcardfieldssettinglist.Count > 0)
+                    {
+                        foreach (var item in mallcardfieldssettinglist)
+                        {
+                            if (item.Type != MallCardFieldsType.Password)
+                            {
+                                if (item.Type == MallCardFieldsType.Credentials)
+                                {
+                                    <th>证件类型</th>
+                                    <th>证件号码</th>
+                                }
+                                else
+                                {
+                                    <th>@item.Desc</th>
+                                }
+                            }
+                        }
+                    }
+                    <th>最后修改</th>
+                    <th>状态</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                @foreach (var sc in list)
+                {
+                <tr>
+                    @*<td><input type="checkbox" class="checkboxes" value="@sc.ID" data-name="@sc.UserName" /></td>*@
+                    <td>@sc.UID</td>
+                    <td>@sc.CardNo</td>
+                    <td>@sc.RefID</td>
+                    @if (isSMobile && !string.IsNullOrEmpty(sc.Mobile))
+                    {
+                        <td>@(Mc.ClientUser.Util.Common.ReplaceWithSpecialChars(sc.Mobile, 3, 4, isReplace: true))</td>
+                    }
+                    else
+                    {
+                        <td>@sc.Mobile</td>
+                    }
+                    <td>@(memberCardConfigList != null && memberCardConfigList.Count > 0 ? memberCardConfigList.Where(x => x.ID == sc.CardTypeID).Select(t => t.Title).FirstOrDefault() : "")</td>
+                    <td>@(sc.ApplyTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"))</td>
+                    <td>@(sc.CreateTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"))</td>
+                    <td>@(sc.BISyncTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"))</td>
+                    <td>@(Math.Round(sc.Bonus, 3, MidpointRounding.AwayFromZero)) </td>
+                    @{
+                        var sourceMallName = "";
+                        if (mallList != null && mallList.Count > 0)
+                        {
+                            var mall = mallList.FirstOrDefault(t => t.ID == sc.SourceMallID);
+                            sourceMallName = mall != null ? mall.Name : "";
+                        }
+                    }
+                    <td>@sourceMallName</td>
+
+                    <td>
+                        @(Mc.ClientUser.MP.Business.DataDict.DataDict.OpenMamberCardSourceDict.FirstOrDefault(t => t.Key == sc.DataSource).Value)
+                    </td>
+                    @if (isAliPay)
+
+                    {
+                        var uid = mallCardSnsUidList.FirstOrDefault(t => t == sc.UID);
+                        <td>@(uid > 0 ? "有" : "无")</td>
+                    }
+                    <td>@(sc.IsBindUser ? "是" : "否") </td>
+                    @{
+                        var tags = "";
+                        var userinfo = userinfolist.Where(x => x.UID == sc.UID).FirstOrDefault();
+                        if (userinfo != null && membertaglist.Count > 0 && userinfo.MemberTagIDList != null && userinfo.MemberTagIDList.Count > 0)
+                        {
+                            var taglist = membertaglist.Where(x => userinfo.MemberTagIDList.Contains(x.ID)).Select(x => x.TagName);
+                            tags = string.Join(",", taglist);
+                        }
+                    }
+                    <td class="esip-150" title="@tags">@tags</td>
+                    @if (mallcardfieldssettinglist.Count > 0)
+                    {
+                        foreach (var item in mallcardfieldssettinglist)
+                        {
+                            bool isCredentials = false;
+                            if (item.Type != MallCardFieldsType.Password)
+                            {
+                                if (item.Type == MallCardFieldsType.Credentials)
+                                {
+                                    isCredentials = true;
+                                }
+                                if (userinfo != null)
+                                {
+                                    var credentialsType = "";
+                                    var value = "";
+                                    if (item.OpenMallCardField == OpenMallCardField.UserName)
+                                    {
+                                        value = userinfo.UserName;
+                                        if (isSName && !string.IsNullOrEmpty(userinfo.UserName))
+                                        {
+                                            value = Mc.ClientUser.Util.Common.ReplaceWithSpecialChars(userinfo.UserName, 1, 0, isReplace: true);
+                                        }
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.IDNum)
+                                    {
+                                        value = userinfo.IDNum;
+                                        if (isSIdCardNumber && !string.IsNullOrEmpty(userinfo.IDNum))
+                                        {
+                                            value = Mc.ClientUser.Util.Common.ReplaceWithSpecialChars(userinfo.IDNum, 3, 4, isReplace: true);
+                                        }
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Address)
+                                    {
+                                        value = userinfo.Address;
+                                        if (isSHomeAddress && !string.IsNullOrEmpty(userinfo.Address))
+                                        {
+                                            value = Mc.ClientUser.Util.Common.ReplaceWithSpecialChars(userinfo.Address, 3, 0, isReplace: true);
+                                        }
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Business)
+                                    {
+                                        value = userinfo.Business;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Email)
+                                    {
+                                        value = userinfo.Email;
+                                        if (isSEmail && !string.IsNullOrEmpty(userinfo.Email))
+                                        {
+                                            var emailIndex = userinfo.Email.LastIndexOf("@");
+                                            var endEmailIndex = 0;
+                                            if (emailIndex != -1)
+                                            {
+                                                endEmailIndex = userinfo.Email.Length - emailIndex;
+                                            }
+                                            value = Mc.ClientUser.Util.Common.ReplaceWithSpecialChars(userinfo.Email, 3, endEmailIndex, isReplace: true);
+                                        }
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Wechat)
+                                    {
+                                        value = userinfo.Wechat;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Reference)
+                                    {
+                                        value = userinfo.Reference;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.InviteCode)
+                                    {
+                                        value = userinfo.InviteCode;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.ThirdCardNo)
+                                    {
+                                        value = userinfo.ThirdCardNo;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.CarNO)
+                                    {
+                                        value = userinfo.CarNO;
+                                        if (isSCarNumber && !string.IsNullOrEmpty(userinfo.CarNO))
+                                        {
+                                            value = Mc.ClientUser.Util.Common.ReplaceWithSpecialChars(userinfo.CarNO, 3, 1, isReplace: true);
+                                        }
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Gender)
+                                    {
+                                        if (!userinfo.Gender.HasValue)
+                                        {
+                                            userinfo.Gender = GenderType.Unknown;
+                                        }
+                                        value = DataDict.GenderTypeDicts.ContainsKey(userinfo.Gender.Value) ? DataDict.GenderTypeDicts[userinfo.Gender.Value] : "";
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Education)
+                                    {
+                                        value = userinfo.Education.HasValue && DataDict.EducationDicts.ContainsKey(userinfo.Education.Value) ? DataDict.EducationDicts[userinfo.Education.Value] : null;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Marital)
+                                    {
+                                        value = userinfo.Marital.HasValue && DataDict.MaritalDicts.ContainsKey(userinfo.Marital.Value) ? DataDict.MaritalDicts[userinfo.Marital.Value] : null;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.HasChildren)
+                                    {
+                                        value = userinfo.HasChildren.HasValue && DataDict.HasChildrenDicts.ContainsKey(userinfo.HasChildren.Value) ? DataDict.HasChildrenDicts[userinfo.HasChildren.Value] : null;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Income)
+                                    {
+                                        value = userinfo.Income.HasValue && DataDict.IncomeDicts.ContainsKey(userinfo.Income.Value) ? DataDict.IncomeDicts[userinfo.Income.Value] : null;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Conveyance)
+                                    {
+                                        value = userinfo.Conveyance.HasValue && DataDict.ConveyanceDicts.ContainsKey(userinfo.Conveyance.Value) ? DataDict.ConveyanceDicts[userinfo.Conveyance.Value] : null;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.IsPostal)
+                                    {
+                                        value = userinfo.IsPostal.HasValue && DataDict.IsPostalDicts.ContainsKey(userinfo.IsPostal.Value) ? DataDict.IsPostalDicts[userinfo.IsPostal.Value] : "";
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Birthday)
+                                    {
+                                        value = userinfo.Birthday.HasValue ? userinfo.Birthday.Value.ToLocalTime().ToString("yyyy-MM-dd") : "";
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.ChildrenCount)
+                                    {
+                                        value = userinfo.ChildrenCount.ToString();
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Age)
+                                    {
+                                        value = userinfo.Age.ToString();
+                                        if (userinfo.Birthday.HasValue)
+                                        {
+                                            //生日填写过的以生日为准计算年龄
+                                            var nowNum = 0;
+                                            var birNum = 0;
+                                            if (int.TryParse(DateTime.Now.ToString("yyyyMMdd"), out nowNum) &&
+                                                int.TryParse(userinfo.Birthday.Value.ToString("yyyyMMdd"), out birNum))
+                                            {
+                                                value = ((nowNum - birNum) / 10000).ToString();
+                                            }
+                                        }
+                                        //出生年份有值的以出生年份为准计算年龄
+                                        if (userinfo.BirthorYear.HasValue && userinfo.BirthorYear.Value > 0)
+                                        {
+                                            var curYear = Convert.ToInt32(DateTime.Now.ToString("yyyy"));
+                                            value = (curYear - userinfo.BirthorYear.Value) > 0 ? (curYear - userinfo.BirthorYear.Value).ToString() : "0";
+                                        }
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Hobby)
+                                    {
+                                        List<string> checkboxs = new List<string>();
+                                        foreach (var dict in DataDict.HobbyDicts)
+                                        {
+                                            bool b = userinfo.HobbyList != null && userinfo.HobbyList.Contains(dict.Key);
+                                            if (b)
+                                            {
+                                                checkboxs.Add(dict.Value);
+                                            }
+                                        }
+                                        value = string.Join(",", checkboxs);
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.FocusInfo)
+                                    {
+                                        List<string> checkboxs = new List<string>();
+                                        foreach (var dict in DataDict.FocusInfoDicts)
+                                        {
+                                            bool b = userinfo.FocusInfoList != null && userinfo.FocusInfoList.Contains(dict.Key);
+                                            if (b)
+                                            {
+                                                checkboxs.Add(dict.Value);
+                                            }
+                                        }
+                                        value = string.Join(",", checkboxs);
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.AcceptInfoType)
+                                    {
+                                        List<string> checkboxs = new List<string>();
+                                        foreach (var dict in DataDict.AcceptInfoTypeDicts)
+                                        {
+                                            bool b = userinfo.AcceptInfoTypeList != null && userinfo.AcceptInfoTypeList.Contains(dict.Key);
+                                            if (b)
+                                            {
+                                                checkboxs.Add(dict.Value);
+                                            }
+                                        }
+                                        value = string.Join(",", checkboxs);
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.ShoppingInterest)
+                                    {
+                                        List<string> checkboxs = new List<string>();
+                                        foreach (var dict in DataDict.ShoppingInterestDicts)
+                                        {
+                                            bool b = userinfo.ShoppingInterestList != null && userinfo.ShoppingInterestList.Contains(dict.Key);
+                                            if (b)
+                                            {
+                                                checkboxs.Add(dict.Value);
+                                            }
+                                        }
+                                        value = string.Join(",", checkboxs);
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.ActiveInterest)
+                                    {
+                                        List<string> checkboxs = new List<string>();
+                                        foreach (var dict in DataDict.ActiveInterestDicts)
+                                        {
+                                            bool b = userinfo.ActiveInterestList != null && userinfo.ActiveInterestList.Contains(dict.Key);
+                                            if (b)
+                                            {
+                                                checkboxs.Add(dict.Value);
+                                            }
+                                        }
+                                        value = string.Join(",", checkboxs);
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Province)
+                                    {
+                                        value = userinfo.ProvincialAreas;
+                                        //value = string.IsNullOrEmpty(userinfo.Province) ? "" : userinfo.Province;
+                                        //value += string.IsNullOrEmpty(userinfo.City) ? "" : userinfo.City;
+                                        //value += string.IsNullOrEmpty(userinfo.Districts) ? "" : userinfo.Districts;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Credentials)
+                                    {
+                                        //isCredentials = true;
+                                        credentialsType = userinfo.CredentialsType != CredentialsType.Nil ? userinfo.CredentialsType.Description() : "";
+                                        value = userinfo.Credentials;
+
+                                        if(userinfo.CredentialsType == CredentialsType.IDCard && isSIdCardNumber && !string.IsNullOrEmpty(value))
+                                        {
+                                             value = Mc.ClientUser.Util.Common.ReplaceWithSpecialChars(value, 3, 4, isReplace: true);
+                                        }
+
+
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.ChildrenBirthday1)
+                                    {
+                                        value = userinfo.ChildrenBirthday1.HasValue ? userinfo.ChildrenBirthday1.Value.ToLocalTime().ToString("yyyy-MM-dd") : "";
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.ChildrenBirthday2)
+                                    {
+                                        value = userinfo.ChildrenBirthday2.HasValue ? userinfo.ChildrenBirthday2.Value.ToLocalTime().ToString("yyyy-MM-dd") : "";
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.ChildrenBirthday3)
+                                    {
+                                        value = userinfo.ChildrenBirthday3.HasValue ? userinfo.ChildrenBirthday3.Value.ToLocalTime().ToString("yyyy-MM-dd") : "";
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Remark1)
+                                    {
+                                        value = userinfo.Remark1;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Remark2)
+                                    {
+                                        value = userinfo.Remark2;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Remark3)
+                                    {
+                                        value = userinfo.Remark3;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Remark4)
+                                    {
+                                        value = userinfo.Remark4;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Remark5)
+                                    {
+                                        value = userinfo.Remark5;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Remark6)
+                                    {
+                                        value = userinfo.Remark6;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Remark7)
+                                    {
+                                        value = userinfo.Remark7;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Remark8)
+                                    {
+                                        value = userinfo.Remark8;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Remark9)
+                                    {
+                                        value = userinfo.Remark9;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Remark10)
+                                    {
+                                        value = userinfo.Remark10;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Remark11)
+                                    {
+                                        value = userinfo.Remark11;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Remark12)
+                                    {
+                                        value = userinfo.Remark12;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Remark13)
+                                    {
+                                        value = userinfo.Remark13;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Remark14)
+                                    {
+                                        value = userinfo.Remark14;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Remark15)
+                                    {
+                                        value = userinfo.Remark15;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Remark16)
+                                    {
+                                        value = userinfo.Remark16;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Remark17)
+                                    {
+                                        value = userinfo.Remark17;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Remark18)
+                                    {
+                                        value = userinfo.Remark18;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Remark19)
+                                    {
+                                        value = userinfo.Remark19;
+                                    }
+                                    else if (item.OpenMallCardField == OpenMallCardField.Remark20)
+                                    {
+                                        value = userinfo.Remark20;
+                                    }
+                                    if (item.Type == MallCardFieldsType.ProCityArea || item.Type == MallCardFieldsType.MultiLevelLinkage)
+                                    {
+                                        try
+                                        {
+                                            var vmodel = Newtonsoft.Json.JsonConvert.DeserializeObject<Mc.ClientUser.ViewModel.ProvinceCityAreaViewModel>(string.IsNullOrEmpty(value) ? "" : value);
+                                            var provincecityareaviewmodel = vmodel == null ? new Mc.ClientUser.ViewModel.ProvinceCityAreaViewModel() : vmodel;
+                                            value = provincecityareaviewmodel.Province + provincecityareaviewmodel.City + provincecityareaviewmodel.Districts;
+                                        }
+                                        catch
+                                        {
+                                            value = "";
+                                        }
+                                    }
+
+                                    if (!item.IsPre && (item.Type == Mc.Mall.Enum.MallCardFieldsType.Checkbox || item.Type == Mc.Mall.Enum.MallCardFieldsType.Dropdownbox || item.Type == Mc.Mall.Enum.MallCardFieldsType.ManyCheckBox || item.Type == Mc.Mall.Enum.MallCardFieldsType.Radiobutton) && !string.IsNullOrEmpty(value))
+                                    {
+                                        var subValue = "";
+                                        var op = value.Replace("，", ",").Replace(" ", "");
+                                        if (op.Length > 0 && !string.IsNullOrEmpty(item.Options))
+                                        {
+                                            var arr = op.Split(',');
+                                            if (arr.Length > 1)
+                                            {
+                                                var options = item.Options.Split(',');
+                                                if (options.Length > 1)
+                                                {
+                                                    for (int i = 0; i < arr.Length; i++)
+                                                    {
+                                                        for (int j = 0; j < options.Length; j++)
+                                                        {
+                                                            if (options[j].Split(':').Length > 1 && arr[i] == options[j].Split(':')[0])
+                                                            {
+                                                                subValue += options[j].Split(':')[1] + ",";
+                                                            }
+                                                        }
+                                                    }
+                                                }
+
+                                            }
+                                            else if (arr.Length == 1)
+                                            {
+                                                var options = item.Options.Split(',');
+                                                if (options.Length > 1)
+                                                {
+                                                    for (int i = 0; i < options.Length; i++)
+                                                    {
+                                                        if (options[i].Split(':').Length > 1 && arr[0] == options[i].Split(':')[0])
+                                                        {
+                                                            subValue += options[i].Split(':')[1] + ",";
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+
+                                        if (!string.IsNullOrEmpty(subValue))
+                                        {
+                                            value = subValue.Substring(0, subValue.Length - 1);
+                                        }
+                                    }
+
+                                    if (isCredentials)
+                                    {
+                                        <td class="esip-150" title="@credentialsType">@credentialsType</td>
+                                    }
+                                    <td class="esip-150" title="@value">@value</td>
+
+                                    #region 丢弃
+                                    //if (item.Type == MallCardFieldsType.Text)
+                                    //{
+                                    //    var value = "";
+                                    //    #region
+                                    //    if (item.OpenMallCardField == OpenMallCardField.UserName)
+                                    //    {
+                                    //        value = userinfo.UserName;
+                                    //    }
+                                    //    else if (item.OpenMallCardField == OpenMallCardField.IDNum)
+                                    //    {
+                                    //        value = userinfo.IDNum;
+                                    //    }
+                                    //    else if (item.OpenMallCardField == OpenMallCardField.Address)
+                                    //    {
+                                    //        value = userinfo.Address;
+                                    //    }
+                                    //    else if (item.OpenMallCardField == OpenMallCardField.Business)
+                                    //    {
+                                    //        value = userinfo.Business;
+                                    //    }
+                                    //    else if (item.OpenMallCardField == OpenMallCardField.Email)
+                                    //    {
+                                    //        value = userinfo.Email;
+                                    //    }
+                                    //    else if (item.OpenMallCardField == OpenMallCardField.Wechat)
+                                    //    {
+                                    //        value = userinfo.Wechat;
+                                    //    }
+                                    //    else if (item.OpenMallCardField == OpenMallCardField.Reference)
+                                    //    {
+                                    //        value = userinfo.Reference;
+                                    //    }
+                                    //    else if (item.OpenMallCardField == OpenMallCardField.InviteCode)
+                                    //    {
+                                    //        value = userinfo.InviteCode;
+                                    //    }
+                                    //    else if (item.OpenMallCardField == OpenMallCardField.ThirdCardNo)
+                                    //    {
+                                    //        value = userinfo.ThirdCardNo;
+                                    //    }
+                                    //    else if (item.OpenMallCardField == OpenMallCardField.CarNO)
+                                    //    {
+                                    //        value = userinfo.CarNO;
+                                    //    }
+                                    //    else if (item.OpenMallCardField == OpenMallCardField.Remark1)
+                                    //    {
+                                    //        value = userinfo.Remark1;
+                                    //    }
+                                    //    else if (item.OpenMallCardField == OpenMallCardField.Remark2)
+                                    //    {
+                                    //        value = userinfo.Remark2;
+                                    //    }
+                                    //    else if (item.OpenMallCardField == OpenMallCardField.Remark3)
+                                    //    {
+                                    //        value = userinfo.Remark3;
+                                    //    }
+                                    //    #endregion
+                                    //    <td>@value</td>
+                                    //    }
+                                    //else if (item.Type == MallCardFieldsType.Dropdownbox)
+                                    //{
+                                    //    var value = "";
+                                    //    #region
+                                    //    if (item.OpenMallCardField == OpenMallCardField.Gender)
+                                    //    {
+                                    //        if (!userinfo.Gender.HasValue)
+                                    //        {
+                                    //            userinfo.Gender = GenderType.Unknown;
+                                    //        }
+                                    //        value = DataDict.GenderTypeDicts.ContainsKey(userinfo.Gender.Value) ? DataDict.GenderTypeDicts[userinfo.Gender.Value] : "";
+                                    //    }
+                                    //    else if (item.OpenMallCardField == OpenMallCardField.Education)
+                                    //    {
+                                    //        value = userinfo.Education.HasValue && DataDict.EducationDicts.ContainsKey(userinfo.Education.Value) ? DataDict.EducationDicts[userinfo.Education.Value] : null;
+                                    //    }
+                                    //    else if (item.OpenMallCardField == OpenMallCardField.Marital)
+                                    //    {
+                                    //        value = userinfo.Marital.HasValue && DataDict.MaritalDicts.ContainsKey(userinfo.Marital.Value) ? DataDict.MaritalDicts[userinfo.Marital.Value] : null;
+                                    //    }
+                                    //    else if (item.OpenMallCardField == OpenMallCardField.HasChildren)
+                                    //    {
+                                    //        value = userinfo.HasChildren.HasValue && DataDict.HasChildrenDicts.ContainsKey(userinfo.HasChildren.Value) ? DataDict.HasChildrenDicts[userinfo.HasChildren.Value] : null;
+                                    //    }
+                                    //    else if (item.OpenMallCardField == OpenMallCardField.Income)
+                                    //    {
+                                    //        value = userinfo.Income.HasValue && DataDict.IncomeDicts.ContainsKey(userinfo.Income.Value) ? DataDict.IncomeDicts[userinfo.Income.Value] : null;
+                                    //    }
+                                    //    else if (item.OpenMallCardField == OpenMallCardField.Conveyance)
+                                    //    {
+                                    //        value = userinfo.Conveyance.HasValue && DataDict.ConveyanceDicts.ContainsKey(userinfo.Conveyance.Value) ? DataDict.ConveyanceDicts[userinfo.Conveyance.Value] : null;
+                                    //    }
+                                    //    else if (item.OpenMallCardField == OpenMallCardField.IsPostal)
+                                    //    {
+                                    //        value = DataDict.IsPostalDicts.ContainsKey(userinfo.IsPostal) ? DataDict.IsPostalDicts[userinfo.IsPostal] : "";
+                                    //    }
+                                    //    #endregion
+                                    //    <td>@value</td>
+                                    //}
+                                    //else if (item.Type == MallCardFieldsType.Datepicker)
+                                    //{
+                                    //    var value = "";
+                                    //    if (item.OpenMallCardField == OpenMallCardField.Birthday)
+                                    //    {
+                                    //        value = userinfo.Birthday.HasValue ? userinfo.Birthday.Value.ToLocalTime().ToString("yyyy-MM-dd") : "";
+                                    //    }
+                                    //    <td>@value</td>
+                                    //}
+                                    //else if (item.Type == MallCardFieldsType.Number)
+                                    //{
+                                    //    var value = "";
+                                    //    if (item.OpenMallCardField == OpenMallCardField.ChildrenCount)
+                                    //    {
+                                    //        value = userinfo.ChildrenCount.ToString();
+                                    //    }
+                                    //    if (item.OpenMallCardField == OpenMallCardField.Age)
+                                    //    {
+
+
+                                    //        value = userinfo.Age.ToString();
+                                    //        if (userinfo.Birthday.HasValue)
+                                    //        {
+                                    //            //生日填写过的以生日为准计算年龄
+                                    //            var nowNum = 0;
+                                    //            var birNum = 0;
+                                    //            if (int.TryParse(DateTime.Now.ToString("yyyyMMdd"), out nowNum) &&
+                                    //                int.TryParse(userinfo.Birthday.Value.ToString("yyyyMMdd"), out birNum))
+                                    //            {
+                                    //                value = ((nowNum - birNum) / 10000).ToString();
+                                    //            }
+                                    //        }
+                                    //    }
+                                    //    <td>@value</td>
+                                    //}
+                                    //else if (item.Type == MallCardFieldsType.Checkbox)
+                                    //{
+                                    //    #region
+                                    //    List<string> checkboxs = new List<string>();
+
+                                    //    if (item.OpenMallCardField == OpenMallCardField.Hobby)
+                                    //    {
+                                    //        foreach (var dict in DataDict.HobbyDicts)
+                                    //        {
+                                    //            bool b = userinfo.HobbyList != null && userinfo.HobbyList.Contains(dict.Key);
+                                    //            if (b)
+                                    //            {
+                                    //                checkboxs.Add(dict.Value);
+                                    //            }
+                                    //        }
+                                    //    }
+                                    //    else if (item.OpenMallCardField == OpenMallCardField.FocusInfo)
+                                    //    {
+                                    //        foreach (var dict in DataDict.FocusInfoDicts)
+                                    //        {
+                                    //            bool b = userinfo.FocusInfoList != null && userinfo.FocusInfoList.Contains(dict.Key);
+                                    //            if (b)
+                                    //            {
+                                    //                checkboxs.Add(dict.Value);
+                                    //            }
+                                    //        }
+                                    //    }
+                                    //    else if (item.OpenMallCardField == OpenMallCardField.AcceptInfoType)
+                                    //    {
+                                    //        foreach (var dict in DataDict.AcceptInfoTypeDicts)
+                                    //        {
+                                    //            bool b = userinfo.AcceptInfoTypeList != null && userinfo.AcceptInfoTypeList.Contains(dict.Key);
+                                    //            if (b)
+                                    //            {
+                                    //                checkboxs.Add(dict.Value);
+                                    //            }
+                                    //        }
+                                    //    }
+                                    //    else if (item.OpenMallCardField == OpenMallCardField.ShoppingInterest)
+                                    //    {
+                                    //        foreach (var dict in DataDict.ShoppingInterestDicts)
+                                    //        {
+                                    //            bool b = userinfo.ShoppingInterestList != null && userinfo.ShoppingInterestList.Contains(dict.Key);
+                                    //            if (b)
+                                    //            {
+                                    //                checkboxs.Add(dict.Value);
+                                    //            }
+                                    //        }
+                                    //    }
+                                    //    else if (item.OpenMallCardField == OpenMallCardField.ActiveInterest)
+                                    //    {
+                                    //        foreach (var dict in DataDict.ActiveInterestDicts)
+                                    //        {
+                                    //            bool b = userinfo.ActiveInterestList != null && userinfo.ActiveInterestList.Contains(dict.Key);
+                                    //            if (b)
+                                    //            {
+                                    //                checkboxs.Add(dict.Value);
+                                    //            }
+                                    //        }
+                                    //    }
+                                    //    #endregion
+                                    //    <td>@(string.Join("，", checkboxs))</td>
+                                    //}
+                                    //else if (item.Type == MallCardFieldsType.Linkeddropdownbox)
+                                    //{
+                                    //    var value = "";
+                                    //    if (item.OpenMallCardField == OpenMallCardField.Province)
+                                    //    {
+                                    //        value = string.IsNullOrEmpty(userinfo.Province) ? "" : userinfo.Province;
+                                    //        value += string.IsNullOrEmpty(userinfo.City) ? "" : userinfo.City;
+                                    //        value += string.IsNullOrEmpty(userinfo.Districts) ? "" : userinfo.Districts;
+                                    //    }
+                                    //    <td>@value</td>
+                                    //}
+                                    #endregion
+                                }
+                                else
+                                {
+                                    if (isCredentials)
+                                    {
+                                        <td></td>
+                                    }
+                                    <td></td>
+                                }
+                            }
+                        }
+                    }
+                    <td>@sc.UpdateTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</td>
+                    <td>
+                        <span class="label label-sm @(CommonBLL.GetStatusCss((int)sc.Status))">@(Mc.ClientUser.MP.Business.DataDict.DataDict.StatusDictSimple[sc.Status])</span>
+                    </td>
+                    <td>
+
+                        @if (isHasDetail)
+                        {
+                            @*var mccl = (memberCardConfigList != null && memberCardConfigList.Count > 0) ? memberCardConfigList.Where(x => x.ID == sc.CardTypeID).Select(t => t.Title).FirstOrDefault() : "";
+                <a href="javascript:;" onclick="showChangeRank('@sc.ID', '@sc.CardNo','@sc.Mobile','@sc.Bonus','@(sc.ApplyTime.ToLocalTime().ToString("yyyy-MM-dd"))','@mccl')"><i class="icon-adjust"></i>调整会员等级</a>*@
+                            @*<a data-href="@Url.Action("MallMemberEdit", "Member", new {id = sc.ID, mallID = sc.MallID })" href="javascript:void(0)" class="btn default btn-xs purple"><i class="icon-edit"></i>编辑</a>*@
+                            <a data-href="@Url.Action("MallMemberDetail", "Member", new {id = sc.ID, mallID = sc.MallID,groupID=ViewBag.groupID })" target="_blank" class="btn default btn-xs purple">查看</a>
+                            @*if (sc.Status == Status.Normal)
+                {
+                    <a href="javascript:void(0);" class="btn default btn-xs black" onclick="changeDisabledStatus(@sc.ID);"><i class="icon-lock"></i>冻结 </a>
+                }
+                else
+                {
+                    <a href="javascript:void(0);" class="btn default btn-xs black" onclick="changeEnabledStatus(@sc.ID);"><i class="icon-ok"></i>恢复 </a>
+                }*@
+                        }
+                    </td>
+
+
+                </tr>
+                }
+            </tbody>
+        }
+        else
+        {
+            <tbody>
+                <tr>
+                    <td style="text-align: center">暂无数据....</td>
+                </tr>
+            </tbody>
+        }
+    </table>
+</div>
+@Html.Raw(ViewBag.pager)

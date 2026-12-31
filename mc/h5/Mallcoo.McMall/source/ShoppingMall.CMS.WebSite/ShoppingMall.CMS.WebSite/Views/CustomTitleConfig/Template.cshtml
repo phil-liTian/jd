@@ -1,0 +1,149 @@
+﻿
+@{
+    ViewBag.Title = "主题模板配置列表";
+    ViewBag.ParentMenuName = "定制管理";
+    bool titleAuth = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.TitleList);
+    bool titleOperateAuth = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.TitleOperate);
+    bool titleDetailAuth = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.TitleDetail);
+}
+<style>
+    [v-cloak] {
+        display: none;
+    }
+</style>
+@Html.Partial("BreadCrumb")
+<div id="app" v-cloak>
+    <div class="row">
+        <div class="col-md-12">
+            <div class="portlet box light grey ">
+                <div class="portlet-title">
+                    <div class="caption">
+                        <i class="icon-search"></i>查询
+                    </div>
+                    <div class="tools">
+                        <a class="collapse" href="javascript:;"></a>
+                    </div>
+                </div>
+                <div class="portlet-body form">
+                    <form role="form" class="form-horizontal" id="form1">
+                        <div class="form-body">
+                            <input id="PageIndex" name="PageIndex" type="hidden" value="1" />
+                            <div class="form-group">
+                                <label class="col-md-2 control-label">模板名称：</label>
+                                <div class="col-md-2">
+                                    <input v-model="formData.name" type="text" placeholder="请输模板名称" class="form-control"  onkeydown="if(event.keyCode==13)return false;" >
+                                </div>
+                                <label class="col-md-1 control-label">标签：</label>
+                                <div class="col-md-2 form_datetime">
+                                    <select v-model="formData.labelType" class="form-control" data-placeholder="全部">
+                                        <option value="0">全部</option>
+                                        <option value="1">热门</option>
+                                        <option value="2">上新</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-actions fluid">
+                            <div class="col-md-offset-3 col-md-9">
+                                <button id="btnSearch" class="btn green" type="button" @@click="getList(1)"><i class="icon-search"></i>查询</button>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-12">
+            <div class="portlet box green">
+                <div class="portlet-title">
+                    <div class="caption"><i class="icon-reorder"></i>主题配置列表</div>
+                    <div class="actions">
+                        <a href="/CustomTitleConfig/TemplateAdd?mallId=@ViewBag.MallID&titleId=@ViewBag.TitleID" target="_blank" class="btn green btn-sm"><i class="icon-plus"></i>新增</a>
+                        <a href="javascript:void(0);" class="btn green btn-sm" @@click="getList(1);"><i class="icon-refresh"></i>刷新</a>
+                    </div>
+                </div>
+                <div class="portlet-body">
+                    <div class="table-responsive" id="divList">
+                        <table id="table_items" class="table table-striped table-bordered table-hover">
+                            <thead>
+                                <tr>
+                                    <th>模板编号</th>
+                                    <th>模板名称</th>
+                                    <th>列表图片</th>
+                                    <th>实算使用订单笔数</th>
+                                    <th>初始展示订单笔数</th>
+                                    <th>展示权重</th>
+                                    <th>标签</th>
+                                    <th>默认徽标名</th>
+                                    <th>默认徽标图</th>
+                                    <th>默认酒标名</th>
+                                    <th>默认酒标图</th>
+                                    <th>状态</th>
+                                    <th>创建时间</th>
+                                    <th>操作时间</th>
+                                    <th>操作人</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <tr v-for="item in productTable.list">
+                                    <td>{{item.ID}}</td>
+                                    <td>{{item.Name}}</td>
+                                    <td>
+                                        <img :src="getImg(item.TempImg)" />
+                                    </td>
+                                    <td>{{item.UsedCount}}</td>
+                                    <td>{{item.InitialUsedCount}}</td>
+                                    <td>{{item.Sort}}</td>
+                                    <td>{{item.LabelTypeDesc}}</td>
+                                    <td>{{item.LabelName}}</td>
+                                    <td>
+                                        <img :src="getImg(item.LabelImgUrl)" />
+                                    </td>
+                                    <td>{{item.LabelBackName}}</td>
+                                    <td>
+                                        <img :src="getImg(item.LabelBackImgUrl,200)" />
+                                    </td>
+                                    <th>{{item.TemplateStatusDesc}}</th>
+                                    <td>{{timeFormate(item.CreateTime)}}</td>
+                                    <td>{{timeFormate(item.UpdateTime)}}</td>
+                                    <td>{{item.Updator}}</td>
+                                    <td>
+                                        <a :href="'/CustomTitleConfig/TemplateEdit?mallId=@ViewBag.MallID'+'&titleId='+item.TitleConfigID+'&id='+item.ID" target="_blank" class="btn default btn-xs purple" v-if="item.TemplateStatus!=20 && titleOperateAuth">编辑</a>
+                                        <a class="btn default btn-xs red" @@click="del(item.ID)" v-if="item.TemplateStatus!=20 && titleOperateAuth"><i class="icon-trash"></i>删除</a>
+                                        <a class="btn default btn-xs yellow" @@click="offline(item.ID)" v-if="item.TemplateStatus==20 && titleOperateAuth"><i class="icon-trash"></i>下架</a>
+                                        <a class="btn default btn-xs green" @@click="online(item.ID)" v-if="item.TemplateStatus!=20 && titleOperateAuth"><i class="icon-trash"></i>上架</a>
+                                        <a :href="'/CustomTitleConfig/TemplateDetail?mallId=@ViewBag.MallID'+'&titleId='+item.TitleConfigID+'&id='+item.ID" target="_blank" class="btn default btn-xs " v-if="item.TemplateStatus==20 && titleDetailAuth">查看</a>
+                                        <a :href="'/MaterialPubWish/Index?mallId=@ViewBag.MallID'+'&tempId='+item.ID" target="_blank" class="btn default btn-xs " v-if="titleAuth || titleDetailAuth">寄语配置</a>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                        <pager v-show="productTable.total>0" ref="pageRef" :pindex="productTable.pageIndex" :psize="productTable.pageSize" :ptotal="productTable.total"> </pager>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+@Html.Partial("Template_View")
+
+@section scripts{
+    <script src="~/assets/plugins/goodphoto/goodphoto.js"></script>
+    <script src="~/assets/plugins/vue/vue.js"></script>
+    <script>
+        var mallId = "@ViewBag.MallID";
+        var titleId = "@ViewBag.TitleID";
+        App.ImgBaseURL = "@(ShoppingMall.CMS.WebSite.Core.WebConfig.DynamicImagePath)";
+        var _titleAuth = "@titleAuth" == "True";
+        var _titleOperateAuth = "@titleOperateAuth" == "True";
+        var _titleDetailAuth = "@titleDetailAuth" == "True";
+    </script>
+    <script src="~/assets/scripts/custom/customTitleConfig/template.js?v=@DateTime.Now.ToString("yyyyMMddHHmmss")"></script>
+}
+
+

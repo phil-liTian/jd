@@ -1,0 +1,23 @@
+package com.jd.mallcoo.custom.mpcore.repository.redis;
+
+import io.lettuce.core.ClientOptions;
+import io.lettuce.core.protocol.ProtocolVersion;
+import org.springframework.boot.autoconfigure.data.redis.LettuceClientConfigurationBuilderCustomizer;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.data.redis.connection.lettuce.LettuceClientConfiguration;
+
+/**
+ * @author liuxiaoqing45
+ * @date 2022-04-12
+ */
+@Configuration
+public class SpringConfig implements LettuceClientConfigurationBuilderCustomizer {
+
+    @Override
+    public void customize(LettuceClientConfiguration.LettuceClientConfigurationBuilder clientConfigurationBuilder) {
+        // manually specifying RESP2
+        clientConfigurationBuilder.clientOptions(ClientOptions.builder()
+                .protocolVersion(ProtocolVersion.RESP2)
+                .build());
+    }
+}

@@ -1,0 +1,174 @@
+﻿@{
+    ViewBag.Title = "兑换记录";
+    ViewBag.BodyClass = "bodyClass";
+}
+@section styles{
+    <link href="@StyleUrl("~/areas/gift/assets/css/smc_IntegralV2.css")" rel="stylesheet">
+}
+
+<script type="text/template" id="recordlist">
+    <%if(itemlist){
+    for(var i =0;i< itemlist.length;i++){%>
+    <div class="grp-item" onclick="detail('<%=itemlist[i].ID%>')">
+        <div class="flm-inner dis_box">
+            <div class="pic">
+                <img src="<%=util.formatImgUrl(itemlist[i].Thumbnail||itemlist[i].Photo, 80, 80, 4, false, 100, '', 1)%>" alt="" width="100%">
+            </div>
+            <div class="flm-box box_flex">
+                <p class="tit font16"><%=itemlist[i].GiftName%></p>
+                <p class="num">
+                    <%var ishowbonus=(itemlist[i].GiftPayType==1&&itemlist[i].RealFee==0); %>
+                    <%if(!ishowbonus){%>
+                    <span class="fc_default font16 price1"><%=util.milliFormat(itemlist[i].RealFee)%></span> 积分
+                    <%}%>
+                    <%if(itemlist[i].GiftPayType==1){%>
+                    <%if(!ishowbonus){%>+<%}%>
+                    <span class="fc_default font16 price2"><%=util.milliFormat(itemlist[i].PayMoney)%></span> 元
+                </p>
+                <%}%>
+            </div>
+        </div>
+        <div class="state">
+            <span class="date font14"><%=itemlist[i].CreateTime%></span>
+            <%if(itemlist[i].Status == 1){%>
+            <span class="cor-green font14 fr">兑换成功</span>
+            <%}else if(itemlist[i].Status == 2){%>
+            <span class="cor-blue font14 fr">待支付</span>
+            <%}else{%>
+            <span class="f_color999 font14 fr">兑换失败</span>
+            <%}%>
+        </div>
+    </div>
+    <%}}%>
+</script>
+
+<div class="wrap">
+    <header class="hd_nav">
+        <a href="javascript:void(0);" class="icon-back_previous"  data-back></a>
+        <h3 class="tit font18">兑换记录</h3>
+    </header>
+    <div class="prokind">
+        <div class="inner">
+            <div class="cur">全部</div>
+            <div data-val="2" style="display:none;">待支付</div>
+            <div data-val="1">兑换成功</div>
+            <div data-val="12">兑换失败</div>
+        </div>
+    </div>
+
+    <div class="grouporder" id="grouporder">
+        
+    </div>
+    <div id="loadALl"></div>
+</div>
+
+@section scripts{
+     <script>
+         document.querySelector(".all-mask,.acorn-null") && document.querySelector(".all-mask,.acorn-null").addEventListener("touchmove", function (n) {
+             n.preventDefault()
+         }, !1);
+         // scroll事件
+         window.addEventListener('scroll', loadonnew, false);
+         // 
+         function loadonnew() {
+             var h = document.documentElement.clientHeight,
+                 h1 = document.documentElement.scrollHeight,
+                 h2 = document.body.scrollTop||document.documentElement.scrollTop;
+             // 离底部100px && 非加载中状态
+             if (h2 >= h1 - h - 100 && !page.option.loading && !page.option.over) {
+                 page.getData(++page.option.step);
+             }
+         }
+         $login_url = $login_url + "&_ops_id=2";
+         var page = {
+             option: { step: 1, unit: 5, over: false, loading: false, st:null},
+             reset: function () {
+                 this.option = $.extend(this.option, { step: 1, unit: 5, over: false, loading: false});
+             },
+             addList: function () {
+                 //清空列表
+                 $('#grouporder').empty();
+                 this.reset();
+                 this.getData(this.option.step);
+             },
+             getData: function () {
+                 if (this.option.over) {
+                     return false;
+                 }
+                 // 加载中
+                 this.option.loading = true;
+                 if (this.option.loading) {
+                     $('#loadALl').text("");
+                 }
+
+                 var _this = this;
+                 // 使用ajax替换
+                 var postData = { mid: $mid, pi: this.option.step, ps: this.option.unit, m: util.getCookie("_uid"), st: this.option.st };
+                 invokeAPI($SiteDomain_API + "giftmanager/GetGiftOrderList", postData, {
+                     successCallback: function (res) {
+                         _this.option.loading = false;
+                         var length = res.d.length;
+                         if (length > 0) {
+                             var templateId = "recordlist";
+                             var html = new EJS({ text: $('#' + templateId).html() }).render({ itemlist: res.d });
+                             $('#grouporder').append(html);
+                             if (length < _this.option.unit) {
+                                 _this.option.over = true;
+                                 $('#loadALl').text("以上为全部");
+                             }
+                         }
+                         else {
+                             _this.option.over = true;
+                             if (_this.option.step == 1) {
+                                 $('#loadALl').text("暂无数据");
+                             }
+                             else {
+                                 $('#loadALl').text("以上为全部");
+                             }
+                         }
+                     },
+                     errorCallback: function (res) {
+                         if (res.Code == 320) { app.gotoPage($login_url); return false; }
+                         lib.showError(res.e);
+                     },
+                     showLoadingFun: function () {
+                         //lib.showLoading("加载中");
+                     },
+                     hideLoadingFun: function () {
+                         lib.hideLoading();
+                     }
+                 }, 1);
+             },
+             isMixPay: function () {
+                 invokeAPI($SiteDomain_API + "giftmanager/IsOpenMixPay", { mid: $mid }, {
+                     successCallback: function (res) {
+                         if (res.d) {
+                             $(".inner div[data-val='2']").show();
+                         }
+                     },
+                     errorCallback: function (res) {
+                     }
+                 });
+             }
+         }
+         // 初始化
+         app.onReady(function () {
+             $(".inner div").on('click', function () {
+                 if($(this).hasClass("cur"))
+                 {
+                     return;
+                 }
+                 $(".inner div").removeClass('cur');
+                 $(this).addClass("cur");
+                 page.option.st =  $(this).data("val");
+                 page.addList();
+             })
+             page.isMixPay();
+             page.addList();
+         })
+
+         function detail(id) {
+             app.gotoPage($SiteDomain + $mid + '/recorddetail?rid=' + id);
+         }
+     </script>
+}

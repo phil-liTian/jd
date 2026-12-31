@@ -1,0 +1,37 @@
+﻿using Mc.Mall.Enum;
+using ShoppingMall.Entity.Task;
+using ShoppingMall.Repository;
+using ShoppingMall.Task.OrderService.ClientMessage.SDK;
+using ShoppingMall.Task.Repository;
+
+namespace ShoppingMall.Task.OrderService.ClientMessage
+{
+    public class ClientMessageService
+    {
+
+        #region 仓储
+        private static ClientMessageTaskRepository clientMessageTaskRep => RepositoryContainer.Resolve<ClientMessageTaskRepository>();
+        #endregion
+
+        /// <summary>
+        /// C端发送消息任务
+        /// </summary>
+        public static void Job()
+        {
+            IEnumerable<ClientMessageTask> taskList = GetList();
+
+            foreach (var item in taskList)
+            {
+                SendMessageFactory.SendMessage(item);
+            }
+        }
+        /// <summary>
+        /// 获取发送数据
+        /// </summary>
+        /// <returns></returns>
+        private static IEnumerable<ClientMessageTask> GetList()
+        {
+            return clientMessageTaskRep.GetList(o => o.Status == Status.Normal);
+        }
+    }
+}

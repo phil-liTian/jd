@@ -1,0 +1,221 @@
+{% extends "layout.njk" %}
+
+{% set title = "集团列表" %}
+
+{% block content %}
+<!-- BEGIN PAGE HEADER-->
+<!-- END PAGE HEADER-->
+<div class="row">
+
+    <div class="col-md-12">
+
+        <div class="topbreadcrumb clearfix">
+            <div class="sub">{{ title }}</div>
+        </div>
+
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>查询
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">集团：</label>
+                                    <div class="col-md-9">
+                                        <select id="groupId" class="form-control select2me">
+                                            <option value="">请选择集团</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-offset-1 col-md-11">
+                                <button class="btn green" type="button" id="btnSearch"><i class="icon-search"></i>查询</button>
+                            </div>
+                        </div>
+                    </div>
+
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>{{ title }}</div>
+            </div>
+            <div class="portlet-body">
+                <div class="" id="divList">
+                    <!-- 列表数据将在这里动态加载 -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 列表数据模板 -->
+<script type="text/template" id="MallGroupListTemplate">
+{% raw %}
+<div class="tableinner fixed_table">
+    <table class="table table-bordered table-hover">
+        {% if data and data.length > 0 %}
+            <thead>
+                <tr>
+                    <th>集团编号</th>
+                    <th>集团名称</th>
+                    <th>最后修改</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+
+            <tbody>
+                {% for entity in data %}
+                <tr>
+                    <td>{{ entity.ID }}</td>
+                    <td>{{ entity.Name }}</td>
+                    <td>【{{ entity.UpdateTime }}】{{ entity.Updator }}</td>
+                    <td>
+                        <a href="/a/mp/MallGroup/MallList?mgroupID={{ entity.ID }}" target="_blank" class="btn default btn-xs purple" style="cursor:pointer">管理</a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        {% else %}
+            <tbody>
+                <tr>
+                    <td style="text-align: center">暂无数据....</td>
+                </tr>
+            </tbody>
+        {% endif %}
+    </table>
+</div>
+<div id="pageContainer"></div>
+{% endraw %}
+</script>
+{% endblock %}
+
+{% block scripts %}
+<script type="text/javascript">
+    // 列表数据渲染函数
+    function renderMallGroupList(response) {
+        if (typeof response === 'string') {
+            $('#divList').html(response);
+            return;
+        }
+
+        // 如果返回的是JSON数据，使用Nunjucks模板渲染
+        if (response.m === 1) {
+            var template = $('#MallGroupListTemplate').html();
+            var strHtml = nunjucks.renderString(template, response.d);
+            $('#divList').html(strHtml);
+
+            // 初始化分页控件
+            $("#pageContainer").mcPager({
+                pageIndex: response.d.page,
+                pageSize: response.d.pageSize,
+                className: "pagination",
+                totalPageCount: response.d.totalCount,
+                ajaxProviderFormat: "searchData({0})"
+            });
+            return;
+        }
+
+        $('#divList').html('<div class="tableinner fixed_table"><table class="table table-bordered table-hover"><tbody><tr><td style="text-align: center">暂无数据....</td></tr></tbody></table></div>');
+    }
+
+    // 搜索函数
+    function searchData(pageIndex) {
+        pageIndex = pageIndex || 1;
+        var rqData = "groupId=" + $("#groupId").val();
+        rqData += "&pageIndex=" + pageIndex;
+        rqData += "&pageSize=" + 20;
+        rqData += "&jsfunc=searchData";
+        var pageContent = $('#divList');
+        App.blockUI(pageContent, false);
+
+        $.ajax({
+            type: "GET",
+            data: rqData,
+            url: "/api/mp/MallGroup/ListView",
+            success: function (res) {
+                App.unblockUI(pageContent);
+                if (res != null && res != "") {
+                    renderMallGroupList(res);
+                }
+                fixedTableColumn();
+            },
+            error: function (res) {
+                App.unblockUI(pageContent);
+                $('#modal_tip_body').html('搜索失败，请重试!');
+                $('#modal_tip').modal('show');
+                setTimeout(function () {
+                    $('#modal_tip').modal('hide');
+                }, 2000);
+            }
+        });
+        return false;
+    }
+
+    // 加载集团列表数据
+    function loadGroupList() {
+        $.ajax({
+            type: "POST",
+            url: "/api/mp/MallGroup/GetGroupList",
+            data: {},
+            success: function(res) {
+                if (res && res.d && res.d.data) {
+                    var groups = res.d.data;
+                    var groupSelect = document.getElementById('groupId');
+                    
+                    // 清空现有选项（保留"请选择"）
+                    groupSelect.innerHTML = '<option value="">请选择集团</option>';
+                    
+                    // 添加集团选项
+                    for (var i = 0; i < groups.length; i++) {
+                        var option = document.createElement('option');
+                        option.value = groups[i].ID;
+                        option.textContent = '[' + groups[i].ID + '] ' + groups[i].Name;
+                        groupSelect.appendChild(option);
+                    }
+                }
+            },
+            error: function() {
+                console.error('加载集团列表失败');
+            }
+        });
+    }
+
+    // 表单处理
+    function handleForm() {
+        $('#keyword').keypress(function (e) {
+            if (e.which == 13) {
+                searchData();
+                return false;
+            }
+        });
+
+        $('#btnSearch').click(function () {
+            searchData();
+        });
+    }
+
+    window.appInit = function () {
+        // 加载集团列表
+        loadGroupList();
+        
+        handleForm();
+        searchData();
+        window.searchData = searchData;
+    }
+</script>
+{% endblock %}

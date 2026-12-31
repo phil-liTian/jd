@@ -1,0 +1,406 @@
+﻿@using Mc.Web.Util;
+@using Mc.Mall.Entity;
+@using Mc.BI.Library.Model;
+@{
+    ViewBag.Title = "商场首页";
+    var mall = ViewBag.mall != null ? ViewBag.mall as Mc.Mall.Entity.Mall : new Mc.Mall.Entity.Mall();
+    //维保
+    Maintenance maintenanceEn = ViewBag.MaintenanceEn ?? new Maintenance();
+    //数据统计
+    IndexSummaryModel summaryModel = ViewBag.IndexSummaryData ?? new IndexSummaryModel();
+    //常用功能
+    Template tempEn = ViewBag.CommonFunctions;
+    var tempHtml = "";
+    if (tempEn != null)
+    {
+        tempHtml = tempEn.Content.Replace(oldValue: "{mallid}", newValue: mall.ID.ToString());
+    }
+    //待处理事项
+    List<TodoItem> todoItemList = ViewBag.TodoItemList ?? new List<TodoItem>();
+
+    var dayYear = DateTime.Now.Year;
+
+    Mallcoo.LiteApp.Service.ContractModel.APIResponse<Mallcoo.LiteApp.Service.ContractModel.DTO.GetMallWxMiniAppWxaCodeModel> WeApp =
+         (Mallcoo.LiteApp.Service.ContractModel.APIResponse<Mallcoo.LiteApp.Service.ContractModel.DTO.GetMallWxMiniAppWxaCodeModel>)ViewBag.WeApp;
+}
+
+<link href="~/assets/css/maintenance.css?v=1.9" rel="stylesheet" />
+
+<style type="text/css">
+    .grayTag {
+        color: gray;
+    }
+</style>
+
+<div class="mt-main clearfix">
+    <!-- 中间结构 -->
+    <div class="mt-center">
+        <div class="mt-center-inner">
+            <div class="mt-item">
+                <div class="mt-title clearfix">数据统计 (@(DateTime.Now.Year)年度)<em class="mt-title-sub"></em><em class="mt-refresh-btn" id="refresh"><i class="icon-refresh"></i>获取最新数据</em><span style="padding: 13px 0;font-size: 12px;line-height: 1.3;text-align: right;">数据更新截止时间为<br>@(DateTime.Today.ToString("yyyy-MM-dd")+"  00:00:00")</span></div>
+                <div class="mt-center-content">
+                    <div class="mt-data-list clearfix">
+                        <div class="mt-data-item">
+                            <div class="mt-data-item-inner">
+                                @{
+                                    var TillNow_WXCount = summaryModel.TillNow_WXCount.HasValue ? summaryModel.TillNow_WXCount.Value.ToString("N0") : "—";
+                                    var title = summaryModel.TillNow_WXCount.HasValue ? "当前数据为微信接口同步的总微信粉丝数" : "当前微信接口未同步最新数据,需要耐心<br/>等待微信同步最新数据,请迟些再来查看";
+                                }
+                                <div class="mt-data-name mt-ellipsis">总微信粉丝数 <span class="tooltips" data-placement="bottom" data-original-title="@title"><img src="/assets/img/help.png" alt="" /></span></div>
+                                @{
+                                    if (summaryModel.TillNow_WXCount.HasValue)
+                                    {
+                                        <div class="mt-data-total mt-ellipsis" title="总微信粉丝数: @TillNow_WXCount"><span>@TillNow_WXCount</span>个</div>
+                                    }
+                                    else
+                                    {
+                                        <div class="mt-data-total mt-ellipsis" title="@title"><span>@TillNow_WXCount</span></div>
+                                    }
+                                }
+
+                                <div class="mt-data-calc mt-ellipsis" title="本年度新增:@(summaryModel.ThisYear_FollowCount.ToString("N0"))个"><i class="fa fa-arrow-up"></i>@(summaryModel.ThisYear_FollowCount.ToString("N0"))个</div>
+                            </div>
+                        </div>
+                        <div class="mt-data-item">
+                            <div class="mt-data-item-inner">
+                                <div class="mt-data-name mt-ellipsis">总会员卡数</div>
+                                <div class="mt-data-total mt-ellipsis" title="总会员卡数: @summaryModel.TillNow_MemberCount.ToString("N0")"><span>@summaryModel.TillNow_MemberCount.ToString("N0")</span>个</div>
+                                <div class="mt-data-calc mt-ellipsis" title="本年度新增:@(summaryModel.ThisYear_MemberCount.ToString("N0"))个"><i class="fa fa-arrow-up" ></i>@(summaryModel.ThisYear_MemberCount.ToString("N0"))个</div>
+                            </div>
+                        </div>
+                        <div class="mt-data-item">
+                            <div class="mt-data-item-inner">
+                                <div class="mt-data-name mt-ellipsis">积分</div>
+                                <div class="mt-data-total mt-ellipsis" title="本年度已增加 @summaryModel.ThisYear_AddBonus.ToString("N0") 积分"><span>@summaryModel.ThisYear_AddBonus.ToString("N0")</span>积分</div>
+                                <div class="mt-data-calc mt-ellipsis" title="本年度已使用 @(Math.Abs(summaryModel.ThisYear_UseBonus).ToString("N0")) 积分">已使用：@(Math.Abs(summaryModel.ThisYear_UseBonus).ToString("N0"))积分</div>
+                            </div>
+                        </div>
+                        <div class="mt-data-item">
+                            <div class="mt-data-item-inner">
+                                <div class="mt-data-name mt-ellipsis">券发放</div>
+                                <div class="mt-data-total mt-ellipsis" title="本年度已发放 @summaryModel.ThisYear_RecieveCount.ToString("N0") 张"><span>@summaryModel.ThisYear_RecieveCount.ToString("N0")</span>张</div>
+                                <div class="mt-data-calc mt-ellipsis" title="本年度核销率:@(summaryModel.ThisYear_VerificateRate)%">核销率：@(summaryModel.ThisYear_VerificateRate)%</div>
+                            </div>
+                        </div>
+                        <div class="mt-data-item">
+                            <div class="mt-data-item-inner">
+                                <div class="mt-data-name mt-ellipsis">团购</div>
+                                <div class="mt-data-total mt-ellipsis" title="本年度已售 @summaryModel.ThisYear_SaleAmount.ToString("N") 元"><span>@summaryModel.ThisYear_SaleAmount.ToString("N")</span>元</div>
+                                <div class="mt-data-calc mt-ellipsis" title="本年度已售@(summaryModel.ThisYear_SaleCount.ToString("N0")) 笔">@(summaryModel.ThisYear_SaleCount.ToString("N0"))笔</div>
+                            </div>
+                        </div>
+                        <div class="mt-data-item">
+                            <div class="mt-data-item-inner">
+                                <div class="mt-data-name mt-ellipsis">车场缴费</div>
+                                <div class="mt-data-total mt-ellipsis" title="本年度已缴费 @summaryModel.ThisYear_OrderPrice.ToString("N") 元"><span>@summaryModel.ThisYear_OrderPrice.ToString("N")</span>元</div>
+                                <div class="mt-data-calc mt-ellipsis" title="本年度已缴费@(summaryModel.ThisYear_AmontTimes.ToString("N0"))笔">@(summaryModel.ThisYear_AmontTimes.ToString("N0"))笔</div>
+                            </div>
+                        </div>
+                        <div class="mt-data-item">
+                            <div class="mt-data-item-inner">
+                                <div class="mt-data-name mt-ellipsis">积分换礼</div>
+                                <div class="mt-data-total mt-ellipsis" title="本年度已兑换 @Math.Abs(summaryModel.ThisYear_GiftBonus).ToString("N0")积分"><span>@Math.Abs(summaryModel.ThisYear_GiftBonus).ToString("N0")</span>积分</div>
+                                <div class="mt-data-calc mt-ellipsis" title="本年度已兑换@(summaryModel.ThisYear_GiftNumber.ToString("N0"))笔">@(summaryModel.ThisYear_GiftNumber.ToString("N0"))笔</div>
+                            </div>
+                        </div>
+                        <div class="mt-data-item" style="display:none;">
+                            <div class="mt-data-item-inner mt-cursor">
+                                <img class="mt-grow-icon" src="~/assets/img/index/mt-grow.png" alt="">
+                                <img class="mt-grow-icon" src="~/assets/img/index/mt-grow-blue.png" alt="">
+                                @{
+                                    var bi_mp_url = System.Configuration.ConfigurationManager.AppSettings["BI_MP"];
+                                }
+                                <div class="mt-data-more mt-ellipsis mt-cursor gotoHref" data-href="@bi_mp_url"><span>更多统计</span><i class="fa fa-angle-right mt-angle-right"></i></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="mt-item">
+                <div class="mt-title clearfix">常用功能</div>
+                <div class="mt-center-content">
+                    @Html.Raw(tempHtml)
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 左侧结构 -->
+    <div class="mt-left">
+        <div class="mt-item mt-left-inner">
+            @*<div class="mt-title mt-title--weather clearfix"><iframe scrolling="no" src="https://tianqiapi.com/api.php?style=tx&skin=pitaya" frameborder="0" width="100%" height="20" allowtransparency="true" style="margin-top: 18px;"></iframe></div>*@
+            <div class="mt-left-content text-center">
+                @{
+                    var defaultSrcPhoto = "/assets/img/images-mp/sample-mall.jpg";
+
+                    var srcPhoto = Mc.Web.Util.ImageUtility.GetPhotoByUrl(mall.Photo, 150, 1, PhotoResizeTypeEnum.WidthBase);
+                    srcPhoto = string.IsNullOrEmpty(srcPhoto) ? defaultSrcPhoto : srcPhoto;
+                }
+                @*<div class="">*@
+                <img defaultsrc="@defaultSrcPhoto" class="mt-shoplogo" src="@srcPhoto" alt="" width="100%">
+                @*</div>*@
+                <div class="mt-shopname">@(mall.ID > 0 ? mall.Name : "商场不存在")</div>
+                @if (maintenanceEn.Status == Mc.Mall.Enum.MaintenanceStatus.Normal && maintenanceEn.EndTime > DateTime.Now.AddDays(60))
+                {
+                    <!-- 正常-1-->
+                    <div>
+                        <p class="mt-endtime">@maintenanceEn.EndTime.ToString("yyyy.MM.dd") 维保到期</p>
+                    </div>
+                }
+                @if (maintenanceEn.Status == Mc.Mall.Enum.MaintenanceStatus.Normal && maintenanceEn.EndTime <= DateTime.Now.AddDays(60) && maintenanceEn.EndTime > DateTime.Now)
+                {
+                    var hasDays = (maintenanceEn.EndTime.Date - DateTime.Now.Date).Days;
+                    <!-- 维保到期60天内-2-->
+                    <div>
+                        <p class="mt-endtime">@maintenanceEn.EndTime.ToString("yyyy.MM.dd") 维保到期</p>
+                        @if (hasDays == 0)
+                        {
+                            <p class="mt-warning"><span>维保还有@((maintenanceEn.EndTime - DateTime.Now).Hours)</span>小时<span>@((maintenanceEn.EndTime - DateTime.Now).Minutes)</span>分钟后到期 </p>
+                        }
+                        else
+                        {
+                            <p class="mt-warning">维保还有 @(hasDays + 1) 天到期</p>
+                        }
+                    </div>
+                }
+                @if ((maintenanceEn.Status & Mc.Mall.Enum.MaintenanceStatus.Delayed) == Mc.Mall.Enum.MaintenanceStatus.Delayed && maintenanceEn.EndTime > DateTime.Now)
+                {
+                    <!-- 延期中-3-->
+                    var hasDays = (maintenanceEn.EndTime.Date - DateTime.Now.Date).Days;
+                    <div>
+                        @if (hasDays == 0)
+                        {
+                            <p class="mt-warning"><span>延期中 还有@((maintenanceEn.EndTime - DateTime.Now).Hours)</span>小时<span>@((maintenanceEn.EndTime - DateTime.Now).Minutes)</span>分钟后失效 </p>
+                        }
+                        else
+                        {
+                            <p class="mt-warning">延期中 还有@(hasDays)天失效</p>
+                        }
+                        <p class="mt-info">当延期失效后，系统服务将被停用<br>请尽快联系客户经理进行续保</p>
+                    </div>
+                }
+                @if ((maintenanceEn.Status & Mc.Mall.Enum.MaintenanceStatus.Expired) == Mc.Mall.Enum.MaintenanceStatus.Expired && maintenanceEn.IsEmergencyDelay == true
+                && maintenanceEn.EndTime > DateTime.Now)
+                {
+                    <!-- 紧急延期中-4-->
+                    <div>
+                        <input type="hidden" id="hidJinJiYanQi" value="@maintenanceEn.EndTime.ToString("yyyy-MM-dd HH:mm:ss")" />
+                        <div class="mt-warning">紧急延期中</div>
+                        <div class="mt-countdown"><span id="spJJHour">@((maintenanceEn.EndTime - DateTime.Now).Hours)</span>小时<span id="spJJMinutes">@((maintenanceEn.EndTime - DateTime.Now).Minutes)</span>分钟<span id="spJJSeconds">@((maintenanceEn.EndTime - DateTime.Now).Seconds)</span>秒后失效</div>
+                        <div class="mt-info">当延期失效后，系统服务将被停用<br>请尽快联系客户经理进行续保</div>
+                    </div>
+                }
+
+                <div class="mt-ercode-list">
+                    <div class="mt-ercode-item">
+                        @if (WeApp != null)
+                        {
+                            if (WeApp.Code == Mallcoo.LiteApp.Code.ApiReponseCode.WxMiniAppGetWxaCodeNoBind)
+                            {
+                                //未绑定小程序
+                                <div class="mt-unbindweapp-tip">
+                                    @*<span>亲，您还木有绑定微信公众号哦~</span>*@
+                                </div>
+                                <div style="margin-top:15px;" class="mt-ercode-desc text-center"><a href="/WeixinMini/WeixinMiniList/?mallID=@mall.ID&groupID=4" class="btn blue btn-sm">立即绑定</a></div>
+                            }
+                            else if (WeApp.Code == Mallcoo.LiteApp.Code.ApiReponseCode.WxMiniAppGetWxaCodeNoRelease)
+                            {
+                                //已绑定 未发布
+                                <div class="mt-weapp-tip" >
+                                    @*<span>亲，您还木有绑定微信公众号哦~</span>*@
+                                </div>
+                                <div style="margin-top:15px;" class="mt-ercode-desc text-center"><a onclick="window.location.reload();" class="btn blue btn-sm">生成小程序码</a></div>
+                            }
+                            else if (WeApp.Data != null && !string.IsNullOrWhiteSpace(WeApp.Data.ImageBASE64Data))
+                            {
+                                <div class="mt-ercode-img">
+                                    <img src="data:image//png;base64,@WeApp.Data.ImageBASE64Data" width="100" height="100">
+                                </div>
+                                <div class="mt-ercode-desc text-center">扫描二维码<br>进入<span>微信小程序</span></div>
+                            }
+                        }
+                    </div>
+                    <div class="mt-ercode-item">
+                        @if (string.IsNullOrEmpty(ViewBag.Weixin))
+                        {
+                            <div class="mt-ercode-tip">
+                                @*<span>亲，您还木有绑定微信公众号哦~</span>*@
+                            </div>
+                            <div style="margin-top:15px;" class="mt-ercode-desc text-center"><a href="/Weixin/WeixinEmpower?mallID=@mall.ID&groupID=4" class="btn blue btn-sm">立即绑定</a></div>
+                        }
+                        else
+                        {
+                            <div class="mt-ercode-img">
+                                <img id="imgAvatar1" src="" width="100%">
+                                <input id="Url1" type="hidden" value="@ViewBag.Weixin" />
+                            </div>
+                            <div class="mt-ercode-desc text-center">扫描二维码<br>进入<span>微信公众号</span></div>
+                        }
+
+                    </div>
+                    <div class="mt-ercode-item">
+                        @if (ViewBag.isAppSetted == false)
+                        {
+                            <div class="mt-ercode-img">
+                                <span>3步搞定微网站</span>
+                            </div>
+                            <div style="margin-top:15px;" class="mt-ercode-desc text-center"><a href="/Config/ConfigCenter?mallID=@mall.ID&groupID=4" class="btn blue btn-sm">进入配置中心</a></div>
+                        }
+                        else
+                        {
+                            <div class="mt-ercode-img">
+                                <img id="imgAvatar2" src="" alt="" width="100%">
+                                <input id="Url2" type="hidden" value=@(WebConfig.SiteDomain_SPLapp + mall.ID) />
+                            </div>
+                            <div class="mt-ercode-desc text-center">扫描二维码<br>进入<span>微网站</span></div>
+                        }
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="mt-right">
+        <div class="mt-item">
+            <div class="mt-title clearfix">待处理事项@*<span class="mt-cursor mt-f14"><i class="fa fa-rotate-right "></i> 刷新</span>*@</div>
+            <ul class="mt-pending-list">
+                @*<div class="mt-nodata">无</div>*@
+
+                @if (todoItemList != null && todoItemList.Count > 0)
+                {
+                    foreach (var item in todoItemList)
+                    {
+                        <li class="mt-pending-item clearfix gotoHref" data-href="@item.Url">
+                            <div class="pending-info mt-ellipsis">
+                                @item.Name
+                            </div>
+                            <span>
+                                <em class="peading-tag">@item.Count</em><i class="fa fa-angle-right mt-angle-right"></i>
+                            </span>
+                        </li>
+                    }
+                }
+                else
+                {
+                    <div class="mt-nodata">无</div>
+                }
+
+                @*<li class="mt-pending-item clearfix" data-href="">
+                        <div class="pending-info mt-ellipsis">
+                            待审核团购退单
+                        </div>
+                        <span>
+                            <em class="peading-tag">11</em><i class="fa fa-angle-right mt-angle-right"></i>
+                        </span>
+                    </li>
+                    <li class="mt-pending-item clearfix" data-href="">
+                        <div class="pending-info mt-ellipsis">
+                            待审核团购退单
+                        </div>
+                        <span>
+                            <em class="peading-tag">11</em><i class="fa fa-angle-right mt-angle-right"></i>
+                        </span>
+                    </li>*@
+            </ul>
+        </div>
+
+        <div class="mt-item">
+            <div class="mt-title clearfix">公告栏<span class="mt-cursor mt-f14" data-href=""><a class="grayTag" href="/News/IndexList?mallID=@mall.ID">更多</a></span></div>
+            <ul class="mt-notice-list">
+
+                @foreach (News item in Model)
+                {
+                    <li class="mt-notice-item">
+                        <span class="mt-notice-dot"></span>
+                        <div class="mt-notice-caption"><a class="grayTag" href="/News/Detail/@item.ID?mallID=@mall.ID">@item.Title</a></div>
+                        <div class="mt-notice-time mt-ellipsis">发布时间：<span>@item.PubDateStart.ToString("yyyy/MM/dd HH:mm")</span></div>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+
+    </div>
+
+    @section scripts
+{
+        <script type="text/javascript">
+            Window.appInit = function () {
+                $('.page-content').css('background-color', '#f2f3f5');  //首页背景色特殊处理
+
+                if ($("#Url1").val() != "") {
+                    $("#imgAvatar1").attr("src", "/service/QrCode?qr=" + $("#Url1").val() + "&w=111&h=111");
+                }
+                if ($("#Url2").val() != "") {
+                    $("#imgAvatar2").attr("src", "/service/QrCode?qr=" + $("#Url2").val() + "&w=100&h=100");
+                }
+
+                if ($('.mt-pending-list').find('li').length != 0) {
+                    $('.mt-right').addClass('mt-haspending');
+                }
+
+                $(".gotoHref").click(function () {
+                    window.location.href = $(this)[0].dataset.href;
+                });
+                $("#refresh").click(function () {
+                    refresh();
+                });
+
+                $('[data-toggle="tooltip"]').tooltip();
+
+                var getDateT = function (completeTime) {
+                    var stime = new Date();
+                    var etime = Date.parse(new Date(completeTime));
+                    var usedTime = etime - stime;  //两个时间戳相差的毫秒数
+                    var days = Math.floor(usedTime / (24 * 3600 * 1000));
+                    //计算出小时数
+                    var leave1 = usedTime % (24 * 3600 * 1000);    //计算天数后剩余的毫秒数
+                    var hours = Math.floor(leave1 / (3600 * 1000));
+                    //计算相差分钟数
+                    var leave2 = leave1 % (3600 * 1000);        //计算小时数后剩余的毫秒数
+                    var minutes = Math.floor(leave2 / (60 * 1000));
+                    //计算相差秒数
+                    var leave3 = leave2 % (60 * 1000);
+                    var seconds = Math.floor(leave3 / (1000));
+                    if (days == 0 && hours == 0 && minutes == 0 && minutes < 2) {
+                        return "0";
+                    } else {
+                        $("#spJJHour").html(days * 24 + hours);
+                        $("#spJJMinutes").html(minutes);
+                        $("#spJJSeconds").html(seconds);
+                    }
+                    return "1";
+                };
+                var showTips = function () {
+                    var startTime = $("#hidJinJiYanQi").val();
+                    var timeStr = getDateT(startTime);
+                    if (timeStr == "0") {
+                        window.clearInterval(showTips);
+                    }
+                };
+
+                var refresh = function () {
+                    var rqData = "mallID=" + Tools.GetParam("mallID");
+                    $.ajax({
+                        type: "POST",
+                        data: rqData,
+                        url: "/Mall/RefreshIndexSummary",
+                        success: function (res) {
+                            location.reload();
+                        },
+                        error: function (res) {
+                            location.reload();
+                        }
+                    });
+
+                };
+
+                var jinjiyanqiValue = $("#hidJinJiYanQi").val();
+                if (jinjiyanqiValue != undefined && jinjiyanqiValue != "") {
+                    window.setInterval(showTips, 1000);
+                }
+            }
+
+        </script>
+    }

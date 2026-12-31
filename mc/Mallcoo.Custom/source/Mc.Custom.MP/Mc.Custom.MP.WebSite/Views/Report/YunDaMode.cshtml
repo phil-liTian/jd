@@ -1,0 +1,289 @@
+﻿@{
+    ViewBag.Title = "运达汇报表";
+}
+
+
+<div class="row">
+    <div class="col-md-12">
+        @*@Html.Partial("NoticeView")*@
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>运达汇报表
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formSearch" class="form-horizontal">
+                    <input type="hidden" name="mallId" value="@ViewBag.MallID" />
+                    <div class="form-body">
+                        <div class="form-group">
+                            <label class="col-md-1 control-label">时间：</label>
+                            <div class="col-md-2">
+                                <input type="text" id="demo4" class="form-control daterangepicker-biglarge" readonly>
+                                <input id="StartDate" name="StartDate" type="hidden" size="16" value="" readonly class="form-control" placeholder="开始时间">
+                                <input id="EndDate" name="EndDate" type="hidden" size="16" readonly value="" class="form-control" placeholder="结束时间">
+                            </div>
+                            <select name="DateType" class="form-control col-md-1">
+                                <option value="day">日</option>
+                                <option value="month">月</option>
+                                <option value="year">年</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-2 col-md-9" id="btnDiv">
+                            @*<input type="hidden" name="MallID" id="MallID" value="@ViewBag.mallID" />*@
+                            <button id="btnSalesTotalDetail" class="btn green" type="button"><i class="icon-search"></i>销售总表</button>
+                            <button id="btnShopSalesTotalDetail" class="btn green" type="button"><i class="icon-search"></i>店铺销售统计表</button>
+                            <br />
+                            <br />
+                            <button id="btnSalesTotalExport" class="btn green" type="button" data-loading-text="导出中..."><i class="icon-download"></i>销售总表</button>
+                            <button id="btnShopSalesTotalExport" class="btn green" type="button" data-loading-text="导出中..."><i class="icon-download"></i>店铺销售统计表</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+@section scripts
+{
+    <script src="~/assets/scripts/datetimeformat.js"></script>
+    <script type="text/javascript">
+        var a = null;
+        Window.appInit = function () {
+            List.init();
+        }
+
+        var List = function () {
+
+            var pageContent = $('#divList');
+            var dateRangePicker = new Object();
+            var getList = function (pageIndex) {
+                App.blockUI(pageContent, false);
+
+            };
+            var form = $("#formList");
+            var handleForm = function () {
+                var error = $('.alert-danger', form);
+                var success = $('.alert-success', form);
+
+                //当前日期
+                var now = new Date(new Date().toLocaleDateString());
+                //var startTime = new Date(now.getTime() - (7 * 86400000));
+                //var startTime = new Date(now.format('yyyy-MM-dd'));
+                var startTime = new Date(now).addDate(-6);
+                $('.daterangepicker-biglarge').daterangepicker({
+                    "startDate": startTime,
+                    "endDate": now,
+                    "maxDate": now,
+                    //"dateLimit": { month: 1 },
+                    "timePicker": false,
+                    "autoUpdateInput": true,
+                    "singleDatePicker": false,
+                    "showDropdowns": false,
+                    "locale": {
+                        "separator": "~",
+                        "applyLabel": "确认",
+                        "cancelLabel": "删除",
+                        "format": "YYYY-MM-DD"
+                    },
+                }
+                    //, function(start, end, label) {
+                    //alert('开始时间: ' + start.format('YYYY-MM-DD HH:mm:ss') + ' 至 ' + end.format('YYYY-MM-DD HH:mm:ss'));
+                    //}
+                );
+
+                $('#demo4').on('apply.daterangepicker', function (ev, picker) {
+                    $('#StartDate').val(picker.startDate.format('YYYY-MM-DD'));
+                    $('#EndDate').val(picker.endDate.format('YYYY-MM-DD'));
+                     $(this).val(picker.startDate.format('YYYY-MM-DD') + ' ~ ' + picker.endDate.format('YYYY-MM-DD'));
+                });
+
+                $('#demo4').on('cancel.daterangepicker', function (ev, picker) {
+                    $(this).val('');
+                });
+
+                $('#StartDate').val(startTime.format('yyyy-MM-dd'));
+                $('#EndDate').val(now.format('yyyy-MM-dd'));
+                $('#demo4').val(startTime.format('yyyy-MM-dd') + ' ~ ' + now.format('yyyy-MM-dd'));
+
+
+                $("#btnSalesTotalExport").click(function () {
+                    exportSalesTotal();
+                });
+                $("#btnShopSalesTotalExport").click(function () {
+                    exportShopSalesTotal();
+                });
+                $("#btnSalesTotalDetail").click(function () {
+                    var rqData = "";
+                    var formJson = $('#formSearch').serializeObject();
+                    if (!valid(formJson)) {
+                        return false;
+                    }
+                    $.each(formJson, function (i, v) {
+                        rqData += i + "=" + v + "&";
+                    });
+                    rqData += Math.random();
+                    var url = "/report/YunDaModeSalesReportDetail?" + rqData;
+                    window.open(url);
+                });
+                $("#btnShopSalesTotalDetail").click(function () {
+                    var rqData = "";
+                    var formJson = $('#formSearch').serializeObject();
+                    if (!valid(formJson)) {
+                        return false;
+                    }
+                    $.each(formJson, function (i, v) {
+                        rqData += i + "=" + v + "&";
+                    });
+                    rqData += Math.random();
+                    var url = "/report/YunDaModeSalesByShopReportDetail?" + rqData;
+                    window.open(url);
+                });
+            }
+
+            return {
+                init: function () {
+                    handleForm();
+                    getList();
+                },
+                getList: getList
+                //deleteConfig: deleteConfig
+            };
+        }();
+        var valid = function (postData) {
+            if (postData.StartDate === undefined || postData.EndDate === undefined || postData.StartDate.length === 0 || postData.EndDate.length === 0) {
+                App.showTips("请选择时间区间");
+                return false;
+            }
+            return true;
+        }
+        function exportSalesTotal() {
+            let buttonId = "btnSalesTotalExport";
+            var rqData = "";
+            var formJson = $('#formSearch').serializeObject();
+            if (!valid(formJson)) {
+                return false;
+            }
+            //$('#btnShopExport').button('loading');
+            //$('#btnAreaExport').attr('disabled', 'disabled');
+            //$('#btnCouponShopExport').attr('disabled', 'disabled');
+            //$('#btnCouponAreaExport').attr('disabled', 'disabled');
+            btnLoading(buttonId);
+            $.each(formJson, function (i, v) {
+                rqData += i + "=" + v + "&";
+            });
+            rqData += Math.random();
+
+            //ajax
+            $.ajax("/report/YunDaModeSalesReportExport?" + rqData, {
+                method:"post",
+                success: function (res) {
+                    if (res.code == "success") {
+                        createDownload(res);
+                    } else {
+                        App.showTips(res.message);
+                    }
+                },
+                error: function (res) {
+                    console.log(res);
+                    App.showTips("导出出错");
+                },
+                complete: function () {
+                    btnReset(buttonId);
+                }
+            })
+        }
+
+        function exportShopSalesTotal() {
+            let buttonId = "btnShopSalesTotalExport";
+            var rqData = "";
+            var formJson = $('#formSearch').serializeObject();
+            if (!valid(formJson)) {
+                return false;
+            }
+            //$('#btnShopExport').button('loading');
+            //$('#btnAreaExport').attr('disabled', 'disabled');
+            //$('#btnCouponShopExport').attr('disabled', 'disabled');
+            //$('#btnCouponAreaExport').attr('disabled', 'disabled');
+            btnLoading(buttonId);
+            $.each(formJson, function (i, v) {
+                rqData += i + "=" + v + "&";
+            });
+            rqData += Math.random();
+
+            //ajax
+            $.ajax("/report/YunDaModeSalesByShopReportExport?" + rqData, {
+                method:"post",
+                success: function (res) {
+                    if (res.code == "success") {
+                        createDownload(res);
+                    } else {
+                        App.showTips(res.message);
+                    }
+                },
+                error: function (res) {
+                    console.log(res);
+                    App.showTips("导出出错");
+                },
+                complete: function () {
+                    btnReset(buttonId);
+                }
+            })
+        }
+
+        function createFile(str) {
+            var bytes = window.atob(str),
+                n = bytes.length,
+                u8arr = new Uint8Array(n);
+            while (n--) {
+                u8arr[n] = bytes.charCodeAt(n);
+            }
+            return new Blob([u8arr], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        }
+
+        function createDownload(res) {
+            var a = document.createElement("a");
+            a.href = window.URL.createObjectURL(createFile(res.data)); //下载路径指向这个文件对象
+            a.download =res.name;
+            document.body.appendChild(a);
+            a.click();    //指定页面自动下载文件
+        }
+
+        function btnLoading(id) {
+            $('.btnDiv>button').attr('disabled', 'disabled');
+            $('#' + id).button('loading');
+        }
+        function btnReset(id) {
+            $('.btnDiv>button').removeAttr('disabled');
+            $('#' + id).button('reset');
+        }
+
+        Date.prototype.format = function (fmt) {
+            var week = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+            var o = {
+                "M+": this.getMonth() + 1,                 //月份
+                "d+": this.getDate(),                    //日
+                "h+": this.getHours(),                   //小时
+                "m+": this.getMinutes(),                 //分
+                "s+": this.getSeconds(),                 //秒
+                "q+": Math.floor((this.getMonth() + 3) / 3), //季度
+                "S": this.getMilliseconds(),             //毫秒
+                "Week": week[this.getDay()]
+            };
+            if (/(y+)/.test(fmt)) {
+                fmt = fmt.replace(RegExp.$1, (this.getFullYear() + "").substr(4 - RegExp.$1.length));
+            }
+            for (var k in o) {
+                if (new RegExp("(" + k + ")").test(fmt)) {
+                    fmt = fmt.replace(RegExp.$1, (RegExp.$1.length == 1) ? (o[k]) : (("00" + o[k]).substr(("" + o[k]).length)));
+                }
+            }
+            return fmt;
+
+        };
+    </script>
+}

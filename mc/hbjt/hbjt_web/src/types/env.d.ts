@@ -1,0 +1,25 @@
+/// <reference types="vite/client" />
+
+declare module '*.vue' {
+  import { DefineComponent } from 'vue';
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any, @typescript-eslint/ban-types
+  const component: DefineComponent<{}, {}, any>;
+  export default component;
+}
+declare module '*.scss' {
+  const classes: { readonly [key: string]: string };
+  export default classes;
+}
+declare module 'element-china-area-data';
+declare module 'path';
+declare module 'qs';
+declare module 'file-saver';
+declare module 'js-cookie';
+declare module 'echarts';
+
+declare global {
+  const ElMessage: typeof import('element-plus/es')['ElMessage']
+  const ElMessageBox: typeof import('element-plus/es')['ElMessageBox']
+  const ElNotification: typeof import('element-plus/es')['ElNotification']
+  const Ref: typeof import('vue')['Ref'];
+}

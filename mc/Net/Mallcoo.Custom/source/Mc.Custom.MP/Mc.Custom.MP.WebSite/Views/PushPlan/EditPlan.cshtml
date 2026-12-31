@@ -1,0 +1,669 @@
+﻿
+@{
+    Layout = "~/Views/Shared/VueLayout.cshtml";
+    ViewBag.Title = "编辑营销计划";
+}
+
+<div id="newMarkPlan" class="newMarkPlan">
+    <div class="m-page-title">
+        <h2>编辑营销计划</h2>
+    </div>
+    <div element-loading-background="rgba(0, 0, 0, 0.5)" class="newMarkPlanMain" v-loading="loading">
+        <div class="step-item">
+            <h3>
+                <span>STEP1：填写基本信息</span>
+            </h3>
+            <div class="step-main">
+                <label><i class="red-icon">*</i>计划名称 :</label>
+                <el-input placeholder="30字以内" v-model="name" maxlength="30"></el-input>
+            </div>
+        </div>
+        <div class="step-item" style="">
+            <h3><span>STEP2：选择营销对象</span></h3>
+            <div class="step-main canedit2" style="z-index: 50;">
+                <label class="margintop10">
+                    <i class="red-icon">*</i>营销对象 :
+                </label>
+                <div class="step-right" :class="{'showQieStep':showQie}">
+                    <div class="canedittags" :class="{'canedit':isEditAutoPlan}">
+                        <span class="addtags-btn" v-if="showAddBtn" v-on:click="addTags">+添加标签</span>
+                        <step-component v-on:update="abcUpdate" :show-tags="showTags" :show-qie="showQie" :show-savebtn="showSaveBtn"></step-component>
+                        <span class="peopleNumbtn" v-show="!showAddBtn" style="display: none;" v-on:click="queryTagsCount">查询标签人数</span>
+                        <span class="peopleNum" v-text="tagsCount" v-show="!showAddBtn" style="display: none;"></span>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="step-item">
+            <h3>
+                <span>
+                    <b>STEP3：</b>发送营销消息
+                </span>
+            </h3>
+            <div class="step-main " style="z-index: 81;">
+                <label><i class="red-icon">*</i>消息类型 :</label>
+                <div class="el-input">
+                    <el-select v-model="msgType" placeholder="请选择消息类型" v-on:change="templateChanged">
+                        <el-option v-for="item in msgTypes"
+                                   :key="item.value"
+                                   :label="item.label"
+                                   :value="item.value">
+                        </el-option>
+                    </el-select>
+                </div>
+            </div>
+            <div v-if="msgType==1">
+                <div class="step-main " style="z-index: 81;">
+                    <label><i class="red-icon">*</i>消息标题 :</label>
+                    <div class="el-input">
+                        <el-input type="text"
+                                  :rows="2"
+                                  placeholder="请输入消息标题"
+                                  v-model="msgTitle">
+                        </el-input>
+                    </div>
+                </div>
+                <div class="step-main " style="z-index: 81;">
+                    <label><i class="red-icon">*</i>消息内容 :</label>
+                    <div class="el-input">
+                        <el-input type="textarea"
+                                  :rows="2"
+                                  placeholder="请输入消息内容"
+                                  v-model="msgContent">
+                        </el-input>
+                    </div>
+                </div>
+            </div>
+            <div v-if="msgType==2">
+                <div class="step-main " style="z-index: 81;">
+                    <label><i class="red-icon">*</i>选择模板 :</label>
+                    <div class="el-input">
+                        <el-select v-model="templateId" placeholder="请选择模板" v-on:change="templateChanged">
+                            <el-option v-for="item in options"
+                                       :key="item.priTmplId"
+                                       :label="item.title"
+                                       :value="item.priTmplId">
+                            </el-option>
+                        </el-select>
+                    </div>
+                </div>
+                <div class="step-main " style="z-index: 81;">
+                    <label>模板示例 :</label>
+                    <div class="el-input">
+                        <el-input type="textarea" disabled
+                                  :rows="5"
+                                  placeholder="请输入内容"
+                                  v-model="templateExample">
+                        </el-input>
+                    </div>
+                </div>
+
+                <div class="step-main " v-for="(keyItem,i) in keyItems" style="z-index: 81;">
+                    <label>{{keyItem.Label}} :</label>
+                    <div class="el-input">
+                        <el-input type="text"
+                                  size="medium"
+                                  placeholder="请输入"
+                                  v-model="keyItem.Value">
+                        </el-input>
+                    </div>
+                </div>
+
+                <div class="step-main " style="z-index: 81;">
+                    <label>跳转地址 :</label>
+                    <div class="el-input">
+                        <el-input type="text"
+                                  placeholder="请输入模板跳转地址"
+                                  v-model="templateUrl">
+                        </el-input>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+        <div class="step-item">
+            <div class="foot-btns">
+                <span class="close-btn" v-on:click="backPage">返回</span>
+                <span class="save-btn" v-on:click="save">保存为草稿</span>
+                <span class="save-btn" v-on:click="saveAndSend">保存并发送</span>
+            </div>
+        </div>
+    </div>
+    <addtag-component v-if="isShowAddTags" v-on:update="defUpdate" v-on:filtworld="filtWorlds" :disable-tags="showTags" :step-alltags="stepAlltags">
+    </addtag-component>
+</div>
+
+
+@section scripts{
+    <script>
+        var plan =@Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(ViewBag.plan));
+        var templates=@Html.Raw(Newtonsoft.Json.JsonConvert.SerializeObject(ViewBag.Templates));
+        // 群发对象
+        Vue.component('step-component', {
+            template: `
+            <div class="step2Area">
+                <div class="stepTags">
+                    <div class="qiebox" style="display:none;" v-show="showQie">
+                        <div class="qieboxin">
+                            <span>且</span>
+                        </div>
+                    </div>
+                    <div class="column" v-for="(columns,colindex) in showTags" :key="colindex">
+                        <span class="row" v-for="(row,rowindex) in columns" :key="rowindex">
+                            <el-tag
+                                :key="row"
+                                closable
+                                :disable-transitions="true"
+                                v-on:close="handleClose(colindex,row)">
+                                {{row}}
+                            </el-tag>
+                            <i>或</i>
+                        </span>
+                        <span class="el-tag el-tag-huo" v-on:click="rowAdd(colindex)" v-show="showSaveBtn==true||showSaveBtn==undefined">或</span>
+                        <span class="el-tag el-tag-qie" v-on:click="colAdd(colindex)" v-show="showSaveBtn==true||showSaveBtn==undefined">且</span>
+                    </div>
+                </div>
+            </div>`,
+            data() {
+                return {
+                    stepTagsHeight: 10,
+                }
+            },
+            props: ['showTags', 'showQie', 'showSaveBtn'],
+            methods: {
+                handleClose(column, tag) {
+                    this.$emit('update', -2, column, tag);
+                },
+                rowAdd(colindex) {
+                    this.$emit('update', colindex);
+                },
+                colAdd() {
+                    this.$emit('update', -1);
+                }
+            },
+            watch: {},
+            mounted: function () { }
+        });
+
+        //标签组件
+        Vue.component('addtag-component', {
+            template: `
+            <div class="stepAlert">
+                <div class="stepAlertbox">
+                    <div class="step-title">添加标签</div>
+                    <div class="stepContent">
+                        <div class="content_head">
+                            <span>搜索标签：</span>
+                            <input type="text" placeholder="请输入关键字" v-model="filtWords" v-on:keyup="filtKeyup">
+                        </div>
+                        <div class="content_body" id="tagBody">
+                            <div class="group-items" v-for="items in stepAlltags">
+                                <h3>{{items.title}}</h3>
+                                <ul>
+                                    <li v-for="labelList in items.labels" class="labelCla">
+                                        <label>{{labelList.label}}：</label>
+                                        <ol>
+                                            <li v-for="lists in labelList.list" :class="{'disabled':lists.disabled,'actived':lists.act}" v-on:click="checkTags(lists)"><span>{{lists.showName}}</span></li>
+                                        </ol>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="content_foot">
+                            <span class="save-btn" v-on:click="saveAddtag()">保存</span>
+                            <span class="close-btn" v-on:click="closeAddtag">关闭</span>
+                        </div>
+                    </div>
+                    <div class="btns"></div>
+                </div>
+
+            </div>`,
+            data() {
+                return {
+                    disabledTagList: [],
+                    selectedTas: [],
+                    filtWords: ''
+                }
+            },
+            props: ['showAddTags', 'stepAlltags', 'disableTags'],
+            created: function () { },
+            methods: {
+                checkTags: function (tag) {
+                    if (tag.disabled) {
+                        return;
+                    }
+                    if (!tag.act) {
+                        tag.act = true;
+                        this.selectedTas.push(tag.showName);
+                    } else if (tag.act) {
+                        tag.act = false;
+                        this.selectedTas.splice($.inArray(tag.showName, this.selectedTas), 1);
+                        this.checkedAll = false;
+                    }
+                },
+                saveAddtag: function () {
+                    this.showAddTags = false;
+                    this.$emit('update', this.selectedTas);
+                },
+                closeAddtag: function () {
+                    this.$emit('update', null);
+                },
+                filtKeyup: function () {
+                    this.$emit('filtworld', this.filtWords);
+                },
+                init: function () {
+                    function fun(arr) {
+                        for (var i = 0; i < arr.length; i++) {
+                            if (Array.isArray(arr[i])) {
+                                fun(arr[i]);
+                            } else {
+                                vcAddTag.disabledTagList.push(arr[i]);
+                            }
+                        }
+                    };
+                    fun(this.disableTags);
+
+                    for (var i = 0; i < this.stepAlltags.length; i++) {
+                        for (var j = 0; j < this.stepAlltags[i].labels.length; j++) {
+                            for (var s = 0; s < this.stepAlltags[i].labels[j].list.length; s++) {
+                                var tag = this.stepAlltags[i].labels[j].list[s];
+                                if (vcAddTag.disabledTagList.indexOf(tag.showName) > -1) {
+                                    tag.disabled = true;
+                                } else {
+                                    tag.disabled = false;
+                                }
+                                tag.act = false;
+                            }
+                        }
+                    }
+                }
+            },
+            watch: {
+            },
+            mounted: function () {
+                vcAddTag = this;
+                this.init();
+            }
+        });
+        var vm = new Vue({
+            el: "#newMarkPlan",
+            data: {
+                msgTypes: [
+                    {
+                        value: '1',
+                        label: '站内信'
+                    },
+                    {
+                        value: '2',
+                        label: '模板消息'
+                    }],
+                msgTitle: '',
+                msgContent:'',
+                options: [],
+                isShowAddTags: false,//选择标签弹框
+                showAddBtn: true,
+                showQie: false,
+                loading: false,
+                tagsCount: '',
+
+                //群发对象--------------------------
+                showTags: [], //已选的标签
+                selectedTags: [], //本次选择的标签
+                stepAlltags: [], //总的标签
+
+                showSaveBtn: true,
+                isEditAutoPlan: false,
+                //参数
+                id: 0,//id
+                name: "",//计划名称
+                templateId: "",//模板ID
+                templateName: "",//模板名称
+                templateExample: "",//模板
+                templateExampleContent: "",//模板内容
+                templateUrl:"",
+                msgType: "",
+                keyItems: [],
+                isSend:false,
+                SendCount:0
+            },
+            methods:
+            {
+                backPage: function () {
+                    history.back();
+                },
+                abcUpdate: function (action, column, tag) {
+                    this.tagAddAction = action;
+                    //删除
+                    if (this.tagAddAction == -2) {
+                        this.tagsCount = '';
+                        this.showTags[column].splice(this.showTags[column].indexOf(tag), 1);
+                        if (this.showTags[column].length == 0) {
+                            this.showTags.splice(column, 1);
+                        }
+                        if (this.showTags.length <= 1) {
+                            this.showQie = false;
+                        }
+                        if (this.showTags.length == 0) {
+                            this.showAddBtn = true;
+                        }
+                    } else {
+                        this.renderAllTags(this.flitDefault, this.flitHand, this.flitCustome);
+                        this.isShowAddTags = true;
+                    }
+                    this.updateShowTags(this.showTags);
+                },
+                //选中标签
+                defUpdate: function (selectedTags) {
+                    if (selectedTags) {
+                        if (selectedTags.length > 0) {
+                            this.tagsCount = '';
+                            if (this.tagAddAction > -1) {
+                                if (this.showTags.length == 0) {
+                                    this.showTags.push([]);
+                                }
+                                this.showTags[this.tagAddAction] = this.showTags[this.tagAddAction].concat(selectedTags);
+                                this.showAddBtn = false;
+                            } else if (this.tagAddAction == -1) {
+                                this.showTags.push(selectedTags);
+                                this.showAddBtn = false;
+                                if (this.showTags.length > 1) {
+                                    this.showQie = true;
+                                }
+
+
+                            }
+                        }
+                    }
+                    this.isShowAddTags = false;
+                    this.updateShowTags(this.showTags);
+                },
+                updateShowTags: function (tags) {
+                    for (var i = 0; i < tags.length; i++) {
+                        Vue.set(vm.showTags, i, tags[i]);
+                    }
+                },
+                //添加标签
+                addTags: function () {
+                    this.renderAllTags(this.flitDefault, this.flitHand, this.flitCustome);
+                    this.isShowAddTags = true;
+                    this.tagAddAction = 0;
+                },
+                //查看标签人数
+                queryTagsCount: function () {
+                    var param = {
+                        mallID: env.mallID,
+                        targetTags: this.showTags
+                    }
+                    axios.post('/PushPlan/QueryTargetTagsCount', param).then(res => {
+                        this.tagsCount = res.data;
+                    });
+                },
+                //选择标签关键字
+                filtWorlds: function (keyWord) {
+                    var defaultTags = Enumerable.From(this.flitDefault).Where(function (d) {
+                        return d.tagName.indexOf(keyWord) > -1;
+                    }).ToArray();
+                    var handTags = Enumerable.From(this.flitHand).Where(function (d) {
+                        return d.tagName.indexOf(keyWord) > -1;
+                    }).ToArray();
+                    var customTags = Enumerable.From(this.flitCustome).Where(function (d) {
+                        return d.Name.indexOf(keyWord) > -1;
+                    }).ToArray();
+
+                    this.renderAllTags(defaultTags, handTags, customTags);
+                },
+                //获取标签
+                getAllTags: function () {
+                    this.loading = true
+                    axios.get('/PushPlan/GetIMSTags?MallID=' + env.mallID).then((res) => {
+                        var data = res.data
+                        this.loading = false
+                        if (data.Code == 1) {
+                            this.flitDefault = data.Data.defaultTags; //预设标签
+                            this.flitHand = data.Data.handTag; //手动标签
+                            this.flitCustome = data.Data.customeTags; //自定义标签
+                            this.renderAllTags(this.flitDefault, this.flitHand, this.flitCustome);
+                        }
+
+                    });
+                },
+                loadTemplates: function () {
+                    var templatesObj = JSON.parse(templates)
+                    if (templatesObj.code == "00000") {
+                        this.options = templatesObj.t
+                    }
+                },
+                //处理标签
+                renderAllTags: function (defaultData, handData, customeData) {
+                    var stepArr = [];
+                    var disabledTagsArr = this.showTags; //禁用数组
+                    //如果是预设标签
+                    if (defaultData.length > 0) {
+                        //查询group 去重
+                        var defGroup = Enumerable.From(defaultData).OrderBy('$.defaultGroupID').GroupBy('$.defaultGroup').Select(function (g) {
+                            return {
+                                title: g.Key(),
+                                labels: Enumerable.From(g.source).OrderBy('$.defaultCategoryID').GroupBy('$.defaultCategory').Select(function (g) {
+                                    return {
+                                        label: g.Key(),
+                                        list: Enumerable.From(g.source).Select(function (s) {
+                                            return {
+                                                showName: s.showName,
+                                                name: s.tagName,
+                                                disabled: disabledTagsArr.indexOf(s.tagName) > -1,
+                                                act: false
+                                            }
+                                        }).ToArray()
+                                    }
+                                }).ToArray()
+                            }
+                        }).ToArray();
+                        stepArr = stepArr.concat(defGroup);
+                    }
+                    //如果是手动标签
+                    if (handData.length > 0) {
+                        var handArr = {
+                            title: '手动标签',
+                            labels: []
+                        };
+                        var handList = {
+                            label: '手动标签',
+                            list: []
+                        };
+                        handList.list = Enumerable.From(handData).Select(function (s) {
+                            return {
+                                showName: s.tagName,
+                                name: s.tagName,
+                                disabled: disabledTagsArr.indexOf(s.tagName) > -1,
+                                act: false
+                            }
+                        }).ToArray();
+                        handArr.labels.push(handList);
+                        stepArr.push(handArr);
+                    }
+                    //如果是自定义标签
+                    if (customeData.length > 0) {
+                        var cusArr = {
+                            title: '自定义标签',
+                            labels: []
+                        };
+                        var cusList = {
+                            label: '自定义标签',
+                            list: []
+                        };
+
+                        cusList.list = Enumerable.From(customeData).Select(function (s) {
+                            return {
+                                showName: s.Name,
+                                name: s.Name,
+                                disabled: disabledTagsArr.indexOf(s.Name) > -1,
+                                act: false
+                            }
+                        }).ToArray();
+                        cusArr.labels.push(cusList);
+                        stepArr.push(cusArr);
+                    }
+                    this.stepAlltags = stepArr;
+                },
+                //保存
+                saveAndSend: function () {
+                    this.$confirm('确认保存并发送？', '确认', {
+                        confirmButtonText: '确定',
+                        cancelButtonText: '取消',
+                        type: 'warning'
+                    }).then(() => {
+                        this.isSend=true
+                        this.save()
+                    }).catch(_ => {});
+                },
+                save: function () {
+                    this.loading = true;
+                    if (!this.checkInput()) {
+                        return false;
+                    }
+                    axios.post('/PushPlan/QueryTargetTagsCount', { mallID: env.mallID, targetTags: this.showTags }).then(res => {
+                        try {
+                            this.$confirm('该营销计划选择标签用户共' + res.data + '人，确认是否保存？ ', '确认', {
+                                confirmButtonText: '确定',
+                                cancelButtonText: '取消',
+                                type: 'warning'
+                            }).then(() => {
+                                this.SendCount = res.data;
+                                this.addAndUpdate();
+                            }).catch(_ => {
+                                this.loading = false;
+                            });
+                        } catch{
+                            this.$message.error('保存失败,请重试');
+                            this.loading = false;
+                        }
+                    });
+                },
+                addAndUpdate: function () {
+                    var param = {
+                        mallID: env.mallID,
+                        MarketTargets: this.showTags,
+                        Name: this.name,
+                        ID: this.id,
+                        MsgType: this.msgType,
+                        IsSend: this.isSend,
+                        SendCount: this.SendCount,
+                        MailMessage: {
+                            Title: this.msgTitle,
+                            Content: this.msgContent
+                        },
+                        Template: {
+                            ID: this.templateId,
+                            Name: this.templateName,
+                            Example: this.templateExample,
+                            Content: this.templateExampleContent,
+                            TemplateItems: this.keyItems,
+                            TemplateUrl: this.templateUrl
+                        }
+                    };
+                    
+                    axios.post('/PushPlan/AddAndUpdatePlan', param).then(res => {
+                        this.$message('保存成功');
+                        setTimeout(() => {
+                            window.location.href = "/PushPlan/PushList?mallid=" + env.mallID;
+                        }, 1000)
+                    });
+                },
+                //初始化
+                initEditPlan: function () {
+                    this.name = plan.Name || "";
+                    this.showTags = plan.MarketTargets || [];
+                    this.id = plan.ID;
+                    if (this.showTags.length > 0) {
+                        this.showAddBtn = false;
+                    }
+                    if (this.showTags.length > 1) {
+                        this.showQie = true;
+                    }
+                    console.log(plan)
+                    if (plan.Template)
+                    {
+                        this.templateId = plan.Template.ID;
+                        this.templateName = plan.Template.Name;
+                        this.templateExample = plan.Template.Example;
+                        this.templateExampleContent = plan.Template.Content;
+                        this.keyItems = plan.Template.TemplateItems
+                        this.templateUrl = plan.Template.TemplateUrl
+                    }
+                    this.msgType = plan.MsgType+""
+                    if (this.msgType == 1 && plan.MailMessage != null) {
+                        this.msgTitle = plan.MailMessage.Title
+                        this.msgContent = plan.MailMessage.Content
+                    }
+                },
+                //验证提交参数
+                checkInput: function () {
+                    if (this.name.length == 0) {
+                        this.$message.error('请输入计划名称');
+                        this.loading = false;
+                        return false;
+                    }
+                    if (this.showTags.length == 0) {
+                        this.$message.error('请选择群发对象');
+                        this.loading = false;
+                        return false;
+                    }
+                    if (this.msgType.length == 0) {
+                        this.$message.error('请选择消息类型');
+                        this.loading = false;
+                        return false;
+                    }
+                    if (this.msgType == 1 && (!this.msgTitle || !this.msgContent)) {
+                        this.$message.error('请输入标题及内容');
+                        this.loading = false;
+                        return false;
+                    }
+                    if (this.msgType == 2 && !this.templateId)
+                    {
+                        this.$message.error('请选择模板');
+                        this.loading = false;
+                        return false;
+                    }
+                    return true;
+                },
+                //模板变更事件
+                templateChanged: function (value) {
+                    console.log(value)
+                    this.options.some(function (item) {
+                        if (item.priTmplId == value) {
+                            vm.templateName = item.title
+                            vm.templateExample = item.example
+                            vm.templateExampleContent = item.content
+                            console.log(vm.templateExampleContent)
+                            // 动态生成表单
+                            var contents = vm.templateExampleContent.split("\n")
+                            var keyItems=[]
+                            for (var i = 0; i < contents.length; i++)
+                            {
+                                var innerItems = contents[i].split(":{{")
+                                if (innerItems.length == 2) {
+                                    var key = innerItems[1].substr(0, innerItems[1].lastIndexOf("."))
+                                    var txt = innerItems[0]
+                                    keyItems.push({ Label: txt, Key: key, Value:"" })
+                                }
+                            }
+                            vm.keyItems = keyItems
+                            return true
+                        } else {
+                            return false
+                        }
+                    })
+                }
+            },
+            mounted: function () {
+                //加载标签
+                this.getAllTags()
+                //加载编辑信息
+                this.initEditPlan()
+
+                this.loadTemplates()
+            }
+        });
+    </script>
+}
+

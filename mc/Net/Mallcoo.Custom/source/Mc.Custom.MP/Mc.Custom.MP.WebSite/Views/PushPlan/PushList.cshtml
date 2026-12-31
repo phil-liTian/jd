@@ -1,0 +1,237 @@
+﻿
+@{
+    Layout = "~/Views/Shared/VueLayout.cshtml";
+    ViewBag.Title = "微信小程序推送列表";
+}
+
+<div id="NewMarkList" class="newMarkList">
+    <div class="m-page-title">
+        <h2>微信小程序推送列表</h2>
+    </div>
+    <div class="newMarkMain" element-loading-background="rgba(0, 0, 0, 0.5)"  v-loading="loading">
+        <div class="newMark-search">
+            <span>计划名称</span>
+            <input type="text" v-model="filtName" placeholder="请输入关键字" v-on:keyup="filtList">
+        </div>
+        <div class="zdytag-btn">
+            <el-button type="primary" v-show="showAdd" v-on:click="addPlan">新建营销计划</el-button>
+        </div>
+        <div class="newTagTable markTable">
+            <el-table :data="planList" border style="width: 100%" :row-class-name="tableRowClassName">
+                <el-table-column prop="ID" label="ID" width="50"></el-table-column>
+                <el-table-column prop="Name" label="计划名称" min-width="150"></el-table-column>
+                <el-table-column label="营销对象" min-width="290">
+                    <template slot-scope="scope">
+                        <div class="markPeople">
+                            <div class="step2Area">
+                                <div class="stepTags">
+                                    <div class="qiebox" style="display:none;" v-show="scope.row.MarketTargets&&scope.row.MarketTargets.length > 1">
+                                        <div class="qieboxin">
+                                            <span>且</span>
+                                        </div>
+                                    </div>
+                                    <div class="column" v-for="(columns,colindex) in scope.row.MarketTargets" :key="colindex">
+                                        <span class="row" v-for="(row,rowindex) in columns" :key="rowindex">
+                                            <el-tag :key="row"
+                                                    :disable-transitions="true"
+                                                    style="background-color:#a0c5e8;">
+                                                {{row}}
+                                            </el-tag>
+                                            <i>或</i>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </el-table-column>
+                <el-table-column prop="SendCount" label="发送人数" width="80"></el-table-column>
+                <el-table-column prop="Template" label="消息类型" width="80">
+                    <template slot-scope="scope">
+                        <div class="interest">
+                            <span>{{scope.row.MsgTypeStr}}</span>
+                        </div>
+                    </template>
+                </el-table-column>
+                <el-table-column class-name="stateColor" prop="SendStatusStr" label="状态" min-width="80"></el-table-column>
+                <el-table-column prop="Template" label="发送内容" width="180">
+                    <template slot-scope="scope">
+                        <div class="interest">
+                            <span style="white-space:pre-wrap;">{{scope.row.SendMessage}}</span>
+                        </div>
+                    </template>
+                </el-table-column>
+                <el-table-column class-name="timeFormat" prop="PublishTimeStr" label="发送时间" min-width="120"></el-table-column>
+                <el-table-column prop="Updator" label="更新人" width="140"></el-table-column>
+                <el-table-column class-name="timeFormat" prop="UpdateTimeStr" label="更新时间" min-width="120"></el-table-column>
+
+
+                <el-table-column label="操作" min-width="140" fixed="right">
+                    <template slot-scope="scope" class="asda">
+                        <div style="display:flex;align-items: center;line-height: 40px;">
+                            <el-button type="text" v-if="scope.row.SendStatus==0" v-show="showEdit" v-on:click="editPlan(scope.row.ID)">编辑</el-button>
+                            <el-button type="text" v-if="scope.row.SendStatus==0" v-show="showDelete" v-on:click="delPlan(scope.row.ID)" >删除</el-button>
+                            <el-button type="text" v-if="scope.row.SendStatus==0" v-on:click="sendPlan(scope.row.ID)">发送</el-button>
+                            <el-button type="text" v-if="scope.row.SendStatus==1" v-on:click="viewPlan(scope.row.ID)">查看</el-button>
+                        </div>
+                    </template>
+                </el-table-column>
+            </el-table>
+            <div class="template-page">
+                <el-pagination v-on:size-change="pageSizeChange"
+                               v-on:current-change="pageCurrentChange"
+                               :current-page="pageCurrent"
+                               :page-sizes="[10, 30, 50]"
+                               :page-size="pageSize"
+                               layout="total, sizes, prev, pager, next, jumper"
+                               :total="pageTotal">
+                </el-pagination>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts{
+    <script>
+        var vm = new Vue({
+            el: "#NewMarkList",
+            data: {
+                filtName: "",
+                planList: [],
+                pageCurrent: 1,
+                pageSize: 10,
+                pageTotal: 0,
+                loading: false,
+                showAdd: false,
+                showEdit: false,
+                showDelete: false
+            },
+            methods: {
+                filtList: function () {
+                    this.pageCurrent = 1;
+                    this.buildPager();
+                },
+                addPlan: function () {
+                    window.location.href = "/PushPlan/AddPlan?mallID=" + env.mallID;
+                },
+                editPlan: function (id) {
+                    window.location.href = "/PushPlan/EditPlan?mallID=" + env.mallID + "&ID=" + id;
+                },
+                viewPlan: function (id) {
+                    window.location.href = "/PushPlan/ViewPlan?mallID=" + env.mallID + "&ID=" + id;
+                },
+                hasAuth: function (pre,callback) {
+                    axios.post('/PushPlan/IsHasAuth', {
+                        premission: pre,
+                        mallId: env.mallID,
+                    })
+                        .then((response) => {
+                            callback(response.data.f)
+                        })
+                        .catch(function (error) {
+                        });
+                },
+                eltDateFormatter: function (row, column, cellValue, index) {
+                    console.log('11', row, cellValue)
+                    if (!cellValue)
+                        return "";
+                    var timeA = moment(new Date(cellValue)).format('YYYY-MM-DD HH:mm:ss');
+                    timeB = timeA.substring(0, 10);
+                    timeC = timeA.substring(11, 19);
+                    return timeB + '\n' + timeC;
+                },
+                tableRowClassName: function (scope) {
+                    if (scope.row.SendStatusStr == '已发送') {
+                        return 'success-row';
+                    } else if (scope.row.SendStatusStr == '未发送') {
+                        return 'warning-row';
+                    }
+                    
+                },
+                pageSizeChange: function (size) {
+                    this.pageSize = size;
+                    this.buildPager();
+                },
+                pageCurrentChange: function (current) {
+                    this.pageCurrent = current;
+                    this.buildPager();
+                },
+                buildPager: function (items) {
+                    this.loading = true;
+                    axios.post('/PushPlan/PlanListData', {
+                        name: this.filtName,
+                        mallId: env.mallID,
+                        pageIndex: this.pageCurrent,
+                        pageSize: this.pageSize
+                    })
+                        .then((response)=> {
+                            this.planList = response.data.d;
+                            this.pageTotal = response.data.c;
+                            this.loading = false;
+                    })
+                    .catch(function (error) {
+                        console.log(error);
+                        this.loading = false;
+                    });
+                },
+                sendPlan: function (id) {
+                    this.$confirm('确定发送？ ', '确认', {
+                        confirmButtonText: '确定',
+                        cancelButtonText: '取消',
+                        type: 'warning'
+                    }).then(() => {
+                        var param = {
+                            mallid: env.mallID,
+                            id: id
+                        }
+                        this.loading = true;
+                        axios.post('/PushPlan/SendPlan', param).then(res => {
+                            this.$message('发送成功');
+                            this.loading = false;
+                            setTimeout(() => {
+                                this.buildPager();
+                            }, 100)
+                        });
+                    }).catch(_ => {
+                        this.loading = false;
+                    });
+                   
+                },
+                delPlan: function (id) {
+                    this.$confirm('确定删除？ ', '确认', {
+                        confirmButtonText: '确定',
+                        cancelButtonText: '取消',
+                        type: 'warning'
+                    }).then(() => {
+                        this.loading = true;
+                        var param = {
+                            mallid: env.mallID,
+                            id: id
+                        }
+                        axios.post('/PushPlan/DeletePlan', param).then(res => {
+                            this.$message('删除成功');
+                            this.loading = false;
+                            setTimeout(() => {
+                                this.buildPager();
+                            }, 100)
+                        });
+                    }).catch(_ => {
+                        this.loading = false;
+                    });
+                }
+            },
+            mounted: function () {
+                this.filtList();
+                this.hasAuth("IMS_Miniprog_Create", res => {
+                    this.showAdd = res
+                });
+                this.hasAuth("IMS_Miniprog_Edit", res => {
+                    this.showEdit = res
+                });
+                this.hasAuth("IMS_Miniprog_Delete", res => {
+                    this.showDelete = res
+                });
+            }
+        });
+    </script>
+}

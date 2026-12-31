@@ -1,0 +1,288 @@
+﻿@{
+    ViewBag.BodyClass = "bodyClass";
+
+    ViewData["headName"] = "参与详情";
+    ViewBag.Title = ViewData["headName"];
+
+    //积分明细页面
+    string bonusHistoryUrl = BasicWebConfig.SiteDomain_UserCenter + MallID + "/Point/List";
+    //券包
+    string couponListUrl = WebConfig.Site_MP_Coupon + MallID;
+}
+
+<div class="wrap padb80">
+    @Html.Partial("Header", ViewData["headName"])
+    <!-- 订单状态 -->
+    <div id="div_orderStateInfo"></div>
+    <div class="presentdetail">
+        <!--活动规则-->
+        <div class="presentin marb0" id="div_orderBaseInfo"></div>
+        <!-- 领取数量和使用积分 -->
+        <div class="setbar marb0" id="div_countInfo"></div>
+    </div>
+    <h3 class="sec_tit font14" id="p_sendtit" style="display:none;">赠品明细</h3>
+    <div class="presentdetail" id="div_sendInfo" style="display:none;">
+        <!--领取成功-->
+        <div class="presentin bggray" id="div_giftInfo_Success" style="display:none;"></div>
+        <!--领取中-->
+        <div class="presentin bggray" id="div_giftInfo_Wait" style="display:none;"></div>
+        <!--领取失败-->
+        <div class="presentin bggray marb0" id="div_giftInfo_Fail" style="display:none;"></div>
+
+        <h3 class="sec_tit font14">参与此活动的消费记录</h3>
+        <div class="presentin" id="div_smtList"></div>
+    </div>
+    <button class="btn_send font16" id="btn_AllSend" style="display:none;">一键补领</button>
+</div>
+
+<!-- 订单状态 -->
+<script type="text/x-dot-template" id="orderStateInfo">
+    {{ if(!it){ return; } }}
+    {{ if(it.OrderState == 2 || it.OrderState == 3){ }}
+    <!--参与处理中-->
+    <div class="flm-prot font14 fc_default bg-def">
+        <i class="Sicon-time"></i>参与处理中
+    </div>
+    {{ } else if(it.OrderState == 4){ }}
+    <!--参与失败-->
+    <div class="flm-prot font14 f_tipcolor">
+        <i class="Sicon-failure"></i>参与失败
+    </div>
+    {{ } else if(it.OrderState == 1){ }}
+    <!--参与成功-->
+    <div class="flm-prot font14 f_succolor">
+        <i class="Sicon-success"></i>参与成功
+    </div>
+    {{ } }}
+</script>
+
+<!-- 活动基础信息 -->
+<script type="text/x-dot-template" id="orderBaseInfo">
+    {{ if(!it){return;} }}
+    {{var data = it;}}
+    <div class="item item1 marb0">
+        <div class="tit tit2 font16">{{=data.IBRName}}</div>
+        <p class="font14"><label class="f_color666 marr10">参与规则</label><span class="f_color333">{{=data.IARName }}</span></p>
+        <p class="font14"><label class="f_color666 marr10">参与条件</label><span class="f_color333">{{=IncentiveDesc.JoinConditionDesc(data) }}</span></p>
+        <p class="font14"><label class="f_color666 marr10">参与时间</label><span class="f_color333">{{=util.dateFormat(data.CreateTime,'yyyy.MM.dd HH:mm:ss')}}</span></p>
+        <p class="font16 padd10" id="p_giftContent">
+            <label class="f_color666 marr10">赠品内容  </label>
+        </p>
+        <!-- 赠品内容 -->
+    @{
+        Html.RenderPartial("~/Views/Template/GiftInfo.cshtml");
+    }
+    </div>
+</script>
+
+<!-- 领取数量和使用积分 -->
+<script type="text/x-dot-template" id="countInfo">
+    {{ if(!it) {return;} }}
+    <div class="item font16">
+        <label>领取数量</label>
+        <div class="fr"><em class="fc_default">{{=it.SendIARCount}}</em>份</div>
+    </div>
+    {{ if(it.IsSubtractScore){ }}
+    <div class="item font16">
+        <label>使用积分</label>
+        <div class="fr"><em class="fc_default">{{=(it.SubtractScore * it.SendIARCount) }}</em>积分</div>
+    </div>
+    {{ } }}
+</script>
+
+<!-- 赠品明细-领取成功 -->
+<script type="text/x-dot-template" id="giftInfo_Success">
+    {{ if(!it){return;} }}
+    <div class="item item2">
+        <div class="tit font16 rotate div_get">领取成功</div>
+        <div class="pad10 innercon" style="display: block;">
+            <div class="drawlist">
+                {{ if(it.sendScoreList_OK && it.sendScoreList_OK.length > 0){ }}
+                {{ for(var i =0;i < it.sendScoreList_OK.length; i ++){ }}
+                {{ var data = it.sendScoreList_OK[i]; }}
+                {{ if(it.IsSameSubGroup){ }}
+                <div class="bar" data-href="@bonusHistoryUrl">
+                    <a class="suctit font16 dis_flex" href="javascript:;">
+                        <div class="box_flex"><i class="drawicon drawicon1 marr10"></i>积分值：<span class="fc_default">{{=data.Score}}</span></div>
+
+                        <span class="f_color666 font14 marr10">积分明细</span>
+                    </a>
+                </div>
+                {{ }else{ }}
+                <div class="bar">
+                    <div class="font16 dis_flex">
+                        <div class="box_flex"><i class="drawicon drawicon1 marr10"></i>积分值：<span class="fc_default">{{=data.Score}}</span></div>
+                    </div>
+                </div>
+                {{ } }}
+                {{ } } }}
+                {{ if(it.sendLotterList_OK && it.sendLotterList_OK.length > 0){ }}
+                {{ for(var j =0;j < it.sendLotterList_OK.length; j ++){ }}
+                {{ var data = it.sendLotterList_OK[j]; }}
+                {{
+                    var lotteryUrl = "";
+                    if(data.Version == 2){
+                        lotteryUrl = data.LotteryUrl;
+                    }
+                    else{
+                        lotteryUrl = $Site_Lottery + $mid + "?biid=" + data.BIID;
+                    }
+                }}
+                <div class="bar" data-href="{{=lotteryUrl}}">
+                    <a class="suctit font16 dis_flex" href="javascript:;">
+                        <div class="box_flex"><i class="drawicon drawicon2 marr10"></i>{{=data.BIName}} ×{{=data.SendCount}}</div>
+                        <span class="f_color666 font14 marr10">查看抽奖</span>
+                    </a>
+                </div>
+                {{ } } }}
+                {{ if(it.sendCouponList_OK && it.sendCouponList_OK.length > 0){ }}
+                {{ for(var k = 0;k < it.sendCouponList_OK.length; k ++){ }}
+                {{ var data = it.sendCouponList_OK[k]; }}
+                {{ if(it.IsCurrentMall){ }}
+                <div class="bar" data-href="@couponListUrl">
+                    <div class="suctit font16 dis_flex" href="javascript:;">
+                        <div class="box_flex"><i class="archkind {{=couponType.getClass(data.Type)}} marr10">{{=couponType.getDesc(data.Type)}}</i>{{=couponType.getName(data.CVRName)}}</div>
+                        <span class="f_color666 font14 marr10">查看券包</span>
+                    </div>
+                </div>
+                {{ }else{ }}
+                <div class="bar">
+                    <div class="font16 dis_flex">
+                        <div class="box_flex"><i class="archkind {{=couponType.getClass(data.Type)}} marr10">{{=couponType.getDesc(data.Type)}}</i>{{=couponType.getName(data.CVRName)}}</div>
+                    </div>
+                </div>
+                {{ } }}
+                {{ } } }}
+            </div>
+        </div>
+    </div>
+</script>
+
+<!-- 赠品明细-领取中 -->
+<script type="text/x-dot-template" id="giftInfo_Wait">
+    {{ if(!it){return;} }}
+    <div class="item item2">
+        <div class="tit font16 rotate div_get">领取中</div>
+        <div class="pad10 innercon" style="display: block;">
+            <div class="drawlist">
+                {{ if(it.sendScoreList_Wait && it.sendScoreList_Wait.length > 0){ }}
+                {{ for(var i =0;i < it.sendScoreList_Wait.length; i ++){ }}
+                {{ var data = it.sendScoreList_Wait[i]; }}
+                {{ if(it.IsSameSubGroup){ }}
+                <div class="bar" data-href="@bonusHistoryUrl">
+                    <a class="waittit font16 dis_flex" href="javascript:;">
+                        <div class="box_flex"><i class="drawicon drawicon1 marr10"></i>积分值：<span class="fc_default">{{=data.Score}}</span></div>
+                        <span class="f_color666 font14 marr10">领取中...</span>
+                    </a>
+                </div>
+                {{ }else{ }}
+                <div class="bar">
+                    <div class="font16 dis_flex">
+                        <div class="box_flex"><i class="drawicon drawicon1 marr10"></i>积分值：<span class="fc_default">{{=data.Score}}</span></div>
+                        <span class="f_color666 font14 marr10">领取中...</span>
+                    </div>
+                </div>
+                {{ } }}
+                {{ } } }}
+                {{ if(it.sendLotterList_Wait && it.sendLotterList_Wait.length > 0){ }}
+                {{ for(var j =0;j < it.sendLotterList_Wait.length; j ++){ }}
+                {{ var data = it.sendLotterList_Wait[j]; }}
+                <div class="bar">
+                    <a class="waittit font16 dis_flex" href="javascript:;">
+                        <div class="box_flex"><i class="drawicon drawicon2 marr10"></i>{{=data.BIName}} ×{{=data.SendCount}}</div>
+                        <span class="f_color666 font14 marr10">领取中...</span>
+                    </a>
+                </div>
+                {{ } } }}
+                {{ if(it.sendCouponList_Wait && it.sendCouponList_Wait.length > 0){ }}
+                {{ for(var k = 0;k < it.sendCouponList_Wait.length; k ++){ }}
+                {{ var data = it.sendCouponList_Wait[k]; }}
+                <div class="bar">
+                    <div class="waittit font16 dis_flex" href="javascript:;">
+                        <div class="box_flex"><i class="archkind {{=couponType.getClass(data.Type)}} marr10">{{=couponType.getDesc(data.Type)}}</i>{{=couponType.getName(data.CVRName)}}</div>
+                        <span class="f_color666 font14 marr10">领取中...</span>
+                    </div>
+                </div>
+                {{ } } }}
+            </div>
+        </div>
+    </div>
+</script>
+
+<!-- 赠品明细-领取失败 -->
+<script type="text/x-dot-template" id="giftInfo_Fail">
+    <div class="item item2 marb0">
+        <div class="tit font16 rotate div_get">领取失败</div>
+        <div class="pad10 innercon" style="display: block;">
+            <div class="drawlist">
+                {{ if(it.sendScoreList_Fail && it.sendScoreList_Fail.length > 0){ }}
+                {{ for(var i =0;i < it.sendScoreList_Fail.length; i ++){ }}
+                {{ var data = it.sendScoreList_Fail[i]; }}
+                <div class="bar sendOneFail" data-sendid="{{=data.ScoreNumber}}" data-type="1">
+                    <div class="sectit font16 marb10">
+                        <i class="drawicon drawicon1 marr10"></i>积分值：<span class="fc_default">{{=data.Score}}</span>
+                    </div>
+                    <p><span>{{=data.SendMsg}}</span><a href="javascript:;" class="cor-blue">重新领取</a></p>
+                    <i class="state"></i>
+                </div>
+                {{ } } }}
+                {{ if(it.sendLotterList_Fail && it.sendLotterList_Fail.length > 0){ }}
+                {{ for(var j =0;j < it.sendLotterList_Fail.length; j ++){ }}
+                {{ var data = it.sendLotterList_Fail[j]; }}
+                <div class="bar sendOneFail" data-sendid="{{=data.ID}}" data-biid="{{=data.BIID}}" data-type="3">
+                    <div class="sectit font16 marb10">
+                        <i class="drawicon drawicon2 marr10"></i>{{=data.BIName}} ×{{=data.SendCount}}
+                    </div>
+                    <p><span>{{=data.SendMsg}}</span><a href="javascript:;" class="cor-blue">重新领取</a></p>
+                    <i class="state"></i>
+                </div>
+                {{ } } }}
+                {{ if(it.sendCouponList_Fail && it.sendCouponList_Fail.length > 0){ }}
+                {{ for(var k = 0;k < it.sendCouponList_Fail.length; k ++){ }}
+                {{ var data = it.sendCouponList_Fail[k]; }}
+                <div class="bar sendOneFail" data-sendid="{{=data.ID}}" data-picmid="{{=data.PICMID}}" data-type="2">
+                    <div class="sectit font16 marb10">
+                        <i class="archkind {{=couponType.getClass(data.Type)}} marr10">{{=couponType.getDesc(data.Type)}}</i>{{=couponType.getName(data.CVRName)}}
+                    </div>
+                    <p><span>{{=data.SendMsg}}</span><a href="javascript:;" class="cor-blue">重新领取</a></p>
+                    <i class="state"></i>
+                </div>
+                {{ } } }}
+            </div>
+        </div>
+    </div>
+</script>
+
+<!-- 参与此满赠的消费小票记录列表 -->
+<script type="text/x-dot-template" id="smtList">
+    {{ if(!it){ return; } }}
+    <div class="item item1">
+        <div class="inner">
+            {{ for(var i =0;i < it.OrderSMTList.length;i ++){ }}
+            {{ var data = it.OrderSMTList[i]; }}
+            <p class="font14">
+                {{=util.dateFormat(data.TradeTime,'yyyy.MM.dd HH:mm:ss')}}  {{=data.CommercialTypeName}}  {{=data.ShopName}}  {{=data.Money}}元
+                <!-- 只有当按消费额度是积分的时候，才会在后面展示积分 -->
+                {{if(it.IsConsumeQuota && it.IsConsumeScore){ }}
+                {{=data.Bonus}}积分
+                {{ } }}
+            </p>
+            {{ } }}
+        </div>
+        <div class="cor-blue showall font14" style="display: none;">展开</div>
+    </div>
+</script>
+
+@section scripts{
+    <script type="text/javascript" src="@ScriptUrl("~/assets/js/common/CouponType.js")"></script>
+    <script type="text/javascript" src="@ScriptUrl("~/assets/js/common/IncentiveDesc.js")"></script>
+    <script type="text/javascript" src="@ScriptUrl("~/assets/js/order/detail.js")"></script>
+    <script type="text/javascript">
+        var id = @ViewBag.ID;
+        app.onReady(function() {
+            detail.initData();
+            detail.initEvent();
+        });
+    </script>
+}
+

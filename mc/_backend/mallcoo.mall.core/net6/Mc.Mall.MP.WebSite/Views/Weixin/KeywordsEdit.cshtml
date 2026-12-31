@@ -1,0 +1,322 @@
+﻿@using Mc.Mall.Entity;
+@using Mc.Mall.Enum;
+@using Mc.Mall.MP.Business;
+@{
+    var keywords = ViewBag.Model as WeixinKeywordsInfo;
+
+    ViewBag.Title = keywords.ID > 0 ? "编辑关键字" : "新增关键字";
+    ViewBag.ParentMenuName = "关键字列表";
+    ViewBag.ParentMenuUrl = Url.Action("KeywordsList", "Weixin", new { mallID = ViewBag.mallID });
+
+}
+
+@*@Html.Partial("BreadCrumb")*@
+@if (keywords != null)
+{
+    <div class="row">
+        <div class="col-md-12">
+            <div class="portlet box green">
+                <div class="portlet-title">
+                    <div class="caption"><i class="icon-user"></i>@ViewBag.Title</div>
+                </div>
+                <div class="portlet-body form">
+                    <!-- BEGIN FORM-->
+                    <form id="formWeixinKeywords" class="form-horizontal" action="#">
+                        <div class="form-body">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>关键字：</label>
+                                        <div class="col-md-9">
+                                            <input id="Keyword" data-id="@keywords.ID" data-mallid="@ViewBag.mallID" data-refid="@keywords.RefID" data-cmstype="@keywords.CmsType" name="Keyword" type="text" placeholder="" class="form-control" value="@keywords.Keywords" style="width: 184px;">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">类型：</label>
+                                        <div class="col-md-9">
+                                            @*<select id="KeywordsType" name="KeywordsType" class="form-control">
+                                                <option value=" ">请选择类型</option>
+                                                <option value="text" @(keywords.CmsType=="text"?"selected":"")>文本</option>
+                                                <option value="article" @(keywords.CmsType == "article" ? "selected" : "")>多图文</option>
+                                            </select>*@
+                                            <div class="radio-list" id="KeywordsType">
+                                                <label class="radio-inline">
+                                                    <input type="radio" name="radioText" id="radioText" value="text" @(keywords.CmsType == "text" || string.IsNullOrWhiteSpace(keywords.CmsType) ? "checked" : "")> 文本
+                                                </label>
+                                                <label class="radio-inline">
+                                                    <input type="radio" name="radioText" id="radioArticle" value="article" @(keywords.CmsType == "article" ? "checked" : "")> 多图文
+                                                </label>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+
+                            <div class="row" id="textWrap" style="display:none;">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>回复内容：</label>
+                                        <div class="col-md-9">
+                                            <textarea id="keyWordsContent" name="Content" class="form-control" rows="4">@Html.Raw(keywords.Text)</textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row" id="articleWrap" style="display:none;">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>选择素材：</label>
+                                        <div class="col-md-9">
+                                            <div id="articleItem"></div>
+                                            <div class="btn green" id="editArticleBtn">
+                                                选择素材
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row" id="articleTextWrap" style="display:none;">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">摘要(单图文用)：</label>
+                                        <div class="col-md-9">
+                                            <textarea id="SiglePhotoText" name="SiglePhotoText" class="form-control" rows="4">@Html.Raw(keywords.SiglePhotoText)</textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <!--/row-->
+                        </div>
+                        <div class="form-actions fluid">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="col-md-offset-3 col-md-9">
+                                        <button id="btnSave" class="btn green" type="button">保存</button>
+                                        @*<button id="btnClear" class="btn default" type="reset">重置</button>*@
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                    <!-- END FORM-->
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+<div class="dialog-mask"></div>
+
+<div id="htmlModal" class="modal fade">
+    <div class="modal-dialog" style="max-width:1280px;width: 100%!important;">
+        <button type="button" class="close" data-dismiss="modal" aria-hidden="true" style="position:absolute;top:58px;right:35px;z-index:2;"></button>
+        <div class="modal-content">
+            <iframe id="ArticleModal" frameborder="0" width="100%" height="680"></iframe>
+        </div>
+    </div>
+</div>
+
+@section scripts
+{
+    @*<script src="/assets/scripts/weixin/keywordsEdit.js"></script>
+    <script type="text/javascript">
+        jQuery(document).ready(function () {
+            Edit.init();
+        });
+    </script>*@
+
+    <script>
+    //提供iframe中保存选中图文消息ID
+    function setTemplateId(id) {
+        $("#menuList .current").attr("data-refid", id);
+        $("#htmlModal").modal("hide");
+        getArticle(id);
+    }
+
+    //提供iframe中取消图文消息
+    function cancleTemplateId() {
+        $("#htmlModal").modal("hide");
+    }
+
+    //
+    function getArticle(id) {
+        var url = "/weixin/DoArticleTemplateGet";
+        $.ajax({
+            type: "POST",
+            dataType: 'json',
+            data: { "id": id },
+            url: url,
+            success: function (res) {
+                var model = res.data;
+                console.log(model);
+                if (model) {
+                    var htmlStr = '<div class="weixinItem" data-refid=' + id + '><div class="picks_container"><ul class="editList">';
+                    for (var key in model.ArticleList) {
+                        htmlStr += '<li><div class="first editModel"><div class="photo"><img src="'
+                                    + model.ArticleList[key].Thumb
+                                    + '"></div><h4 data-category="" data-type="" data-refid class="photo_bottom">'
+                                    + model.ArticleList[key].Title
+                                    + '</h4><input type="hidden" name="hidWebImg" value="" autocomplete="off"></div></li>';
+                    }
+
+                    htmlStr += '</ul></div></div>';
+                    $("#Keyword").attr("data-refid", id);
+                    $("#articleItem").html($(htmlStr));
+                }
+            },
+            error: function (res) {
+
+            }
+        });
+    }
+
+    //
+    function KeywordsType(val) {
+        switch (val) {
+            case "text":
+                $("#articleWrap").hide();
+                $("#articleTextWrap").hide();
+                $("#textWrap").show();
+                break;
+            case "article":
+                $("#textWrap").hide();
+                $("#articleWrap").show();
+                //$("#articleTextWrap").show();
+                var refID = $("#Keyword").attr("data-refid");
+                if (refID != undefined && refID != "") {
+                    getArticle(refID);
+                }
+                break;
+        }
+    }
+
+    function KeywordsTypeChange() {
+        var val;
+        if ($("#radioText").is(":checked")) {
+            val = $("#radioText").val();
+        }
+        else if ($("#radioArticle").is(":checked")) {
+            val = $("#radioArticle").val();
+        }
+        else {
+            return;
+        }
+        $("#Keyword").attr("data-cmsType", val);
+        KeywordsType(val);
+    }
+
+    function gotoArticleModal() {
+        $("#ArticleModal").attr("src", "/Weixin/ArticleTemplateModal/?mallID=@ViewBag.mallID");
+    }
+
+    //提供iframe中编辑多图文
+    function editArticleHref() {
+           $("#ArticleModal").attr("src", "/Weixin/ArticleTemplateEdit?mallID=@ViewBag.mallID" + "&isFromMenuEdit=true&isBack=true");
+    }
+
+    //提供iframe中编辑多图文
+    function goBack() {
+        $("#ArticleModal").attr("src", "/Weixin/ArticleTemplateModal/?mallID=@ViewBag.mallID")
+    }
+
+    //更新文本区域
+    function updataFormCurrentData() {
+        var cmsType = $("#Keyword").attr("data-cmsType");
+        $("#cmsTypeSelect").val(cmsType);
+        //$("#KeywordsType").trigger("change");
+        KeywordsTypeChange();
+        KeywordsType(cmsType);
+    }
+
+    Window.appInit = function () {
+        //文本
+        $("#radioText").bind("change", function () {
+            KeywordsTypeChange();
+        });
+        //多图文
+        $("#radioArticle").bind("change", function () {
+            KeywordsTypeChange();
+        });
+
+        //关键字类型选择
+        //$("#KeywordsType").bind("change", function () {
+        //    var val = $(this).val();
+        //    $("#Keyword").attr("data-cmsType", val);
+        //    KeywordsType(val);
+        //});
+
+        //选择素材
+        $("#editArticleBtn").bind("click", function () {
+            $("#htmlModal").modal("show");
+            $("#ArticleModal").attr("src", "/Weixin/ArticleTemplateModal/?mallID=@ViewBag.mallID")
+        });
+
+        updataFormCurrentData();
+
+        //提交保存
+        $("#btnSave").bind("click", function () {
+            var $keyword = $("#Keyword");
+
+            var keywords = $keyword.val();
+            if (keywords == "") {
+                alert("请输入关键字！")
+                return false;
+            }
+            var mallID = $keyword.attr("data-mallid");
+            var id = $keyword.attr("data-id");
+
+            var cmsType = $keyword.attr("data-cmsType");
+            if (cmsType == undefined || cmsType == " ") {
+                alert("请选择类型!")
+                return false;
+            }
+
+            var text = $("#keyWordsContent").val();
+            var refID = $keyword.attr("data-refid");
+            //added
+            var siglephototext = $("#SiglePhotoText").val();
+
+            if (cmsType == "text") {
+                if (text == undefined || text == "") {
+                    alert("请输入回复内容!")
+                    return false;
+                }
+            } else if (cmsType == "article") {
+                if (refID == undefined || refID == "") {
+                    alert("请关联素材!")
+                    return false;
+                }
+            }
+
+            var postData = { "mallID": mallID, "id": id, "keywords": keywords, "cmsType": cmsType, "refID": refID, "text": escape(text), "siglephototext": escape(siglephototext) };
+            console.log(postData);
+
+            $.ajax({
+                type: "POST",
+                url: "/weixin/DoKeywordsSave",
+                dataType: 'json',
+                data: postData,
+                success: function (res) {
+                    App.showTips(res.success ? "保存成功！" : res.err, 1500, function () {
+                        if (res.success) {
+
+                            window.location.href = "/weixin/KeywordsEdit/?id=" + res.data.ID + "&mallID=" + mallID + "&groupID=" + App.getQueryStringByName('groupID');
+                        }
+                    });
+                },
+                error: function () {
+                    App.showTips('操作失败，请重试！');
+                }
+            })
+        });
+    }
+    </script>
+}

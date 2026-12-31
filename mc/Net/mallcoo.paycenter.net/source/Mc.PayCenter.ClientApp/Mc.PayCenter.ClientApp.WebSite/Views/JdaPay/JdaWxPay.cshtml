@@ -1,0 +1,86 @@
+﻿@{
+    Layout = null;
+    Mc.PayCenter.ClientApp.API.ContractModel.PaySignRequest modelSign = Model as Mc.PayCenter.ClientApp.API.ContractModel.PaySignRequest;
+}
+
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width" />
+    <title>微信支付</title>
+    <script src="@(BasicWebConfig.SiteDomain_Res)libs/zepto/1.1.6/zepto.min.js"></script>
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)mobile/js/app_native/2.0.1/appNative.js?v=1"></script>
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)mobile/js/common/1.0.0/common.js"></script>
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)mobile/js/app/1.0.3/app.js?v=1"></script>
+</head>
+<body>
+
+    <script>
+            function onBridgeReady() {
+                var $SiteDomain_API = '@WebConfig.SiteDomain_API';
+                var i = $SiteDomain_API.indexOf("://");
+                $SiteDomain_API = $SiteDomain_API.substr(i + 1);
+                $.ajax({
+                    url: window.location.protocol + $SiteDomain_API + "Pay/GetPaySign",
+                    data: {
+                        MallId:@modelSign.MallId,
+                        Channel: '@modelSign.Channel',
+                        Id: '@modelSign.Id',
+                        OpenId: '@modelSign.OpenId',
+                        ResultUrl: '@modelSign.ResultUrl',
+                        Header:{
+                            Token: util.getQueryString("@(SiteCommon.Cookie_TokenName)") || util.getCookie("@(SiteCommon.Cookie_TokenName)"),
+                        },
+                    },
+                    dataType: 'json',
+                    type: 'post',
+                    success: function (res) {
+                        if (res != null && res.m == 4105) {
+                        window.location.replace('@Html.Raw(modelSign.ResultUrl)');
+                            return;
+                        }
+                        if(res.m!=1){
+                            alert(res.e);
+                            return;
+                        }
+                        WeixinJSBridge.invoke(
+                        'getBrandWCPayRequest', {
+                            "appId": res.d.appId,//"" ,     //公众号名称，由商户传入
+                            "timeStamp": res.d.timeStamp,//"" ,         //时间戳，自1970年以来的秒数
+                            "nonceStr": res.d.nonceStr,//"" , //随机串
+                            "package": res.d.packageValue,//"" ,
+                            "signType": res.d.signType,//"" ,         //微信签名方式：
+                            "paySign": res.d.sign,//"" , //微信签名
+                        },
+                        function (mpres) {
+                            //成功或取消不弹出提示
+                            if (mpres.err_msg != "get_brand_wcpay_request:ok"&&mpres.err_msg !="get_brand_wcpay_request:cancel") {
+                                alert(JSON.stringify(mpres));
+                            }
+                            // 使用以上方式判断前端返回,微信团队郑重提示：res.err_msg将在用户支付成功后返回    ok，但并不保证它绝对可靠。
+                            if (mpres.err_msg == "get_brand_wcpay_request:ok") {
+                                window.location.replace('@Html.Raw(modelSign.ResultUrl)');
+                            }
+                            else {
+                                window.location.replace('@Html.Raw(ViewBag.ReturnUrl)');
+                            }
+                        }
+                    );
+                    }
+
+                });
+
+            }
+            if (typeof WeixinJSBridge == "undefined") {
+                if (document.addEventListener) {
+                    document.addEventListener('WeixinJSBridgeReady', onBridgeReady, false);
+                } else if (document.attachEvent) {
+                    document.attachEvent('WeixinJSBridgeReady', onBridgeReady);
+                    document.attachEvent('onWeixinJSBridgeReady', onBridgeReady);
+                }
+            } else {
+                onBridgeReady();
+            }
+    </script>
+</body>
+</html>

@@ -1,0 +1,325 @@
+﻿
+// 初次加载
+var pageIndex = 1, pageSize = 15;
+var over = false; //所有数据
+var loading = false; //加载状态
+var isEdit = false;//是否是编辑状态
+var isEditCur = false;//是否是编辑状态的选中状态
+
+// 继续加载
+function loadonnew() {
+    var h = document.documentElement.clientHeight;
+    var h1 = document.documentElement.scrollHeight;
+    var h2 = document.body.scrollTop;
+
+    // 离底部100px && 非加载中状态
+    if (h2 >= h1 - h - 400 && !loading) {
+        notice.list(true);
+    }
+}
+
+window.addEventListener('scroll', loadonnew, false);
+
+var notice = {
+    NoticeRead: function () {
+        pageIndex = 1;
+        notice.clearUnReadMsg();
+        appNative.messageCountReduceOrClear(0);//APP用
+        notice.list(false);
+    },
+    // 获取消息列表填充数据 isAppend：是否是继续加载
+    list: function (isAppend) {
+        if (over) {
+            return false;
+        }
+        //加载中
+        loading = true;
+        var requestData = { header: util.getCookie($TokenName), mallid: $mid, pageIndex: pageIndex, pagesize: pageSize, ispaging: true }
+        invokeAPI($SiteDomain_Home_API + "App/GetMessages", requestData, {
+            successCallback: function (res) {
+                var result = res.d;
+                result.IsEdit = isEdit;
+                if (pageIndex != 1) {
+                    //最后一页
+                    if (result != null && result.MsgList.length < pageSize) {
+                        over = true;
+                        if ($('#thelist .nodata').length == 0) {
+                            $('#loadmsg').html('以上为全部');
+                        }
+                        if (result.MsgList.length == 0) {
+                            return;
+                        }
+                    } else {
+                        $('#loadmsg').html('<span>正在加载中...</span>');
+                    }
+                }
+
+                pageIndex += 1;
+                var strHtml = '';
+                if (res.m == 1) {
+                    var list = result.MsgList;
+                    if (list.length > 0) {
+                        var tempMsg = doT.template($("#mesListTemplate").html());
+                        strHtml = tempMsg(list);
+                        $(".edit-menu").show();
+                    }
+                    else {
+                        strHtml = '<div class="nodata">暂无数据</div>';
+                        $(".edit-menu").hide();
+                    }
+                    //$('#thelist').html(str);
+                    if (isAppend) {
+                        $('#thelist').append(strHtml);
+                    }
+                    else {
+                        $('#thelist').html(strHtml);
+                    }
+
+                    new FastClick(document.body);
+                    //new slide($('.mes-infor .mes-item'));
+                    // 加载结束
+                    loading = false;
+                }
+                //$(".mes-edit i").addClass("active");
+            },
+            showLoadingFun: function () {
+                $('#loadmsg').html('<span>正在加载中...</span>');
+            },
+            hideLoadingFun: function () {
+                $('#loadmsg').html('');
+            }
+        })
+    },
+
+    //清除已读条数
+    clearUnReadMsg: function () {
+        invokeAPI($SiteDomain_Home_API + "App/ClearUnReadMsg", { header: util.getCookie($TokenName), mallid: $mid }, {
+
+        });
+    },
+    //标记消息已读
+    readMessage: function (msgId, url) {
+        invokeAPI($SiteDomain_Home_API + "App/ReadMessage", { header: util.getCookie($TokenName), mallid: $mid, messageid: msgId }, {
+            successCallback: function () {
+                if(url){
+                    app.gotoPage(url);
+                }
+            }
+        });
+    },
+    //删除消息
+    removeMsg: function (msgId) {
+        invokeAPI($SiteDomain_Home_API + "App/RemoveMsg", { header: util.getCookie($TokenName), mallid: $mid, messageid: msgId }, {
+
+        });
+    },
+
+    //删除已选的消息
+    removeMsgs: function (msgIds) {
+        invokeAPI($SiteDomain_Home_API + "App/RemoveMsgs", { mallid: $mid, MsgIds: msgIds }, {
+            successCallback() {
+                notice.NoticeRead();
+            }
+        });
+    },
+    //标记已选的消息已读
+    readMsgs: function (msgIds) {
+        invokeAPI($SiteDomain_Home_API + "App/ReadMsgs", { mallid: $mid, MsgIds: msgIds }, {
+            successCallback() {
+                notice.NoticeRead();
+            }
+        });
+    }
+};
+
+; (function () {
+    var x0 = 0, x1 = 0;
+    var isStart = false;
+    var isOpen = false;
+    var $curEle = '';
+    $('#thelist').delegate('.mes-item', 'touchstart', function (ev) {
+        if (isOpen) {
+            setTimeout(function () {
+                reset()
+            }, 150);
+            return
+        }
+        if (isEdit) {
+            return
+        }
+        isStart = true;
+        var x = ev.originalEvent.targetTouches[0].clientX;
+        x0 = x;
+        $curEle = $(ev.target).closest('.mes-item');
+    })
+
+    $('#thelist').delegate('.mes-item', 'touchmove', function (ev) {
+        if (!isStart) { return }
+        var x = ev.originalEvent.targetTouches[0].clientX;
+        x1 = x - x0;
+        // 禁止左侧滑动
+        if (x1 > 0) { x1 = 0 }
+        // 滑动范围
+        if (x1 <= -88) { x1 = -88 }
+        $curEle[0].style.webkitTransform = 'translate(' + x1 + 'px,0)';
+    })
+    $('#thelist').delegate('.mes-item', 'touchend', function (ev) {
+        isStart = false;
+        if (x1 > -40) {
+            reset();
+        } else {
+            x1 = -88;
+            $curEle[0].style.webkitTransform = 'translate(' + x1 + 'px,0)';
+            isOpen = true;
+        }
+    })
+
+    //点击删除时不跳转
+    $('#thelist').delegate('.mes-del', "click", function () {
+        $(this).closest("a").remove();
+
+        var msgID = $(this).closest("a").attr("data-ID");
+        var isUnRead = $(this).closest("a").attr("data-IsUnRead");
+        if (isUnRead == "true") {
+            notice.readMessage(msgID);
+        }
+        notice.removeMsg(msgID);
+        loadonnew();
+        return false;
+    })
+
+    function reset() {
+        if ($curEle == '') { return false; }
+        x1 = 0;
+        isOpen = false;
+        $curEle[0].style.webkitTransform = 'translate(0px,0)';
+    }
+
+    //编辑重置
+    function resetAll() {
+        $(".sign-btn").text("全选");
+        $(".edit-menu").show();
+        $(".mes-edit i").removeClass("active");
+        $(".mark-btn").removeClass("active");
+        $(".delete-btn").removeClass("active");
+        $(".mes-edit").animate({ "margin-left": '-52px' }, "ease-in-out");
+        $(".bottom-menu").animate({ "bottom": '-50px' }, "ease-in-out");
+        $(".mes-con a").attr("data-href", $(".mes-con a").attr("data-href-bak"));
+
+        isEdit = false;//是否是编辑状态
+        isEditCur = false;//是否是编辑状态的选中状态
+    }
+
+    //编辑
+    $(".edit-btn").click(function () {
+        isEdit = true;
+        $(".mes-edit").animate({ "margin-left": '-12px' }, "ease-in-out");
+        $(".bottom-menu").animate({ "bottom": '0' }, "ease-in-out");
+        $(".mark-btn").prop("disabled", true);
+        $(".delete-btn").prop("disabled", true);
+        $(".edit-menu").hide();
+    });
+
+    //标记单条信息已读
+    $('#thelist').delegate("a", 'click', function (ev) {
+        // 编辑状态 不可点a标签
+        if (isEdit || isOpen) {
+            return false;
+        }
+        var msgID = $(this).attr("data-ID");
+        var isUnRead = $(this).attr("data-IsUnRead");
+        var url = $(this).attr('data-href-bak');
+        if (isUnRead == "true") {
+            notice.readMessage(msgID, url);
+        }
+        else {
+            app.gotoPage(url);
+        }
+        //return false;
+    });
+
+    //单选
+    $('#thelist').delegate('.mes-edit i', 'click', function () {
+        var isCount = 0;
+        $(this).toggleClass("active");
+        if ($('.Sicon-checker.active').length < $('.Sicon-checker').length) {
+            $(".sign-btn").text("全选");
+        } else {
+            $(".sign-btn").text("取消全选");
+        }
+        if ($('.Sicon-checker.active').length > 0) {
+            $(".delete-btn").addClass("active").prop("disabled", false);
+        } else {
+            $(".delete-btn").removeClass("active").prop("disabled", true);
+        }
+
+        $('.Sicon-checker.active').each(function () {
+            if ($(this).parents(".mes-infor").find(".mes-tit span").length > 0) {
+                isCount++;
+            }
+        })
+        if (isCount == 0) {
+            $(".mark-btn").removeClass("active").prop("disabled", true);
+        } else {
+            $(".mark-btn").addClass("active").prop("disabled", false);
+        }
+        return false
+    })
+
+    //取消
+    $(".cancel-btn").click(function () {
+        isEdit = false;
+        resetAll();
+    });
+
+    //全选
+    $(".sign-btn").click(function () {
+        if ($(".sign-btn").text() == "全选") {
+            isEditCur = true;
+            $(".mes-edit i").addClass("active");
+
+            var isUnRead = $(this).closest("a").attr("data-IsUnRead");
+            $(".sign-btn").text("取消全选");
+        } else {
+            isEditCur = false;
+            $(".mes-edit i").removeClass("active");
+            $(".sign-btn").text("全选");
+        }
+        $(".delete-btn").addClass("active").prop("disabled", false);
+        if ($(".mes-tit span").length == 0) {
+            $(".mark-btn").removeClass("active").prop("disabled", true);
+        } else {
+            $(".mark-btn").addClass("active").prop("disabled", false);
+        }
+        if ($(".mes-edit i.active").length == 0) {
+            $(".sign-btn").text("全选");
+            $(".delete-btn").removeClass("active").prop("disabled", true);
+            $(".mark-btn").removeClass("active").prop("disabled", true);
+        }
+    });
+
+    //删除多条信息
+    $(".delete-btn").click(function () {
+        var msgIds = [];
+        $('.mes-infor').closest("a").each(function () {
+            if ($(this).find('.mes-edit i').hasClass('active')) {
+                msgIds.push($(this).attr("data-ID"))
+            }
+        })
+        notice.removeMsgs(msgIds);
+        loadonnew();
+        resetAll();
+    });
+
+    // 标记多条信息已读
+    $(".mark-btn").click(function () {
+        var msgIds = [];
+        $('.mes-infor').closest("a").each(function () {
+            if ($(this).find('i').hasClass('active')) {
+                msgIds.push($(this).attr("data-ID"))
+            }
+        })
+        notice.readMsgs(msgIds);
+        resetAll();
+    });
+})()

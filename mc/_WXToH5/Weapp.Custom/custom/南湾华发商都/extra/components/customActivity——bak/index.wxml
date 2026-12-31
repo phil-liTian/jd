@@ -1,0 +1,193 @@
+<wxs module="util">
+  module.exports = {
+    isCard3: function(t) {
+      return t === 'tuan' || t === 'gift'
+    },
+  }
+</wxs>
+<wxs src="/extra/wxs/common.wxs" module="utils"></wxs>
+
+<!-- ========== 模板定义 ========== -->
+
+<!-- 模板：三列小卡片 (tuan/gift) -->
+<template name="card-3">
+  <view class="card-3">
+    <view class="card-3-img">
+      <view class="img-wrapper">
+        <mc-image src="{{item.imageUrl}}" mode="aspectFill"></mc-image>
+      </view>
+    </view>
+    <view class="card-3-info">
+      <text class="card-3-title">{{item.title}}</text>
+      <view class="card-3-price-row">
+        <text class="card-3-points">{{utils.toThousands(item.points)}}{{suffix}}</text>
+        <text class="card-3-action">{{actionText}}</text>
+      </view>
+    </view>
+  </view>
+</template>
+
+<!-- 模板：优惠卡片 (promotion) -->
+<template name="card-promotion">
+  <view class="card-promotion">
+    <view class="card-promotion-img">
+      <view class="img-wrapper">
+        <mc-image src="{{item.imageUrl}}" mode="aspectFill"></mc-image>
+      </view>
+    </view>
+    <view class="card-promotion-info">
+      <text class="card-promotion-title">{{item.title}}</text>
+      <text class="card-promotion-date" wx:if="{{item.dateRange}}">{{item.dateRange}}</text>
+      <view class="card-promotion-action">
+        <block wx:if="{{item.points}}">
+          <text class="card-promotion-price">{{item.points}}</text>
+        </block>
+        <text class="card-promotion-action-text" wx:if="{{!item.points}}">立即领取</text>
+      </view>
+    </view>
+  </view>
+</template>
+
+<!-- 模板：活动卡片 (activity/coupon) -->
+<template name="card-activity">
+  <view class="card-activity">
+    <view class="card-activity-img">
+      <view class="img-wrapper">
+        <mc-image src="{{item.imageUrl}}" mode="aspectFill"></mc-image>
+      </view>
+    </view>
+    <view class="card-activity-info">
+      <text class="card-activity-title">{{item.title}}</text>
+      <text class="card-activity-date" wx:if="{{item.dateRange}}">{{item.dateRange}}</text>
+    </view>
+  </view>
+</template>
+
+<!-- 模板：电商商品卡片 (product) -->
+<template name="card-product">
+  <view class="card-product">
+    <view class="card-product-img">
+      <view class="img-wrapper">
+        <mc-image src="{{item.imageUrl}}" mode="aspectFill"></mc-image>
+      </view>
+    </view>
+    <view class="card-product-info">
+      <text class="card-product-title">{{item.title}}</text>
+      <view class="card-product-price-row">
+        <text class="card-product-price">¥{{item.price}}</text>
+        <text class="card-product-market-price" wx:if="{{item.marketPrice && item.marketPrice > item.price}}">¥{{item.marketPrice}}</text>
+      </view>
+    </view>
+  </view>
+</template>
+
+<!-- 模板：文章卡片 (article) -->
+<template name="card-article">
+  <view class="card-article">
+    <view class="card-article-img">
+      <view class="img-wrapper">
+        <mc-image src="{{item.imageUrl}}" mode="aspectFill"></mc-image>
+      </view>
+    </view>
+    <view class="card-article-info">
+      <text class="card-article-title">{{item.title}}</text>
+    </view>
+  </view>
+</template>
+
+<!-- ========== 主视图 ========== -->
+<view class="custom-activity">
+  <!-- Tab 栏 -->
+  <view class="tabs">
+    <view
+      class="tab-item {{currentTab === index ? 'active' : ''}}"
+      wx:for="{{tabs}}"
+      wx:key="index"
+      bindtap="onTabChange"
+      data-index="{{index}}"
+    >
+      <text class="tab-text">{{item.label}}</text>
+      <view class="tab-indicator" wx:if="{{currentTab === index}}"></view>
+    </view>
+  </view>
+  <view class="tabs-divider"></view>
+
+  <!-- 内容面板 -->
+  <view class="content">
+    <!-- tuan + gift 三列小卡片 -->
+    <view class="panel" wx:if="{{util.isCard3(currentSourceType)}}">
+      <view class="promo-grid-3">
+        <block wx:for="{{listMap[currentSourceType]}}" wx:key="id" wx:for-item="item">
+          <view bindtap="onItemTap" data-type="{{currentSourceType}}" data-url="{{item.path}}" data-item="{{item}}">
+            <template is="card-3" data="{{item, suffix: currentSourceType === 'tuan' ? '元' : '积分', actionText: currentSourceType === 'gift' ? '兑换' : '查看'}}" />
+          </view>
+        </block>
+      </view>
+      <view class="empty" wx:if="{{!listMap[currentSourceType] || listMap[currentSourceType].length === 0}}">
+        <text class="empty-text">暂无内容</text>
+      </view>
+    </view>
+
+    <!-- promotion 优惠 - 二列卡片 -->
+    <view class="panel" wx:elif="{{currentSourceType === 'promotion'}}">
+      <view class="coupon-grid">
+        <block wx:for="{{listMap.promotion}}" wx:key="id" wx:for-item="item">
+          <view bindtap="onItemTap" data-type="promotion" data-url="{{item.path}}" data-item="{{item}}">
+            <template is="card-promotion" data="{{item}}" />
+          </view>
+        </block>
+      </view>
+      <view class="empty" wx:if="{{!listMap.promotion || listMap.promotion.length === 0}}">
+        <text class="empty-text">暂无优惠</text>
+      </view>
+    </view>
+
+    <!-- activity/coupon 活动 - 单列大卡片 -->
+    <view class="panel" wx:elif="{{currentSourceType === 'activity' || currentSourceType === 'coupon'}}">
+      <view class="biz-list">
+        <block wx:for="{{listMap[currentSourceType]}}" wx:key="id" wx:for-item="item">
+          <view bindtap="onItemTap" data-type="{{currentSourceType}}" data-url="{{item.path}}" data-item="{{item}}">
+            <template is="card-activity" data="{{item}}" />
+          </view>
+        </block>
+      </view>
+      <view class="empty" wx:if="{{!listMap[currentSourceType] || listMap[currentSourceType].length === 0}}">
+        <text class="empty-text">暂无活动</text>
+      </view>
+    </view>
+
+    <!-- product 电商商品 - 2 列卡片 -->
+    <view class="panel" wx:elif="{{currentSourceType === 'product'}}">
+      <view class="product-grid">
+        <block wx:for="{{listMap.product}}" wx:key="id" wx:for-item="item">
+          <view bindtap="onItemTap" data-type="product" data-url="{{item.path}}" data-item="{{item}}">
+            <template is="card-product" data="{{item}}" />
+          </view>
+        </block>
+      </view>
+      <view class="empty" wx:if="{{!listMap.product || listMap.product.length === 0}}">
+        <text class="empty-text">暂无商品</text>
+      </view>
+    </view>
+
+    <!-- article 资讯 - 2 列卡片 -->
+    <view class="panel" wx:elif="{{currentSourceType === 'article'}}">
+      <view class="article-grid">
+        <block wx:for="{{listMap.article}}" wx:key="id" wx:for-item="item">
+          <view bindtap="onItemTap" data-type="article" data-url="{{item.path}}" data-item="{{item}}">
+            <template is="card-article" data="{{item}}" />
+          </view>
+        </block>
+      </view>
+      <view class="empty" wx:if="{{!listMap.article || listMap.article.length === 0}}">
+        <text class="empty-text">暂无资讯</text>
+      </view>
+    </view>
+
+    <!-- 加载更多提示 -->
+    <view class="loadmore" wx:if="{{listMap[currentSourceType] && listMap[currentSourceType].length > 0}}">
+      <text class="loadmore-text" wx:if="{{loading}}">加载中...</text>
+      <text class="loadmore-text" wx:elif="{{!hasMore}}">没有更多了</text>
+    </view>
+  </view>
+</view>

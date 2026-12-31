@@ -1,0 +1,16 @@
+import instance from './instance'
+
+const uris = {
+  getMallExtentionConfig: 'api/custom/MallExtentionConfig/GetMallExtentionConfig',
+}
+
+/**
+ * @describe: 通过后台配置的key获取配置 http://custom.mp-t.mallcoo.cn/MallExtentionConfig/Edit?mallID=10653
+ * @date: 2021年12月16日
+ * @params:
+ * @return:
+ */
+
+export const getMallExtentionConfig = function(data) {
+  return instance(uris.getMallExtentionConfig, data)
+}

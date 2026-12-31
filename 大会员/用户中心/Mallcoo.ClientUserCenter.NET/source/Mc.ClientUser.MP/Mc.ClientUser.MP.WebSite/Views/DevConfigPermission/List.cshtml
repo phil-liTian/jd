@@ -1,0 +1,156 @@
+@using System.Collections.Generic
+@model Mc.ClientUser.MP.WebSite.Models.DevConfigPermissionListModel
+@{
+    ViewBag.Title = "研发配置用户权限";
+}
+@section css {
+    <link href="~/assets/css/devconfig.css?v=20261028-1" rel="stylesheet" />
+    <link href="~/assets/css/devconfig-permissions.css?v=20261028-1" rel="stylesheet" />
+}
+<div class="page-content">
+    <div class="devperm" id="permissionPageRoot">
+        <header class="devperm-head">
+            <div>
+                <p class="devperm-breadcrumb"><a href="/DevConfig">研发配置</a> / 用户权限</p>
+                <h1 class="devperm-title">用户权限管理</h1>
+                <p class="devperm-muted">为已有 MP 账号分配研发工具，管理授权的启用和停用。</p>
+            </div>
+            <button type="button" class="btn devperm-primary" id="permissionAdd">添加已有账号</button>
+        </header>
+        <section class="devperm-administrators" aria-labelledby="permissionAdministratorsTitle">
+            <div class="devperm-admin-heading">
+                <h2 id="permissionAdministratorsTitle">配置管理员</h2>
+                <span class="devperm-protected"><span class="glyphicon glyphicon-lock" aria-hidden="true"></span> 受保护</span>
+            </div>
+            <p class="devperm-muted">可使用全部研发工具并管理账号授权。管理员由系统配置维护。</p>
+            <ul class="devperm-admin-accounts">
+                @foreach (var account in Model.Administrators ?? new List<string>())
+                {
+                    <li class="devperm-account">@account</li>
+                }
+            </ul>
+            @if (Model.Administrators == null || Model.Administrators.Count == 0)
+            {
+                <p class="devperm-muted">当前没有配置管理员，请联系配置维护人。</p>
+            }
+        </section>
+        <section aria-labelledby="permissionAccountsTitle">
+            <h2 class="devperm-section-title" id="permissionAccountsTitle">普通账号授权</h2>
+            <form class="devperm-search" id="permissionSearch" method="post">
+                <div class="devperm-field devperm-keyword">
+                    <label for="permissionKeyword">账号</label>
+                    <input type="search" class="form-control" id="permissionKeyword" placeholder="搜索 MP 账号" />
+                </div>
+                <div class="devperm-field">
+                    <label for="permissionStatus">授权状态</label>
+                    <select class="form-control" id="permissionStatus">
+                        <option value="">全部状态</option>
+                        <option value="true">已启用</option>
+                        <option value="false">已停用</option>
+                    </select>
+                </div>
+                <button class="btn devperm-primary" type="submit">搜索</button>
+            </form>
+            <div class="devperm-query-message">
+                <p class="devperm-error" id="permissionListError" role="alert" hidden></p>
+                <button type="button" class="btn btn-default" id="permissionListRetry" hidden>重新加载列表</button>
+            </div>
+            <p class="devperm-loading" id="permissionListLoading" role="status" hidden>正在加载授权账号…</p>
+            <div id="permissionList" aria-live="polite" aria-busy="false"></div>
+            <nav class="devperm-pager" aria-label="账号授权分页">
+                <span id="permissionCount" class="devperm-muted">每页 20 条</span>
+                <span>第 <b id="permissionPage">1</b> 页</span>
+                <button class="btn btn-default" id="permissionPrevious" type="button" disabled>上一页</button>
+                <button class="btn btn-default" id="permissionNext" type="button" disabled>下一页</button>
+            </nav>
+        </section>
+    </div>
+</div>
+<div class="modal fade devperm-modal" id="permissionEditor" tabindex="-1" role="dialog" aria-labelledby="permissionEditorTitle" aria-busy="false">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <form id="permissionEditorForm" method="post" novalidate>
+                <div class="modal-header">
+                    <button type="button" class="close" id="permissionEditorClose" data-dismiss="modal" aria-label="关闭"><span aria-hidden="true">&times;</span></button>
+                    <h2 class="modal-title" id="permissionEditorTitle">添加已有账号</h2>
+                </div>
+                <div class="modal-body">
+                    <p class="devperm-error" id="permissionEditorError" role="alert" hidden></p>
+                    <div class="devperm-field">
+                        <label for="permissionAccount">MP 账号 <span class="devperm-required">必填</span></label>
+                        <input type="text" class="form-control devperm-account" id="permissionAccount" name="account" autocomplete="off" required aria-describedby="permissionAccountHelp" />
+                        <p class="devperm-muted" id="permissionAccountHelp">输入已有 MP 登录账号。添加后授权默认启用。</p>
+                    </div>
+                    <fieldset class="devperm-tools">
+                        <legend>研发工具 <span class="devperm-required">至少选择一项</span></legend>
+                        <label class="devperm-tool-choice" for="permissionToolUpgrade">
+                            <input id="permissionToolUpgrade" type="checkbox" name="tools" value="AliPayCardUpgrade" />
+                            <span><strong>支付宝会员卡升级</strong><small>查看和执行会员卡 3.0 到 3.1 的升级任务。</small></span>
+                        </label>
+                        <label class="devperm-tool-choice" for="permissionToolReimplementation">
+                            <input id="permissionToolReimplementation" type="checkbox" name="tools" value="MemberReimplementation" />
+                            <span><strong>会员重新实施</strong><small>按项目清理微信或支付宝会员配置，并让全项目用户退出登录。</small></span>
+                        </label>
+                    </fieldset>
+                    <div class="devperm-enabled" id="permissionEnabledField" hidden>
+                        <label for="permissionEnabled"><input type="checkbox" id="permissionEnabled" /> 启用授权</label>
+                        <p class="devperm-muted">停用后保留已分配工具，从下次请求起停止使用权限。</p>
+                    </div>
+                    <div class="devperm-state-confirmation" id="permissionStateConfirmation" hidden>
+                        <label for="permissionStateConfirmed"><input type="checkbox" id="permissionStateConfirmed" /> <span id="permissionStateConfirmationText"></span></label>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button class="btn btn-default" id="permissionEditorCancel" type="button" data-dismiss="modal">取消</button>
+                    <button class="btn devperm-primary" id="permissionSave" type="submit">添加授权</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+<div class="modal fade devperm-modal" id="permissionConfirm" tabindex="-1" role="dialog" aria-labelledby="permissionConfirmTitle" aria-busy="false">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" id="permissionConfirmClose" data-dismiss="modal" aria-label="关闭"><span aria-hidden="true">&times;</span></button>
+                <h2 class="modal-title" id="permissionConfirmTitle">停用授权</h2>
+            </div>
+            <div class="modal-body">
+                <p class="devperm-error" id="permissionConfirmError" role="alert" hidden></p>
+                <p class="devperm-confirm-account">账号 <strong class="devperm-account" id="permissionConfirmAccount"></strong></p>
+                <p id="permissionConfirmText"></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" id="permissionConfirmCancel" data-dismiss="modal">取消</button>
+                <button type="button" class="btn devperm-primary" id="permissionConfirmSave">停用授权</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade devperm-modal devperm-history-modal" id="permissionHistory" tabindex="-1" role="dialog" aria-labelledby="permissionHistoryTitle">
+    <div class="modal-dialog modal-lg" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="关闭"><span aria-hidden="true">&times;</span></button>
+                <h2 class="modal-title" id="permissionHistoryTitle">授权记录</h2>
+                <p class="devperm-account devperm-muted" id="permissionHistoryAccount"></p>
+            </div>
+            <div class="modal-body">
+                <p class="devperm-error" id="permissionHistoryError" role="alert" hidden></p>
+                <button type="button" class="btn btn-default" id="permissionHistoryRetry" hidden>重新加载记录</button>
+                <p class="devperm-loading" id="permissionHistoryLoading" role="status" hidden>正在加载授权记录…</p>
+                <div id="permissionHistoryList" aria-live="polite" aria-busy="false"></div>
+            </div>
+            <div class="modal-footer"><button type="button" class="btn btn-default" data-dismiss="modal">关闭</button></div>
+        </div>
+    </div>
+</div>
+@section scripts {
+    <script type="text/javascript">
+        Window.appInit = function () {
+            Tools.CreateJs(Menu.siteUrl + 'assets/scripts/devconfig/permissions.js?v=20261028-1', function () {
+                DevConfigPermissions.init();
+            });
+        };
+    </script>
+}

@@ -1,0 +1,146 @@
+<import src="/template/global/global.wxml"/>
+<template is="globalTpl" data="{{globalTplData: globalTplData}}" />
+<view class="wrap">
+    <!-- 顶部导航 -->
+    <mc-head backdelta="1" homeurl="123123" title="确认领取"></mc-head>
+    <!-- 主体内容 -->
+    <view class="main" style="{{wrapStyle}}">
+      <!-- 活动规则 -->
+      <view class="rule" id="rule">
+        <view class="rule-title">
+          <text class="title-text">{{ ruleName }}</text>
+        </view>
+        <view class="rule-body">
+          <view class="body-item">
+            <text class="item-label">参与条件</text>
+            {{ ruleInfo.joinCondition }}
+          </view>
+          <view class="body-item" wx:if="{{!ruleInfo.HideJoinCount}}">
+            <text class="item-label">参与名额</text>
+            <text style="color: #ff8500">{{ ruleInfo.JoinCount - ruleInfo.StoreOverJoinCount }}</text
+            >/{{ ruleInfo.JoinCount }}
+          </view>
+          <view wx:if="{{ruleInfo.JoinCountLimit != 1}}" class="body-item">
+            <text class="item-label">参与次数</text>
+            <view class="item-join-num">
+              <text>{{ ruleInfo.joinTimes }}</text>
+              <view wx:if="{{ruleInfo.IsExtraChance}}" class="join-num-extra" bindtap="handleExtraModal">
+                <block wx:if="{{ruleInfo.StoreOverExtraChanceCount <= 0}}">可额外获得参与机会</block>
+                <block wx:else>您有额外{{ ruleInfo.StoreOverExtraChanceCount }}次机会可用</block>
+                <view class="extra-icon"></view>
+              </view>
+            </view>
+          </view>
+          <view wx:if="{{ruleInfo.JoinCardTypeList && ruleInfo.JoinCardTypeList.length}}" class="body-item">
+            <text class="item-label">会员限制</text>
+            {{ ruleInfo.JoinCardTypeDesc }}
+          </view>
+          <view wx:if="{{ruleInfo.IsSubtractScore}}" class="body-item">
+            <text class="item-label">积分扣减</text>
+            每领取一份，需扣减<text style="color: #ff8500">{{ ruleInfo.SubtractScore }}</text
+            >积分
+          </view>
+          <view class="body-item" style="display: block">
+            <text class="item-label">赠品内容</text>
+            <view class="item-content">
+              <!-- 积分 -->
+              <view wx:if="{{ruleInfo.IsSendScore}}" class="content-jtem">
+                <text>1.积分：{{ ruleInfo.SendScore }}积分</text>
+              </view>
+              <!-- 抽奖机会 -->
+              <view wx:if="{{ruleInfo.IsSendLottery}}" class="content-jtem">
+                <text>{{ (ruleInfo.IsSendScore ? 1 : 0) + 1 }}.抽奖机会：</text>
+                <text wx:for="{{ruleInfo.JoinLotteryList || []}}" wx:for-item="ktem" wx:for-index="kndex" wx:key="kndex" class="jtem-text">{{ ktem.Name }}x{{ ktem.SendCount }}</text>
+              </view>
+              <!-- 券 -->
+              <view wx:if="{{ruleInfo.IsSendCoupon}}" class="content-jtem">
+                <text>{{ (ruleInfo.IsSendScore ? 1 : 0) + (ruleInfo.IsSendLottery ? 1 : 0) + 1 }}.券：</text>
+                <text wx:for="{{ruleInfo.JoinCouponList || []}}" wx:for-item="ktem" wx:for-index="kndex" wx:key="kndex" class="jtem-text">{{ ktem.Name }}x{{ ktem.SendCount }}</text>
+              </view>
+            </view>
+          </view>
+        </view>
+      </view>
+      <!-- 主控部分 -->
+      <view hidden="{{!showMainControl}}">
+        <!-- 选择领取数量面板 -->
+        <view class="select-panel">
+          <view class="panel-title" bindtap="handleSelectUseRecord">
+            <text class="title-text">消费记录</text>
+            <view class="title-btn">
+              <view wx:if="{{smtTotal.idArray && smtTotal.idArray.length}}" class="btn-text">
+                已选择
+                <block wx:if="{{ruleInfo.IsConsumeQuota}}">
+                  <block wx:if="{{ruleInfo.IsConsumeMoney}}">
+                    <text style="color: #ff8500">{{ smtTotal.sumAmount }}</text
+                    >元
+                  </block>
+                  <block wx:else>
+                    <text style="color: #ff8500">{{ smtTotal.sumBonus }}</text
+                    >积分
+                  </block>
+                </block>
+                <text style="color: #ff8500">{{ smtTotal.curnum }}</text
+                >条记录
+              </view>
+              <view wx:else class="btn-text" style="color: #ff8500">请选择</view>
+              <view class="btn-icon iconfont iconjiantou-copy"></view>
+            </view>
+          </view>
+          <view class="panel-body">
+            <view class="body-name">领取数量</view>
+            <mc-count class="body-count" v="{{smtTotal.maxcount > 1 ? smtTotal.maxcount : 1}}" min="{{1}}" max="{{smtTotal.maxcount > 1 ? smtTotal.maxcount : 1}}" bind:callback="mcCountCallback"></mc-count>
+            <view class="body-tips">（最多可领取{{ smtTotal.maxcount > 1 ? smtTotal.maxcount : 1 }}份）</view>
+          </view>
+        </view>
+        <!-- 友情提示 -->
+        <view class="notice">友情提示：该活动中使用的消费记录，不可再次参与本活动中的其他规则</view>
+        <!-- 底部按钮 -->
+        <view class="footer-btn {{ submitBtnDisabled ? 'disabled' : '' }}" bindtap="handleSubmit">{{ submitBtnName }}</view>
+      </view>
+      <!-- 选择小票部分 -->
+      <view hidden="{{showMainControl}}">
+        <!-- 标题 -->
+        <view class="title" id="title">请选择消费记录</view>
+        <!-- 消费记录 -->
+        <scroll-view scroll-y class="use-record-area" style="{{'height:' + useRecordAreaHeight + 'px;'}}" bind:scrolltolower="useRecordLoadMore">
+          <view class="list">
+            <checkbox-group bind:change="handleUseRecordChange">
+              <label class="list-item {{ item.disabled ? 'disabled' : '' }}" wx:for="{{dataTableObj.list}}" wx:key="index">
+                <checkbox value="{{item.ID}}" disabled="{{item.disabled}}" checked="{{item.checked}}" color="#ff8500" class="item-check" />
+                <view class="item-content">
+                  <view class="content-left">
+                    <view class="left-title">{{ item.CommercialTypeName }} {{ item.ShopName }}</view>
+                    <view class="left-sub">{{ item.tradeTime }}</view>
+                  </view>
+                  <view class="content-right">{{ item.CBHStateDesc }}</view>
+                </view>
+                <view class="item-num">
+                  <view class="num-money">{{ item.RealAmount }}元</view>
+                  <view wx:if="{{ruleInfo.IsConsumeQuota && ruleInfo.IsConsumeScore}}" class="num-point">{{ item.RealBonus }}积分</view>
+                </view>
+              </label>
+            </checkbox-group>
+          </view>
+        </scroll-view>
+        <!-- 选择结果 -->
+        <view class="select-result">
+          <view class="result-text"
+            >已选择消费记录<text style="color: #ff8500">{{ smtTotal.curnum }}</text
+            >条
+            <block wx:if="{{ruleInfo.IsConsumeQuota}}">
+              <block wx:if="{{ruleInfo.IsConsumeMoney}}">
+                ，消费金额<text style="color: #ff8500">{{ smtTotal.sumAmount }}</text
+                >元
+              </block>
+              <block wx:else>
+                ，<text style="color: #ff8500">{{ smtTotal.sumBonus }}</text
+                >积分
+              </block>
+            </block>
+          </view>
+          <view class="result-btn" bindtap="handleSelectOk">选好了</view>
+        </view>
+      </view>
+    </view>
+</view>

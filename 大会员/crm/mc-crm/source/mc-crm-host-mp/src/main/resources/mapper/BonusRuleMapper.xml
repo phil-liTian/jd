@@ -1,0 +1,147 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jd.mallcoo.crm.mp.repository.dao.BonusRuleMapper">
+
+    <resultMap id="BaseResultMap" type="com.jd.mallcoo.crm.pojo.BonusRule">
+        <id property="id" column="id"/>
+        <result property="groupId" column="group_id"/>
+        <result property="bonusPoolId" column="bonus_pool_id"/>
+        <result property="projectId" column="project_id"/>
+        <result property="ruleName" column="rule_name"/>
+        <result property="ruleLevel" column="rule_level"/>
+        <result property="effectiveTime" column="effective_time"/>
+        <result property="isSimpleRuleMode" column="is_simple_rule_mode"/>
+        <result property="computingMode" column="computing_mode"/>
+        <result property="mccRuleList" column="mcc_rule_List"
+                typeHandler="com.jd.mallcoo.crm.pojo.typehandles.ListMccRuleTypeHandle"/>
+        <result property="categoryList" column="category_list"
+                typeHandler="com.jd.mallcoo.crm.pojo.typehandles.ListLongTypeHandle"/>
+        <result property="categoryDoubleList" column="category_double_list"
+                typeHandler="com.jd.mallcoo.crm.pojo.typehandles.ListDoubleCategoryHandle"/>
+        <result property="shopList" column="shop_list"
+                typeHandler="com.jd.mallcoo.crm.pojo.typehandles.ListLongTypeHandle"/>
+        <result property="ruleItemList" column="rule_item_list"
+                typeHandler="com.jd.mallcoo.crm.pojo.typehandles.ListRuleItemTypeHandle"/>
+        <result property="updaterId" column="updater_id"/>
+        <result property="updater" column="updater"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="bizStatus" column="biz_status"/>
+    </resultMap>
+
+    <sql id="Base_Column_List">
+        id,group_id,bonus_pool_id,project_id,rule_name,rule_level,effective_time,is_simple_rule_mode,computing_mode
+        ,mcc_rule_list,category_list,category_double_list,shop_list,rule_item_list,updater_id,updater,update_time,biz_status
+    </sql>
+
+    <!-- 获取指定项目的消费积分规则列表，支持分页 -->
+    <select id="selectList" parameterType="com.jd.mallcoo.crm.mp.domain.BonusRulePageParam" resultMap="BaseResultMap">
+        select
+        <include refid="Base_Column_List"></include>
+        from bonus_rule
+        where 1=1
+        <if test="id != null">
+            and id = #{id}
+        </if>
+        and group_id = #{groupId} and project_id = #{projectId}
+        <if test="bizStatus != null">
+            and biz_status = #{bizStatus}
+        </if>
+        <if test="ruleName != null and ruleName != ''">
+            and rule_name = #{ruleName}
+        </if>
+        <if test="ruleLevel != null">
+            and rule_level = #{ruleLevel}
+        </if>
+<!--        <if test="categoryId != null">-->
+<!--            and JSON_CONTAINS(category_list,#{categoryId})-->
+<!--        </if>-->
+        <if test="shopIds != null and shopIds.size() > 0">
+            and (
+            <foreach collection="shopIds" item="shopId" open="(" close=")" separator="or">
+                JSON_CONTAINS(shop_list,#{shopId})
+            </foreach>
+            or shop_list)
+        </if>
+        <if test="cardConfigId != null">
+            and JSON_CONTAINS(mcc_rule_list,JSON_OBJECT("mccId",#{cardConfigId}))
+        </if>
+
+        <if test="lastId != null">
+            and id <![CDATA[<]]> #{lastId}
+        </if>
+        order by id desc
+    </select>
+
+    <!-- 获取指定项目的消费积分规则列表的数量 -->
+    <select id="countPage" parameterType="com.jd.mallcoo.crm.mp.domain.BonusRulePageParam" resultType="java.lang.Long">
+        select count(id)
+        from bonus_rule
+        where 1=1
+        <if test="id != null">
+            and id = #{id}
+        </if>
+        and group_id = #{groupId} and project_id = #{projectId}
+        <if test="bizStatus != null">
+            and biz_status = #{bizStatus}
+        </if>
+        <if test="ruleLevel != null">
+            and rule_level = #{ruleLevel}
+        </if>
+        <if test="ruleName != null and ruleName != ''">
+            and rule_name = #{ruleName}
+        </if>
+        <if test="categoryId != null">
+            and JSON_CONTAINS(category_list,#{categoryId})
+        </if>
+        <if test="shopIds != null and shopIds.size() > 0">
+            and
+            <foreach collection="shopIds" item="shopId" open="(" close=")" separator="or">
+                JSON_CONTAINS(shop_list,#{shopId})
+            </foreach>
+        </if>
+        <if test="cardConfigId != null">
+            and JSON_CONTAINS(mcc_rule_list,JSON_OBJECT("mccId",#{cardConfigId}))
+        </if>
+
+    </select>
+
+    <!-- 获取指定项目的同层级所有已经配置的卡 -->
+    <select id="selectListByProjectAndRuleLevel" resultMap="BaseResultMap">
+        select
+        <include refid="Base_Column_List"></include>
+        from bonus_rule
+        where group_id = #{groupId} and project_id = #{projectId}
+        and rule_level = #{ruleLevel}
+        and biz_status != 3
+    </select>
+
+
+    <!-- 根据会员卡类型获取规则列表 -->
+    <select id="selectListByCardIds" resultMap="BaseResultMap">
+        select
+        <include refid="Base_Column_List"></include>
+        from bonus_rule
+        where group_id = #{groupId} and project_id = #{projectId} and biz_status != 3
+        <foreach collection="cardConfigIds" separator=" or " index="index" item="item" open="and (" close=")">
+            JSON_CONTAINS(mcc_rule_list,JSON_OBJECT("mccId",#{item}))
+        </foreach>
+    </select>
+
+
+<!--    <update id="updateInfo" parameterType="com.jd.mallcoo.crm.pojo.BonusRule">-->
+<!--        UPDATE bonus_rule-->
+<!--        SET rule_name           = #{ruleName}-->
+<!--          , effective_time      = #{effectiveTime}-->
+<!--          , is_simple_rule_mode = #{isSimpleRuleMode}-->
+<!--          , computing_mode      = #{computingMode}-->
+<!--          , mcc_rule_list       = #{mccRuleList,typeHandler=com.jd.mallcoo.crm.pojo.typehandles.ListMccRuleTypeHandle}-->
+<!--          , category_list       = #{categoryList,typeHandler=com.jd.mallcoo.crm.pojo.typehandles.ListLongTypeHandle}-->
+<!--          , shop_list           = #{shopList,typeHandler=com.jd.mallcoo.crm.pojo.typehandles.ListLongTypeHandle}-->
+<!--          , rule_item_list      = #{ruleItemList,typeHandler=com.jd.mallcoo.crm.pojo.typehandles.ListRuleItemTypeHandle}-->
+<!--          , updater_id          = #{updaterId}-->
+<!--          , updater             = #{updater}-->
+<!--          , update_time         = #{updateTime}-->
+<!--        WHERE id = #{id};-->
+<!--    </update>-->
+
+</mapper>

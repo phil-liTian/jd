@@ -1,0 +1,66 @@
+//index.js
+const jumpUtil = require('../../utils/jump');
+//获取应用实例
+import config from '../../utils/config'
+
+Page({
+  // 分享页面
+  onShareAppMessage() {
+    const data = this.data.sharingData;
+    console.log("onShareAppMessage", data)
+    return ({
+      title: data.storeName || config.shareTitle || 'Ai室内导航',
+      path: data.storeId ? `/aibee-vr/pages/guide/subview?store_id=${data.storeId}` : config.sharePath || '/aibee-vr/pages/guide/subview',
+      imageUrl: data.image || config.shareImageUrl,
+      success: function (res) {
+        wx.showToast({
+          title: '分享成功'
+        });
+      },
+      fail: function (res) {
+        wx.showToast({
+          title: '分享失败'
+        });
+      }
+    })
+  },
+  data: {
+    webviewSrc: '',
+  },
+  handlePostMessage(e) {
+    const lastSharingMessage = e.detail.data.filter(item => item.type === "sharing").slice(-1)[0]
+    this.data.sharingData = lastSharingMessage ? lastSharingMessage.data : {}
+    console.log("handlePostMessage", e.detail.data, this.data.sharingData)
+  },
+  getQueryParam(scene, key) {
+    const reg = new RegExp('(^|&)' + key + '=([^&]*)(&|$)', 'i');
+    const r = scene.match(reg);
+    if (r != null) {
+      return decodeURI(r[2]);
+    }
+    return '';
+  },
+  onLoad(query) {
+    let scene = query.scene;
+    let store_id = query.store_id
+    let {
+      project_id, // 项目ID
+      group = '', // 后端导航场地所在的组 @ycao
+    } = query;
+    // 导航
+    // 保持屏幕常量
+    wx.setKeepScreenOn({
+      keepScreenOn: true
+    });
+    // 获取场景值
+    jumpUtil.getJumpInfo({
+      project_id: project_id || group || config.project_id,
+      qid: this.getQueryParam(decodeURIComponent(scene), 'qid') || ''
+    })
+      .then((res) => {
+        this.setData({
+          webviewSrc: `${res.guide.h5_url_nav_list}?place_id=${res.place_id}&location_sharing_path=${encodeURIComponent("/aibee-vr/pages/location-sharing/index")}&vr_navigation_path=${encodeURIComponent("/aibee-vr/pages/map/index")}&sensor_source=${res.guide.sensor_source}&store_id=${store_id}&vr_h5_path=${encodeURIComponent(res.h5_url)}`,
+        })
+      })
+  },
+})

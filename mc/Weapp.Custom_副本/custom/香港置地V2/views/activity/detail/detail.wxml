@@ -1,0 +1,282 @@
+<wxs src="/extra/extraUtils/money.wxs" module="moneyUi" />
+<!-- 香港置地V2 · 活动详情 views/activity/detail/detail.wxml
+     1:1 还原 Figma「04 Event Detail Page」(3400:31126)：首屏 banner 3400:31127 + 内容区 3400:31166
+     换算：设计稿宽 393pt ↔ 750rpx，1pt = 1.9084rpx；内容区页边距 20pt = 38rpx
+     版面（y 为设计稿页面坐标）：
+       y0    首屏 banner 393×566（全出血顶到状态栏，透明导航浮于其上）
+       y449  分享浮层 40×40 白色圆（Frame 1982662476）
+       y604  标题块 353×320（标题 40pt/60 → 标签行 12pt 白底 → 描述 16pt/24 黑80%）
+       y956  信息区 353×168（4 行：地址 / 会员卡类型 / 用户类型 / 活动有效期，行距 16pt）
+       y1172 活动详情 353×1238（标题 Noto Serif SC 24pt/36 + 25pt 间距 + 富文本图文）
+       y2276 底部报名条 393×92（左价格 + 右黑色胶囊按钮 140×48）
+     设计稿中隐藏(visible=false)故不实现：发起方行 3400:31170、营业时间 3695:44597、
+       距你 1.2km 3695:44599、服务设施 3695:44604、服务标签行 3695:44609、
+       首屏 logo + 「漫步西岸/享受当下」双标题 3400:31133、叠层 10% 平涂层 I3400:31132;58904:45910 -->
+<import src="/template/global/global.wxml" />
+<template is="globalTpl" data="{{globalTplData: globalTplData}}" />
+<import src="/template/layout/layout.wxml" />
+<template is="globalLayout" data="{{layoutData:layoutData}}" />
+<!-- 保持透明导航背景，左上胶囊与商户详情一致：白色图标、半透明黑色背景 -->
+<mc-head backdelta="1" homeurl="12312" backgroundValue="rgba(255,255,255,0)" capsule-config="{{headCapsuleConfig}}"></mc-head>
+<!-- 根容器不设 padding-top：导航为透明浮层，首屏图需顶到屏幕最上沿
+     去掉 pagebottom190（全局 !important 的 120rpx 小于新底栏 176rpx，会压住内容），
+     底部留白改由 .activityDetail 控制 -->
+<view class="activityDetail">
+  <view class="actt">
+    <!-- ① 首屏 banner（设计稿 3400:31127「首屏banner」393×566pt） -->
+    <view class="toppic">
+      <swiper
+        class="toppic-swiper"
+        current="{{carouselTarget}}"
+        autoplay="{{activityInfo.IsSupportCarousel && activityInfo.bannerItems.length > 1}}"
+        circular="{{activityInfo.bannerItems.length > 1}}"
+        interval="{{activityInfo.carouselInterval}}"
+        duration="500"
+        bindchange="onCarouselChange"
+      >
+        <swiper-item class="toppic-swiper-item" wx:for="{{activityInfo.bannerItems}}" wx:key="src">
+          <video wx:if="{{item.type == 'video'}}" class="toppic-banner" id="activityHeadVideo" src="{{item.src}}" poster="{{activityInfo.Photos[0]}}" autoplay="{{carouselCurrent == index}}" object-fit="contain" enable-progress-gesture="{{false}}" controls show-progress show-center-play-btn show-mute-btn></video>
+          <mc-image wx:else class="toppic-banner" noLazyLoad="{{true}}" src="{{item.src}}" mode="aspectFit" />
+        </swiper-item>
+      </swiper>
+      <view class="toppic-overlay"></view>
+      <view
+        class="toppic-indicators"
+        wx:if="{{activityInfo.bannerItems.length > 1}}"
+      >
+        <view
+          class="toppic-indicator {{carouselCurrent == index ? 'is-active' : ''}}"
+          wx:for="{{activityInfo.bannerItems}}"
+          wx:key="index"
+        ></view>
+      </view>
+      <view class="toppic-actions">
+        <view class="toppic-action" bindtap="shareThis" wx:if="{{activityInfo.IsSupportAppletShare}}">
+          <mc-local-image class="toppic-share-icon" src="/views/activity/detail/assets/icon-share-figma.png" mode="aspectFit" />
+        </view>
+        <view class="toppic-action toppic-favorite {{isFavorite ? 'is-favorite' : ''}}" bindtap="toggleFavorite">
+          <mc-local-image class="toppic-heart" src="{{isFavorite ? '/views/activity/detail/assets/icon-favorite-active.png' : '/views/activity/detail/assets/icon-favorite.png'}}" mode="aspectFit" />
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 内容区（设计稿 Frame 1982662475：353pt 宽、区块间距 48pt） -->
+  <view class="evt-main">
+
+    <!-- ① 标题块（设计稿 Frame 1739327926 / 实例 3400:31169：纵向间距 16pt） -->
+    <view class="evt-head">
+      <!-- 标题 + 标签（设计稿 Frame 1739327920：纵向间距 8pt） -->
+      <view class="evt-head-top">
+        <view class="evt-title">{{activityInfo.Name}}</view>
+        <view class="evt-tags" wx:if="{{activityInfo.ActLabels && activityInfo.ActLabels.length}}">
+          <view class="evt-tag" wx:for="{{activityInfo.ActLabels}}" wx:key="*this">{{item}}</view>
+        </view>
+      </view>
+      <view class="evt-desc" wx:if="{{activityInfo.SubTitle}}">{{activityInfo.SubTitle}}</view>
+    </view>
+
+    <!-- ② 信息区（设计稿 Frame 1739327927：纵向间距 16pt，行内 24pt 图标 + 12pt 间距） -->
+    <view class="evt-info">
+      <!-- 地址（设计稿 Frame 122） -->
+      <view class="evt-info-row" wx:if="{{activityInfo.ActAddress}}">
+        <mc-local-image class="evt-info-ic" src="/views/activity/detail/assets/icon-address.png" mode="aspectFit" />
+        <view class="evt-info-txt">{{activityInfo.ActAddress}}</view>
+      </view>
+      <!-- 会员卡类型（设计稿 Frame 127「隽会员、缙会员」） -->
+      <view class="evt-info-row" wx:if="{{activityInfo.IsNeedCardType}}">
+        <mc-local-image class="evt-info-ic" src="/views/activity/detail/assets/icon-member.png" mode="aspectFit" />
+        <view class="evt-info-txt">{{activityInfo.mallCardTypeNameStr}}</view>
+      </view>
+      <!-- 用户标签（设计稿 Frame 128「办公用户、公寓用户」） -->
+      <view class="evt-info-row" wx:if="{{activityInfo.actSelLabelText}}">
+        <mc-local-image class="evt-info-ic" src="/views/activity/detail/assets/icon-quota.png" mode="aspectFit" />
+        <view class="evt-info-txt">{{activityInfo.actSelLabelText}}</view>
+      </view>
+      <!-- 活动有效期（设计稿 Frame 125：两行 16pt/24） -->
+      <view class="evt-info-row" wx:if="{{activityInfo.actPeriodDate}}">
+        <mc-local-image class="evt-info-ic" src="/views/activity/detail/assets/icon-period.png" mode="aspectFit" />
+        <view class="evt-info-txt">
+          <view>活动有效期：{{activityInfo.actPeriodDate}}</view>
+          <view>{{activityInfo.actPeriodTime}}</view>
+        </view>
+      </view>
+    </view>
+
+    <!-- ③ 活动详情（设计稿 Frame 1982662474：标题 Noto Serif SC 24pt/36 + 25pt 间距 + 图文） -->
+    <view class="evt-sec">
+      <view class="evt-sec-tit">活动详情</view>
+      <view class="evt-sec-bd xheditorReset">
+        <mc-richtext text="{{activityInfo.Article}}"></mc-richtext>
+      </view>
+    </view>
+
+    <!-- 活动规则 / 报名说明：设计稿未出图，沿用同一区块样式承接原有内容 -->
+    <view class="evt-sec" wx:if="{{activityInfo.Pact}}">
+      <view class="evt-sec-tit">活动规则</view>
+      <view class="evt-sec-bd xheditorReset xheditorBreak">{{activityInfo.Pact}}</view>
+    </view>
+    <view class="evt-sec" style="display:{{div_signUpInfo}};">
+      <view class="evt-sec-tit">报名说明</view>
+      <view class="evt-sec-bd xheditorReset xheditorBreak" style="display:{{p_AuditInfo}};">审核要求：报名后需要通过审核才能参加活动</view>
+      <view class="evt-sec-bd xheditorReset xheditorBreak" style="display:{{p_DeductionBonusInfo}};">
+        <text class="rule-label">报名要求：</text>
+        <text class="rule-span">{{spanSignUp}}</text>
+        <text class="rule-span" style="display:{{span_DeductionBonus}};">{{activityInfo.DeductionBonus}}</text>
+        <text class="rule-span" style="display:{{span_DeductionBonusUnit}};">{{span_DeductionBonusUnitDec}}</text>
+        <text class="rule-span" style="display:{{span_DeductionPrice}};">{{moneyUi.money(activityInfo.PayAmount)}}</text>
+        <text class="rule-span" style="display:{{span_DeductionPriceUnit}};">元</text>
+        <text class="rule-span" style="display:{{span_DeductionBonus2}};">{{span_DeductionBonus2Dec}}</text>
+      </view>
+      <view class="evt-sec-bd xheditorReset xheditorBreak" style="display:{{p_ConditionInfo}};">报名条件：{{activityInfo.conditionDesc}}</view>
+    </view>
+  </view>
+</view>
+
+<!-- ④ 底部报名条（设计稿 FRAME 3791:45241「单价格」/ 3478:33765「积分优惠」/ 6364:122530「积分不足」，均为 393×92pt）
+     容器：底色 #FBF5EE、顶部 1pt rgba(0,0,0,.1) 描边、左右内边距 20pt、space-between + 垂直居中
+     左：价格块 Frame 1739327679
+       · 单价格态（3791:45242）单行：数值 PingFang SC 20pt/20 w600 + 4pt + 单位 12pt w400，均 #000，底对齐
+       · 优惠价态（3478:33766）两行，纵向 gap 8pt：
+           第一行 3478:33767（gap 8pt，底对齐）＝优惠价组 3478:33768（数值 + 4pt + 单位）＋ 原价 3478:33771（12pt w400 #000 删除线）
+           第二行 3478:33772「标签」72×22pt r=4pt pad 2/8pt，底色 linear-gradient(106deg,#7A1E3D,#461522)，
+                   文字 3478:33773 PingFang SC 12pt/18 w400 #FFF ＋ 4pt ＋ 下拉箭头 3478:33774 16pt 白色 1pt 描边
+                   （标签即卡等级选择器入口，点击展开 member-price-popup）
+     右：胶囊按钮（Group 1739327488）140×48pt 黑底 r=99，文字 Noto Serif SC 16pt/24 w600 #FFF
+         设计稿 DROP_SHADOW visible=false，故不加投影；禁用态（6364:122536）为整组 opacity .5，仍是黑底白字 -->
+<view class="flm-footer" wx:if="{{activityInfo.IsNeedSignUp}}">
+  <view class="tip" wx:if="{{activityInfo.isShowUserSignLimit}}">已达报名人次上限</view>
+  <view class="flm-footer-signup">
+    <!-- 卡等级优惠价格展示（设计稿 3478:33766，两行） -->
+    <view class="flm-footer-points" wx:if="{{activityInfo.IsOpenMemberPrice && selectedMemberPrice}}">
+      <view class="flm-footer-price-row">
+        <view class="flm-footer-price-main">
+          <text class="flm-footer-points-num" wx:if="{{selectedMemberPrice.DeductionBonus}}">{{selectedMemberPrice.DeductionBonus}}</text>
+          <text class="flm-footer-points-unit" wx:if="{{selectedMemberPrice.DeductionBonus}}">{{jifen}}</text>
+          <text class="flm-footer-points-unit" wx:if="{{selectedMemberPrice.DeductionBonus && selectedMemberPrice.PayAmount}}"> + </text>
+          <text class="flm-footer-points-num" wx:if="{{selectedMemberPrice.PayAmount}}">{{moneyUi.money(selectedMemberPrice.PayAmount)}}</text>
+          <text class="flm-footer-points-unit" wx:if="{{selectedMemberPrice.PayAmount}}">元</text>
+          <text class="flm-footer-points-num" wx:if="{{!selectedMemberPrice.DeductionBonus && !selectedMemberPrice.PayAmount}}">免费报名</text>
+        </view>
+        <text class="flm-footer-price-origin" wx:if="{{showMemberPriceOrigin}}">{{memberPriceOriginText}}</text>
+      </view>
+      <!-- 会员标签 = 卡等级选择器入口（设计稿 3478:33772） -->
+      <view class="flm-footer-member-tag" wx:if="{{activityInfo.IsOpenMemberPrice}}" bindtap="toggleMemberPriceList">
+        <text class="flm-footer-member-tag-name">{{selectedMemberPrice.MemberName || '会员优惠价'}}</text>
+        <view class="flm-footer-member-tag-arrow {{showMemberPriceList ? 'up' : ''}}"><mc-local-image src="/views/activity/detail/assets/icon-member-arrow-down.png" mode="aspectFit" /></view>
+      </view>
+    </view>
+    <!-- 默认价格展示（非卡等级优惠时，设计稿 3791:45242 单行） -->
+    <view class="flm-footer-points" wx:elif="{{!(activityInfo.IsOpenMemberPrice && selectedMemberPrice)}}">
+      <view class="flm-footer-price-row">
+        <view class="flm-footer-price-main">
+          <text class="flm-footer-points-num" style="display:{{freeOrScore}};">{{freeOrScoreDec}}</text>
+          <text class="flm-footer-points-unit" style="display:{{scoreUnit}};">{{scoreUnitDec}}</text>
+          <text class="flm-footer-points-num" style="display:{{price}};">{{moneyUi.money(activityInfo.PayAmount)}}</text>
+          <text class="flm-footer-points-unit" style="display:{{priceUnit}};">元</text>
+        </view>
+      </view>
+      <!-- 开启卡等级优惠但尚未命中可用卡：仍保留选择器入口 -->
+      <view class="flm-footer-member-tag" wx:if="{{activityInfo.IsOpenMemberPrice}}" bindtap="toggleMemberPriceList">
+        <text class="flm-footer-member-tag-name">会员优惠价</text>
+        <view class="flm-footer-member-tag-arrow {{showMemberPriceList ? 'up' : ''}}"><mc-local-image src="/views/activity/detail/assets/icon-member-arrow-down.png" mode="aspectFit" /></view>
+      </view>
+    </view>
+    <button class="acct-btn {{btnStartStyle}}" data-tap="startTap" bindtap="tapProxy" data-eventarg="ActivityDetailClickSignNow" data-iconname="{{activityInfo.Name}}" style="display:{{btnStart}};">{{btnStartDec}}</button>
+  </view>
+</view>
+
+<!-- ⑤ 卡等级优惠弹出层（设计稿 FRAME 3791:45986「会员优惠」393×219pt，底部悬浮）
+     遮罩 3791:45908：#000 50%，点击关闭（设计稿无关闭按钮）
+     底板 3791:45988：#FBF5EE、上圆角 12pt、投影 0 -2pt 10pt rgba(0,0,0,.05)
+     列表 3791:45992：左右内边距 20pt、顶部留白 36pt、底部 33pt（≈安全区）
+     每行 3791:46006「list」353×50pt：上下内边距 13pt、SPACE_BETWEEN、无行间距
+       左 3791:46008（gap 8pt）＝卡级徽章 Component 57（24pt 全圆渐变 + 白色首字 12pt/16）
+                              ＋ 卡名 3791:46011（Noto Serif SC 20pt/30 w500 #000）
+       右 3791:46012（gap 4pt）＝价格组 3791:46013（数值 20pt w600 + 4pt + 单位 12pt w400，底对齐）
+                              ＋ 单选圈 Component 120（16pt 外环 1pt，选中 #000 + 10pt 实心点，未选 rgba(0,0,0,.2)）
+     不可选卡级（3791:45993 / 3791:46017）整行 opacity .5，价格与卡名不换色
+     设计稿无标题栏 / 关闭按钮 / 原价行，故一并移除 -->
+<view class="member-price-mask" wx:if="{{showMemberPriceList}}" bindtap="closeMemberPriceList"></view>
+<view class="member-price-popup {{showMemberPriceList ? 'show' : ''}}">
+  <scroll-view scroll-y class="member-price-popup-list">
+    <view class="member-price-item {{item.Disabled ? 'disabled' : ''}}" wx:for="{{activityInfo.MemberPriceList}}" wx:key="MemberID" bindtap="{{item.Disabled ? '' : 'selectMemberPrice'}}" data-index="{{index}}">
+      <view class="member-price-item-left">
+        <view class="member-badge member-badge-{{item.badgeLevel}}">
+          <text class="member-badge-text">{{item.badgeText}}</text>
+        </view>
+        <view class="member-price-item-info">
+          <text class="member-price-item-name">{{item.MemberName}}</text>
+          <text class="member-price-item-tag" wx:if="{{activityInfo.DisabledReason && item.MemberID == selectedMemberPriceId}}">{{activityInfo.DisabledReason}}</text>
+        </view>
+      </view>
+      <view class="member-price-item-right">
+        <view class="member-price-item-price-group">
+          <text class="member-price-item-price" wx:if="{{item.DeductionBonus}}">{{item.DeductionBonus}}</text>
+          <text class="member-price-item-unit" wx:if="{{item.DeductionBonus}}">{{jifen}}</text>
+          <text class="member-price-item-unit" wx:if="{{item.DeductionBonus && item.PayAmount}}"> + </text>
+          <text class="member-price-item-price" wx:if="{{item.PayAmount}}">{{moneyUi.money(item.PayAmount)}}</text>
+          <text class="member-price-item-unit" wx:if="{{item.PayAmount}}">元</text>
+          <text class="member-price-item-price" wx:if="{{!item.DeductionBonus && !item.PayAmount}}">免费</text>
+        </view>
+        <view class="member-price-item-radio {{item.MemberID == selectedMemberPriceId ? 'checked' : ''}}"></view>
+      </view>
+    </view>
+  </scroll-view>
+</view>
+<view class="flm-footer" wx:if="{{activityInfo.IsShowActivityRemindBtn}}">
+  <view class="flm-footer-signup">
+    <!-- 无价格状态：按钮沿用设计稿胶囊样式，靠右对齐 -->
+    <button class="acct-btn" bindtap="subscribeActivityStartMessage">活动开始提醒</button>
+  </view>
+</view>
+<modal wx:if="{{showCaptchkey}}" title="输入验证码" confirm-text="提交" cancel-text="取消" bindcancel="captchkeyCancel" bindconfirm="captchkeyConfirm" class="veribox dis_flex">
+  <view class="inner">
+    <input type='text' bindinput='captchTextarea' placeholder="右侧验证符" auto-focus />
+    <image bindtap='refreshCaptch' src="{{codeImage}}" mode="widthFix"></image>
+  </view>
+</modal>
+<!--mc-poppay组件-->
+<mc-poppay isShow='{{isPayShow}}' bindcloseCB='closepay' id='popPay'></mc-poppay>
+<activity-poster isShow="{{beginShare}}" bindclose="closepal" shareData="{{posterdata}}" />
+<mc-statistics title="{{activityInfo.Name}}" signid="{{promotionID}}" curentpage="wsk_home/activity/detailV2" hasRef class="mc-statistics" />
+<!-- 报名结果弹窗：Figma 3400:32531「quick-access」 -->
+<view class="signup-result-modal" wx:if="{{isShowDiscountMcComfirm}}" catchtouchmove="preventResultModalMove">
+  <view class="signup-result-dialog">
+    <image class="signup-result-icon" src="/views/activity/detail/assets/icon-signup-success-figma.png" mode="aspectFit"></image>
+    <view class="signup-result-title">{{signUpTitle}}</view>
+    <view class="signup-result-desc">{{signUpResult}}</view>
+    <view class="signup-result-actions">
+      <view class="signup-result-btn signup-result-btn-back" catchtap="backToList">返回列表首页</view>
+      <view class="signup-result-btn signup-result-btn-detail" catchtap="checkDetail">查看报名详情</view>
+    </view>
+  </view>
+</view>
+<!-- 支付确认弹窗 -->
+<mc-alert isShow='{{scorePayPop}}'>
+  <view class="main main2">
+    <view class="title">活动报名需支付</view>
+    <view class='main-content'>
+      <view class="text1">
+        <text class="f1">{{freeOrScoreDec}}</text>
+        <text class="f2">{{jifen}}</text>
+      </view>
+    </view>
+    <view class='bottom-btn'>
+      <view class="left-btn" bindtap="scorePayCancel">取消</view>
+      <view class="right-btn" bindtap="scorePayConfirm">确认支付</view>
+    </view>
+  </view>
+</mc-alert>
+<mc-floatnavi-global locateid="4"></mc-floatnavi-global>
+<!-- 身份限制弹框：Figma 28664:59963 -->
+<mc-alert isShow="{{isIdentityAuthShow}}" sclass="activity-identity-mask">
+  <view class="activity-identity-dialog">
+    <view class="activity-identity-icon">
+      <mc-local-image class="activity-identity-img" src="/views/activity/detail/assets/identity-auth-warning.png" mode="aspectFit" />
+    </view>
+    <view class="activity-identity-title">提示</view>
+    <view class="activity-identity-desc">抱歉，您不满足参与此活动的身份权限</view>
+    <view class="activity-identity-close" catchtap="closeActivityIdentityLimit">关闭</view>
+  </view>
+</mc-alert>

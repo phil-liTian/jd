@@ -1,0 +1,158 @@
+﻿using Mc.ClientUser.Entity.Consumes;
+using Mc.ClientUser.Enum;
+using Mc.ClientUser.Repository;
+using Mc.Mall.Code;
+using MongoDB.Repository;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using MongoDB.Driver;
+using Mc.ClientUser.Code;
+
+namespace Mc.ClientUser.EBService
+{
+    public class ConsumeBonusCallBackManager
+    {
+        #region
+        private static ConsumeRepo consumeRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<ConsumeRepo>();
+            }
+        }
+        private static EventBusTaskRepo eventBusTaskRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<EventBusTaskRepo>();
+            }
+        }
+        private static ConsumeBusinessRepo consumeBusinessRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<ConsumeBusinessRepo>();
+            }
+        }
+        private static EventBusTaskLogRepo eventBusTaskLogRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<EventBusTaskLogRepo>();
+            }
+        }
+        #endregion
+        public static async Task Exec(Mc.ClientUser.Entity.Task.EventBusTask ebTask)
+        {
+            var eventBusTaskLog = new Entity.Task.EventBusTaskLog();
+            eventBusTaskLog.MallID = ebTask.MallID;
+            eventBusTaskLog.BusinessType = ebTask.BusinessType;
+            eventBusTaskLog.RefID = ebTask.RefID.ToString();
+            eventBusTaskLog.EventBusTaskID = ebTask.ID;
+            eventBusTaskLog.RunNumber = ebTask.RunNumber;
+            eventBusTaskLog.IsSucess = true;
+
+            var consume = await consumeRepo.GetAsync(t => t.ID == ebTask.RefID);
+            if (consume == null)
+            {
+                eventBusTaskLog.IsSucess = false;
+                eventBusTaskLog.Code = "-1";
+                eventBusTaskLog.ErrMessage = "未找到对应的consume数据";
+                await eventBusTaskLogRepo.InsertAsync(eventBusTaskLog);
+                return;
+            }
+
+            eventBusTaskLog.RefID1 = consume.RefID;
+            //积分操作
+            if (consume.IsComplate == true && consume.Amount > 0 && consume.TradeTime.HasValue && consume.UserID > 0 && (consume.ShopID > 0 || !string.IsNullOrEmpty(consume.ShopCode)))
+            {
+                ClientUser.Service.ContractModel.GetConsumeBonusRequest consRequest = new ClientUser.Service.ContractModel.GetConsumeBonusRequest()
+                {
+                    MallID = consume.MallID,
+                    ShopID = consume.ShopID,
+                    ShopCode = consume.ShopCode,
+                    UserID = consume.UserID,
+                    Amount = consume.Amount,
+                    TradeID = consume.TradeID,
+                    TradeNo = consume.TradeNO,
+                    TradeSerialNo = consume.TradeSerialNo,
+                    DeviceID = consume.DeviceID,
+                    TradeTime = consume.TradeTime.Value,
+                    Desc = consume.Desc,
+                    Other = consume.Other,
+                    ConsBonusOrigin = consume.ConsBonusOrigin,
+                    AppChannelID = consume.AppChannelID,
+                    AppChannelName = consume.AppChannelName,
+                    OpreateUserID = consume.CreatorID,
+                    OpreateUserName = consume.Creator
+                };
+                var consBonusRes = await Mc.ClientUser.Business.ConsumeBonusBusiness.GetConsumeBonus(consRequest);
+
+                ConsumeBonusCallBackTacticContext context = new ConsumeBonusCallBackTacticContext(consume.MallID, consume.ConsBonusOrigin);
+                var callbackres = await context.CallBackTactic(consBonusRes, consume, ebTask.RunNumber >= 2);
+
+                ConsumeBusiness cbEntity = new ConsumeBusiness()
+                {
+                    ConsumeID = consume.ID,
+                    MallID = consume.MallID,
+                    UserID = consume.UserID,
+                    BusinessType = 1,
+                };
+
+                cbEntity.CallBackStatus = callbackres.Code == 1;
+                cbEntity.CallBackErrMessage = callbackres.Message;
+
+                eventBusTaskLog.BackCallCode = callbackres.Code.ToString();
+                eventBusTaskLog.BackCallErrMessage = callbackres.Message;
+
+                if (consBonusRes.Code == CodeEnum.Success.GetValue() || consBonusRes.Code == ConsumeCodeEnum.ConsumeHasBonus.GetValue())
+                {
+                    cbEntity.BusinessStatus = true;
+                    await eventBusTaskRepo.FindOneAndDeleteAsync(t => t.ID == ebTask.ID);
+
+                    eventBusTaskLog.IsSucess = true;
+                }
+                else
+                {
+                    cbEntity.BusinessStatus = false;
+                    cbEntity.ErrMessage = consBonusRes.Message;
+                    //修改任务数据
+                    if (ebTask.RunNumber >= 2)
+                    {
+                        await eventBusTaskRepo.FindOneAndUpdateAsync(t => t.ID == ebTask.ID, EventBusTaskRepo.Update.Set(t => t.ProcessState, ProcessState.Fail).Set(t => t.ErrMessage, consBonusRes.Message).Set(t => t.UpdateTime, DateTime.Now));
+                    }
+
+                    eventBusTaskLog.IsSucess = false;
+                    eventBusTaskLog.Code = consBonusRes.Code.ToString();
+                    eventBusTaskLog.ErrMessage = consBonusRes.Message;
+                }
+
+                var consBusiness = await consumeBusinessRepo.GetAsync(t => t.ConsumeID == consume.ID);
+                if (consBusiness == null)
+                {
+                    await consumeBusinessRepo.InsertAsync(cbEntity);
+                }
+                else
+                {
+                    await consumeBusinessRepo.FindOneAndUpdateAsync(t => t.ID == consBusiness.ID, ConsumeBusinessRepo.Update.Set(t => t.BusinessStatus, cbEntity.BusinessStatus).Set(t => t.ErrMessage, cbEntity.ErrMessage).Set(t => t.UpdateTime, DateTime.Now));
+                }
+<<<<<<< HEAD
+=======
+
+
+>>>>>>> master
+            }
+            else
+            {
+                eventBusTaskLog.IsSucess = false;
+                eventBusTaskLog.Code = "-1";
+                eventBusTaskLog.ErrMessage = "consume数据不是完整的可以积分的数据";
+            }
+
+            await eventBusTaskLogRepo.InsertAsync(eventBusTaskLog);
+        }
+    }
+}

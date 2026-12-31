@@ -1,0 +1,726 @@
+﻿var ParkEdit = function () {
+    var parkPageTemplateList = [];
+    var rowid = 0;
+    var form = $('#formPark');
+
+    // 新增、编辑
+    var postData = function () {
+        if (form.validate().form()) {
+            var pageContent = $('.form');
+            App.blockUI(pageContent, false);
+
+            // 表单数据
+            var formData = form.serializeObject();
+            //formData.IsForInvoice = $("input[name='IsForInvoice']:checked").val() == "true";
+            //formData.ForInvoiceDesc = $("#ForInvoiceDesc").val();
+
+            // 停车按钮列表
+            var trList = $("#ParkingButton tbody tr");
+            var parkButtonAddList = [];
+            if (trList.length > 0) {
+                // 获取数据
+                for (var i = 0; i < trList.length; i++) {
+                    Function = {};
+                    Function.ParentID = $.trim(trList.eq(i).find(".selectedValue").eq(0).attr("data-parentId"));
+                    Function.ID = $.trim(trList.eq(i).find(".selectedValue").eq(0).attr("data-id"));
+                    Function.Name = $.trim(trList.eq(i).find(".selectedValue").eq(0).html());
+                    SubFunction = {};
+                    SubFunction.ParentID = $.trim(trList.eq(i).find(".selectedValue").eq(1).attr("data-parentId"));
+                    SubFunction.ID = $.trim(trList.eq(i).find(".selectedValue").eq(1).attr("data-id"));
+                    SubFunction.Name = $.trim(trList.eq(i).find(".selectedValue").eq(1).html());
+                    PageAttribute = {};
+                    PageAttribute.ParentID = $.trim(trList.eq(i).find(".selectedValue").eq(2).attr("data-parentId"));
+                    PageAttribute.ID = $.trim(trList.eq(i).find(".selectedValue").eq(2).attr("data-id"));
+                    PageAttribute.Name = $.trim(trList.eq(i).find(".selectedValue").eq(2).html())
+                    ParkingButton = {};
+                    //ParkingButton.ButtonDefaultName = $.trim(trList.eq(i).find('[data-name="ButtonDefaultName"]').html());//功能按钮
+                    ParkingButton.ButtonSort = i + 1;//排序
+                    ParkingButton.Function = Function;
+                    ParkingButton.SubFunction = SubFunction;
+                    ParkingButton.PageAttribute = PageAttribute;
+                    ParkingButton.ButtonShowName = $.trim(trList.eq(i).find('input[id="ButtonShowName"]').val());//显示名称
+                    ParkingButton.ButtonIcon = $.trim(trList.eq(i).find('[data-name="ButtonIcon"]').html());//icon
+                    ParkingButton.ButtonUrl = $.trim(trList.eq(i).find('input[id="ButtonUrl"]').val());//按钮链接
+                    ParkingButton.IsUsed = $.trim(trList.eq(i).find('input[id="IsUsed"]').is(":checked"));//是否启用
+                    ParkingButton.Templates = parkPageTemplateList;
+                    parkButtonAddList.push(ParkingButton);
+                }
+                console.log(parkButtonAddList);
+            }
+
+            var postData = {
+                formData: JSON.stringify(formData),
+                ParkingButton: JSON.stringify(parkButtonAddList),
+                notifyPerson: $('#NotifyPerson').val(),
+                ParkPageTemplate: JSON.stringify(parkPageTemplateList)
+            };
+
+            $.ajax({
+                type: "POST",
+                data: postData,
+                url: mpGlobalUtils.createRequestPath("/Park/DoEditPark?mallID=" + $('#mallID').val()),
+                success: function (res) {
+                    App.unblockUI(pageContent);
+                    if (res != null && res != "") {
+                        App.showTips(res.success ? "保存成功！" : res.err, 1500, function () {
+                            location.href = mpGlobalUtils.createPageRoutePath("/Park/List" + location.search);
+                        });
+                    }
+                },
+                error: function (res) {
+                    App.unblockUI(pageContent);
+
+                    App.showTips('保存失败，请重试!');
+                }
+            });
+        }
+    }
+
+    //加载上传图片信息
+    var handleUploadify = function () {
+        var folder = "mc";
+        App.uploadifive("ButtonIconUploadify", "上传", 56, 25, "divQueueForUploadify", folder, App.UpLoadType.File, function () {
+            if (arguments[3] != null && arguments[2] != null) {
+                var resJSON = eval('(' + arguments[3] + ')');
+                if (resJSON.err == '') {
+                    //var upUrl = App.UploadBaseURL + "/" + folder + "/" + resJSON.filePath;
+                    var upUrl = App.ImgBaseURL + folder + "/" + resJSON.fileGuid + "." + resJSON.fileType;
+                    App.imgLoad(upUrl, function (pw, ph) {
+                        $("#imgButtonIcon").attr("src", App.ImgBaseURL + "/" + folder + "/" + App.getNewImage(folder + "/" + resJSON.filePath, 500, 1));
+                        $("#ButtonIcon").val(folder + "/" + resJSON.filePath);
+                    });
+                }
+                else {
+                    window.alert(resJSON.err);
+                }
+            }
+        });
+    }
+
+    //加载上传图片信息（扫码配置模板）
+    var handleTemplate = function () {
+        $('.imgUpload').each(function () {
+            var count = $(this).attr('id').split('imgUpload')[1], folder = 'mc';
+            App.uploadifive('imgUpload' + count, "选择图片", 101, 36, "", folder, App.UpLoadType.File, function () {
+                if (arguments[3] != null && arguments[2] != null) {
+                    var resJSON = eval('(' + arguments[3] + ')');
+                    if (resJSON.err == '') {
+                        //var upUrl = App.UploadBaseURL + "/" + folder + "/" + resJSON.filePath;
+                        var upUrl = App.ImgBaseURL + folder + "/" + resJSON.fileGuid + "." + resJSON.fileType;
+                        App.imgLoad(upUrl, function (pw, ph) {
+                            $("#uploadhead" + count).attr("src", App.ImgBaseURL + "/" + folder + "/" + App.getNewImage(folder + "/" + resJSON.filePath, 500, 1));
+                        });
+                    }
+                    else {
+                        window.alert(resJSON.err);
+                    }
+                }
+            });
+        });
+    }
+
+    //开始进行排序操作区域
+    //置顶
+    var ShiftTop = function (obj) {
+        //获取第一行序号
+        var firstValue = $(obj).parents("tbody").find("tr").eq(0).find('[data-name="RankSort"]').html();
+        $(obj).parents("tbody").find("tr").each(function () {//循环所有行
+            //如果当前行号大于循环行号 循环行号加1
+            if (parseInt($(obj).parents("tr").find('[data-name="RankSort"]').html()) > parseInt($(this).find('[data-name="RankSort"]').html())) {
+                $(this).find('[data-name="RankSort"]').html(parseInt($(this).find('[data-name="RankSort"]').html()) + 1);
+            }
+        })
+        $(obj).parents("tr").find('[data-name="RankSort"]').html(firstValue);
+        $(obj).parents("tbody").prepend($(obj).parents("tr"));
+    }
+
+    //上移
+    var ShiftUp = function (obj) {
+        var prevValue = $(obj).parents("tr").prev().find('[data-name="RankSort"]').html();
+        var currValue = $(obj).parents("tr").find('[data-name="RankSort"]').html();
+
+        $(obj).parents("tr").find('[data-name="RankSort"]').html(prevValue);
+        $(obj).parents("tr").prev().find('[data-name="RankSort"]').html(currValue);
+        $(obj).parents("tr").prev().before($(obj).parents("tr"));
+    }
+
+    //下移
+    var ShiftDown = function (obj) {
+        var nextValue = $(obj).parents("tr").next().find('[data-name="RankSort"]').html();
+        var currValue = $(obj).parents("tr").find('[data-name="RankSort"]').html();
+        $(obj).parents("tr").find('[data-name="RankSort"]').html(nextValue);
+        $(obj).parents("tr").next().find('[data-name="RankSort"]').html(currValue);
+        $(obj).parents("tr").next().after($(obj).parents("tr"));
+    }
+
+    //置底
+    var ShiftBotton = function (obj) {
+        var lenCount = $("#tblAwards tbody tr").length;
+        //获取第最后行序号
+        var lastValue = $(obj).parents("tbody").find("tr").eq(lenCount - 1).find('[data-name="RankSort"]').html();
+        //循环所有行并将序号减一处理
+        $(obj).parents("tbody").find("tr").each(function () {
+            if (parseInt($(obj).parents("tr").find('[data-name="RankSort"]').html()) < parseInt($(this).find('[data-name="RankSort"]').html())) {
+                $(this).find('[data-name="RankSort"]').html(parseInt($(this).find('[data-name="RankSort"]').html()) - 1);
+            }
+        })
+        $(obj).parents("tr").find('[data-name="RankSort"]').html(lastValue);
+        //把最后一行的序号给置底行
+        $(obj).parents("tbody").append($(obj).parents("tr"));
+    }
+    //结束进行排序操作区域
+
+    //加载Template
+    var loadTemplate = function () {
+        var html = "";
+        $.each(parkPageTemplateList, function (i, e) {
+            html += '<div class="div_Group" id="div_Group' + i + '">';
+            html += '  <div class="form-group">';
+            html += '     标题：<input type="text" value="' + e.Title + '" name="txt_departmentname" class="form-control" maxlength="10" id="txt_departmentname" placeholder="请输入步骤标题，最多不超过10个字符">';
+            html += '      <label class="verify" style="display:none;color:#e15a5a">*标题不能为空</label>';
+            html += '  </div>';
+            html += '   <div class="form-group">';
+            html += '       内容：<textarea style="height:200px;" type="text" name="txt_parentdepartment" maxlength="50" class="form-control" id="txt_parentdepartment" placeholder="请输入内容，最多不超过50个字" >' + e.Description + '</textarea>';
+            html += '        <label class="verify" style="display:none;color:#e15a5a">*内容不能为空</label>';
+            html += '   </div>';
+            html += '    <div class="form-group">';
+            html += '       <label for="txt_parentdepartment">图片：</label>';
+            html += '      <div style="border:1px solid #e0dfdf;height:102px;width:102px;">';
+            html += '           <img class="uploadhead" id="uploadhead' + i + '" style="width: 100px; height:100px" alt="" defaultsrc="" src="' + e.ImageUrl + '" />';
+            html += '    </div>';
+            html += '    <div>';
+            html += '          <input class="imgUpload" id="imgUpload' + i + '" type="file" name="" value="" />';
+            html += '     </div>';
+            html += ' </div>';
+            html += '  <div class="form-group" style="clear:both">';
+            html += '      <div>';
+            html += '            <p>请上传宽度为300px的图片，高度不限</p>';
+            html += '           <p>但请为构图美观考虑</p>';
+            html += '           <p>文本内容，最多输入50字</p>';
+            html += '       </div>';
+            html += '    </div>';
+            if (i != parkPageTemplateList.length - 1) html += '    <hr style="height:2px;border:none;border-top:2px dotted #185598;" />';
+            html += '</div>';
+        });
+        $("#myModal .modal-body").html(html);
+        handleTemplate();
+    }
+
+    //初始化下拉框
+    var IntilSelect = function () {
+        $("#ParkingButtonView tbody tr").each(function () {
+            $(this).find(".dropdown-menu").each(function (i, e) {
+                console.log($(e).parent().find(".selectedValue").attr("data-parentId"));
+                //if (i > 0) {
+                var id = $(e).parent().find(".selectedValue").attr("data-id");
+                if (id == "14" || id == "16") {
+                    $(e).parents("tr").find("#operation").html("<a style='cursor:pointer;' class='editTemplate' onclick='EditTemplate()'>编辑操作</a>");
+                }
+                $.ajax({
+                    type: "POST",
+                    data: { id: $(e).parent().find(".selectedValue").attr("data-parentId") },
+                    url: mpGlobalUtils.createRequestPath("/Park/GetDict"),
+                    success: function (res) {
+                        if (res != "" && res != null) {
+                            var str = "";
+                            for (var i = 0; i < res.length; i++) {
+                                str += "<li><a onclick='OnSelected(this);' href='javascript:void(0);' data-parentId='" + res[i].ParentID + "' data-id='" + res[i].ID + "' data-code='" + res[i].Code + "' data-icon='" + res[i].DefaultIcon + "' data-link='" + res[i].DefaultLink + "'>" + res[i].Name + "</a></li>"
+                            }
+                            $(e).html("");
+                            $(e).append(str);
+                        }
+                    },
+                    error: function (res) {
+                    }
+                });
+                //}
+            });
+        });
+    };
+
+    //初始化数据
+    var handleEdit = function () {
+        //保存模板数据
+        $("#btn_submit").click(function () {
+            var templateId = $(this).parents("#myModal").find("#templateId").val();
+            $(".verify").hide();
+            var flag = false;
+            $(".div_Group").each(function () {
+                if ($(this).find("#txt_departmentname").val().length == 0) {
+                    $(this).find("#txt_departmentname").next().show();
+                    flag = true;
+                }
+                if ($(this).find("#txt_departmentname").val().length > 10) {
+                    $(this).find("#txt_departmentname").next().html("*最多输入10个中文字符");
+                    $(this).find("#txt_departmentname").next().show();
+                    flag = true;
+                }
+                if ($(this).find("#txt_parentdepartment").val().length == 0) {
+                    $(this).find("#txt_parentdepartment").next().show();
+                    flag = true;
+                }
+                if ($(this).find("#txt_parentdepartment").val().length > 50) {
+                    $(this).find("#txt_parentdepartment").next().html("*最多输入50个中文字符");
+                    $(this).find("#txt_parentdepartment").next().show();
+                    flag = true;
+                }
+            });
+            if (!flag) {
+                parkPageTemplateList = [];
+                $(".div_Group").each(function () {
+                    if ($(this).find("#txt_departmentname").val().trim() != "" && $(this).find("#txt_parentdepartment").val().trim() != "") {
+                        ParkPageTemplate = {};
+                        ParkPageTemplate.Title = $(this).find("#txt_departmentname").val().trim();
+                        ParkPageTemplate.Description = $(this).find("#txt_parentdepartment").val().trim();
+                        ParkPageTemplate.ImageUrl = $(this).find(".uploadhead").attr("src");
+                        parkPageTemplateList.push(ParkPageTemplate);
+                    }
+                });
+
+                $('#myModal').modal('hide');
+            }
+        });
+        //上传图片按钮
+        //$("#myModal").delegate('.imgUpload', "change", function (e) {
+        //    var _this = $(this);
+        //    for (var i = 0; i < e.target.files.length; i++) {
+        //        var file = e.target.files.item(i);
+        //        var freader = new FileReader();
+        //        freader.readAsDataURL(file);
+
+        //        freader.onload = function (e) {
+        //            var src = e.target.result;
+        //            _this.closest('.form-group').find('.uploadhead').attr("src", src);//closest最接近的列表元素或其子后代元素（只改变最近的元素图片）
+        //        }
+        //    }
+        //});
+
+        //一维二维码编辑模板
+        $(".editTemplate").click(function () {
+            if ($(this).prev().children().attr("class") == "checked") {
+                loadTemplate();
+                $('#myModal').modal();
+            }
+            return false;
+        });
+
+        //新增组
+        $("#addGroup").click(function () {
+            var index = $('.div_Group').length;
+            if (index < 5) {
+                var html = '';
+                html += '<div class="div_Group" id="div_Group' + index + '">';
+                if (index != 0) html += '    <hr style="height:2px;border:none;border-top:2px dotted #185598;" />';
+                html += '  <div class="form-group">';
+                html += '     标题：<input type="text" value="" name="txt_departmentname" class="form-control" maxlength="10" id="txt_departmentname" placeholder="请输入步骤标题，最多不超过10个字符">';
+                html += '      <label class="verify" style="display:none;color:#e15a5a">*标题不能为空</label>';
+                html += '  </div>';
+                html += '   <div class="form-group">';
+                html += '       内容：<textarea style="height:200px;" type="text" name="txt_parentdepartment" maxlength="50" class="form-control" id="txt_parentdepartment" placeholder="请输入内容，最多不超过50个字" />';
+                html += '        <label class="verify" style="display:none;color:#e15a5a">*内容不能为空</label>';
+                html += '   </div>';
+                html += '    <div class="form-group">';
+                html += '       <label for="txt_parentdepartment">图片：</label>';
+                html += '      <div style="border:1px solid #e0dfdf;height:102px;width:102px;">';
+                html += '           <img class="uploadhead" id="uploadhead' + index + '" style="width: 100px; height:100px" alt="" defaultsrc="" src="'+ App.ImgBaseURL +'"mc/35cab87c-dd16-4cca-8890-1d3f12ccd7f8_500x1_3_0_0.jpg" />';
+                html += '    </div>';
+                html += '    <div>';
+                html += '          <input class="imgUpload" id="imgUpload' + index + '" type="file" name="" value="" />';
+                html += '     </div>';
+                html += ' </div>';
+                html += '  <div class="form-group" style="clear:both">';
+                html += '      <div>';
+                html += '            <p>请上传宽度为300px的图片，高度不限</p>';
+                html += '           <p>但请为构图美观考虑</p>';
+                html += '           <p>文本内容，最多输入50字</p>';
+                html += '       </div>';
+                html += '    </div>';
+                html += '</div>';
+
+                $("#myModal .modal-body").append(html);
+                handleTemplate();
+            } else {
+                $(".modal-footer").children("label").show().delay(3000).hide(1000);
+            }
+
+        });
+
+        //删除最后一组模板配置
+        $("#btn_delate").click(function () {
+            $('.div_Group').last().remove();
+        });
+
+        if ($("input[name='IsForInvoice']:eq(0)").attr("checked") == "checked") {
+            $("#divInvoice").show();
+        }
+
+        $("input[name='IsForInvoice']:eq(0)").click(function () {
+            $("#divInvoice").show();
+        });
+
+        $("input[name='IsForInvoice']:eq(1)").click(function () {
+            $("#divInvoice").hide();
+        });
+
+        var postdata = {
+            ID: $("#id").val(),
+        };
+
+        $.ajax({
+            type: "POST",
+            data: postdata,
+            url: mpGlobalUtils.createRequestPath("/Park/ParkingButtonView"),
+            success: function (res) {
+                if (res != null && res != "") {
+                    $('#ParkingButtonView').html(res);
+                    handleUploadify();
+                    //删除上传过的图片信息
+                    $('#btnRemoveButtonIcon').click(function () {
+                        $("#imgButtonIcon").attr("src", App.ImgBaseURL + "mc/35cab87c-dd16-4cca-8890-1d3f12ccd7f8_500x1_3_0_0.jpg");
+                        $("#ButtonIcon").val('');
+                    });
+                } else {
+                    $('#ParkingButtonView').html("获取出错");
+                }
+            },
+            error: function (res) {
+            }
+        });
+
+
+
+
+        $("input[name='IsForInvoice']:eq(0)").click(function () {
+            $("#divInvoice").show();
+        });
+
+        $("input[name='IsForInvoice']:eq(1)").click(function () {
+            $("#divInvoice").hide();
+        });
+
+        var error = $('.alert-danger', form);
+        var success = $('.alert-success', form);
+
+        form.validate({
+            errorElement: 'span', //default input error message container
+            errorClass: 'help-block', // default input error message class
+            focusInvalid: true, // do not focus the last invalid input
+            ignore: "",
+            rules: {
+                //ParkID: {
+                //    required: true,
+                //    number: true
+                //},
+                ParkCode: {
+                    required: true,
+                },
+                ParkName: {
+                    required: true
+                },
+                PayDesc: {
+                    required: true
+                },
+                TotalCount: {
+                    required: true,
+                    digits: true
+                },
+                FloorNames: {
+                    required: true,
+                },
+                CMSFloorNames: {
+                    required: true,
+                },
+                //FeeTips: {
+                //    required: true
+                //},
+            },
+
+            messages: {
+                //ParkID: {
+                //    required: "停车场ID不能为空",
+                //    number: "停车场ID为数字类型"
+                //},
+                ParkCode: {
+                    required: "停车场编号不能为空"
+                },
+                ParkName: {
+                    required: "停车场不能为空"
+                },
+                PayDesc: {
+                    required: "缴费说明不能为空"
+                },
+                TotalCount: {
+                    required: "总车位不能为空",
+                    digits: "请输入正确的格式"
+                },
+                FloorNames: {
+                    required: "接口楼层不能为空",
+                },
+                CMSFloorNames: {
+                    required: "cms楼层不能为空",
+                },
+                //FeeTips: {
+                //    required: "收费标准不能为空"
+                //},
+            },
+
+            invalidHandler: function (event, validator) { //display error alert on form submit
+                success.hide();
+                error.show();
+            },
+            highlight: function (element) { // hightlight error inputs
+                $(element)
+                .closest('.form-group').addClass('has-error'); // set error class to the control group
+            },
+            unhighlight: function (element) { // revert the change done by hightlight
+                $(element)
+                .closest('.form-group').removeClass('has-error'); // set error class to the control group
+            },
+            success: function (label) {
+                label
+                .closest('.form-group').removeClass('has-error'); // set success class to the control group
+            },
+            submitHandler: function (form) {
+                success.show();
+                error.hide();
+            }
+        });
+
+        $('#btnSave').click(function () {
+            postData();
+        });
+        $('input[name="RemeberSpaceType"]').click(function () {
+            if ($(this).val() == 1)
+                $('#IsSupportCarSnapshotDiv').show();
+            else
+                $('#IsSupportCarSnapshotDiv').hide();
+        });
+
+        $('input[name="PaymentSearchType"]').click(function () {
+            if ($(this).val() == 2) {
+                $("#IsSupportNewTemplateToQrCode").show();
+
+            } else {
+                $("#IsSupportNewTemplateToQrCode").hide();
+            }
+
+            if ($(this).val() == 3) {
+                $("#IsSupportNewTemplateToBarCode").show();
+            } else {
+                $("#IsSupportNewTemplateToBarCode").hide();
+            }
+        });
+
+        ////初始化停车场ID
+        //if ($("#ParkID").val() == "0") {
+        //    $("#ParkID").val(1);
+        //}
+
+        $(".form_datetime").datepicker({
+            autoclose: true,
+            format: 'yyyy-mm-dd',
+            pickerPosition: 'bottom-left',
+            //todayBtn: true,
+            //minuteStep: 1,
+            language: 'cn'
+        });
+
+
+    }
+
+
+
+    //保存数据
+    var saveData = function () {
+        $("#ParkingButton  tr[id=" + rowid + "]").find('input[id="ButtonShowName"]').val($('#ShowName').val());
+        $("#ParkingButton  tr[id=" + rowid + "]").find('span[data-name="ButtonIcon"]').text($('#ButtonIcon').val());
+        var photo = $('#ButtonIcon').val() == "" ? App.ImgBaseURL + "mc/35cab87c-dd16-4cca-8890-1d3f12ccd7f8_500x1_3_0_0.jpg" : App.ImgBaseURL + "/mc/" + App.getNewImage($('#ButtonIcon').val(), 80, 80);
+        $("#ParkingButton  tr[id=" + rowid + "]").find('img[id="ButtonIcon"]').attr("src", photo);
+        $('#divShowBasicDict').modal('hide');
+    }
+
+    //编辑 初始化编辑页面
+    var editParkingCategory = function (elem) {
+        form.validate().resetForm();
+        isEdit = true;
+        editTr = $(elem).parents("tr");
+        var defaultImg = "";
+        //将rowid付给全局变量rowid
+        rowid = $(editTr).children("td:last").attr("id");
+        var BasicDict = {
+            ButtonDefaultName: $(editTr).find('span[data-name="ButtonDefaultName"]').text(),
+            ButtonIcon: $(editTr).find('span[data-name="ButtonIcon"]').text()
+        };
+        if (BasicDict.ButtonDefaultName == "缴费") {
+            defaultImg = "/assets/img/paymentIcon.png";
+        } else if (BasicDict.ButtonDefaultName == "寻车") {
+            defaultImg = "/assets/img/findcarIcon.png";
+        }
+        else if (BasicDict.ButtonDefaultName == "记车位") {
+            defaultImg = "/assets/img/parkingspaceIcon.png";
+        }
+        else if (BasicDict.ButtonDefaultName == "预定车位") {
+            defaultImg = "/assets/img/reservacarIcon.png";
+        }
+        else if (BasicDict.ButtonDefaultName == "缴费记录") {
+            defaultImg = "/assets/img/reservacarIcon.png";
+        }
+        else {
+            defaultImg = "/assets/img/parkingintegIcon.png";
+        }
+
+        //2015-04图片上传地址整合
+        var photo = BasicDict.ButtonIcon == "" ? App.ImgBaseURL + "mc/35cab87c-dd16-4cca-8890-1d3f12ccd7f8_500x1_3_0_0.jpg" : App.ImgBaseURL + "/mc/" + App.getNewImage(BasicDict.ButtonIcon);
+        $("#imgDefault").attr("src", defaultImg);
+        $("#imgButtonIcon").attr("src", photo);
+        $("#ButtonDefaultName").text(BasicDict.ButtonDefaultName);
+        $("#ButtonIcon").val(BasicDict.ButtonIcon);
+        $('#divShowBasicDict').modal('show');
+    }
+
+
+
+    //加载模板
+    var EditTemplate = function () {
+        loadTemplate();
+        $('#myModal').modal();
+    }
+
+    //copy url
+    var CopyUrl = function (e) {
+
+    };
+
+    //自定义首页按钮下拉框事件
+    var OnSelected = function (e) {
+        var str = "";
+        var selectedValue = $(e).attr("data-id");//字典id
+        var selectedCode = $(e).attr("data-code");//字典code
+        var selectedLink = $(e).attr("data-link");//字典link
+        var selectedIcon = $(e).attr("data-icon");//字典icon
+        var selectparentId = $(e).attr("data-parentId");//字典parentId
+        var selecte = $(e).parents(".dropdown").find(".selectedValue");//下拉框对象
+        var count = parseInt($(e).parents(".dropdown-menu").attr("data-id"));//下拉框层级
+
+        //赋值
+        selecte.html($(e).html());
+        selecte.attr("data-id", selectedValue)
+        selecte.attr("data-code", selectedCode)
+        selecte.attr("data-parentId", selectparentId)
+
+        //未选择时禁止项
+        if (selectedValue == "0") {
+            $(e).parents("tr").find("#ButtonShowName").attr("readonly", "readonly");
+            $(e).parents("tr").find("#ButtonUrl").attr("readonly", "readonly");
+            $(e).parents("tr").find("#ButtonIcon_href").removeAttr("onclick");
+        } else {
+            $(e).parents("tr").find("#ButtonShowName").removeAttr("readonly");
+            $(e).parents("tr").find("#ButtonUrl").removeAttr("readonly");
+            $(e).parents("tr").find("#ButtonIcon_href").attr("onclick", "ParkEdit.editParkingCategory(this);");
+        }
+        if (count == 0) {
+            $(e).parents("tr").find(".dropdown-menu").each(function () {
+                if ($(this).attr("data-id") == 2) {
+                    $(this).parent().find(".selectedValue").html("无")
+                    $(this).html("无");
+                }
+            })
+        }
+        if (selectedValue == "14" || selectedValue == "16") {
+            $(e).parents("tr").find("#operation").html("<a style='cursor:pointer;' class='editTemplate' onclick='EditTemplate()'>编辑操作</a>");
+        } else {
+            $(e).parents("tr").find("#operation").html("无");
+        }
+        //Icon
+        if (selectparentId == 1) {
+            var icon = App.ImgBaseURL + "/mc/" + App.getNewImage(selectedIcon, 50, 50);
+            $(e).parents("tr").find("#ButtonIcon").attr("src", icon);
+            $(e).parents("tr").find("#ButtonIcon_href").next().html(selectedIcon);
+        }
+        //Link
+        //扫码支付
+        if (selectedValue == "7") {
+            selectedLink.replace("{env}", "").replace("{mallid}", "").replace("{pid}", "");
+        }
+
+        //联动下拉框数据拉取
+        $.ajax({
+            type: "POST",
+            data: { id: selectedValue },
+            url: mpGlobalUtils.createRequestPath("/Park/GetDict"),
+            success: function (res) {
+                if (res != "" && res != null) {
+                    for (var i = 0; i < res.length; i++) {
+                        str += "<li><a onclick='OnSelected(this);' href='javascript:void(0);' data-parentId='" + res[i].ParentID + "' data-id='" + res[i].ID + "' data-code='" + res[i].Code + "' data-icon='" + res[i].DefaultIcon + "' data-link='" + res[i].DefaultLink + "'>" + res[i].Name + "</a></li>"
+                    }
+                    //动态添加对应联动的下拉框
+                    $(e).parents("tr").find(".dropdown-menu").each(function (i) {
+                        if ($(this).attr("data-id") == count + 1) {
+                            $(this).html("");
+                            $(this).append(str);
+                            $(this).parent().find(".selectedValue").html("未选择");
+                            $(this).parent().find(".selectedValue").attr("data-id", 0);
+                            $(this).parent().find(".selectedValue").attr("data-code", 0);
+                        }
+                    })
+                } else {
+                    $(e).parents("tr").find(".dropdown-menu").each(function (i) {
+                        if ($(this).attr("data-id") == count + 1) {
+                            $(this).parent().find(".selectedValue").html("无")
+                            $(this).html("无");
+                        }
+                    })
+                }
+            },
+            error: function (res) {
+            }
+        });
+    }
+
+    //改变停车场按钮配置的启用停用
+    var ChangeParkingButton = function (obj) {
+        var isEnabled = $(obj).is(':checked');
+        var buttonName = $(obj).parents("tr").find('[data-name="ButtonDefaultName"]').html();
+        //缴费功能按钮启用
+        if (buttonName == "缴费" && isEnabled == true) {
+            //车场是否支持在线支付显示
+            $("#divParkOnlinePay").show();
+            $("#IsPayment").val(isEnabled);
+
+        }//缴费功能按钮禁用
+        else if (buttonName == "缴费" && isEnabled == false) {
+            //车场是否支持在线支付隐藏
+            $("#divParkOnlinePay").hide();
+            $("#IsPayment").val(isEnabled);
+        }//记车位功能按钮启用
+        else if (buttonName == "寻车" && isEnabled == true) {
+            //记住车位与取出方式显示
+            $("#divRememberParking").show();
+            $("#IsParkingType").val(isEnabled);
+        } else if (buttonName == "寻车" && isEnabled == false) {
+            //记住车位与取出方式隐藏
+            $("#divRememberParking").hide();
+            $("#IsParkingType").val(isEnabled);
+        }
+
+    }
+
+    return {
+        init: function (templateList) {
+            parkPageTemplateList = templateList;
+            handleEdit();
+            //handleUploadify();
+            window.ChangeParkingButton = ChangeParkingButton;
+            window.EditTemplate = EditTemplate;
+            window.OnSelected = OnSelected;
+            window.CopyUrl = CopyUrl;
+        },
+        ShiftTop: ShiftTop,
+        ShiftBotton: ShiftBotton,
+        ShiftUp: ShiftUp,
+        ShiftDown: ShiftDown,
+        editParkingCategory: editParkingCategory,
+        saveData: saveData,
+        intilSelect: IntilSelect,
+    };
+}();

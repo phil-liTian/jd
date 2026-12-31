@@ -1,0 +1,626 @@
+﻿@using ShoppingMall.Entity;
+@using ShoppingMall.CMS.BusinessModel;
+@using Newtonsoft.Json;
+@using ShoppingMall.CMS.WebSite.Core;
+@model List<Mall.Entity.Shop>
+@{
+    var mallID = ViewBag.mallID == null ? "0" : ViewBag.mallID;
+    ViewBag.Title = "商品列表";
+    ViewBag.ParentMenuName = "商品管理";
+
+    MallConfig mallConfig = ViewBag.MallConfig as MallConfig;
+    var isDouYin = Convert.ToInt32(ViewBag.DeliveryChannelType) == (int)ShoppingMall.Enum.DeliveryChannelType.TiktokApplet;
+    var douYinConfig = ViewBag.DouYinConfig as TiktokAppletConfig;
+    bool authFulu = mallConfig.AllowThirdProductTypeList != null && mallConfig.AllowThirdProductTypeList.Contains(ShoppingMall.Enum.ProductSource3TP.Fulu);
+    bool authRMIS = mallConfig.AllowThirdProductType == ShoppingMall.Enum.ProductSource3TP.RMIS;
+    bool isApprovePage = ViewBag.ApprovePage ?? false;
+    bool canTiktokSubAccount = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.TiktokSubAccount);
+}
+<style>
+    #form1 .form-group {
+        margin-bottom: 15px;
+        line-height: 38px;
+    }
+
+        #form1 .form-group input {
+            width: 100%;
+        }
+
+        #form1 .form-group select {
+            width: 100%;
+        }
+
+        #form1 .form-group .control-label {
+            text-align: right;
+        }
+
+    .form .form-actions {
+        border-top: none;
+    }
+</style>
+@Html.Partial("MaintTips")
+@Html.Partial("BreadCrumb")
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>查询
+                </div>
+                <div class="tools">
+                    <a class="collapse" href="javascript:;"></a>
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" class="form-inline" id="form1" style="border-bottom: 1px solid #e5e5e5;">
+                    <div class="" style="padding-top:10px;">
+                        <input id="MallID" name="MallID" type="hidden" value="@mallID" />
+                        <input id="PageIndex" name="PageIndex" type="hidden" value="1" />
+                        <input id="DeliveryChannelType" name="DeliveryChannelType" type="hidden" value="@ViewBag.DeliveryChannelType" />
+
+
+                        @if (isDouYin)
+                        {
+                            <div class="form-group col-md-4">
+                                <label class="col-md-6 control-label">抖音上架状态：</label>
+                                <div class="col-md-6">
+                                    <select id="ChannelSaleStatus" name="ChannelSaleStatus" class="form-control">
+                                        <option value="">全部</option>
+                                        <option value="0">未同步</option>
+                                        <option value="1">上架待审核</option>
+                                        <option value="2">上架驳回</option>
+                                        <option value="3">已上架</option>
+                                        <option value="4">下架</option>
+                                    </select>
+                                </div>
+                            </div>
+                        }
+                        else if (isApprovePage)
+                        {
+                            <input value="4" id="OnSaleStatus" name="OnSaleStatus" type="hidden" />
+                        }
+                        else
+                        {
+                            <div class="form-group col-md-4">
+                                <label class="col-md-6 control-label">是否上架：</label>
+                                <div class="col-md-6">
+                                    <select id="OnSaleStatus" name="OnSaleStatus" class="form-control">
+                                        <option value="0">全部</option>
+                                        <option value="1" selected>已上架</option>
+                                        <option value="3">已下架</option>
+                                        <option value="4">上架待审核</option>
+                                        <option value="5">上架驳回</option>
+                                    </select>
+                                </div>
+                            </div>
+                        }
+                        <div class="form-group col-md-4">
+                            <label class="col-md-6 control-label">商户：</label>
+                            <div class="col-md-6">
+                                <select id="ShopID" name="ShopID" class="form-control select2me" style="width: 100%;">
+                                    <option value="0">全部</option>
+                                    @foreach (var item in Model)
+                                    {
+                                        <option value="@item.ID">@item.Name</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        @if (mallConfig.IsUsePCL && !isApprovePage)
+                        {
+                            <div class="form-group col-md-4">
+                                <label class="col-md-6 control-label">商品库：</label>
+                                <div class="col-md-6">
+                                    <select id="Channnels" name="Channnels" class="form-control select2me" style="width: 100%;">
+                                        <option value="-2">全部</option>
+                                        <option value="-1">自建</option>
+                                        @foreach (var item in ViewData["Channels"] as List<ProductChannelModel>)
+                                        {
+                                            if (item.GroupID > 0)
+                                            {
+                                                <option value="@item.ID">集团商品库-@item.Name</option>
+                                            }
+                                            else
+                                            {
+                                                <option value="@item.ID">公共商品库-@item.Name</option>
+                                            }
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+                        }
+                        <div class="form-group col-md-4">
+                            <label class="col-md-6 control-label">商品标题：</label>
+                            <div class="col-md-6">
+                                <input id="Name" name="Name" type="text" placeholder="" class="form-control">
+                            </div>
+                        </div>
+                        <div class="form-group col-md-4">
+                            <label class="col-md-6 control-label">商品编码：</label>
+                            <div class="col-md-6">
+                                <input id="Code" name="Code" type="text" placeholder="" class="form-control">
+                            </div>
+                        </div>
+                        <div class="form-group col-md-4">
+                            <label class="col-md-6 control-label">商户楼层：</label>
+                            <div class="col-md-6">
+                                <select id="floor" name="floor" class="form-control">
+                                    <option value="">请选择</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group col-md-4">
+                            <label class="col-md-6 control-label">商品sku编码：</label>
+                            <div class="col-md-6">
+                                <input id="SkuCode" name="SkuCode" type="text" placeholder="" class="form-control">
+                            </div>
+                        </div>
+                        @if (isDouYin)
+                        {
+                            <div class="form-group col-md-4">
+                                <label class="col-md-6 control-label">仅直播间：</label>
+                                <div class="col-md-6">
+                                    <select id="OnlyLiveBroadcast" name="OnlyLiveBroadcast" class="form-control">
+                                        <option value="" selected>全部</option>
+                                        <option value="true">是</option>
+                                        <option value="false">否</option>
+                                    </select>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-3 col-md-9">
+                            <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>商品列表</div>
+                <div class="actions">
+                    @if (isDouYin)
+                    {
+                        <a href="javascript:void(0);" class="btn green btn-sm" onclick="showDouYinConfig(@JsonConvert.SerializeObject(douYinConfig))"><i class="icon-settings"></i>抖音配置</a>
+                    }
+                    @if (authRMIS && !isDouYin && !isApprovePage)
+                    {
+                        <a href="javascript:void(0);" class="btn green btn-sm" onclick="sync3tpProduct();"><i class="icon-refresh"></i>同步渠道商品</a>
+                    }
+                    @if ((authFulu || authRMIS) && !isDouYin && !isApprovePage)
+                    {
+                        <a href="#div_RMISProductModal" class="btn green btn-sm" data-toggle="modal" onclick="rmisPrdSelectModalshow();"><i class="icon-arrow-up"></i>导入渠道商品</a>
+                    }
+                    @if (mallConfig.IsUsePCL && !isDouYin && !isApprovePage)
+                    {
+                        <a onclick="batchChangeSumPriceShow();" class="btn green btn-sm"><i class="icon-settings"></i>批量改价</a>
+                        <a onclick="batchChangePriceShow();" class="btn green btn-sm"><i class="icon-settings"></i>批量改积分</a>
+                    }
+
+                    <a onclick="excelData();" id="outPut" class="btn green btn-sm"><i class="icon-arrow-down"></i>导出Excel</a>
+                    <a href="javascript:void(0);" class="btn green btn-sm" onclick="getProductList();"><i class="icon-refresh"></i>刷新</a>
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 调整售价弹窗 -->
+<div id="div_showPrice"></div>
+
+<!-- 会员权限弹窗 -->
+<div id="div_vipRightsShow"></div>
+
+<!-- 批量改积分弹窗 -->
+<div id="div_showBatchChange" class="modal fade" aria-hidden="true">
+    <div class="modal-dialog" style="width:30%; margin: 30px auto!important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h7 class="modal-title">批量调整积分抵扣比率，所有SKU商品实付价格和积分同步调整（仅限猫酷公共库商品）</h7>
+            </div>
+
+            <div class="modal-body" style="padding-right: 50px;">
+
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <div class="control-label col-md-4" id="labelChannelToChange" style="margin-top:10px">选择需调价渠道：</div>
+                            <div class="col-md-7">
+                                <select id="ChannelToChange" name="ChannelToChange" data-placeholder="全部" autocomplete="off" class="form-control">
+                                    <option value="-2" selected="selected">全部</option>
+
+                                    @foreach (var item in ViewData["Channels"] as List<ProductChannelModel>)
+                                    {
+                                        if (item.GroupID > 0) { continue; }
+                                        <option value="@item.ID">@item.Name</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row" style="margin-top:25px">
+                    <div class="col-md-11">
+                        <div class="form-group">
+                            <input type="text" id="slider_BatchChange" name="slider_BatchChange" value="" />
+                            <div style="text-align:center; margin-top:30px;">
+                                0%表示全金额支付，100%表示全积分支付
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" onclick="batchChangePrice()" class="btn blue" style="">确定</button>
+                <button type="button" class="btn default" style="" data-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 批量改价格弹窗 -->
+<div id="showBatchChange_Modal" class="modal fade" aria-hidden="true">
+    <div class="modal-dialog" style="width:40%; margin: 30px auto!important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h7 class="modal-title">批量按比率调整公共库商品销售价（仅限猫酷公共商品库商品）</h7>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <div class="control-label col-md-4" id="labelChannelToChange" style="margin-top:10px">选择需调价渠道：</div>
+                            <div class="col-md-7">
+                                <select id="channelChangeSelect" name="channelChangeSelect" data-placeholder="全部" autocomplete="off" class="form-control">
+                                    <option value="-2" selected="selected">全部</option>
+
+                                    @foreach (var item in ViewData["Channels"] as List<ProductChannelModel>)
+                                    {
+                                        <option value="@item.ID">@item.Name</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row" style="margin-top:25px">
+                    <div class="col-md-11">
+                        <div class="form-group">
+                            <div class="radio-list col-md-6" style=" margin-left: 32px;">
+                                <label class="radio-inline">
+                                    <input type="radio" name="adjustType" value="1" checked> 上调
+                                </label>
+                                <label class="radio-inline">
+                                    <input type="radio" name="adjustType" value="-1">下调
+                                </label>
+                            </div>
+                            <div class="col-md-5">
+                                <div class="input-group">
+                                    <input id="scale" aria-describedby="basic-addon2" name="scale" type="number" min="0" step="0" max="9999999" oninput="if (value > 1000) { value = 1000 } else if (value < 0) { value=0}" placeholder="请输比例" class="form-control">
+                                    <span class="input-group-addon" id="basic-addon2">%</span>
+                                </div>
+
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" onclick="confirmChangeSumPrice()" class="btn blue" style="">确定</button>
+                <button type="button" class="btn default" style="" data-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- 导入昂捷商品的选择模块Start-->
+<div id="div_RMISProductModal" class="modal fade bs-modal-lg" tabindex="-1" data-backdrop="static" data-keyboard="false" aria-hidden="true">
+    <div class="modal-dialog" style="width:76%; height:100%;position: absolute;left: 15%;margin: 0px !important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 id="lblSelTitle" class="modal-title">
+                    <ul class="nav nav-tabs">
+                        @if (authRMIS)
+                        {
+                            <li role="presentation" class="active" id="RMIS" onclick="selectChannel('RMIS')"><a href="javascript:void(0);">昂捷</a></li>
+                        }
+                        @if (authFulu)
+                        {
+                            if (!authRMIS)
+                            {
+                                <li role="presentation" id="Fulu" class="active" onclick="selectChannel('Fulu')"><a href="javascript:void(0);">福禄</a></li>
+                            }
+                            else
+                            {
+                                <li role="presentation" id="Fulu" onclick="selectChannel('Fulu')"><a href="javascript:void(0);">福禄</a></li>
+                            }
+                        }
+                    </ul>
+                </h4>
+            </div>
+            <div class="modal-body">
+                <form id="itemSelectFormInfo" action="#" class="horizontal-form">
+                    <div class="form-body" data-always-visible="1" data-rail-visible1="1">
+                        <div class="row">
+                            <div class="form-group col-md-12">
+                                <label class="control-label searchDiv" style="float: left;margin-top: 8px">商品名称：</label>
+                                <div class="col-md-2 searchDiv">
+                                    <input id="txtName" name="txtName" type="text" placeholder="" class="form-control">
+                                </div>
+                                <label class="control-label searchDiv" style="float: left;margin-top: 8px">商品SKU编码：</label>
+                                <div class="col-md-2 searchDiv">
+                                    <input id="txtSku" name="txtSku" type="text" placeholder="" class="form-control">
+                                </div>
+                                <label class="control-label searchDiv fuluSearch" style="float: left;margin-top: 8px;display:none">商品类型：</label>
+                                <div class="col-md-2 searchDiv fuluSearch" style="display:none;">
+                                    <select class="form-control" id="txtProductType" name="txtProductType">
+                                        <option value="">全部</option>
+                                        <option value="卡密">卡密</option>
+                                        <option value="直充">直充</option>
+                                    </select>
+                                </div>
+                                <div style="float:left;margin:12px 12px 0px 12px" hidden>
+                                    全选<input type="checkbox" onclick="importType(this)" />
+                                </div>
+                                <button id="btnSearchItem" class="btn blue" type="button" style="float:left"><i class="icon-search"></i>搜索</button>
+                                @*<a href="@Url.Action("Index", "MallProduct/JDImportProductTask/Index", new {})" class="btn green btn-sm" style="float: right;margin: 15px 15px 0px;" target="_blank">查看商品导入记录</a>*@
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="table-responsive" id="list_3tp"></div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+
+                <label class="col-md-1 control-label">商户：</label>
+                <div class="col-md-2">
+                    <select id="3tp_ShopID" name="3tp_ShopID" class="form-control select2me">
+                        @foreach (var item in Model)
+                        {
+                            <option value="@item.ID">@item.Name</option>
+                        }
+                    </select>
+                </div>
+                <button type="button" class="btn blue" id="seller_Choose" onclick="selectCategroies()" style="">关联商品分类,已选择<span class="has-Business-Select-Num">0</span>个分类</button>
+
+                <button type="button" class="btn blue" onclick="import3tpProduct()" style="background-color: maroon;">导入</button>
+                <button type="button" data-dismiss="modal" class="btn default">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 商品分类弹窗 -->
+<div id="seller_Modal" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialogShop">
+        <div class="modal-content" id="seller_Content" style="z-index:2000;">
+        </div>
+    </div>
+</div>
+
+<!-- 商品驳回弹框 -->
+<div id="reject_Modal" class="modal fade" aria-hidden="true">
+    <div class="modal-dialog" style="width:40%; margin: 30px auto!important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h7 class="modal-title">商品驳回</h7>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row" style="margin-top:25px">
+                    <div class="col-md-11">
+                        <form action="#" class="horizontal-form">
+                            <div class="form-body" data-always-visible="1" data-rail-visible1="1" style="margin-top: 20px; margin-bottom: 40px;">
+                                <div class="row mb15">
+                                    <label class="col-md-2 control-label">选择驳回理由：</label>
+                                    <div class="col-md-10">
+                                        <input value="" id="txtId" hidden />
+                                        <select class="form-control" id="reject_sel">
+                                            <option value="0">其他</option>
+                                        </select>
+                                        <br />
+                                        <textarea id="txtRejectReson" rows="5" maxlength="30" type="text" placeholder="补充说明（限30个字）" class="form-control"></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" onclick="reject()" class="btn blue" id="reject_one" style="">驳回</button>
+                <button type="button" onclick="batchExamine(false)" class="btn blue" id="reject_batch" hidden style="">驳回</button>
+                <button type="button" class="btn default" style="" data-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 抖音配置弹框 -->
+<div id="divDouYinConfig" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false" aria-hidden="false">
+    <div class="modal-dialog" style="margin-top:20px !important;  width: 700px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">抖音配置</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="formEditeReward" role="form" class="form-horizontal">
+                            <div class="form-body">
+                                <div class="row mb15">
+                                    <label class="col-md-4 control-label">小程序AppID：</label>
+                                    <div class="col-md-8">
+                                        <input type="text" id="txt_AppID" placeholder="请输入抖音小程序AppID" class="form-control" autocomplete="off">
+                                    </div>
+                                </div>
+                                <br />
+                                <div class="row mb15">
+                                    <label class="col-md-4 control-label">小程序AppSecret：</label>
+                                    <div class="col-md-8">
+                                        <input type="text" id="txt_AppSecret" placeholder="请输入抖音小程序AppSecret" class="form-control" autocomplete="off">
+                                    </div>
+                                </div>
+                                <br />
+                                <div class="row mb15">
+                                    <label class="col-md-4 control-label">抖音来客账户ID：</label>
+                                    <div class="col-md-8">
+                                        <input type="text" id="txt_AccountID" placeholder="请输入抖音来客账户ID" class="form-control" autocomplete="off">
+                                    </div>
+                                </div>
+                                <br />
+                                @{
+                                    string subAccountDisp = canTiktokSubAccount ? "black" : "none";
+                                }
+                                <div class="row mb15" style="display:@subAccountDisp">
+                                    <label class="col-md-4 control-label">是否开启分账：</label>
+                                    <div class="col-md-8">
+                                        <input type="checkbox" id="txt_OpenSubAccount" name="serviceTag" class="make-switch" data-on="success" data-off="warning">
+                                        <br />
+                                        <span>
+                                            请将抖音来客后台店铺列表中的门店ID与 MP后台商户ID建立绑定关系。当前仅支持总部分账和区域分账，需创建商品时单独配置。
+                                            <br />
+                                            <a target="_blank" href="@(WebConfig.Mc_Open)ThirdParty/ShopCodeManage/?mallID=@(mallID)&groupID=4">外部商户绑定</a>
+                                        </span>
+                                    </div>
+                                </div>
+                                <br />
+                                <div class="row mb15">
+                                    <label class="col-md-4 control-label">商场收款门店ID：</label>
+                                    <div class="col-md-8">
+                                        <input type="text" id="txt_ThirdShopID" placeholder="请输入商场收款门店" class="form-control" autocomplete="off">
+                                        <span style="color: #888;">请填写抖音来客后台店铺列表中的商场门店ID</span>
+                                    </div>
+                                </div>
+                                <br />
+                                <div class="row mb15">
+                                    <label class="col-md-4 control-label">引导跳转直播间抖音号：</label>
+                                    <div class="col-md-8">
+                                        <input type="text" id="txt_TiktokNo" placeholder="请输入抖音号" class="form-control" autocomplete="off">
+                                        <span style="color: #888;">支持从小程序相关页面点击直播组件快捷跳转对应抖音号的直播间</span>
+                                    </div>
+                                </div>
+                                <br />
+                                <div class="row mb15">
+                                    <label class="col-md-4 control-label">引导打开抖音客服抖音号：</label>
+                                    <div class="col-md-8">
+                                        <input type="text" id="txt_KfTiktokNo" placeholder="请输入抖音号" class="form-control" autocomplete="off">
+                                        <span style="color: #888;">抖音号需要提前授权IM客服能力</span>
+                                    </div>
+                                </div>
+                                <div class="row mb15">
+                                    <label class="col-md-4 control-label">用户退款审批：</label>
+                                    <div class="col-md-8">
+                                        <input type="checkbox" id="txt_RefundNotApprove" name="RefundNotApprove" class="make-switch" data-on="success" data-off="warning">
+                                        <br />
+                                        <span>
+                                            开启后在用户主动发起退款申请时，需要由商家退款审核通过方可退款。关闭则无需商家退款审核，系统自动退款处理
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button data-dismiss="modal" class="btn default" type="button">取消</button>
+                <button id="btnLingConfig" class="btn blue" onclick="saveDouYinConfig()" type="button">确认</button>
+            </div>
+        </div>
+        <!-- /.modal-content -->
+    </div>
+</div>
+
+@section scripts {
+    <script>
+        var isDouYin = "@isDouYin";
+        var isApprovePage = "@isApprovePage";
+    </script>
+    <link href="~/assets/css/select2/select2.css" rel="stylesheet" />
+    <link href="~/assets/plugins/rangeslider/ion.rangeslider.min.css" rel="stylesheet" />
+    @* <link href="https://@(ShoppingMall.CMS.WebSite.Core.WebConfig.Res_Service)/public/cms/mp/plugins/ion.rangeslider/2.3.0/css/ion.rangeSlider.min.css" rel="stylesheet"> *@
+    <link href="~/assets/css/ion.rangeSlider.skinGreen.css" rel="stylesheet" />
+    <script src="~/assets/scripts/select2/select2.min.js"></script>
+    @* <script src="https://@(ShoppingMall.CMS.WebSite.Core.WebConfig.Res_Service)/public/cms/mp/plugins/ion.rangeslider/2.3.0/js/ion.rangeSlider.min.js"></script> *@
+    <script src="~/assets/plugins/rangeslider/ion.rangeslider.min.js"></script>
+    <script src="~/assets/scripts/productv2/priceUtil.js?v=@ShoppingMall.CMS.WebSite.Core.WebConfig.JS_VERSION" type="text/javascript"></script>
+    <script src="~/assets/scripts/mallproduct/product.js?v=@ShoppingMall.CMS.WebSite.Core.WebConfig.JS_VERSION"></script>
+    <script src="~/assets/scripts/clipboard.js"></script>
+    <script type="text/javascript">
+
+        var defaultFulu = "@(!authRMIS && authFulu)";
+        //上次设置的 批量改价 的比例
+        var batchPriceScale = @ViewBag.batchPriceScale;
+
+        var batchSumPriceScale = @ViewBag.batchSumPriceScale;
+
+        //昂捷商品导入参数
+        var isAllImport = false;//不支持全部导入，此时skuIDList会push进去所有未选中的skuID; 如果为false,则skuIDList会push所有选中的skuID
+        var selected3SkuIDList = new Array();//选中SkuID集合
+        var unSelected3SkuIDList = new Array();//未选中的SkuID集合
+        var seller_CategoryIdList = [];
+
+        var excelData = function () {
+            var rqData = $("#form1").serialize();
+            rqData = rqData + "&ChannelID=" + $("#Channnels").val();
+            url = "/product/MallExport";
+            var pageContent = $('#divList').closest('.portlet');
+            App.blockUI(pageContent, false);
+            $.ajax({
+                type: "POST",
+                timeout: 2000,
+                data: rqData,
+                url: url,
+                success: function (res) {
+
+                },
+                error: function (res) {
+                    App.showTips("操作失败");
+                },
+                complete: function (xhr, ts) {
+                    handling = false;
+                    App.unblockUI(pageContent);
+                    App.showTips("任务已创建，请稍后前往" + downLoadHtml + "进行下载", 5000);
+                }
+            });
+        }
+
+        jQuery(document).ready(function () {
+            MallProduct.init();
+
+            //规格 总价 文本框内容变更事件
+            $(document).delegate("input[name='price']", "change", function () {
+                convertToBonus(this);
+            });
+            $(document).delegate("input[name='sumPrice']", "change", function () {
+                convertToBonus(this);
+            });
+
+            //会员权限 全选变更事件
+            $(document).delegate("input[name='SupportCardLevels']", "change", function () {
+                selectedAll(this);
+            });
+        });
+    </script>
+}
+

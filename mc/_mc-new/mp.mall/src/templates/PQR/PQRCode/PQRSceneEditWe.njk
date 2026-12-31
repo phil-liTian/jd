@@ -1,0 +1,763 @@
+{% extends "layout.njk" %}
+
+{% set title = "新增二维码" %}
+
+{% block content %}
+<!-- 模板内容（隐藏） -->
+<script type="text/template" id="pqrSceneEditWeTemplate">
+{% raw %}
+<input type="hidden" id="IsGroundStaff" value="{% if isGroundStaff %}1{% else %}0{% endif %}" />
+<input type="hidden" id="business-type" value="{{ bussinessType }}" />
+<input type="hidden" id="shodId" value="{{ shopId }}" />
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-user"></i>{{ title }}</div>
+            </div>
+            <div class="portlet-body form">
+                <!-- BEGIN FORM-->
+                <form role="form" id="formInfo" class="form-horizontal" novalidate="novalidate">
+                    <div class="form-body" style="max-width:1000px">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required red">*</span>场景名称：</label>
+                                    <div class="col-md-9">
+                                        {% if isNew %}
+                                        <input id="Scene" name="Scene" type="text" placeholder="30字以内" class="form-control" value="">
+                                        {% else %}
+                                        <input id="Scene" name="Scene" type="text" placeholder="30字以内" disabled class="form-control" value="{{ model.scene.Scene }}">
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required red">*</span>所属类别：</label>
+                                    <div class="col-md-9">
+                                        {% if isNew %}
+                                            {% if bussinessType == 4 and model.activityId %}
+                                            <select class="form-control" name="BusinessType" id="BusinessType">
+                                                {% for item in businessTypeDict %}
+                                                    {% if item.key == 2 or item.key == 3 %}
+                                                    <option value="{{ item.key }}" {% if item.key == bussinessType %}selected{% endif %}>{{ item.value }}</option>
+                                                    {% endif %}
+                                                {% endfor %}
+                                            </select>
+                                            {% else %}
+                                            <select class="form-control" name="BusinessType" id="BusinessType" {% if bussinessType != 0 %}disabled{% endif %}>
+                                                <option value="">请选择二维码类别</option>
+                                                {% for item in businessTypeDict %}
+                                                <option value="{{ item.key }}" {% if item.key == bussinessType %}selected{% endif %}>{{ item.value }}</option>
+                                                {% endfor %}
+                                            </select>
+                                            {% endif %}
+                                        {% else %}
+                                        <select class="form-control" name="BusinessType" disabled id="BusinessType">
+                                            {% for item in businessTypeDict %}
+                                            <option value="{{ item.key }}" {% if item.key == model.businessType %}selected{% endif %}>{{ item.value }}</option>
+                                            {% endfor %}
+                                        </select>
+                                        {% endif %}
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3" id="location-text-change"><span class="required red">*</span>
+                                        {% if bussinessType == 6 or model.BusinessType == 6 %}
+                                            人员名单
+                                        {% else %}
+                                            投放点
+                                        {% endif %}：
+                                    </label>
+                                    <div class="col-md-9">
+                                        <div style="margin-top:10px">
+                                            <span id="location-title-change-tip">二维码张贴的位置，精细的投放点会让统计数据更为准确，方便了解宣传效果；初次上传投放点前，请先下载模板；如未确定投放点名称，可以用序号代替，之后再进行修改</span>&nbsp;
+                                            <a href="{{ SiteDomain }}/a/mp/Templet/投放点-人员名单导入模板.xlsx" style="margin-bottom:40px;text-decoration:underline;">下载模板</a>&nbsp; &nbsp;
+                                            <a href="javascript:void(0);;" id="show-location-example" style="text-decoration:underline;">查看示例</a>
+                                        </div>
+                                        <div class="wrapper {% if showShop %}show{% else %}hide{% endif %}" id="location_list">
+                                            <input type="hidden" id="InputLocation" name="InputLocation" value="">
+                                            <a href="javascript:void(0);" class="btn btn-sm btn-default" id="AddLocation">添加投放点</a>
+                                            <a href="javascript:void(0);" class="btn btn-sm btn-default" id="BatchUploadLocation">批量上传</a>
+                                            {% if not isNew %}
+                                            <a href="javascript:void(0);" class="btn btn-sm btn-default" id="ExportLocation">导出数据</a>
+                                            {% endif %}
+                                            <div id="locationApp" style="margin-top:15px;" class="{% if isNew %}hide{% else %}show{% endif %}">
+                                                <div class="ditui_container">
+                                                    <div id="toufang_ditui">
+                                                        <div class="ipt_box">
+                                                            <div class="title">当前数据：</div>
+                                                            <div class="item clearfix" id="picked_data" style="max-height: 300px;overflow-y: auto;"></div>
+                                                        </div>
+                                                        <div class="ipt_box">
+                                                            <div class="title">添加数据：</div>
+                                                            <div class="item clearfix" id="temp_data" style="max-height: 300px;overflow-y: auto;"></div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="{% if showShop %}show{% else %}hide{% endif %}" id="location_shop" style="margin-top:10px;">
+                                            <input type="hidden" id="ShopLocation" name="ShopLocation" value="">
+                                            <div class="radio-list">
+                                                <label class="radio-inline"><input type="radio" name="groupType" checked value="commercialtype">按业态选择</label>
+                                                <label class="radio-inline"><input type="radio" name="groupType" value="floor">按楼层选择</label>
+                                            </div>
+                                            <div id="toufang_shop"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-10">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required red">*</span>扫码打开方式：</label>
+                                    <div class="col-md-9">
+                                        <div class="radio-list">
+                                            <label class="radio-inline">
+                                                <input type="radio" name="OpenModeType" {% if model.openModeType == 0 %}checked{% endif %} value="0">扫码接收微信消息
+                                            </label>
+                                            <label class="radio-inline">
+                                                <input type="radio" name="OpenModeType" {% if model.openModeType == 1 %}checked{% endif %} value="1">扫码打开微信小程序
+                                            </label>
+                                        </div>
+                                        <div class="tips message" style="{% if model.openModeType == 0 %} {% else %}display:none{% endif %}">
+                                            扫码后关注微信公众号，接收微信消息通知
+                                        </div>
+                                        <div class="tips miniprogram" style="{% if model.openModeType == 1 %}color:red;font-weight: bold;{% else %}display:none;color:red;font-weight: bold;{% endif %}">
+                                            扫码后直接打开小程序指定页面，注意此方式暂不支持统计扫码记录
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="message" class="message" style="{% if model.openModeType == 0 %} {% else %}display:none{% endif %}">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required red"></span>回复内容：</label>
+                                        <div class="col-md-9">
+                                            <input type="hidden" value="小程序模板消息" />
+                                            <div class="row margin-bottom-20">
+                                                <div class="col-md-12">
+                                                    <select class="form-control" name="AppletMsgType" id="selAppletMsgType">
+                                                        <option value="1" {% if model.appletMsgType == 0 or model.appletMsgType == 1 %}selected{% endif %}>模板消息</option>
+                                                        <option value="3" {% if model.appletMsgType == 3 %}selected{% endif %}>小程序卡片</option>
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div id="appletTempMsgDiv" style="display:{% if model.appletMsgType == 0 or model.appletMsgType == 1 %}block{% else %}none{% endif %};">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">
+                                                <span class="required red">*</span>模板ID：
+                                            </label>
+                                            <div class="col-md-9">
+                                                <input id="wechatTemplateId" name="wechatTemplateId" type="text" placeholder='将公众号"我的模板"中，需要使用的模板消息的模板ID复制过来' class="form-control" value="{{ templateId }}" />
+                                                <div class="margin-top-10">
+                                                    <button type="button" class="btn green" id="getTemplateInfo">获取模板信息</button>
+                                                    <button type="button" class="btn green" id="gotoWechat"><a href="https://mp.weixin.qq.com" target="_blank" style="color:#FFF">查询模板ID</a></button>
+                                                </div>
+                                            </div>
+
+                                        </div>
+                                    </div>
+                                </div>
+                                <div id="wechatInfoContainer">
+
+                                </div>
+                            </div>
+
+
+                            <div id="appletCardDiv" style="display:{% if model.appletMsgType == 3 %}block{% else %}none{% endif %};">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required red">*</span>标题：</label>
+                                            <div class="col-md-9">
+                                                <input id="txtTitle" name="Title" type="text" placeholder="30字以内" class="form-control" value="{% if model.MessageContent %}{{ model.MessageContent.Title }}{% endif %}">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group ">
+                                            <label class="control-label col-md-3"><span class="required red">*</span>图片：</label>
+                                            <div class="col-md-9">
+                                                <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                    <div class="fileupload-new thumbnail" style="width: 300px;">
+                                                        <img id="img_ImgUrl" style="width: 300px;" defaultsrc="{{ defaultSrc }}" src="{{ messageContentImgUrl }}" />
+                                                    </div>
+                                                    <div>
+                                                        <input id="imgUrlUploadify" type="file" style="width: 100px; display: none;" />
+                                                        <span style="margin:10px auto; font-size:smaller; color:gray">请上传宽、高不超过800PX，宽高比例5:4，大小在 2MB 以内的图片。建议尺寸520PX*416PX,仅支持png/jpg/jpeg格式</span>
+                                                        <br />
+                                                        <input id="ImgUrl" name="ImgUrl" type="hidden" class="m-wrap" value="{% if model.MessageContent %}{{ model.MessageContent.ImgUrl }}{% endif %}">
+                                                    </div>
+                                                    <div id="divQueueForUploadify" style="margin-top:5px;"></div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row" id="appletRemarkDiv" style="display:{% if model.appletMsgType == 2 %}block{% else %}none{% endif %};">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required red">*</span>文本：</label>
+                                        <div class="col-md-9">
+                                            <textarea id="txtContent" name="Content" rows="3" type="text" class="form-control">{% if model.messageContent %}{{ model.messageContent.content }}{% endif %}</textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">
+                                        <span class="required red">*</span>选择跳转小程序：
+                                    </label>
+                                    <div class="col-md-9">
+                                        <select class="form-control required" name="WeAppID" id="WeAppID" onchange="PQRSceneEditWe.select()">
+                                            <option value="">请选择小程序</option>
+                                            {% for item in weAppData %}
+                                                <option {% if item.AppID == model.WeAppID %}selected{% endif %} value="{{ item.AppID }}">{{ item.Name }}</option>
+                                            {% endfor %}
+                                            <option class="ThirdAppID" style="display:{% if model.openModeType == 0 %}block{% else %}none{% endif %};" value="-100">第三方小程序</option>
+                                        </select>
+
+                                    </div>
+
+                                </div>
+                            </div>
+
+                        </div>
+
+                        <div class="row sysUrl" hidden="hidden">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required red">*</span>详情链接：</label>
+                                    <div class="col-md-9 ">
+                                        <div class="sysfunction"></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+
+                        <div class="row appid" style="display:{% if model.openModeType == 0 %}block{% else %}none{% endif %};" hidden="hidden">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">
+                                        <span class="required red">*</span>appid：
+                                    </label>
+                                    <div class="col-md-9">
+                                        <input id="ThirdAppID" name="ThirdAppID" type="text" class="form-control " value="{{ model.WeAppID }}" />
+                                        <div class="help-block">
+                                            该小程序appid必须与发模板消息的公众号是绑定关联关系
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row url" style="display:{% if model.openModeType == 0 %}block{% else %}none{% endif %};" hidden="hidden">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">
+                                        <span class="required red">*</span>跳转链接：
+                                    </label>
+                                    <div class="col-md-9">
+                                        <input id="URL" name="URL" type="text" class="form-control " value="{{ model.URL }}" />
+                                        <div class="help-block">
+                                            填写小程序内部的页面路径
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row oldUrl" hidden="hidden">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">
+                                        <span class="required red">*</span>跳转链接：
+                                    </label>
+                                    <div class="col-md-9">
+                                        <input id="oldUrl" name="oldUrl" type="text" class="form-control " value="{{ model.URL }}" />
+                                        <div class="help-block">
+                                            填写小程序内部的页面路径
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="col-md-offset-3 col-md-9" id="rowSva">
+                                    <button type="button" class="btn default" id="btnSave">保存</button>
+                                </div>
+                            </div>
+                        </div>
+                        <input type="hidden" id="ActivityID" name="ActivityID" value="{{ model.ActivityID }}" />
+                        <input type="hidden" id="ActivityStartTime" name="ActivityStartTime" value="{{ model.ActivityStartTime }}" />
+                        <input type="hidden" id="ActivityEndTime" name="ActivityEndTime" value="{{ model.ActivityEndTime }}" />
+                        <input type="hidden" id="ActivityType" name="ActivityType" value="{{ model.ActivityType }}" />
+                        <input type="hidden" id="ActivityName" name="ActivityName" value="{{ model.ActivityName }}" />
+                        <input type="hidden" id="ID" name="ID" value="{{ model.ID }}" />
+                        <input type="hidden" id="SysfunctionResID" name="SysfunctionResID" value="{{ model.SysfunctionResID }}" />
+                        <input type="hidden" id="WeAppType" name="WeAppType" value="{{ model.WeAppType }}" />
+                        <input id="MallID" name="MallID" type="hidden" value="{{ mallID }}" />
+                        <input id="MallName" name="MallName" type="hidden" value="{{ mallName }}" />
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="fade modal" id="InputLocationModal">
+    <div class="modal-dialog">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">添加/编辑投放点</h4>
+            </div>
+            <div class="modal-body">
+                <div class="row" style="margin-bottom:20px">
+                    <span class="col-md-8 col-md-offset-2" style="padding-left:0px">请输入需要添加的投放点，多个投放点之间用逗号","隔开</span>
+                </div>
+                <div class="row">
+                    <input type="hidden" id="pushID" value="0" />
+                    <input type="text" class="col-md-8 col-md-offset-2" id="push" style="padding-left:0px" />
+                </div>
+            </div>
+            <div class="modal-footer" style="text-align:center">
+                <button class="btn btn-default" style="background-color:gray" id="add">确定</button>
+                <button class="btn btn-default" data-dismiss="modal">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<div class="fade modal" id="BatchInportModal">
+    <div class="modal-dialog">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">批量上传</h4>
+            </div>
+            <div class="modal-body row" style="text-align:center">
+                <div class="row">
+                    <div class="col-md-6 col-md-offset-3">
+                        <input type="file" style="width: 100px;" id="Uploadify" name="Uploadify" />
+                        <div id="file_PQRcode_queueID"></div>
+                    </div>
+                </div>
+                <div class="row" style="text-align:center">
+                    <div class="alert alert-error" id="divError" style="display: none;"></div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+<div class="fade modal" id="LocationExampleModal">
+    <div class="modal-dialog">
+        <div class="modal-content">
+
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">投放点示例</h4>
+            </div>
+            <div class="modal-body row" style="text-align:center">
+                <img src="/a/mp/Areas/img/location-example.png" />
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<div id="htmlModal" class="modal fade">
+    <div class="modal-dialog modal-wide">
+        <div class="modal-content">
+            <iframe id="ArticleModal" frameborder="0" width="100%" height="680"></iframe>
+        </div>
+    </div>
+</div>
+
+<input type="hidden" id="LocationList" value="{{ locationListJson }}">
+
+{% endraw %}
+</script>
+
+<script id="shop_template" type="text/html">
+{% raw %}
+    <div class="options_box">
+        {% for opt in opts %}
+        <div class="item">
+            <div class="title"><label><input type="checkbox" />{{ opt.Name }}</label></div>
+            <div class="box clearfix">
+                {% for d in opt.Shops %}
+                {% if d.status==='picked' %}
+                <label class="disabled"><input data-id="{{ d.ShopId }}" type="checkbox" disabled="disabled" checked="checked"/>{{ d.ShopName}}</label>
+                {% else %}
+                <label><input data-id="{{ d.ShopId }}" type="checkbox"/>{{ d.ShopName}}</label>
+                {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+        {% endfor %}
+    </div>
+{% endraw %}
+</script>
+
+<script id="ipt_template" type="text/html">
+{% raw %}
+    {% for opt in opts %}
+    <div class="inner">
+        <span class="ipt_location" data-id="{{opt.ID}}" data-version="{{opt.Version}}">{{opt.Location}}</span>&nbsp;
+
+        {% if opt.ID > 0 %}
+        <span class="glyphicon glyphicon-pencil"></span>&nbsp;
+        {% endif %}
+
+        {% if opt.ID == 0 %}
+        <span class="glyphicon glyphicon-remove"></span>
+        {% endif %}
+
+    </div>
+    {% endfor %}
+{% endraw %}
+</script>
+
+<script id="we_template" type="text/html">
+{% raw %}
+    <div class="row">
+        <div class="col-md-12">
+            <div class="form-group">
+                <label class="control-label col-md-3">
+                    <span class="required red">*</span>模板标题：
+                </label>
+                <div class="col-md-9">
+                    <input type="hidden" id="ReplyTitle" name="ReplyTitle" value="{{opts.TemplateMessage.Title}}" />
+                    <p class="form-control-static">{{opts.TemplateMessage.Title}}</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row">
+        <div class="col-md-12">
+            <div class="form-group">
+                <label class="control-label col-md-3">
+                    <span class="required red">*</span>示例：
+                </label>
+                <div class="col-md-6">
+                    <textarea id="sample" name="sample" rows="8" type="text" class="form-control required">{{opts.TemplateMessage.Demo}}</textarea>
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="options_box">
+        {% for opt in opts.TemplateMessage.PQRTemplateParamList %}
+        <div class="row">
+            <div class="col-md-12">
+                <div class="form-group">
+                    <input type="hidden" id="pickName" name="pickName" value="{{opt.Name}}" />
+                    <input type="hidden" id="pickKey" name="pickKey" value="{{opt.Key}}" />
+
+                    <label class="control-label col-md-3">
+                        {{opt.Name}}
+                    </label>
+                    {% if opt.Name =="消息头部" %}
+                    <div class="col-md-6">
+                        <textarea id="wp_first" name="pickValue" parName="first" rows="8" type="text" class="form-control " maxlength="90" value="{{opt.Value}}">{{opt.Value}}</textarea>
+                    </div>
+                    {% elseif opt.Name =="消息尾部" %}
+                    <div class="col-md-6">
+                        <textarea id="wp_first" name="pickValue" parName="first" rows="8" type="text" class="form-control " maxlength="90" value="{{opt.Value}}">{{opt.Value}}</textarea>
+                    </div>
+                    {% else %}
+                    <div class="col-md-6">
+                        <input type="text" class="form-control input-inline" style="width:100%" name="pickValue" parName="first" value="{{opt.Value}}">
+                    </div>
+                    {% endif %}
+                    <div class="col-md-3">
+                        <div class="col-md-9 input-group" style="width:260px" name="colorpicker">
+                            <input type="text" class="form-control input-inline" value="{{opt.Color}}" data-id="wp_first" name="pickColor">
+                            <span class="input-group-addon coner-color" name="conerColor" style="width:50px; background-color:{{opt.Color}}"></span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+        {% endfor %}
+    </div>
+
+{% endraw %}
+</script>
+
+<!-- 渲染容器 -->
+<div id="pqrSceneEditWeContainer"></div>
+{% endblock %}
+
+{% block css %}
+<style>
+    .sysfunction .row .col-md-12 {
+        margin-left: 10px !important;
+    }
+
+    #Uploadify {
+        margin-left: auto;
+        margin-right: auto;
+    }
+
+    #Uploadify {
+        position: relative;
+    }
+
+    #Uploadify > * {
+        position: absolutel;
+        left: 0;
+        top: 0;
+    }
+
+    .isLine {
+        position: relative;
+        height: 20px;
+    }
+
+    .isLine span {
+        position: absolute;
+        left: 0;
+        top: 0;
+        display: inline-block;
+        padding-right: 5px;
+        background: #fff;
+        z-index: 2;
+    }
+
+    .isLine:after {
+        content: '';
+        position: absolute;
+        width: 100%;
+        height: 1px;
+        left: 0;
+        top: 50%;
+        margin-top: -1px;
+        background: gray;
+        z-index: 1;
+    }
+
+    .toufang_panel {
+        width: 1200px;
+        overflow-y: auto;
+        max-height: 400px;
+        border: 1px solid #ddd;
+        margin-top: 10px;
+    }
+
+    .panel_title {
+        line-height: 30px;
+    }
+
+    .toufang_panel .options_box {
+        margin-bottom: 20px;
+    }
+
+    .toufang_panel .options_box .item {
+        margin-bottom: 10px;
+        line-height: 24px;
+    }
+
+    .toufang_panel .options_box .item .title {
+        background: #eee;
+        padding: 0 10px;
+    }
+
+    .toufang_panel .options_box .item .box {
+        margin-top: 10px;
+        padding: 0 10px;
+    }
+
+    .toufang_panel .options_box .item .box > label {
+        display: inline-block;
+        margin-right: 10px;
+    }
+
+    .toufang_panel .options_box .item .box > label.disabled {
+        color: #ddd;
+    }
+
+    .ditui_container {
+        width: 1000px;
+    }
+
+    .ditui_container .input_box input {
+        border: 1px solid #ddd;
+        line-height: 30px;
+    }
+
+    .ipt_box .item .inner {
+        display: inline-block;
+        padding: 5px 15px;
+        background: #eee;
+        cursor: point;
+        margin: 5px 2px 0 0;
+        border: 1px solid;
+        border-color: #ccc;
+    }
+
+    .ipt_box .title {
+        line-height: 30px;
+    }
+
+    #uploadifive-Uploadify {
+        height: 50px;
+        background-image: url('../../assets/img/btn_upload.png') !important;
+        width: 80px;
+        border-top-width: 0px;
+        border-right-width: 0px;
+        border-bottom-width: 0px;
+        border-left-width: 0px;
+        border-top-style: solid;
+        border-right-style: solid;
+        border-bottom-style: solid;
+        border-left-style: solid;
+        cursor: pointer;
+        background-color: transparent !important
+    }
+
+    .col-xs-1, .col-xs-2, .col-xs-3, .col-xs-4, .col-xs-5, .col-xs-6, .col-xs-7, .col-xs-8, .col-xs-9, .col-xs-10, .col-xs-11, .col-xs-12, .col-sm-1, .col-sm-2, .col-sm-3, .col-sm-4, .col-sm-5, .col-sm-6, .col-sm-7, .col-sm-8, .col-sm-9, .col-sm-10, .col-sm-11, .col-sm-12, .col-md-1, .col-md-2, .col-md-3, .col-md-4, .col-md-5, .col-md-6, .col-md-7, .col-md-8, .col-md-9, .col-md-10, .col-md-11, .col-md-12, .col-lg-1, .col-lg-2, .col-lg-3, .col-lg-4, .col-lg-5, .col-lg-6, .col-lg-7, .col-lg-8, .col-lg-9, .col-lg-10, .col-lg-11, .col-lg-12 {
+        position: relative;
+        min-height: 1px;
+        padding-left: 10px !important;
+    }
+
+    .tips {
+        margin: 10px 0 10px 0;
+    }
+</style>
+{% endblock %}
+
+{% block scripts %}
+<link href="/a/mp/Areas/css/InputLocationSelector.css" rel="stylesheet" type="text/css" />
+<link href="//i0.mallcoo.net/public/cms/mp/plugins/jquery-multi-select/css/multi-select.css" rel="stylesheet" />
+
+<script src="//i0.mallcoo.net/public/cms/mp/plugins/excel/jquery.layout.js" type="text/javascript"></script>
+<script src="/a/mp/cms/plugins/excel/Global.js" type="text/javascript"></script>
+<script src="//i0.mallcoo.net/public/cms/mp/plugins/Selector.min.js" type="text/javascript"></script>
+<script src="//i0.mallcoo.net/public/cms/mp/plugins/jquery-multi-select/js/jquery.quicksearch.js"></script>
+<script src="//i0.mallcoo.net/public/cms/mp/plugins/jquery-multi-select/js/jquery.multi-select.js"></script>
+<script src="//i0.mallcoo.net/public/cms/mp/plugins/nunjucks.js"></script>
+<script type="text/javascript" src="/a/mp/assets/scripts/sysfunction/commonsysfunction.js"></script>
+<script type="text/javascript">
+    // 从URL参数中获取mallID、id、_its、activityId等
+    var mallId = Tools.GetParam('mallID');
+    var pqrId = Tools.GetParam('id');
+    var _its = parseInt(Tools.GetParam('_its')) || 0;
+    var businessType = parseInt(Tools.GetParam('businessType')) || 0;
+    var sceneId = Tools.GetParam('sceneId') || '';
+    
+    // 从后端注入的全局变量
+    var siteDomain = '{{ SiteDomain }}' || window.SiteDomain || '';
+    var siteDomainCurrent = ('{{ SiteDomain_Current }}' || window.SiteDomain_Current || '').replace(/\/$/, '');
+
+    window.appInit = function () {
+        var url = '/api/mp/PQRCode/PQRSceneEditWe?mallID=' + (mallId || '') + '&_its=' + _its + '&id=' + (pqrId || '') + '&businessType=' + businessType + '&sceneId=' + sceneId;
+
+        fetch('/api/mp/PQRCode/PQRBusinessTypeList')
+            .then(res => res.json())
+            .then(res => {
+                (res.d || []).map(item => {
+                    item.key = item.Code;
+                    item.value = item.Name;
+                });
+                var BusinessTypeDict = res.d;
+
+                fetch(url)
+                    .then(res => res.json())
+                    .then(data => {
+                        if (data.m === 1 && data.d) {
+                            var result = data.d;
+                            console.log('result', result)
+                            var model = result;
+                            var scene = model.scene
+                            model.openModeType = model.scene.OpenModeType || 0
+                            model.appletMsgType = scene.AppletMsgType || 0
+
+                            const isNew = !model.scene.ID
+
+                            var templateData = {
+                                title: result.title || (isNew ? '新增二维码' : '编辑二维码'),
+                                mallId: mallId,
+                                mallName: result.mallName || '',
+                                mallID: result.mallID || mallId,
+                                bussinessType: result.bussinessType || businessType,
+                                isNew,
+                                showShop: result.showShop,
+                                showTiaoZhuanLianJieAndBeizhu: result.showTiaoZhuanLianJieAndBeizhu,
+                                businessTypeDict: BusinessTypeDict,
+                                weAppData: result.weAppData || [],
+                                weAppID: result.weAppID || '',
+                                defaultSrc: result.defaultSrc || App.FullDefaultSrc,
+                                messageContentImgUrl: scene.MessageContent?.ImgUrl ? formatImgUrl(scene.MessageContent.ImgUrl) : App.FullDefaultSrc,
+                                templateId: result.templateId || '',
+                                locationListJson: JSON.stringify(result.locations || []),
+                                SiteDomain: siteDomain,
+                                SiteDomain_Current: siteDomainCurrent,
+                                model: Object.assign(model, model.scene || {}),
+                                shopId: JSON.stringify(result.ShopIDList || []),
+                            };
+                            console.log('templateData', templateData)
+
+                            var template = $('#pqrSceneEditWeTemplate').html();
+                            var html = nunjucks.renderString(template, templateData);
+                            $('#pqrSceneEditWeContainer').html(html);
+
+                            initEditorAndComponents();
+                        }
+                    })
+                    .catch(err => {
+                        console.error('加载初始化数据失败:', err);
+                        initEditorAndComponents();
+                    });
+            });
+    };
+
+    function initEditorAndComponents() {
+        Tools.CreateJs('/a/mp/Areas/PQR/scripts/pqrsceneeditWe.js?v=1.2', function () {
+            $siteDomain = siteDomainCurrent;
+            PQRSceneEditWe.init();
+        });
+    }
+</script>
+{% endblock %}

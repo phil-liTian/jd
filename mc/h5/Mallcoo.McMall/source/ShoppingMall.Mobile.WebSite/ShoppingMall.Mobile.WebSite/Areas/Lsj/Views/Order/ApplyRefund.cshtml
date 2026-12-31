@@ -1,0 +1,195 @@
+﻿@{
+    ViewBag.Title = "退款申请";
+}
+
+<div class="wrap wrap-bg">
+    @Html.Partial("Header", "退款申请", new ViewDataDictionary() { { "SubHeaderName", "SubHeader_ApplyRefund" } })
+    <div class="all-scroll">
+        <div class="refundask">
+            <!--基本信息-->
+            <div class="p_comment">
+                <div class="mer-clip-tit">基本信息</div>
+                <div class="wayList">
+                    <ul>
+                        <li>退款金额：<span class="f-red" id="spanRefundPrice">￥0</span></li>
+                        <li>退货说明：<textarea id="txtNote" type="text" placeholder="如有补充说明，请填写。" class="infor" /></textarea></li>
+                    </ul>
+                </div>
+                @*<div class="photoboxs clearfixed">
+                        <div class="photoBox">
+                            <input type="file" name="filePhotoBox">
+                            <div class="img" id="preview"></div>
+                            <span class="iconcss"><span class="icon-plus"></span></span>
+                            <span class="m0">上传凭证<br />（最多三张）</span>
+                        </div>
+                        <div class="photoBox">
+                            <input type="file" name="filePhotoBox">
+                            <div class="img" id="previewSec"></div>
+                            <span class="iconcss"><span class="icon-plus"></span></span>
+                        </div>
+                        <div class="photoBox">
+                            <input type="file" name="filePhotoBox">
+                            <div class="img" id="previewThi"></div>
+                            <span class="iconcss"><span class="icon-plus"></span></span>
+                        </div>
+                    </div>*@
+            </div>
+            <!--退款原因-->
+            <div class="refundreason">
+                <div class="mer-clip-tit">退款原因</div>
+                <div class="wayList" id="divWay">
+                    <ul>
+                        <li>商品有破损<span class="em_circle"><em data-val="商品有破损" class="cofcoic-nocheck cofcoic-radio"></em></span></li>
+                        <li>没时间取<span class="em_circle"><em data-val="没时间取" class="cofcoic-nocheck"></em></span></li>
+                        <li>款式颜色不符<span class="em_circle"><em data-val="款式颜色不符" class="cofcoic-nocheck"></em></span></li>
+                        <li>买多了/买错了<span class="em_circle"><em data-val="买多了/买错了" class="cofcoic-nocheck"></em></span></li>
+                        <li>后悔了，不想要了<span class="em_circle"><em data-val="后悔了，不想要了" class="cofcoic-nocheck"></em></span></li>
+                        <li>认为是假货<span class="em_circle"><em data-val="认为是假货" class="cofcoic-nocheck"></em></span></li>
+                        <li>其他<textarea class="fr" placeholder="请输入退款原因" id="otherReason"></textarea></li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+@section scripts{
+    <script>
+        var reason = "商品有破损";
+        // 上传
+        function fileSelect2(e) {
+            e = e || window.event;
+            var files = this.files;
+            var pID = $(this).siblings(".img").attr("id")
+            var p = document.getElementById(pID);
+
+            for (var i = 0, f; f = files[i]; i++) {
+                var reader = new FileReader();
+                reader.onload = (function (file) {
+                    return function (e) {
+                        p.innerHTML = '<img src="' + this.result + '" alt="' + file.name + '" id="' + pID + 'result"/><i id="result_del"></i>'
+                        var tempResultID = pID + 'result';
+                        var tempResult = $('#' + tempResultID);
+                        var w = tempResult.width(), h = tempResult.height();
+                        if (w / h > 1) {
+                            tempResult.width('100%');
+                        } else {
+                            tempResult.height('100%');
+                        }
+                        p.style.visibility = 'visible';
+                    };
+                })(f);
+                //读取文件内容
+                reader.readAsDataURL(f);
+            }
+        }
+        $('input[name="filePhotoBox"]').bind('change', fileSelect2);
+
+        $('#preview,#previewSec,#previewThi').bind('tap', function (e) {
+            if (e.target.tagName.toLowerCase() == 'i') {
+                setTimeout(function () {
+                    $(e.target).parent().html('').css('visibility', 'hidden');
+                }, 10)
+            }
+        })
+
+        //退款原因切换
+        $("#divWay li").click(function (e) {
+            $("#divWay em").removeClass('cofcoic-radio');
+            if($(this)[0].innerHTML.indexOf("em") > -1){
+                $(this).find("em").addClass('cofcoic-radio');
+                reason = $(this).find("em").attr("data-val");
+                $("#otherReason").val("");
+            }
+            else
+            {
+                reason = "";
+            }
+        })
+
+        var getData = function (data) {
+            invokeAPIAsync("/Order/GetOrderById", data, true, "post"
+                            , function (res) {
+                                if (res.m == 1) {
+                                    $("#spanRefundPrice").html("￥"+util.numFormat(res.d.TotalPrice3,2));
+                                }
+                                else {
+                                    dialog(res.e);
+                                }
+                            }, function (res) {
+                                dialog("连接出错，请退出后重试");
+                            });
+        }
+
+        var orderId = @ViewBag.orderId;
+
+        app.onReady(function () {
+            var data = {
+                orderId:orderId
+            };
+            getData(data);
+
+            $("#SubmitRefund").tapLive(function () {
+                SubmitRefund();
+            });
+
+            appNative.initHeader.right('@ViewBag.Title', '提交申请', '', '', 'SubmitRefund');
+
+        });
+
+        //提交退款申请
+        function SubmitRefund() {
+            //暂时先不管图片TODO
+            //var imgData = $('#previewresult').attr('src') || "";
+            //var imgData2 = $('#previewSecresult').attr('src') || "";
+            //var imgData3 = $('#previewThiresult').attr('src') || "";
+            ////多张图片用","隔开
+            //var b64 = "";
+            //if (imgData != "") {
+            //    b64 += imgData.substring(imgData.indexOf(",") + 1);
+            //}
+            //if (imgData2 != "") {
+            //    if (b64 != null && b64 != "") {
+            //        b64 += ",";
+            //    }
+            //    b64 += imgData2.substring(imgData2.indexOf(",") + 1);
+            //}
+            //if (imgData3 != "") {
+            //    if (b64 != null && b64 != "") {
+            //        b64 += ",";
+            //    } b64 += imgData3.substring(imgData3.indexOf(",") + 1);
+            //}
+
+            //退货说明
+            var txtNote = $("#txtNote").val() || "";
+            //退款原因
+            if(reason == ""){
+                reason = $("#otherReason").val() || "";
+            }
+            if(util.isNullOrEmpty(reason)){
+                dialog("请选择/输入退款原因");
+                return;
+            }
+            var data = {
+                orderId: orderId,
+                returnNote: txtNote,
+                returnReason: reason
+            };
+
+            invokeAPIAsync("/Order/ApplyReturnOrder", data, true, "post"
+                        , function (res) {
+                            if (res.m == 1) {
+                                dialog("申请退款成功", function () {
+                                    var urlApplyRefundDetail = "@(Url.Action("ApplyRefundDetail","Order"))?orderId="+orderId;
+                                    app.gotoPage(urlApplyRefundDetail);
+                                });
+                            }
+                            else {
+                                dialog(res.e);
+                            }
+                        },function(res){
+                            dialog("连接出错，请退出后重试");
+                        });
+        }
+
+    </script>
+}

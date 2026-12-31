@@ -1,0 +1,358 @@
+{% extends "layout.njk" %}
+
+{% block title %}用户协议管理{% endblock %}
+
+{% block content %}
+<style>
+    .tooltip { z-index: 16000 !important; }
+    .tooltip-inner { max-width: 500px; }
+</style>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption">用户协议管理</div>
+                <div class="actions"></div>
+            </div>
+            <div class="portlet-body">
+                <form id="formConfig" class="form-horizontal" action="#">
+                    <input type="hidden" id="curAgreementID" value="">
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-2">用户协议内容：</label>
+                                    <div class="col-md-6">
+                                        <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                            <input name="IsOpenUserAgreement" id="IsOpenUserAgreement" type="checkbox" class="toggle" />
+                                        </div>
+                                        <div><small style="color:#aaa;">开启后，在用户注册时展示并让用户确认，也支持在协议变更后让用户确认。</small></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-2"></label>
+                                <div class="col-md-6">
+                                    <span class="required" style="color:red;">*</span>用户协议历史版本仅展示项目的用户协议版本
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row" id="divCurAgreementInfo">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-2"></label>
+                                <div class="col-md-6">
+                                    <span class="required" style="color:red;">*</span>当前生效中的协议：<span id="curAgreementInfo">未设置</span>&nbsp;<a href="javascript:void(0);" style="color:blue;" onclick="List.addContent()">去设置 ></a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-2"></label>
+                                <div class="col-md-4">
+                                    <input type="hidden" value="" id="GroupID" name="GroupID">
+                                    <input type="hidden" id="ID" name="ID" value="" />
+                                    <button id="btnSave" class="btn green" type="button">保存</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption">用户协议历史版本</div>
+                <div class="actions" id="divActions">
+                    <template type="text/template" id="action-buttons-template">
+                    {% raw %}
+                        <a class="btn green btn-sm" href="/a/mp/GroupAgreement/GroupUserAgreementEdit?isCopy=False&readOnly=False&mgroupID={{ mgroupID }}&isCopy=false" target="_blank"><i class="icon-plus"></i>新增</a>
+                        <a class="btn green btn-sm" target="_blank" href="/a/mp/GroupAgreement/GroupAgreementConfirmList?mgroupID={{ mgroupID }}&groupID=4"><i class="el-icon-search"></i>授权记录查看</a>
+                        <a class="btn green btn-sm" target="_blank" href="/a/mp/GroupAgreement/GroupPrivacyAgreementAuthList?mgroupID={{ mgroupID }}&groupID=4"><i class="el-icon-search"></i>隐私授权记录查看</a>
+                    {% endraw %}
+                    </template>
+                    {# <div id="action-buttons-container"></div> #}
+                </div>
+            </div>
+            <div class="portlet-body" id="list">
+            </div>
+            <div id="pageContainer"></div>
+        </div>
+    </div>
+</div>
+
+<!--弹出层编辑选项-->
+<div id="divUserAgreement" aria-hidden="true" class="modal fade" style="display: none;">
+    <div class="modal-dialog" style="width:60%;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 id="hxTitles" class="modal-title">用户注册协议设置</h4>
+            </div>
+            <div class="portlet-body form">
+                <form id="formInfo" action="#" class="form-horizontal">
+                    <input id="modalID" name="ID" type="hidden" value="0" />
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">
+                                    <span class="required">*</span>协议版本名称：
+                                </label>
+                                <div class="col-md-8">
+                                    <input id="AgreementVersionName" class="form-control" type="text" value="" name="AgreementVersionName" placeholder="不超过20个字" maxlength="20" />
+                                    <div><small style="color:#aaa;">本字段用于后台分辨协议版本，例：用户协议Ver1.01</small></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">是否开启游客隐私授权：</label>
+                                <div class="col-md-6">
+                                    <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                        <input name="IsPrivacy" id="IsPrivacy" type="checkbox" class="toggle"/>
+                                    </div>
+                                    <div><small style="color:#aaa;">开启后，用户首次进入应用时需授权最新版本隐私政策方可继续进入。</small></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group">
+                                <div class="control-label col-md-3"><span class="tooltips" data-placement="bottom" data-original-title="<img src='/a/mp/assets/img/UserAgreementTips.png' width='100%' alt=''>"><img src="/a/mp/assets/img/help.png" alt="" /></span> 协议显示模式：</div>
+                                <div class="col-md-8">
+                                    <div class="radio-list">
+                                        <label class="radio-inline"><input type="radio" value="0" checked name="AgreementShowType" />标准</label>
+                                        <label class="radio-inline"><input type="radio" value="1" name="AgreementShowType" />自定义</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="divUAV2" style="display:none;">
+                            <div class="row">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">自定义提示文案：</label>
+                                    <div class="col-md-8">
+                                        <div class="radio-list">
+                                            <label class="control-label" style="text-align:left;">请在下面填入注册页面的用户协议提示文案内容。请勿粘贴图片或带有html格式的文本。<br />协议详情页面请配置为超链接。</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"></label>
+                                    <div class="col-md-8">
+                                        <textarea id="AgreementDiyContent" name="AgreementDiyContent" class="form-control" rows="10" cols="10"></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">协议内容：</label>
+                                    <div class="col-md-8">
+                                        <div class="radio-list">
+                                            <label class="control-label" style="text-align:left;">请使用内容管理或者其他第三方功能将协议内容制作成页面，然后把页面URL作为超链接配置到提示文案中。</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="divUAV1">
+                            <div class="row">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">提示文案：</label>
+                                    <div class="col-md-8">
+                                        <div class="radio-list">
+                                            <label class="control-label" style="text-align:left;">我已阅读并同意《<span style="color: #ff8500;text-decoration: underline !important;" id="contentTips">用户注册协议</span>》及《<span style="color: #ff8500;text-decoration: underline !important;" id="privacyContentTips">用户隐私政策</span>》</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">
+                                        <span class="required">*</span>用户注册协议：
+                                    </label>
+                                    <div class="col-md-8">
+                                        <input id="AgreementName" class="form-control" type="text" value="" name="AgreementName" placeholder="不超过20个字" maxlength="20" />
+                                        <div><small style="color:#aaa;">本字段用于用户端显示，例：项目用户协议</small></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">协议内容：</label>
+                                    <div class="col-md-8">
+                                        <div class="radio-list">
+                                            <label class="control-label" style="text-align:left;">请在下面填入协议的内容。模板内容仅供参考，不宜直接使用，使用前务必根据实际情况修改</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"></label>
+                                    <div class="col-md-8">
+                                        <textarea id="AgreementContent" name="AgreementContent" placeholder="用户协议内容，限500字以内" class="form-control" rows="10" cols="80"></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">
+                                        用户隐私政策：
+                                    </label>
+                                    <div class="col-md-8">
+                                        <input id="PrivacyAgreementName" class="form-control" type="text" value="" name="PrivacyAgreementName" placeholder="不超过20个字" maxlength="20" />
+                                        <div><small style="color:#aaa;">本字段用于用户端显示，例：用户隐私政策</small></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">协议内容：</label>
+                                    <div class="col-md-8">
+                                        <div class="radio-list">
+                                            <label class="control-label" style="text-align:left;">请在下面填入协议的内容。模板内容仅供参考，不宜直接使用，使用前务必根据实际情况修改</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"></label>
+                                    <div class="col-md-8">
+                                        <textarea id="PrivacyAgreementContent" name="PrivacyAgreementContent" placeholder="用户隐私政策" class="form-control" rows="10" cols="80"></textarea>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">需要强制确认：</label>
+                                    <div class="col-md-6">
+                                        <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                            <input name="IsForcedConfirmation" id="IsForcedConfirmation" type="checkbox" class="toggle"/>
+                                        </div>
+                                        <div><small style="color:#aaa;">开关打开时，会要求用户确认最新版协议内容。</small></div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div id="defaultUserAgreementContentDiv" style="display:none;">
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">是否默认勾选：</label>
+                                <div class="col-md-6">
+                                    <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                        <input name="IsDefultChecked" id="IsDefultChecked" type="checkbox" class="toggle"/>
+                                    </div>
+                                    <div><small style="color:#aaa;">控制登录注册页面，用户协议勾选框是否默认为已勾选状态。</small></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button data-dismiss="modal" class="btn default" type="button">取消</button>
+                        <button id="btnConfirm" class="btn blue" type="button">确认</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 列表数据模板 -->
+<script type="text/template" id="GroupUserAgreementListTemplate">
+{% raw %}
+<div class="tableinner fixed_table">
+    <table class="table table-bordered table-hover" style="width:100%;">
+        <thead>
+            <tr>
+                <th>编号</th>
+                <th>协议版本名称</th>
+                <th>最后修改</th>
+                <th>状态</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        {% if data and data.length > 0 %}
+        <tbody>
+            {% for sc in data %}
+            <tr data-id="{{ sc.id }}" data-isEnable="{{ sc.isEnable }}" data-isDefultChecked="{{ sc.isDefultChecked }}" data-isForcedConfirmation="{{ sc.isForcedConfirmation }}" data-isPrivacy="{{ sc.isPrivacy }}" data-agreementShowType="{{ sc.agreementShowType }}" data-agreementVersionName="{{ sc.agreementVersionName }}" data-agreementName="{{ sc.agreementName }}" data-agreementContent="{{ sc.agreementContent }}" data-privacyAgreementName="{{ sc.privacyAgreementName }}" data-privacyAgreementContent="{{ sc.privacyAgreementContent }}" data-agreementDiyContent="{{ sc.agreementDiyContent }}">
+                <td>{{ sc.id }}</td>
+                <td>{{ sc.agreementVersionName }}</td>
+                {% if not sc.updator %}
+                <td>{{ sc.updateTime }}</td>
+                {% else %}
+                <td>{{ sc.updateTime }}, {{ sc.updator }}</td>
+                {% endif %}
+                <td>{% if sc.isEnable %}生效中{% else %}已失效{% endif %}</td>
+                <td>
+                    <a href="/a/mp/GroupAgreement/GroupUserAgreementEdit?id={{ sc.id }}&mgroupID={{ sc.groupId }}&isCopy=false" target="_blank" class="btn default btn-xs black">查看</a>
+                    <a href="/a/mp/GroupAgreement/GroupUserAgreementEdit?id={{ sc.id }}&mgroupID={{ sc.groupId }}&isCopy=true" target="_blank" class="btn default btn-xs black">复制</a>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+        {% else %}
+        <tbody>
+            <tr>
+                <td colspan="5" style="text-align: center">暂无数据....</td>
+            </tr>
+        </tbody>
+        {% endif %}
+    </table>
+</div>
+{% endraw %}
+</script>
+
+{% endblock %}
+
+{% block scripts %}
+<script type="text/javascript">
+    var mgroupID = Tools.GetParam('mgroupID');
+    if (mgroupID) {
+        document.getElementById('GroupID').value = mgroupID;
+        
+        // 渲染操作按钮
+        var actionTemplate = document.getElementById('action-buttons-template');
+        if (actionTemplate) {
+            var templateContent = actionTemplate.innerHTML;
+            var renderedHtml = nunjucks.renderString(templateContent, { mgroupID: mgroupID });
+            document.getElementById('divActions').innerHTML = renderedHtml;
+        }
+        
+        // 权限按钮控制
+        if (window.permissionList) {
+            const hasAgreementConfirm = window.permissionList.some(p => p.Name === 'AgreementConfirmList');
+            const hasPrivacyAuth = window.permissionList.some(p => p.Name === 'PrivacyAgreementAuthList');
+            
+            if (!hasAgreementConfirm) {
+                document.querySelector('a[href*="GroupAgreementConfirmList"]').style.display = 'none';
+            }
+            if (!hasPrivacyAuth) {
+                document.querySelector('a[href*="GroupPrivacyAgreementAuthList"]').style.display = 'none';
+            }
+        }
+    }
+
+    window.appInit = function () {
+        Tools.CreateJs('/a/mp/assets/scripts/agreement/groupuseragreementconfig.js', function () {
+            List.init();
+        });
+    }
+</script>
+{% endblock %}

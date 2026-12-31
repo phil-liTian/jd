@@ -1,0 +1,89 @@
+<template>
+  <el-dialog v-model="showModel" :title="title" width="1000px" :before-close="handleCancel">
+    <iframe v-loading="loading" id="iframeGameID" style="width: 100%; min-height: 500px; border: 0 none; overflow-y: auto" :src="iframeUrl" @load="iframeLoad"></iframe>
+    <template #footer>
+      <span class="dialog-footer">
+        <el-button type="default" @click="handleCancel">取消</el-button>
+        <el-button type="primary" @click="handleConfirm">确定</el-button>
+      </span>
+    </template>
+  </el-dialog>
+</template>
+
+<script lang="ts" setup>
+import { ref, onBeforeUnmount } from 'vue'
+import { useRoute } from 'vue-router'
+import store from '@/store'
+const emit = defineEmits<{
+  (e: 'confirm', data: any): void
+}>()
+
+const showModel = ref(false)
+const route = useRoute()
+const mallID = ref(store.getters.mallId)
+const iframeUrl = ref(`${config.local}/a/commpage/game?mallID=${mallID.value}&channelNo=34`)
+const title = ref('新抽奖机会')
+const luckDrawType = ref(0) // 不传或传0只返回新版抽奖， 传1返回所有抽奖
+const seletedData: any = ref(null)
+const loading = ref(true)
+
+const handleEvent = (e: any) => {
+  const { type, fromSource, searchData } = e.data
+
+  if (type === 'mp-gamemessage') {
+    const { LotteryType, LotteryTypeName, LotteryID, LotteryName, StarTime, EndTime, Url } = fromSource
+    seletedData.value = {
+      lotteryType: LotteryType,
+      lotteryTypeName: LotteryTypeName,
+      lotteryID: LotteryID,
+      lotteryName: LotteryName,
+      starTime: StarTime,
+      endTime: EndTime,
+      gameUrl: Url,
+    }
+  }
+}
+
+const handleConfirm = () => {
+  if (!seletedData.value) {
+    ElMessage.error('请选择游戏')
+  } else {
+    emit('confirm', seletedData.value)
+    showModel.value = false
+  }
+}
+
+const handleCancel = () => {
+  showModel.value = false
+}
+
+const showData = () => {
+  showModel.value = true
+}
+
+const iframeLoad = () => {
+  const qyIframe = document.getElementById('iframeGameID').contentWindow
+  window.removeEventListener('message', handleEvent)
+  window.addEventListener('message', handleEvent)
+  qyIframe.postMessage(
+    {
+      type: `mp-pagemessage`,
+      fromSource: {
+        LuckDrawType: luckDrawType.value,
+      },
+    },
+    '*'
+  )
+  loading.value = false
+}
+
+onBeforeUnmount(() => {
+  window.removeEventListener('message', handleEvent)
+})
+
+defineExpose({
+  showData,
+})
+</script>
+
+<style lang="scss" scoped></style>

@@ -1,0 +1,17 @@
+﻿using ShoppingMall.Entity.Custom.ERP;
+using ShoppingMall.Repository.Mongo;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace ShoppingMall.Service.Repository.Mongo.Custom.ERP
+{
+    /// <summary>
+    /// 小票打印任务
+    /// </summary>
+    public class PrintTicketTaskRepository : ShoppingMallCustomBaseRep_Mongo<PrintTicketTask, long>
+    {
+    }
+}

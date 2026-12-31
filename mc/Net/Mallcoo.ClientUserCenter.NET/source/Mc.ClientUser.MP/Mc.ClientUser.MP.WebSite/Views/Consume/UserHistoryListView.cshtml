@@ -1,0 +1,178 @@
+﻿@using Mc.ClientUser.Entity;
+@using Mc.ClientUser.Enum;
+@using Mc.Mall.Enum;
+@using Mc.MPUserIdentity.ContractModel;
+@using Mc.Mall.Entity;
+@using Mc.ClientUser.Entity.Consumes;
+@{
+    Layout = null;
+    var ConsBonusHistoryList = ViewBag.ConsBonusHistoryList == null ? new List<ConsBonusHistory>() : ViewBag.ConsBonusHistoryList as List<ConsBonusHistory>;
+    bool goToReturnCommodityBonus = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.ReturnCommodityBonus);
+    bool IsThirdCRM = ViewBag.IsThirdCRMType == null ? false : ViewBag.IsThirdCRMType;
+    //bool IsOpenReturnCoupon = ViewBag.IsOpenReturnCoupon == null ? false : ViewBag.IsOpenReturnCoupon;
+    bool IsOpenThirdCRMReturn = ViewBag.IsOpenThirdCRMReturn == null ? false : ViewBag.IsOpenThirdCRMReturn;
+    var consumeList = ViewBag.ConsumeList == null ? new List<Consume>() : ViewBag.ConsumeList as List<Consume>;
+
+    #region CMSUser处理
+    var cmsUser = ViewBag.CMSUser == null ? new CMSUserSModel() : ViewBag.CMSUser as CMSUserSModel;
+    bool isSName = false;
+    bool isSIdCardNumber = false;
+    bool isSMobile = false;
+    bool isSHomeAddress = false;
+    bool isSEmail = false;
+    bool isSCarNumber = false;
+    if (cmsUser.ID > 0
+        && cmsUser.DataPermission != null
+        && cmsUser.DataPermission.IsSensitiveFieldControl
+        && cmsUser.DataPermission.IsSensitiveFieldQuery
+        && cmsUser.DataPermission.SensitiveFieldNameList != null && cmsUser.DataPermission.SensitiveFieldNameList.Count > 0)
+    {
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("Name"))
+        {
+            isSName = true;
+        }
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("IdCardNumber"))
+        {
+            isSIdCardNumber = true;
+        }
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("Mobile"))
+        {
+            isSMobile = true;
+        }
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("HomeAddress"))
+        {
+            isSHomeAddress = true;
+        }
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("Email"))
+        {
+            isSEmail = true;
+        }
+        if (cmsUser.DataPermission.SensitiveFieldNameList.Contains("CarNumber"))
+        {
+            isSCarNumber = true;
+        }
+    }
+    #endregion
+
+    List<MemberCardConfig> memberCardConfigList = ViewBag.memberCardConfigList ?? new List<MemberCardConfig>();
+}
+<div class="tableinner fixed_table" @(ConsBonusHistoryList.Count == 0 ? "style=overflow-x:auto;" : "")>
+    <table class="table table-bordered table-hover ">
+        <thead>
+            <tr>
+                <!---  <th>TradeID</th>-->
+                <th>交易流水号</th>
+                <th>会员卡号</th>
+                <th>手机号</th>
+                <th>会员等级</th>
+                <th>创建时间</th>
+                <th>业态</th>
+                <th>商户</th>
+                <th>Pos机号</th>
+                <th>消费时间</th>
+                <th>积分渠道</th>
+                <th>消费金额</th>
+                <th>订单总金额</th>
+                <th>支付方式</th>
+                <th>获得积分</th>
+                <th>剩余可退金额</th>
+                <th>剩余可退积分</th>
+                <th>备注</th>
+                <th>积分状态</th>
+                <th>异步处理状态</th>
+                <th>操作人帐号</th>
+                @if (goToReturnCommodityBonus && (!IsThirdCRM || (IsThirdCRM && IsOpenThirdCRMReturn)))
+                {
+                    <th>操作</th>
+                }
+
+            </tr>
+        </thead>
+
+        <tbody>
+            @if (ConsBonusHistoryList.Count() > 0)
+            {
+                foreach (var item in ConsBonusHistoryList)
+                {
+                    var consume = consumeList.FirstOrDefault(t => t.TradeID == item.TradeID);
+                    double totalAmount = 0;
+                    if (consume != null)
+                    {
+                        totalAmount = consume.TotalAmount;
+                    }
+                    <tr>
+                        <td>@item.TradeSerialNo</td>
+                        <td>@item.CardNo</td>
+                        @if (isSMobile && !string.IsNullOrEmpty(item.Mobile))
+                        {
+                            <td>@(Mc.ClientUser.Util.Common.ReplaceWithSpecialChars(item.Mobile, 3, 4, isReplace: true))</td>
+                        }
+                        else
+                        {
+                            <td>@item.Mobile</td>
+                        }
+                        <td>@(memberCardConfigList != null && memberCardConfigList.Count > 0 ? memberCardConfigList.Where(x => x.ID == item.CardTypeID).Select(t => t.Title).FirstOrDefault() : "")</td>
+                        <td>@item.CreateTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        <td>@item.CommercialTypeName</td>
+                        <td>@item.ShopName</td>
+                        <td>@item.DeviceID</td>
+                        <td>@(item.TradeTime.HasValue ? item.TradeTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") : "")</td>
+                        <td>@item.ConsBonusOrigin.Description()</td>
+                        <td>@item.Amount.ToString("F2")</td>
+                        <td>@(totalAmount > 0? totalAmount.ToString("F2"):"0")</td>
+                        <td>@item.PayType.Description()</td>
+                        <td>@item.Bonus</td>
+                        <td>@item.RealAmount.ToString("F2")</td>
+                        <td>@item.RealBonus</td>
+                        @*<td>@(item.BonusAction== BonusAction.Cost?"消费积分":"")</td>*@
+                        <td>@item.Desc</td>
+
+                        @if (item.AuditStatus.HasValue && (item.AuditStatus == BonusVerifyStatus.Normal || item.AuditStatus == BonusVerifyStatus.Verified) && item.DataStatus == DataStatus.Invalid)
+                        {
+                            <td>已作废</td>
+                        }
+                        else if (item.AuditStatus.HasValue)
+                        {
+                            <td>@(item.AuditStatus.Description())</td>
+                        }
+                        else
+                        {
+                            <td>@(Mc.ClientUser.Enum.BonusVerifyStatus.Normal.Description())</td>
+                        }
+                        @if (item.BonusAsyncStatus.HasValue)
+                        {
+                            <td>@(item.BonusAsyncStatus.Description())</td>
+                        }
+                        else
+                        {
+                            <td>未设置</td>
+                        }
+
+                        @*<td>@(item.AuditStatus.HasValue?item.AuditStatus.Value.Description():Mc.ClientUser.Enum.BonusVerifyStatus.Normal.Description())</td>*@
+                        <td>@item.Updator</td>
+                        @if (goToReturnCommodityBonus
+                            && (!IsThirdCRM || (IsThirdCRM && IsOpenThirdCRMReturn)))
+                        {
+                            if ((item.AuditStatus == null || item.AuditStatus == BonusVerifyStatus.Normal || item.AuditStatus == BonusVerifyStatus.Verified) && item.DataStatus != DataStatus.Invalid)
+                            {
+                                <td><a href="javascript:void(0)" data-href="@Url.Action("ReturnCommodityBonus", "Bonus", new { id = item.ID, mallID = item.MallID,groupID=ViewBag.groupID })" target="_blank" class="btn green btn-sm">退货退积分</a></td>
+                            }
+                            else
+                            {
+                                <td></td>
+                            }
+                        }
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan=@(goToReturnCommodityBonus&&(!IsThirdCRM||(IsThirdCRM&&IsOpenThirdCRMReturn))?19:18) style="text-align: center;">暂无数据</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+@*分页*@
+@Html.Raw(ViewBag.pager)

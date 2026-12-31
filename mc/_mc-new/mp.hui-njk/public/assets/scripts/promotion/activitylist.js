@@ -1,0 +1,690 @@
+var List = function () {
+    var formRank = $("#formRank");
+    var formBonusScaler = $("#formBonusScaler");
+
+    var pageSize = 20;
+    var currentPage = 1;
+    var total = 0;
+    var currentData = [];
+
+
+    //获取分页列表
+    var getActivityList = function (pageIndex) {
+
+        var pageContent = $('#divList');
+        App.blockUI(pageContent, false);
+
+        currentPage = pageIndex || 1;
+
+        var postData = {
+            usedForType: $("#usedForType").val(),
+            MallId: $("#MallID").val(),
+            Status: $("#Status").val(),
+
+            StartTime: $("#demo3").val() == "" ? "" : $("#demo3").val().split('~')[0] + " 00:00:00",
+            EndTime: $("#demo3").val() == "" ? "" : $("#demo3").val().split('~')[1] + " 23:59:59",
+            Name: $("#Name").val(),
+            ID: $("#ID").val(),
+            CategoryID: $("#CategoryID").val(),
+            SubCategoryID: $("#SubCategoryID").val(),
+            NotShowInList: $("#NotShowInList").val(),
+            Plane: $("#Plane").val(),
+            SessionType: parseInt($("#sessionType").val()),
+            sortFiled: sortField,
+            sortDirection: sortDirection,
+            page: currentPage,
+            pageSize: pageSize
+        };
+
+        $.ajax({
+            type: "POST",
+            data: postData,
+            url: "/a/hui/Activity/ActivityListView?groupID=" + App.getQueryStringByName('groupID'),
+            dataType: 'json',
+            success: function (res) {
+                console.log('res', res);
+
+                App.unblockUI(pageContent);
+
+                if (res != null && res.success && res.data) {
+                    currentData = res.data.list || [];
+                    total = res.data.total || 0;
+                    renderTable();
+                    renderPagination();
+                    fixedTableColumn()
+                } else {
+                    $('#tableBody').html("<tr><td colspan='15' style='text-align: center;'>暂无数据</td></tr>");
+                    $('#dataTables_info').text('');
+                    $('#dataTables_paginate ul').html('');
+                }
+            },
+            error: function (res) {
+                App.unblockUI(pageContent);
+                $('#modal_tip_body').html("获取列表异常，" + res.responseText);
+                $('#modal_tip').modal('show');
+            }
+        });
+    }
+
+    var renderTable = function() {
+        if (currentData.length === 0) {
+            $('#tableBody').html("<tr><td colspan='15' style='text-align: center;'>暂无数据</td></tr>");
+            return;
+        }
+
+        var html = '';
+        var usedForTypeVal = $("#usedForType").val();
+        currentData.forEach(function(item) {
+            var stage = getStage(item.StartTime, item.EndTime);
+            var sessionTypeDesc = getSessionTypeDesc(item.SessionType);
+            var statusClass = getStatusClass(item.Status);
+            var statusText = getStatusText(item.Status);
+            console.log('statusText', statusText);
+            
+
+            html += '<tr>' +
+                '<td>' + item.ID + '</td>' +
+                '<td class="esip-250" title="' + item.Name + '">' + item.Name + '</td>' +
+                '<td>' + item.CategoryName + '</td>' +
+                '<td>' + item.SubCategoryName + '</td>' +
+                '<td>' + (item.NotShowInList ? "隐藏" : "展示") + '</td>' +
+                '<td>' + stage + '</td>' +
+                '<td><a onclick="showChangeRank(' + item.ID + ',' + item.Rank + ');" style="cursor:pointer">' + item.Rank + '</a></td>' +
+                '<td>' + item.StartTime + '<br />' + item.EndTime + '</td>' +
+                '<td>' + (item.ShowStartTime ? item.ShowStartTime : '') + '<br />' + (item.ShowEndTime ? item.ShowEndTime : '') + '</td>' +
+                '<td>' + (item.IsNeedSign ? "是" : "否") + '</td>' +
+                '<td>' + sessionTypeDesc + '</td>' +
+                '<td>' + (item.IsAudit ? "是" : "否") + '</td>' +
+                '<td>' + item.UpdateTime + '，' + (item.Updator || item.Creator) + '</td>' +
+                '<td><span style="cursor:pointer" class="label label-sm ' + statusClass + '" onclick="List.updateStatus(this,' + item.ID + ',' + item.Status + ',\'' + encodeURIComponent(item.Name) + '\')">' + statusText + '</span></td>' +
+                '<td>' + renderActions(item) + '</td>' +
+                '</tr>';
+        });
+        $('#tableBody').html(html);
+    }
+
+    var renderPagination = function() {
+        var totalPages = Math.ceil(total / pageSize);
+        var ul = $('#dataTables_paginate ul');
+
+        $('#dataTables_info').text('显示 ' + ((currentPage - 1) * pageSize + 1) + ' 到 ' + Math.min(currentPage * pageSize, total) + ' 条，共 ' + total + ' 条');
+
+        if (totalPages <= 1) {
+            ul.html('');
+            return;
+        }
+
+        var html = '';
+
+        if (currentPage > 1) {
+            html += '<li class="prev"><a href="javascript:void(0);" onclick="List.getActivityList(' + (currentPage - 1) + ')"><i class="fa fa-angle-left"></i></a></li>';
+        }
+
+        for (var i = 1; i <= totalPages; i++) {
+            if (i === 1 || i === totalPages || (i >= currentPage - 1 && i <= currentPage + 1)) {
+                html += '<li class="' + (i === currentPage ? 'active' : '') + '"><a href="javascript:void(0);" onclick="List.getActivityList(' + i + ')">' + i + '</a></li>';
+            } else if (i === currentPage - 2 || i === currentPage + 2) {
+                html += '<li class="disabled"><a href="javascript:void(0);">...</a></li>';
+            }
+        }
+
+        if (currentPage < totalPages) {
+            html += '<li class="next"><a href="javascript:void(0);" onclick="List.getActivityList(' + (currentPage + 1) + ')"><i class="fa fa-angle-right"></i></a></li>';
+        }
+
+        ul.html(html);
+    }
+
+    var getStage = function(startTime, endTime) {
+        var now = new Date();
+        var start = new Date(startTime);
+        var end = new Date(endTime);
+
+        if (start > now) return '即将开始';
+        if (end < now) return '已结束';
+        return '进行中';
+    }
+
+    var getSessionTypeDesc = function(type) {
+        switch(type) {
+            case 0: return '';
+            case 1: return '单场次';
+            case 2: return '多场次';
+            case 3: return '周期性';
+            default: return '';
+        }
+    }
+
+    var getStatusClass = function(status) {
+        switch(status) {
+            case 0: return 'label-default';
+            case 1: return 'label-success';
+            case 2: return 'label-warning';
+            case 99: return 'label-danger';
+            default: return 'label-default';
+        }
+    }
+
+    var getStatusText = function(status) {
+        switch(status) {
+            case 0: return '冻结';
+            case 1: return '正常';
+            case -1: return '删除';
+            case 99: return '已删除';
+            default: return '未知';
+        }
+    }
+
+    var renderActions = function(item) {
+        var html = '';
+
+        if (item.IsNeedSign) {
+            var signListUrl = item.Version >= 2
+                ? "/a/hui/Activity/SignList?mallID=" + item.MallID + "&activityId=" + item.ID
+                : "/a/hui/Promotion/PromotionSignList?mallID=" + item.MallID + "&activityId=" + item.ID;
+            html += '<a href="' + signListUrl + '" target="_blank" class="btn default btn-xs purple">报名列表</a>';
+        }
+
+        html += '<a href="/a/mp/PQR/PQRCode/PQRSceneEdit?mallID=' + item.MallID + '&activityId=' + item.ID + '&activityName=' + encodeURIComponent(item.Name) + '&activityEndTime=' + item.EndTime + '&activityStartTime=' + item.StartTime + '&activityType=1&appid=5&_its=4&groupID=1" class="btn default btn-xs purple">生成二维码</a>';
+
+        if (item.Version >= 2) {
+            html += '<a href="/a/hui/Activity/ActivityEdit?ID=' + item.ID + '&mallID=' + item.MallID + '&groupID=' + App.getQueryStringByName('groupID') + '" class="btn default btn-xs purple"><i class="icon-edit"></i>编辑</a>';
+            html += '<a href="/a/hui/Activity/ActivityCopy?ID=' + item.ID + '&mallID=' + item.MallID + '&groupID=' + App.getQueryStringByName('groupID') + '" class="btn default btn-xs purple" target="_blank">复制活动</a>';
+            if (item.IsNeedSign) {
+                html += '<a href="/a/hui/Activity/OrderList?acitivityID=' + item.ID + '&mallID=' + item.MallID + '&groupID=' + App.getQueryStringByName('groupID') + '" class="btn default btn-xs purple" target="_blank">查看订单</a>';
+            }
+        } else {
+            html += '<a onclick="List.showOldActivityTips(' + item.ID + ')" class="btn default btn-xs purple">编辑</a>';
+        }
+
+        return html;
+    }
+
+    var updateStatus = function (t, id, status,name) {
+        if (status == 1) {
+            changeDisabledStatus(name, id)
+        }
+        if (status == 0) {
+            changeEnabledStatus(name, id);
+        }
+
+    }
+
+    var addNewItem = function() {
+        var mallID = $("#MallID").val();
+        var groupID = App.getQueryStringByName('groupID');
+        window.location.href = "/a/hui/Activity/ActivityEdit?mallID=" + mallID + "&groupID=" + groupID;
+    }
+
+    var ActiveCopy = function (id)
+    {
+        alert(id);
+
+    }
+
+
+    //执行启用操作
+    var changeEnabledStatus = function (name, id) {
+        name = decodeURIComponent(name);
+        $('#divEnabled').modal('show');
+        $('#enabletip').html(name);
+        $("#btnEnabled").one("click",function () {
+            var rqData = {
+                id: id,
+                mallID: Tools.GetParam("mallid")
+            };
+
+            $.ajax({
+                type: "POST",
+                data: rqData,
+                url: "/a/hui/Activity/ChangeEnabledStatus",
+                success: function (res) {
+                    App.showTips(res.success ? "启用成功！" : res.err);
+                    getActivityList();
+                },
+                error: function (res) {
+                    App.showTips('启用失败，请重试!');
+                }
+            });
+        });
+    }
+
+    //执行禁用操作
+    var changeDisabledStatus = function (name, id) {
+        name = decodeURIComponent(name);
+        $('#divDisabled').modal('show');
+        $('#disabletip').html(name);
+        $("#btnDisabled").one("click",function () {
+            var rqData = {
+                id: id,
+                mallID: Tools.GetParam("mallid")
+            };
+
+            $.ajax({
+                type: "POST",
+                data: rqData,
+                url: "/a/hui/Activity/ChangeDisabledStatus",
+                success: function (res) {
+                    App.showTips(res.success ? "禁用成功！" : res.err);
+                    getActivityList();
+                },
+                error: function (res) {
+                    App.showTips('禁用失败，请重试!');
+                }
+            });
+        });
+    }
+
+    //删除
+    var deleteActivity = function (name,id) {
+        $('#divConfirm').modal('show');
+        $('#deletetip').html(name);
+        $("#btnConfirm").click(function () {
+            doDeleteActivity(id);
+        });
+    }
+
+    //执行删除操作
+    var doDeleteActivity = function (id) {
+
+        var rqData = {
+            id: id,
+            mallID: Tools.GetParam("mallid")
+        };
+
+        $.ajax({
+            type: "POST",
+            data: rqData,
+            url: "/a/hui/Activity/DeleteActivity",
+            success: function (res) {
+                App.showTips(res.success ? "删除成功！" : res.err);
+                getActivityList();
+            },
+            error: function (res) {
+                App.showTips('删除失败，请重试!');
+            }
+        });
+
+        $("#btnConfirm").unbind("click");
+    }
+
+    /*排序相关*/
+    var sortField = "";
+    var sortDirection = "";
+    var toggleSort = function (elem, name) {
+        var preSortDirection = $(elem).attr("class");
+
+        //根据当前操作以及排序方式来判断本次排序方式
+        if (preSortDirection.indexOf("desc") > 0) {
+            $(elem).attr("class", "sorting_asc sorting_disabled");
+            sortDirection = "asc";
+
+        } else {
+            $(elem).attr("class", "sorting_desc sorting_disabled");
+            sortDirection = "desc";
+        }
+        sortField = name;
+
+        getActivityList();
+    }
+
+    // 加载一级分类
+    var loadCategories = function() {
+        $.ajax({
+            type: "GET",
+            data: { mallID: Tools.GetParam("mallid") },
+            url: "/api/hui/Promotion/ActivityCategoryList",
+            success: function(res) {
+                if (res && res.m === 1 && res.d) {
+                    var optionStr = "<option value=''>请选择</option>";
+                    $.each(res.d, function(i, item) {
+                        optionStr += "<option value='" + item.ID + "'>" + item.Name + "</option>";
+                    });
+                    $("#CategoryID").html(optionStr);
+                }
+            },
+            error: function(res) {
+                console.error("加载一级分类失败", res);
+            }
+        });
+    };
+
+    var handleActivity = function () {
+
+        $('#demo3').daterangepicker({
+            "showDropdowns": true,
+            "linkedCalendars": false,
+            "autoUpdateInput": false,
+            "locale": {
+                "separator": "~",
+                "applyLabel": "确认",
+                "cancelLabel": "删除",
+                "format": "YYYY-MM-DD"
+            },
+            "startDate": new Date(),
+            "endDate": new Date(),
+        }
+        );
+
+        $('#demo3').on('apply.daterangepicker', function (ev, picker) {
+            $(this).val(picker.startDate.format('YYYY-MM-DD') + ' ~ ' + picker.endDate.format('YYYY-MM-DD'));
+        });
+
+        $('#demo3').on('cancel.daterangepicker', function (ev, picker) {
+            $(this).val('');
+        });
+
+
+        $(".date-reset").click(function () {
+            setTimeout(function () {
+                $(".datepicker-dropdown").css("display", "none");
+            }, 1);
+            $(this).parent().parent().find("input").val("");
+        });
+
+        $('#Keyword').keypress(function (e) {
+            if (e.which == 13) {
+                getActivityList();
+            }
+        });
+
+        $("#btnSearch").click(function () {
+            getActivityList();
+        });
+
+        // 初始化一级分类
+        loadCategories();
+
+        // 一级分类变更事件
+        $("#CategoryID").change(function () {
+            var categoryId = $(this).val();
+            if (categoryId != "") {
+                // 启用二级分类下拉框
+                $("#SubCategoryID").prop("disabled", false);
+                loadSubCategories(categoryId);
+            } else {
+                // 禁用二级分类下拉框并清空选项
+                $("#SubCategoryID").prop("disabled", true).html("<option value=''>请选择</option>");
+            }
+        });
+
+        // 初始化时禁用二级分类
+        $("#SubCategoryID").prop("disabled", true);
+    }
+
+
+    //修改排序权重
+    var showChangeRank = function (activityid, rank) {
+        $("#Rank").val(rank);
+
+        $("#divShowRank").modal("show");
+
+        $("#btnPostRank").unbind("click").bind("click", function () {
+            doChangeRank(activityid);
+        });
+    }
+
+    //编辑排序权重
+    var doChangeRank = function (activityid) {
+
+        if (formRank.validate().form()) {
+
+            var postData = {
+                id: activityid,
+                rank: $("#Rank").val()
+            };
+
+            $.ajax({
+                type: "POST",
+                data: postData,
+                url: "/a/hui/Activity/ChangeRank",
+                success: function (res) {
+                    if (res != null && res != "") {
+                        if (res.success) {
+                            App.showTips(res.success ? "排序权重修改成功！" : res.err);
+                            getActivityList();
+                            $("#divShowRank").modal("hide");
+                        }
+                    }
+                },
+                error: function (res) {
+                    App.showTips('修改失败，请重试!');
+                }
+            });
+        }
+    }
+
+
+
+    //配置积分换算
+    var showBonusScaler = function (activityid, rank) {
+
+        $("#divShowBonusScaler").modal("show");
+
+        $("#btnPostBonusScaler").unbind("click").bind("click", function () {
+            doBonusScaler();
+        });
+    }
+
+    //配置积分换算
+    var doBonusScaler = function () {
+
+        if (formBonusScaler.validate().form()) {
+
+            var postData = {
+                mallId: $("#MallID").val(),
+                scaler: $("#BonusScaler").val(),
+                amount: parseInt(Number($("#AmountScaler").val())* 100)
+            };
+
+            $.ajax({
+                type: "POST",
+                data: postData,
+                url: "/api/hui/Activity/BonusScalerEdit",
+                success: function (res) {
+                    if (res != null && res != "") {
+                        if (res.m == 1) {
+                            App.showTips(res.m === 1 ? "操作成功！" : res.err);
+                            $("#divShowBonusScaler").modal("hide");
+                        }
+                    }
+                },
+                error: function (res) {
+                    App.showTips('操作失败，请重试!');
+                }
+            });
+        }
+    }
+
+    // 点击编辑老的活动时提示
+    var showOldActivityTips = function (id) {
+        $("#hidOldActivityID").val(id);
+        $("#divShowOldActivityTips").modal('show');
+    }
+
+    //处理表单
+    var handleForm = function () {
+
+        var error = $('.alert-danger', formRank);
+        var success = $('.alert-success', formRank);
+
+        formRank.validate({
+            errorElement: 'span', //default input error message container
+            errorClass: 'help-block', // default input error message class
+            focusInvalid: true, // do not focus the last invalid input
+            ignore: "",
+            rules: {
+                Rank: {
+                    digits: true,
+                    required: true,
+                }
+            },
+
+            messages: {
+                Rank: {
+                    digits: "请输入不小于0的整数",
+                    required: "请输入排序权重",
+                }
+            },
+
+            invalidHandler: function (event, validator) { //display error alert on form submit
+                success.hide();
+                error.show();
+            },
+            highlight: function (element) { // hightlight error inputs
+                $(element)
+                    .closest('.form-group').addClass('has-error'); // set error class to the control group
+            },
+            unhighlight: function (element) { // revert the change done by hightlight
+                $(element)
+                    .closest('.form-group').removeClass('has-error'); // set error class to the control group
+            },
+            success: function (label) {
+                label
+                    .closest('.form-group').removeClass('has-error'); // set success class to the control group
+            },
+            submitHandler: function (form) {
+                success.show();
+                error.hide();
+            }
+
+        });
+
+
+        var error = $('.alert-danger', formBonusScaler);
+        var success = $('.alert-success', formBonusScaler);
+
+        formBonusScaler.validate({
+            errorElement: 'span', //default input error message container
+            errorClass: 'help-block', // default input error message class
+            focusInvalid: true, // do not focus the last invalid input
+            ignore: "",
+            rules: {
+                BonusScaler: {
+                    digits: true,
+                    required: true,
+                    min: 1,
+                },
+                AmountScaler: {
+                    offsetAmount: true,
+                    required: true,
+                    min: 0.01,
+                }
+            },
+
+            messages: {
+                BonusScaler: {
+                    digits: "积分必须为正整数",
+                    required: "积分必须为正整数",
+                    min: "积分必须为正整数"
+                },
+                AmountScaler: {
+                    offsetAmount: "抵现金额为大于0且最多两位小数",
+                    required: "请输金额值",
+                    min: "请输入不小于0.01的两位小数"
+                }
+            },
+
+            invalidHandler: function (event, validator) { //display error alert on form submit
+                success.hide();
+                error.show();
+            },
+            highlight: function (element) { // hightlight error inputs
+                $(element)
+                    .closest('.form-group').addClass('has-error'); // set error class to the control group
+            },
+            unhighlight: function (element) { // revert the change done by hightlight
+                $(element)
+                    .closest('.form-group').removeClass('has-error'); // set error class to the control group
+            },
+            success: function (label) {
+                label
+                    .closest('.form-group').removeClass('has-error'); // set success class to the control group
+            },
+            submitHandler: function (form) {
+                success.show();
+                error.hide();
+            }
+        });
+        jQuery.validator.addMethod("offsetAmount", function (value, element) {
+            var myReg = /^(?=.*[1-9])\d{0,5}(?:\.\d{1,2})?$/;
+            return myReg.test(value);
+        }, "抵现金额为大于0且最多两位小数");
+    };
+
+    var activityListExport = function () {
+        var pageContent = $('#divList');
+        App.blockUI(pageContent, false);
+        var postData = {
+            usedForType: $("#usedForType").val(),
+            MallId: $("#MallID").val(),
+            Status: $("#Status").val(),
+            StartTime: $("#demo3").val() == "" ? "" : $("#demo3").val().split('~')[0] + " 00:00:00",
+            EndTime: $("#demo3").val() == "" ? "" : $("#demo3").val().split('~')[1] + " 23:59:59",
+            Name: $("#Name").val(),
+            ID: $("#ID").val(),
+            CategoryID: $("#CategoryID").val(),
+            SubCategoryID: $("#SubCategoryID").val(),
+            NotShowInList: $("#NotShowInList").val(),
+            Plane: $("#Plane").val(),
+            SessionType: parseInt($("#sessionType").val()),
+            sf: sortField,
+            sd: sortDirection,
+        };
+        $.ajax({
+            type: "POST",
+            data: postData,
+            url: "/a/hui/Activity/ExportActivityList?groupID=" + App.getQueryStringByName('groupID'),
+            success: function (res) {
+                App.unblockUI(pageContent);
+                if (res != null && res != "") {
+                    showTipsMess(res.mess);
+                } else {
+                    $("#downLoadUrlDiv").hide();
+                    $("#divMPMsg").html(res.mess);
+                    $('#divMpConfirm').modal('show');
+                }
+            },
+            error: function (res) {
+                App.unblockUI(pageContent);
+                $('#modal_tip_body').html("导出异常，" + res.responseText);
+                $('#modal_tip').modal('show');
+            }
+        });
+    }
+    //显示提示信息
+    var showTipsMess = function (mess) {
+        $("#downLoadUrlDiv").show();
+        $("#divMPMsg").html(mess);
+        $("#divMpConfirm").modal('show');
+    };
+    return {
+        //main function to initiate the module
+        init: function () {
+            handleForm();
+            $("#btnContinueEdit").click(function () {
+                window.open("/a/hui/Activity/ActivityEdit/" + $("#hidOldActivityID").val() +"?mallID=" + $("#MallID").val() + "&groupID=1");
+            });
+            getActivityList();
+            handleActivity();
+
+            $("#btnExport").click(function () {
+                activityListExport();
+            });
+
+            window.showChangeRank = showChangeRank;
+            window.getActivityList = getActivityList;
+            window.showBonusScaler = showBonusScaler;
+        },
+        getActivityList: getActivityList,
+        deleteActivity: deleteActivity,
+        toggleSort: toggleSort,
+        changeDisabledStatus: changeDisabledStatus,
+        changeEnabledStatus: changeEnabledStatus,
+        updateStatus: updateStatus,
+        ActiveCopy: ActiveCopy,
+        showOldActivityTips: showOldActivityTips,
+        addNewItem: addNewItem
+    };
+
+}();

@@ -1,0 +1,265 @@
+﻿@using Mc.Mall.Enum;
+@using System.Text;
+@using Newtonsoft.Json;
+@using Mc.Mall.MP.WebSite.Util;
+@using Mc.Mall.Entity;
+@using Mc.Mall.MP.Business;
+@using Mc.Mall.Enum.PQRCode
+@{
+    Layout = null;
+    bool isHas_PQRSceneEdit = CheckLoginUtil.IsHasPermission(PermissionList.PQRSceneEdit);
+
+    Func<PQRBusinessType, string> TryGetBusinessType = businessType =>
+    {
+        var type = string.Empty;
+        DataDict.PQRBusinessTypeDict.TryGetValue(businessType, out type);
+        return type;
+    };
+
+
+    var locList = ViewBag.LocList as List<PQRLocation>;
+    Func<string, bool, string> GetLocations = (sceneID, all) =>
+    {
+        string locs = "";
+        if (locList != null)
+        {
+            var cur = locList.Where(x => x.SceneID == sceneID).Select(x => x.Location);
+            if (all)
+                locs = string.Join("、", cur);
+            else if (cur.Count() > 15)
+                locs = string.Join("、", cur.Take(15)) + "......";
+            else
+                locs = string.Join("、", cur.Take(15));
+        }
+        return locs;
+    };
+    var busType = (PQRBusinessType?)ViewData["BusinessType"];
+    var isGroundStaff = busType.HasValue && busType.Value == PQRBusinessType.GroundStaff;
+
+    Func<PQRBusinessType?, string> getTitle = bt =>
+    {
+        var result = "";
+        if (!bt.HasValue)
+            result = "投放点/人员名单";
+        else if (bt.HasValue && bt.Value == PQRBusinessType.GroundStaff)
+            result = "人员名单";
+        else
+            result = "投放点";
+        return result;
+    };
+
+}
+
+@model IEnumerable<PQRScene>
+<div class="tableinner ">
+    <table class="table table-bordered table-hover">
+        <thead>
+            <tr>
+                <th>场景ID</th>
+                <th>场景名称</th>
+                <th>场景类别</th>
+                <th>打开方式</th>
+                <th>消息类型</th>
+                <th>@getTitle(busType)</th>
+                <th>回复内容</th>
+                <th>对应业务</th>
+                <th>业务起止时间</th>
+                <th>最后修改</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        @if (Model == null || !Model.Any())
+        {
+            <tbody>
+                <tr>
+                    <td colspan="8" style="text-align: center">暂无数据....</td>
+                </tr>
+            </tbody>
+        }
+        else
+        {
+            <tbody>
+                @foreach (var entity in Model)
+                {
+                    <tr>
+                        <td style="vertical-align:middle">@entity.ID</td>
+                        <td style="vertical-align:middle">@entity.Scene</td>
+                        <td style="vertical-align:middle">@TryGetBusinessType(entity.BusinessType)</td>
+                        @{
+                            var openType = "";
+                            if (entity.OpenModeType == OpenModeType.Message)
+                            {
+                                openType = "扫码接收微信消息";
+                            }
+                            else if (entity.OpenModeType == OpenModeType.MiniProgram)
+                            {
+                                openType = "扫码打开小程序";
+                            }
+
+                        }
+                        <td style="vertical-align:middle">@openType</td>
+                        @{
+                            var PQRType = "";
+                            if (entity.PQRType == 1)
+                            {
+                                PQRType = "图文消息";
+                            }
+                            else if (entity.PQRType == 2)
+                            {
+                                PQRType = "小程序消息";
+                            }
+
+                        }
+                        <td style="vertical-align:middle">@PQRType</td>
+                        <td class="locationlist" style="color:#0d638f; cursor:pointer;vertical-align:middle;" data-location-list="@(GetLocations(entity.ID,true))" data-sceneid="@entity.ID" data-bt="@((int)entity.BusinessType)">
+                            <div style="white-space:normal;width:220px">
+                                @(Html.Raw(GetLocations(entity.ID, false)))
+                            </div>
+                        </td>
+                        @{
+                            if (entity.OpenModeType == OpenModeType.Message)
+                            {
+                                //如果是小程序卡片
+                                if (entity.PQRType == 2 && entity.AppletMsgType == 3)
+                                {
+                                    <td style="color:#0d638f; cursor:pointer;vertical-align:middle" onclick="PQRSceneList.ShowReplyDetail('@entity.ReplyType', '@entity.ArticleRefID','@entity.MessageContent.Title', '@HttpUtility.UrlEncode(entity.MessageContent.Content)', '@Mc.Web.Util.ImageUtility.GetPhotoByUrl(entity.MessageContent.ImgUrl, 300, 1, Mc.Web.Util.PhotoResizeTypeEnum.WidthBase)','@entity.CreateTime.ToString("yyyy-MM-dd HH:mm")')">@entity.MessageContent.Title</td>
+                                }
+                                else
+                                {
+                                    <td style="color:#0d638f; cursor:pointer;vertical-align:middle" onclick="PQRSceneList.ShowReplyDetail('@entity.ReplyType', '@entity.ArticleRefID','@entity.ReplyTitle', '@HttpUtility.UrlEncode(entity.ReplyContent)', '@Mc.Web.Util.ImageUtility.GetPhotoByUrl(entity.ReplyPhoto, 300, 1, Mc.Web.Util.PhotoResizeTypeEnum.WidthBase)','@entity.CreateTime.ToString("yyyy-MM-dd HH:mm")')">@entity.ReplyTitle</td>
+                                }
+                            }
+                            else
+                            {
+                                <td></td>
+
+                            }
+                        }
+
+
+                        <td style="vertical-align:middle">
+
+                            @if (entity.ActivityID.HasValue && entity.ActivityType.HasValue)
+                            {
+                                if (entity.ActivityType.Value == ActivityType.Activity || entity.ActivityType.Value == ActivityType.Promotion)
+                                {
+                                    if (entity.MallID < 10000)
+                                    {
+                                        <a href="@string.Format("{0}Promotion/MallPromEdit/{1}?mallID={2}", CommonBLL.SiteDomain_CMS_XMB, entity.ActivityID.Value, entity.MallID)" target="_blank">@entity.ActivityName</a>
+                                    }
+                                    else
+                                    {
+                                        if (entity.ActivityType.Value == ActivityType.Activity)
+                                        {
+                                            <a href="@string.Format("{0}Promotion/ActivityEdit/{1}?mallID={2}&groupID=1&__its=1", WebConfig.SiteDomain_Current, entity.ActivityID.Value, entity.MallID)" target="_blank">@entity.ActivityName</a>
+                                            @*<a href="@string.Format("{0}{1}/activity/detail?id={2}", WebConfig.SiteDomain_SPLapp, entity.MallID, entity.ActivityID.Value)" target="_blank">@entity.ActivityName</a>*@
+                                        }
+                                        else
+                                        {
+                                            <a href="@string.Format("{0}Promotion/PromotionEdit/{1}?mallID={2}&groupID=1&__its=2", WebConfig.SiteDomain_Current, entity.ActivityID.Value, entity.MallID)" target="_blank">@entity.ActivityName</a>
+                                            @*<a href="@string.Format("{0}{1}/promotion/detail?id={2}", WebConfig.SiteDomain_SPLapp, entity.MallID, entity.ActivityID.Value)" target="_blank">@entity.ActivityName</a>*@
+                                        }
+                                    }
+                                }
+                                else if (entity.ActivityType.Value == ActivityType.MallGroupon)
+                                {
+                                    if (entity.MallID < 10000)
+                                    {
+                                        <a href="@string.Format("{0}Groupon/MallGrouponEdit/{1}?mallID={2}", CommonBLL.SiteDomain_CMS_XMB, entity.ActivityID.Value, entity.MallID)" target="_blank">@entity.ActivityName</a>
+                                    }
+                                    else
+                                    {
+                                        @Html.Raw(entity.ActivityName)
+                                    }
+                                }
+                                else if (entity.ActivityType.Value == ActivityType.LuckDraw)
+                                {
+                                    <a href="@string.Format("{0}Lottery/ModifyLottery?mallId={1}&lotteryType=9&bid={2}", WebConfig.SiteDomain_Lottery, entity.MallID, entity.ActivityID.Value)" target="_blank">@entity.ActivityName</a>
+                                }
+
+                                else if (entity.ActivityType == ActivityType.Incentive)  //满赠
+                                {
+
+                                    if ((int)ViewBag.mallID < 10000)
+                                    {
+                                        //
+                                    }
+                                    else
+                                    {
+                                        <a href="@string.Format("{0}Incentive/Edit/?mallID={1}&ibrId={2}&groupID=1", WebConfig.SiteDomain_Incentive, ViewBag.MallID, entity.ActivityID.Value)" target="_blank">@entity.ActivityName</a>
+                                    }
+
+                                }
+
+
+                                else
+                                {
+                                    @Html.Raw(entity.ActivityName)
+                                }
+                            }
+                        </td>
+                        <td style="vertical-align:middle">
+                            @if (entity.ActivityStartTime.HasValue)
+                            {
+                                @Html.Raw(entity.ActivityStartTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))
+                            }
+                            <br />
+                            @if (entity.ActivityEndTime.HasValue)
+                            {
+                                @Html.Raw(entity.ActivityEndTime.Value.ToLocalTime().ToString("yyyy-MM-dd HH:mm"))
+                            }
+                        <td style="vertical-align:middle">
+                            @if (string.IsNullOrWhiteSpace(entity.Updator))
+                            {
+                                    @Html.Raw(string.Format("{0},{1}", entity.CreateTime.ToString("yyyy-MM-dd HH:mm:ss"), entity.Creator))
+                            }
+                            else
+                            {
+                                    @Html.Raw(string.Format("{0},{1}", entity.UpdateTime?.ToString("yyyy-MM-dd HH:mm:ss"), entity.Updator))
+                            }
+                        </td>
+                        <td style="vertical-align:middle">
+                            @if (entity.OpenModeType == OpenModeType.Message || entity.QrCodeStatus == 2)
+                            {
+                                <a class="btn btn-xs default black down_code" data-sceneid="@entity.ID" onclick="PQRSceneList.DownloadSceneCodeV2('@entity.ID')"><i class="icon-angle-down"></i>下载二维码</a>
+                            }
+                            @if (isHas_PQRSceneEdit)
+                            {
+                                if (entity.PQRType == 2)
+                                {
+                                    if (entity.OpenModeType == OpenModeType.MiniProgram && entity.QrCodeStatus > 0)
+                                    {
+                                        <a href="javascript:void(0);" data-href="/PQR/PQRCode/PQRSceneEditWe?mallID=@entity.MallID&sceneId=@entity.ID&_its=@((int)entity.BusinessType)" class="btn btn-xs green edit_scene"><i class="icon-edit icon-white"></i>查看</a>
+                                    }
+                                    else
+                                    {
+                                        <a href="javascript:void(0);" data-href="/PQR/PQRCode/PQRSceneEditWe?mallID=@entity.MallID&sceneId=@entity.ID&_its=@((int)entity.BusinessType)" class="btn btn-xs green edit_scene"><i class="icon-edit icon-white"></i>编辑</a>
+                                    }
+                                }
+                                else
+                                {
+                                    if (entity.OpenModeType == OpenModeType.MiniProgram && entity.QrCodeStatus > 0)
+                                    {
+                                        <a href="javascript:void(0);" data-href="/PQRCode/PQRSceneEdit?mallID=@entity.MallID&sceneId=@entity.ID&_its=@((int)entity.BusinessType)" class="btn btn-xs green edit_scene"><i class="icon-edit icon-white"></i>查看</a>
+                                    }
+                                    else
+                                    {
+                                        <a href="javascript:void(0);" data-href="/PQRCode/PQRSceneEdit?mallID=@entity.MallID&sceneId=@entity.ID&_its=@((int)entity.BusinessType)" class="btn btn-xs green edit_scene"><i class="icon-edit icon-white"></i>编辑</a>
+                                    }
+
+                                }
+                                if (entity.OpenModeType == OpenModeType.MiniProgram && entity.QrCodeStatus != 2)
+                                {
+                                    <a class="btn btn-xs green edit_scene" onclick="PQRSceneList.publish('@entity.ID',@(locList!=null?locList.Count(n => n.SceneID == entity.ID):0))"><i class="icon-edit icon-white"></i>启用</a>
+                                }
+                                <a class="btn btn-xs default black" onclick="PQRSceneList.remove('@entity.ID')"><i class="icon-trash"></i>删除</a>
+                                <a class="btn btn-xs default black" onclick="PQRSceneList.showLocationLogModal('@entity.ID')"><i class="icon-edit"></i>修改记录</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            </tbody>
+        }
+    </table>
+</div>
+@Html.Raw(ViewBag.pager)

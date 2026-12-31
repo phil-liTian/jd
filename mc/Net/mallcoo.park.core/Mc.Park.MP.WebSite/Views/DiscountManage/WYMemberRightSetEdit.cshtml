@@ -1,0 +1,176 @@
+﻿@using Mc.Park.Entity;
+@using Mc.Park.MP.WebSite.Util;
+@using Mc.Park.DiscountService.ContractModel;
+@using Mc.Park.MP.WebSite;
+@using Newtonsoft.Json;
+@using Mc.ClientUser.Service.ContractModel;
+@{
+    ViewBag.Title = "会员权益（实名认证）";
+    var memberRight = ViewBag.memberRight == null ? new DZMemberRightSet() : ViewBag.memberRight as DZMemberRightSet;
+    var parkDiscountSetting = ViewBag.parkDiscountSetting == null ? new List<GetDiscountSettingListModel>() : ViewBag.parkDiscountSetting as List<GetDiscountSettingListModel>;
+
+    var CardLevels = ViewBag.CardLevels == null ? new List<MemberCardConfigModel>() : ViewBag.CardLevels as List<MemberCardConfigModel>;
+}
+@section css{
+    <style>
+        #formEdit .radio-inline > input {
+            width: 90px;
+            margin-right: 8px;
+            text-indent: 8px;
+        }
+    </style>
+}
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-user"></i>@ViewBag.Title</div>
+            </div>
+            <div class="portlet-body form">
+                <!-- BEGIN FORM-->
+                <form id="formEdit" class="form-horizontal" action="#" novalidate="novalidate">
+                    <input id="mallID" name="MallID" type="hidden" value="@ViewBag.mallID" />
+                    <input id="parkID" name="ParkID" type="hidden" value="@ViewBag.parkID" />
+                    <input id="id" name="ID" type="hidden" value="@memberRight.ID" />
+                    <div class="form-body">
+                        <ul class="nav nav-tabs custom_nav">
+                            @{
+                                var url1 = string.Format("{0}ParkExtend/ParkFeeEdit?ids={1}&mallID={2}&groupID=6", WebConfig.SiteDomain_Current.EndsWith("/") ? WebConfig.SiteDomain_Current : WebConfig.SiteDomain_Current + "/", ViewBag.parkID, ViewBag.mallID);
+                            }
+                            <li><a href="@(url1)">权益配置</a></li>
+                            @foreach (var setItem in parkDiscountSetting)
+                            {
+                                var url = setItem.BackUrl.IndexOf("?") > -1 ? (setItem.BackUrl + "&ParkID=" + ViewBag.parkID + "&groupID=6") : (setItem.BackUrl + "?ParkID=" + ViewBag.parkID + "&groupID=6");
+                                if (url.ToUpper().Contains("/DiscountManage/WYMemberRightSetEdit".ToUpper()))
+                                {
+                                    <li class="active"><a href="@(url)">@(setItem.DiscountName)</a></li>
+                                }
+                                else
+                                {
+                                    <li><a href="@(url)">@(setItem.DiscountName)</a></li>
+                                }
+                            }
+                        </ul>
+                        <div class="row">
+                            <div class="col-md-9">
+                                <label class="control-label col-md-3">线上会员权益：<span class="required"></span></label>
+                                <div class="form-group col-md-9" style=" margin: 0; padding-left: 0; ">
+                                    <label class="control-label col-md-1" style="text-align: left; padding-left: 0; margin: 0;">智选：</label>
+                                    <div class="col-md-11">
+                                        <div class="col-md-12" style="padding-right: 0; padding-left: 0px;">
+                                            <div id="IsIntellegent-switch" class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                <input name="IsIntellegent" id="IsIntellegent" type="checkbox" class="toggle" @(memberRight.IsIntellegent ? "checked" : "") />
+                                            </div>
+                                            <p class="tips">
+                                                当用户有需实付金额时，如用户有可用的会员权益，在进入订单页时默认为用户选中会员权益以使用
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        @if (ViewBag.CardLevels != null && ViewBag.CardLevels.Count > 0)
+                        {
+                            int i = 0;
+
+                            <div class="row marBtm20">
+                                @*style="margin-left:120px;"*@
+                                <div class="col-md-9">
+                                    <div class="form-group memberRights">
+                                        <label class="control-label col-md-3"></label>
+                                        <div class="col-md-9">
+                                            @foreach (var item in CardLevels)
+                                            {
+                                                var istr = i.ToString();
+
+                                                var rightInfo = memberRight.MemberRights.FirstOrDefault(x => x.CardTypeID == item.ID);
+                                                if (rightInfo == null)
+                                                {
+                                                    rightInfo = memberRight.MemberRights.FirstOrDefault(x => x.MemberLevel == item.Title);
+                                                }
+                                                if (rightInfo == null)
+                                                {
+                                                    <div class="form-group memberRight marLft0">
+                                                        <label class="control-label memberLevel" data-id="@(item.ID)">
+                                                            @item.Title
+                                                        </label>
+                                                        <div class="radio-list">
+                                                            <div class="from-group has-error">
+                                                                <label class="radio-inline">
+                                                                    <input type="radio" name="MemberRightType_@(istr)" value="Cash" checked> 现金补贴
+                                                                </label>
+                                                                <label class="radio-inline">
+                                                                    <input id="@("MemberRightAmount_"+istr)" name="MemberRightAmount_@(istr)" class="required number" type="text" placeholder="" value="0">元
+                                                                    <span for="@("MemberRightAmount_"+istr)" class="help-block"></span>
+                                                                </label>
+                                                                <label class="radio-inline">
+                                                                    <input type="radio" name="MemberRightType_@(istr)" value="Time">免费停车时长
+                                                                </label>
+                                                                <label class="radio-inline">
+                                                                    <input id="@("MemberRightTime_"+istr)" name="MemberRightTime_@(istr)" class="required digits" type="text" placeholder="" value="0">分钟
+                                                                    <span for="@("MemberRightTime_"+istr)" class="help-block"></span>
+                                                                </label>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                }
+                                                else
+                                                {
+                                                    <div class="form-group memberRight marLft0">
+                                                        <label class="control-label memberLevel" data-id="@(item.ID)">
+                                                            @item.Title
+                                                        </label>
+                                                        <div class="radio-list">
+                                                            <div class="from-group has-error">
+                                                                <label class="radio-inline">
+                                                                    <input type="radio" name="MemberRightType_@(istr)" value="Cash" @(rightInfo.RightType == Mc.Park.Enum.MallAllowanceType.Cash ? "checked" : "")> 现金补贴
+                                                                </label>
+                                                                <label class="radio-inline">
+                                                                    <input id="@("MemberRightAmount_"+istr)" name="MemberRightAmount_@(istr)" class="required number" type="text" placeholder="" value="@(rightInfo.MemberAmount / 100.0)">元
+                                                                    <span for="@("MemberRightAmount_"+istr)" class="help-block"></span>
+                                                                </label>
+                                                                <label class="radio-inline">
+                                                                    <input type="radio" name="MemberRightType_@(istr)" value="Time" @(rightInfo.RightType == Mc.Park.Enum.MallAllowanceType.Time ? "checked" : "")>免费停车时长
+                                                                </label>
+                                                                <label class="radio-inline">
+                                                                    <input id="@("MemberRightTime_"+istr)" name="MemberRightTime_@(istr)" class="required digits" type="text" placeholder="" value="@(rightInfo.MemberTime)">分钟
+                                                                    <span for="@("MemberRightTime_"+istr)" class="help-block"></span>
+                                                                </label>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                }
+                                                i++;
+                                            }
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        <div class="form-actions fluid">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="col-md-offset-3 col-md-9">
+                                        <button id="btnSave" class="btn green" type="button">保存</button>
+                                        <button id="btnClear" class="btn default" type="reset">重置</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+                <!-- END FORM-->
+            </div>
+        </div>
+    </div>
+</div>
+@section scripts{
+    <script>
+        Window.appInit = function () {
+            Tools.CreateJs("https://i0.mallcoo.net/public/cms/mp/plugins/bootstrap-switch/static/js/bootstrap-switch.min.js", function () { });
+            Tools.CreateJs(Menu.siteUrl + '/assets/scripts/discountmanage/wymemberright.js', function () {
+                Edit.init();
+            });
+        }
+    </script>
+}

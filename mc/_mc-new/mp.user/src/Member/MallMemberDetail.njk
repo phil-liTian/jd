@@ -1,0 +1,966 @@
+{% extends "base/layout.njk" %}
+{% block title %}会员详情{% endblock %}
+
+{% block content %}
+<div id="a-container">
+    <script type="text/template" id="a-template">
+        {% raw %}
+        <div class="row">
+            <div class="col-md-12">
+                <div class="portlet box green">
+                    <div class="portlet-title">
+                        <div class="caption"><i class="icon-user"></i>会员详情</div>
+                    </div>
+                    <div class="portlet-body form">
+                        <form id="formInfo" action="#" class="form-horizontal">
+                            <div class="form-body">
+                                <h3 class="form-section">会员信息</h3>
+                                <div class="form-group">
+                                    <div class="col-md-8">
+                                        <div class="row">
+                                            <div class="col-md-8">
+                                                <div class="form-group">
+                                                    <label class="control-label col-md-3">
+                                                        会员卡号：
+                                                    </label>
+                                                    <div class="col-md-9">
+                                                        <p class="form-control-static">{{ mallCard.CardNo }}</p>
+                                                        <input type="hidden" name="mallID" id="mallID" value="{{ MallId }}" />
+                                                        <input type="hidden" name="ID" id="ID" value="{{ mallCard.Id }}" />
+                                                        <input type="hidden" name="UID" id="UID" value="{{ mallCard.Uid }}" />
+                                                        <input type="hidden" name="memberStatus" id="memberStatus" value="{% if mallCard.Status == 0 %}0{% else %}1{% endif %}">
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="row">
+                                            <div class="col-md-8">
+                                                <div class="form-group">
+                                                    <label class="control-label col-md-3">
+                                                        手机：
+                                                    </label>
+                                                    <div class="col-md-9">
+                                                        <p class="form-control-static">{{ mallCard.Mobile }}</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="row">
+                                            <div class="col-md-8">
+                                                <div class="form-group">
+                                                    <label class="control-label col-md-3">
+                                                        会员等级：
+                                                    </label>
+                                                    <div class="col-md-9">
+                                                        <p class="form-control-static">{{ mallCard.CardTitle }}</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="row">
+                                            <div class="col-md-8">
+                                                <div class="form-group">
+                                                    <label class="control-label col-md-3">
+                                                        会员积分：
+                                                    </label>
+                                                    <div class="col-md-9">
+                                                        <p class="form-control-static">
+                                                            <span id="MallCardBonus">{{ mallCard.Bonus }}</span>&nbsp;&nbsp;
+                                                            {% if mallCardSetting and mallCardSetting.IsThirdCRM %}
+                                                                <a onclick="refreshMallCardBonus();" href="javascript:void(0);"><i class="icon-refresh"></i></a>
+                                                            {% endif %}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        {% if mallCard.Id > 0 %}
+                                        <div class="row">
+                                            <div class="col-md-8">
+                                                <div class="form-group">
+                                                    <label class="control-label col-md-3">
+                                                        开卡日期：
+                                                    </label>
+                                                    <div class="col-md-9">
+                                                        <p class="form-control-static">{{ mallCard.ApplyTime }}</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        {% endif %}
+
+                                        {# 动态字段渲染 - 必填字段和可选字段 #}
+                                        {% if mallCardFieldsSettingList and mallCardFieldsSettingList.length > 0 %}
+                                            {% for item in mallCardFieldsSettingList %}
+                                                {% if item.Type != 11 %} {# 11 = Password类型，不显示 #}
+                                                <div class="row">
+                                                    <div class="col-md-8">
+                                                        <div class="form-group">
+                                                            <label class="control-label col-md-3">
+                                                                <span class="required">{% if item.IsMust %}*{% endif %}</span>{{ item.Desc }}：
+                                                            </label>
+                                                            <div class="col-md-9">
+                                                                {# 证件类型字段 #}
+                                                                {% if item.Type == 16 %} {# Credentials #}
+                                                                    <div class="col-md-4" style="margin-left:-15px">
+                                                                        <select disabled id="CredentialsType" name="CredentialsType" class="form-control">
+                                                                            <option value="">请选择</option>
+                                                                            {% for ctKey, ctValue in CredentialsTypeDict %}
+                                                                                <option value="{{ ctKey }}" {% if userInfo.CredentialsType == ctKey %}selected{% endif %}>{{ ctValue }}</option>
+                                                                            {% endfor %}
+                                                                        </select>
+                                                                    </div>
+                                                                    <div class="col-md-8">
+                                                                        <p class="form-control-static">{{ userInfo.Credentials | replaceWithSpecialChars(3, 4, true) }}</p>
+                                                                    </div>
+                                                                {% elif item.Type == 1 or item.Type == 13 or item.Type == 2 %} {# Text, VehicleNumber, Area #}
+                                                                    {# 定义字段映射关系 #}
+                                                                    {% set value = '' %}
+                                                                    {# 遍历字段映射，找到匹配的值 #}
+                                                                    {% if item.Name == 'UserName' %}
+                                                                        {% set value = userInfo.UserName | replaceWithSpecialChars(1, 0, true) %}
+                                                                    {% elif item.Name == 'IdNum' %}
+                                                                        {% set value = userInfo.IdNum | replaceWithSpecialChars(3, 4, true) %}
+                                                                    {% elif item.Name == 'Address' %}
+                                                                        {% set value = userInfo.Address | replaceWithSpecialChars(3, 0, true) %}
+                                                                    {% elif item.Name == 'Email' %}
+                                                                        {% if userInfo.Email %}
+                                                                            {% set emailIndex = userInfo.Email.lastIndexOf('@') %}
+                                                                            {% set endEmailIndex = 0 %}
+                                                                            {% if emailIndex != -1 %}
+                                                                                {% set endEmailIndex = userInfo.Email.length - emailIndex %}
+                                                                            {% endif %}
+                                                                            {% set value = userInfo.Email | replaceWithSpecialChars(3, endEmailIndex, true) %}
+                                                                        {% else %}
+                                                                            {% set value = '' %}
+                                                                        {% endif %}
+                                                                    {% elif item.Name == 'CardNo' %}
+                                                                        {% set value = userInfo.CardNo | replaceWithSpecialChars(3, 1, true) %}
+                                                                    {% elif userInfo[item.Name] %}
+                                                                        {% set value = userInfo[item.Name] %}
+                                                                    {% endif %}
+                                                                    <p class="form-control-static">{{ value }}</p>
+                                                                {% elif item.Type == 7 or item.Type == 4 %} {# Dropdownbox, Radiobutton #}
+                                                                    <select disabled id="{{ item.Name }}" class="form-control" name="{{ item.Name }}">
+                                                                        <option value="">请选择</option>
+                                                                        {% if item.Name == 'Gender' %}
+                                                                            {% for dictKey, dictValue in GenderTypeDicts %}
+                                                                            <option value="{{ dictKey }}" {% if dictKey == userInfo.Gender %}selected{% endif %}>{{ dictValue }}</option>
+                                                                            {% endfor %}
+                                                                        {% elif item.Name == 'Education' %}
+                                                                            {% for dictKey, dictValue in EducationDicts %}
+                                                                            <option value="{{ dictKey }}" {% if dictKey == userInfo.Education %}selected{% endif %}>{{ dictValue }}</option>
+                                                                            {% endfor %}
+                                                                        {% elif item.Name == 'Marital' %}
+                                                                            {% for dictKey, dictValue in MaritalDicts %}
+                                                                            <option value="{{ dictKey }}" {% if dictKey == userInfo.Marital %}selected{% endif %}>{{ dictValue }}</option>
+                                                                            {% endfor %}
+                                                                        {% elif item.Name == 'HasChildren' %}
+                                                                            {% for dictKey, dictValue in HasChildrenDicts %}
+                                                                            <option value="{{ dictKey }}" {% if dictKey == userInfo.HasChildren %}selected{% endif %}>{{ dictValue }}</option>
+                                                                            {% endfor %}
+                                                                        {% elif item.Name == 'Income' %}
+                                                                            {% for dictKey, dictValue in IncomeDicts %}
+                                                                            <option value="{{ dictKey }}" {% if dictKey == userInfo.Income %}selected{% endif %}>{{ dictValue }}</option>
+                                                                            {% endfor %}
+                                                                        {% elif item.Name == 'Conveyance' %}
+                                                                            {% for dictKey, dictValue in ConveyanceDicts %}
+                                                                            <option value="{{ dictKey }}" {% if dictKey == userInfo.Conveyance %}selected{% endif %}>{{ dictValue }}</option>
+                                                                            {% endfor %}
+                                                                        {% elif item.Name == 'IsPostal' %}
+                                                                            {% for dictKey, dictValue in IsPostalDicts %}
+                                                                            <option value="{% if dictKey %}1{% else %}0{% endif %}" {% if userInfo.IsPostal and dictKey == userInfo.IsPostal %}selected{% endif %}>{{ dictValue }}</option>
+                                                                            {% endfor %}
+                                                                        {% else %}
+                                                                            {% set remarkFields = ['Remark1', 'Remark2', 'Remark3', 'Remark4', 'Remark5', 'Remark6', 'Remark7', 'Remark8', 'Remark9', 'Remark10', 'Remark11', 'Remark12', 'Remark13', 'Remark14', 'Remark15', 'Remark16', 'Remark17', 'Remark18', 'Remark19', 'Remark20'] %}
+                                                                            {% if remarkFields.indexOf(item.Name) > -1 %}
+                                                                                {# 从 mallCardOptionsList 中找到匹配项的 OptionsRelations #}
+                                                                                {# {% set arr = [] %}
+                                                                                {% if mallCardOptionsList %}
+                                                                                    {% for optionItem in mallCardOptionsList %}
+                                                                                        {% if optionItem.Name == item.Name %}
+                                                                                            {% set arr = optionItem.OptionsRelations %}
+                                                                                        {% endif %}
+                                                                                    {% endfor %}
+                                                                                {% endif %} #}
+                                                                                {% set arr = item.Options.split(',') %}
+                                                                                {# {% for option in arr %}
+                                                                                    {% set parts = option.split(':') %}
+                                                                                    {% set currentValue = userInfo[item.Name] %}
+                                                                                    {% if parts.length == 2 %}
+                                                                                        <option value="{{ parts[0] }}" {% if parts[0] == currentValue %}selected{% endif %}>{{ parts[1] }}</option>
+                                                                                    {% elif parts.length == 1 %}
+                                                                                        <option value="{{ parts[0] }}" {% if parts[0] == currentValue %}selected{% endif %}>{{ parts[0] }}</option>
+                                                                                    {% endif %}
+                                                                                {% endfor %} #}
+                                                                                {% for optionKey, optionValue in arr %}
+                                                                                    {% set currentValue = userInfo[item.Name] %}
+                                                                                    <option value="{{ optionKey }}" {% if optionKey == currentValue %}selected{% endif %}>{{ optionValue }}</option>
+                                                                                {% endfor %}
+                                                                            {% endif %}
+                                                                        {% endif %}
+                                                                    </select>
+                                                                {% elif item.Type == 6 %} {# Datepicker #}
+                                                                    <div class="input-group date form_datetime">
+                                                                        <input id="{{ item.Name }}" name="{{ item.Name }}" type="text" placeholder="{{ item.PlaceHolder }}" class="form-control date-picker" readonly ismust="{{ item.IsMust }}" value="{{ userInfo[item.Name] }}">
+                                                                        <span class="input-group-btn">
+                                                                            <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button>
+                                                                        </span>
+                                                                    </div>
+                                                                {% elif item.Type == 9 %} {# Number #}
+                                                                    <p class="form-control-static">{{ userInfo[item.Name] }}</p>
+                                                                {% elif item.Type == 5 or item.Type == 14 %} {# Checkbox, ManyCheckBox #}
+                                                                    {# <div id="{{ item.Name }}s" class="checkbox-list" isPre="{% if item.IsPre %}1{% else %}0{% endif %}">
+                                                                        {% for option in item.OptionsList %}
+                                                                        <label class="checkbox-inline">
+                                                                            <input disabled type="checkbox" name="{{ item.Name }}" {% if option.Checked %}checked{% endif %} value="{{ option.Value }}" onclick="checkboxClick('{{ item.Name }}')" />{{ option.Text }}
+                                                                        </label>
+                                                                        {% endfor %}
+                                                                    </div> #}
+                                                                    <div id="{{ item.Name }}s" class="checkbox-list" isPre="{% if item.IsPre %}1{% else %}0{% endif %}">
+                                                                        {% if item.Name == 'Hobby' %}
+                                                                            {% for dictKey, dictValue in HobbyDicts %}
+                                                                            <label class="checkbox-inline">
+                                                                                <input type="checkbox" name="{{ item.Name }}" {% if userInfo.HobbyList and dictKey in userInfo.HobbyList %}checked{% endif %} value="{{ dictKey }}" onclick="checkboxClick('{{ item.Name }}')" />{{ dictValue }}
+                                                                            </label>
+                                                                            {% endfor %}
+                                                                        {% elif item.Name == 'FocusInfo' %}
+                                                                            {% for dictKey, dictValue in FocusInfoDicts %}
+                                                                            <label class="checkbox-inline">
+                                                                                <input type="checkbox" name="{{ item.Name }}" {% if userInfo.FocusInfoList and dictKey in userInfo.FocusInfoList %}checked{% endif %} value="{{ dictKey }}" onclick="checkboxClick('{{ item.Name }}')" />{{ dictValue }}
+                                                                            </label>
+                                                                            {% endfor %}
+                                                                        {% elif item.Name == 'AcceptInfoType' %}
+                                                                            {% for dictKey, dictValue in AcceptInfoTypeDicts %}
+                                                                            <label class="checkbox-inline">
+                                                                                <input type="checkbox" name="{{ item.Name }}" {% if userInfo.AcceptInfoTypeList and dictKey in userInfo.AcceptInfoTypeList %}checked{% endif %} value="{{ dictKey }}" onclick="checkboxClick('{{ item.Name }}')" />{{ dictValue }}
+                                                                            </label>
+                                                                            {% endfor %}
+                                                                        {% elif item.Name == 'ShoppingInterest' %}
+                                                                            {% for dictKey, dictValue in ShoppingInterestDicts %}
+                                                                            <label class="checkbox-inline">
+                                                                                <input type="checkbox" name="{{ item.Name }}" {% if userInfo.ShoppingInterestList and dictKey in userInfo.ShoppingInterestList %}checked{% endif %} value="{{ dictKey }}" onclick="checkboxClick('{{ item.Name }}')" />{{ dictValue }}
+                                                                            </label>
+                                                                            {% endfor %}
+                                                                        {% elif item.Name == 'ActiveInterest' %}
+                                                                            {% for dictKey, dictValue in ActiveInterestDicts %}
+                                                                            <label class="checkbox-inline">
+                                                                                <input type="checkbox" name="{{ item.Name }}" {% if userInfo.ActiveInterestList and dictKey in userInfo.ActiveInterestList %}checked{% endif %} value="{{ dictKey }}" onclick="checkboxClick('{{ item.Name }}')" />{{ dictValue }}
+                                                                            </label>
+                                                                            {% endfor %}
+                                                                        {% else %}
+                                                                            {% set remarkFields = ['Remark1', 'Remark2', 'Remark3', 'Remark4', 'Remark5', 'Remark6', 'Remark7', 'Remark8', 'Remark9', 'Remark10', 'Remark11', 'Remark12', 'Remark13', 'Remark14', 'Remark15', 'Remark16', 'Remark17', 'Remark18', 'Remark19', 'Remark20'] %}
+                                                                            {% if remarkFields.indexOf(item.Name) > -1 %}
+                                                                                {% set remarkValue = userInfo[item.Name] or '' %}
+                                                                                {% set remarkarr = remarkValue.split(',') %}
+                                                                                {# 从 mallCardOptionsList 中找到匹配项的 OptionsRelations #}
+                                                                                {# {% set arr = [] %}
+                                                                                {% if mallCardOptionsList %}
+                                                                                    {% for optionItem in mallCardOptionsList %}
+                                                                                        {% if optionItem.Name == item.Name %}
+                                                                                            {% set arr = optionItem.OptionsRelations %}
+                                                                                        {% endif %}
+                                                                                    {% endfor %}
+                                                                                {% endif %} #}
+                                                                                {% set arr = item.Options.split(',') %}
+                                                                                {# {% for option in arr %}
+                                                                                    {% set parts = option.split(':') %}
+                                                                                    {% if parts.length == 2 %}
+                                                                                        <label class="checkbox-inline">
+                                                                                            <input type="checkbox" name="{{ item.Name }}" {% if parts[0] in remarkarr %}checked{% endif %} value="{{ parts[0] }}" onclick="checkboxClick('{{ item.Name }}')" />{{ parts[1] }}
+                                                                                        </label>
+                                                                                    {% elif parts.length == 1 %}
+                                                                                        <label class="checkbox-inline">
+                                                                                            <input type="checkbox" name="{{ item.Name }}" {% if parts[0] in remarkarr %}checked{% endif %} value="{{ parts[0] }}" onclick="checkboxClick('{{ item.Name }}')" />{{ parts[0] }}
+                                                                                        </label>
+                                                                                    {% endif %}
+                                                                                {% endfor %} #}
+                                                                                {% for optionKey, optionValue in arr %}
+                                                                                    <label class="checkbox-inline">
+                                                                                        <input type="checkbox" name="{{ item.Name }}" {% if optionKey in remarkarr %}checked{% endif %} value="{{ optionValue }}" onclick="checkboxClick('{{ item.Name }}')" />{{ optionValue }}
+                                                                                    </label>
+                                                                                {% endfor %}
+                                                                            {% endif %}
+                                                                        {% endif %}
+                                                                        {% if item.IsPre %}
+                                                                        <input type="hidden" name="{{ item.Name }}List" id="{{ item.Name }}List" ismust="{{ item.IsMust }}" class="form-control" value="" remarktype="{{ item.Type }}" />
+                                                                        {% else %}
+                                                                        <input type="hidden" name="{{ item.Name }}" id="{{ item.Name }}" ismust="{{ item.IsMust }}" class="form-control" value="" remarktype="{{ item.Type }}" />
+                                                                        {% endif %}
+                                                                    </div>
+                                                                {% elif item.Type == 12 %} {# ProCityArea #}
+                                                                    {% set remarks = "" %}
+                                                                    {% set index = 0 %}
+                                                                    
+                                                                    {# 省市区字段映射逻辑 #}
+                                                                    {% if item.Name == 'Province' %}
+                                                                        {% set remarks = userInfo.Province %}
+                                                                        {% set index = 0 %}
+                                                                    {% elif item.Name == 'Remark1' %}
+                                                                        {% set remarks = userInfo.Remark1 if userInfo.Remark1 else "" %}
+                                                                        {% set index = 1 %}
+                                                                    {% elif item.Name == 'Remark2' %}
+                                                                        {% set remarks = userInfo.Remark2 if userInfo.Remark2 else "" %}
+                                                                        {% set index = 2 %}
+                                                                    {% elif item.Name == 'Remark3' %}
+                                                                        {% set remarks = userInfo.Remark3 if userInfo.Remark3 else "" %}
+                                                                        {% set index = 3 %}
+                                                                    {% elif item.Name == 'Remark4' %}
+                                                                        {% set remarks = userInfo.Remark4 if userInfo.Remark4 else "" %}
+                                                                        {% set index = 4 %}
+                                                                    {% elif item.Name == 'Remark5' %}
+                                                                        {% set remarks = userInfo.Remark5 if userInfo.Remark5 else "" %}
+                                                                        {% set index = 5 %}
+                                                                    {% elif item.Name == 'Remark6' %}
+                                                                        {% set remarks = userInfo.Remark6 if userInfo.Remark6 else "" %}
+                                                                        {% set index = 6 %}
+                                                                    {% elif item.Name == 'Remark7' %}
+                                                                        {% set remarks = userInfo.Remark7 if userInfo.Remark7 else "" %}
+                                                                        {% set index = 7 %}
+                                                                    {% elif item.Name == 'Remark8' %}
+                                                                        {% set remarks = userInfo.Remark8 if userInfo.Remark8 else "" %}
+                                                                        {% set index = 8 %}
+                                                                    {% elif item.Name == 'Remark9' %}
+                                                                        {% set remarks = userInfo.Remark9 if userInfo.Remark9 else "" %}
+                                                                        {% set index = 9 %}
+                                                                    {% elif item.Name == 'Remark10' %}
+                                                                        {% set remarks = userInfo.Remark10 if userInfo.Remark10 else "" %}
+                                                                        {% set index = 10 %}
+                                                                    {% elif item.Name == 'Remark11' %}
+                                                                        {% set remarks = userInfo.Remark11 if userInfo.Remark11 else "" %}
+                                                                        {% set index = 11 %}
+                                                                    {% elif item.Name == 'Remark12' %}
+                                                                        {% set remarks = userInfo.Remark12 if userInfo.Remark12 else "" %}
+                                                                        {% set index = 12 %}
+                                                                    {% elif item.Name == 'Remark13' %}
+                                                                        {% set remarks = userInfo.Remark13 if userInfo.Remark13 else "" %}
+                                                                        {% set index = 13 %}
+                                                                    {% elif item.Name == 'Remark14' %}
+                                                                        {% set remarks = userInfo.Remark14 if userInfo.Remark14 else "" %}
+                                                                        {% set index = 14 %}
+                                                                    {% elif item.Name == 'Remark15' %}
+                                                                        {% set remarks = userInfo.Remark15 if userInfo.Remark15 else "" %}
+                                                                        {% set index = 15 %}
+                                                                    {% elif item.Name == 'Remark16' %}
+                                                                        {% set remarks = userInfo.Remark16 if userInfo.Remark16 else "" %}
+                                                                        {% set index = 16 %}
+                                                                    {% elif item.Name == 'Remark17' %}
+                                                                        {% set remarks = userInfo.Remark17 if userInfo.Remark17 else "" %}
+                                                                        {% set index = 17 %}
+                                                                    {% elif item.Name == 'Remark18' %}
+                                                                        {% set remarks = userInfo.Remark18 if userInfo.Remark18 else "" %}
+                                                                        {% set index = 18 %}
+                                                                    {% elif item.Name == 'Remark19' %}
+                                                                        {% set remarks = userInfo.Remark19 if userInfo.Remark19 else "" %}
+                                                                        {% set index = 19 %}
+                                                                    {% elif item.Name == 'Remark20' %}
+                                                                        {% set remarks = userInfo.Remark20 if userInfo.Remark20 else "" %}
+                                                                        {% set index = 20 %}
+                                                                    {% endif %}
+                                                                    <div class="col-md-4" style="margin-left:-15px">
+                                                                        <select disabled id='Provinces_{{ index }}' name='Provinces_{{ index }}' class="form-control select2me" ismust="{{ item.IsMust }}">
+                                                                            <option value="">请选择</option>
+                                                                            {% if provinceList and provinceList.length > 0 %}
+                                                                                {% for province in provinceList %}
+                                                                                    <option value="{{ province.Id }}" {% if userInfo.Province == province.Name %}selected{% endif %}>{{ province.Name }}</option>
+                                                                                {% endfor %}
+                                                                            {% endif %}
+                                                                        </select>
+                                                                        <input id='{{ item.Name }}' name="{{ item.Name }}" type="hidden" class="m-wrap" value="{{ remarks }}" ismust="{{ item.IsMust }}" remarktype="{{ item.Type }}">
+                                                                        <input type="hidden" id='Province_{{ index }}' name='Province_{{ index }}' value="{{ userInfo.Province }}" />
+                                                                        <input type="hidden" id='ProvinceID_{{ index }}' value="{{ userInfo.ProvinceID }}" />
+                                                                    </div>
+                                                                    <div class="col-md-4">
+                                                                        <select id='Citys_{{ index }}' name='Citys_{{ index }}' class="form-control select2me"></select>
+                                                                        <input type="hidden" id='City_{{ index }}' name='City_{{ index }}' value="{{ userInfo.City }}" />
+                                                                        <input type="hidden" id='CityID_{{ index }}' name='CityID_{{ index }}' value="{{ userInfo.CityID }}" />
+                                                                    </div>
+                                                                    <div class="col-md-4">
+                                                                        <select id='Districts_{{ index }}' name='Districts_{{ index }}' class="form-control select2me"></select>
+                                                                        <input type="hidden" id='District_{{ index }}' name='District_{{ index }}' value="{{ userInfo.Districts }}" />
+                                                                        <input type="hidden" id='DistrictsID_{{ index }}' name='DistrictsID_{{ index }}' value="{{ userInfo.DistrictsID }}" />
+                                                                    </div>
+                                                                {% elif item.Type == 10 %} {# Photo #}
+                                                                    {% set value = userinfo[item.Name] %}
+                                                                    <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                                        <div class="fileupload-new thumbnail" style="width: 300px;">
+                                                                            {% set src1 = value %}
+                                                                            {% if not src1 %}
+                                                                                {% set src1 = defaultSrc %}
+                                                                            {% endif %}
+                                                                            <img id="imgPhoto{{ item.Name }}" style="width: 300px;" defaultsrc="{{ defaultSrc }}" src="{{ src1 }}" />
+                                                                        </div>
+                                                                    </div>
+                                                                {% elif item.Type == 15 %} {# MULTILEVELLINKAGE #}
+                                                                    {# 解析多级联动选项数据 #}
+                                                                    {% set mllist = item.MultiLevelLinkageOptions %}
+                                                                    {# 查找字段设置 #}
+                                                                    {% set fieldssetting = null %}
+                                                                    {% if fieldssettinglist %}
+                                                                        {% for fs in fieldssettinglist %}
+                                                                            {% if fs.OpenMallCardField == item.OpenMallCardField %}
+                                                                                {% set fieldssetting = fs %}
+                                                                            {% endif %}
+                                                                        {% endfor %}
+                                                                    {% endif %}
+                                                                    {# 计算最小和最大长度 #}
+                                                                    {% set minlen = 0 %}
+                                                                    {% set maxlen = 0 %}
+                                                                    {% set remarks = '' %}
+                                                                    {% set index = 0 %}
+                                                                    {% if item.MinLength == 0 and item.MaxLength == 0 and fieldssetting %}
+                                                                        {% set minlen = fieldssetting.MinLength %}
+                                                                        {% set maxlen = fieldssetting.MaxLength %}
+                                                                    {% else %}
+                                                                        {% set minlen = item.MinLength %}
+                                                                        {% set maxlen = item.MaxLength %}
+                                                                    {% endif %}
+                                                                    {# 根据字段类型获取值和索引 #}
+                                                                    {% if item.Name == 'Remark1' %}
+                                                                        {% set remarks = userinfo.Remark1 %}
+                                                                        {% set index = 1 %}
+                                                                    {% elif item.Name == 'Remark2' %}
+                                                                        {% set remarks = userinfo.Remark2 %}
+                                                                        {% set index = 2 %}
+                                                                    {% elif item.Name == 'Remark3' %}
+                                                                        {% set remarks = userinfo.Remark3 %}
+                                                                        {% set index = 3 %}
+                                                                    {% elif item.Name == 'Remark4' %}
+                                                                        {% set remarks = userinfo.Remark4 %}
+                                                                        {% set index = 4 %}
+                                                                    {% elif item.Name == 'Remark5' %}
+                                                                        {% set remarks = userinfo.Remark5 %}
+                                                                        {% set index = 5 %}
+                                                                    {% elif item.Name == 'Remark6' %}
+                                                                        {% set remarks = userinfo.Remark6 %}
+                                                                        {% set index = 6 %}
+                                                                    {% elif item.Name == 'Remark7' %}
+                                                                        {% set remarks = userinfo.Remark7 %}
+                                                                        {% set index = 7 %}
+                                                                    {% elif item.Name == 'Remark8' %}
+                                                                        {% set remarks = userinfo.Remark8 %}
+                                                                        {% set index = 8 %}
+                                                                    {% elif item.Name == 'Remark9' %}
+                                                                        {% set remarks = userinfo.Remark9 %}
+                                                                        {% set index = 9 %}
+                                                                    {% elif item.Name == 'Remark10' %}
+                                                                        {% set remarks = userinfo.Remark10 %}
+                                                                        {% set index = 10 %}
+                                                                    {% elif item.Name == 'Remark11' %}
+                                                                        {% set remarks = userinfo.Remark11 %}
+                                                                        {% set index = 11 %}
+                                                                    {% elif item.Name == 'Remark12' %}
+                                                                        {% set remarks = userinfo.Remark12 %}
+                                                                        {% set index = 12 %}
+                                                                    {% elif item.Name == 'Remark13' %}
+                                                                        {% set remarks = userinfo.Remark13 %}
+                                                                        {% set index = 13 %}
+                                                                    {% elif item.Name == 'Remark14' %}
+                                                                        {% set remarks = userinfo.Remark14 %}
+                                                                        {% set index = 14 %}
+                                                                    {% elif item.Name == 'Remark15' %}
+                                                                        {% set remarks = userinfo.Remark15 %}
+                                                                        {% set index = 15 %}
+                                                                    {% elif item.Name == 'Remark16' %}
+                                                                        {% set remarks = userinfo.Remark16 %}
+                                                                        {% set index = 16 %}
+                                                                    {% elif item.Name == 'Remark17' %}
+                                                                        {% set remarks = userinfo.Remark17 %}
+                                                                        {% set index = 17 %}
+                                                                    {% elif item.Name == 'Remark18' %}
+                                                                        {% set remarks = userinfo.Remark18 %}
+                                                                        {% set index = 18 %}
+                                                                    {% elif item.Name == 'Remark19' %}
+                                                                        {% set remarks = userinfo.Remark19 %}
+                                                                        {% set index = 19 %}
+                                                                    {% elif item.Name == 'Remark20' %}
+                                                                        {% set remarks = userinfo.Remark20 %}
+                                                                        {% set index = 20 %}
+                                                                    {% endif %}
+                                                                    {# 解析省市区数据 - 从item中获取预解析的数据 #}
+                                                                    {% set provincecityareaviewmodel = item.ProvinceCityAreaData %}
+                                                                    <div class="col-md-4" style="margin-left:-15px">
+                                                                        <select disabled id="diyProvinces_{{ index }}" name="diyProvinces_{{ index }}" class="form-control select2me" ismust="{{ item.IsMust }}">
+                                                                            <option value="">请选择</option>
+                                                                            {% if mllist and mllist.length > 0 %}
+                                                                                {% for ml in mllist %}
+                                                                                    <option value="{{ ml.Code }}" {% if provincecityareaviewmodel.Province == ml.Name %}selected{% endif %}>{{ ml.Name }}</option>
+                                                                                {% endfor %}
+                                                                            {% endif %}
+                                                                        </select>
+                                                                        <input id="{{ item.Name }}" name="{{ item.Name }}" type="hidden" class="m-wrap" value="{{ remarks }}" ismust="{{ item.IsMust }}" remarktype="{{ item.Type }}">
+                                                                        <input type="hidden" id="diyProvince_{{ index }}" name="diyProvince_{{ index }}" value="{{ provincecityareaviewmodel.Province }}" />
+                                                                        <input type="hidden" id="diyProvinceID_{{ index }}" value="{{ provincecityareaviewmodel.ProvinceID }}" />
+                                                                    </div>
+                                                                    <div class="col-md-4">
+                                                                        <select disabled id="diyCitys_{{ index }}" name="diyCitys_{{ index }}" class="form-control select2me"></select>
+                                                                        <input type="hidden" id="diyCity_{{ index }}" name="diyCity_{{ index }}" value="{{ provincecityareaviewmodel.City }}" />
+                                                                        <input type="hidden" id="diyCityID_{{ index }}" name="diyCityID_{{ index }}" value="{{ provincecityareaviewmodel.CityID }}" />
+                                                                    </div>
+                                                                    <div class="col-md-4">
+                                                                        <select disabled id="diyDistricts_{{ index }}" name="diyDistricts_{{ index }}" class="form-control select2me"></select>
+                                                                        <input type="hidden" id="diyDistrict_{{ index }}" name="diyDistrict_{{ index }}" value="{{ provincecityareaviewmodel.Districts }}" />
+                                                                        <input type="hidden" id="diyDistrictsID_{{ index }}" name="diyDistrictsID_{{ index }}" value="{{ provincecityareaviewmodel.DistrictsID }}" />
+                                                                    </div>
+
+                                                                {% endif %}
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                                {% endif %}
+                                            {% endfor %}
+                                        {% endif %}
+
+                                        <div class="row">
+                                            <div class="col-md-8">
+                                                <div class="form-group">
+                                                    <label class="control-label col-md-3">
+                                                        标签：
+                                                    </label>
+                                                    <div class="col-md-8">
+                                                        <select disabled id="MemberTagIDList" class="form-control select2me" name="MemberTagIDList" multiple>
+                                                            {% if membertaglist and membertaglist.length > 0 %}
+                                                                {% for item in membertaglist %}
+                                                                    {% set isSelected = false %}
+                                                                    {% if userInfo.MemberTagIDList %}
+                                                                        {% for tagId in userInfo.MemberTagIDList %}
+                                                                            {% if tagId == item.ID %}
+                                                                                {% set isSelected = true %}
+                                                                            {% endif %}
+                                                                        {% endfor %}
+                                                                    {% endif %}
+                                                                    <option value="{{ item.ID }}" {% if isSelected %}selected{% endif %}>{{ item.TagName }}</option>
+                                                                {% endfor %}
+                                                            {% endif %}
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-4" style="margin-left:-200px;width:500px">
+                                        <div class="col-md-12">
+                                            <h3 class="form-section">会员信息管理</h3>
+                                            {% if hasMallMemberEditPermission and mallCard.Status == 1 %}
+                                                <a data-href="/Member/MallMemberEdit?id={{ mallCard.Id }}&mallID={{ mallCard.MallId }}&groupID={{ groupID }}" target="_blank" class="btn btn-sm btn-default" style="width:100px;margin-bottom:10px">编辑资料</a>
+                                            {% endif %}
+                                            {% if hasChangeMemberGradePermission %}
+                                                <a onclick="showChangeRank()" href="javascript:void(0);" class="btn btn-sm btn-default" style="width:100px;margin-bottom:10px">调整等级</a>
+                                            {% endif %}
+                                            {% if hasChangeMobileHistoryEditPermission %}
+                                                <a data-href="/Member/ChangeMobileHistory?userid={{ userInfo.UID }}&mallID={{ mallCard.MallId }}&layout=1&groupID={{ groupID }}" target="_blank" class="btn btn-sm btn-default" style="width:100px;margin-bottom:10px">更换手机号</a>
+                                            {% endif %}
+                                            {% if hasMemberModifyStatePermission %}
+                                                <a onclick="changeStatus();" href="javascript:void(0);" class="btn btn-sm btn-default" style="width:100px;margin-bottom:10px">{% if mallCard.Status == 2 %}恢复会员{% else %}冻结会员{% endif %}</a>
+                                            {% endif %}
+                                            {% if hasLoginOffMallCardPermission %}
+                                                <a onclick="loginOffMallCard();" href="javascript:void(0);" class="btn btn-sm btn-default" style="width:100px;margin-bottom:10px">注销会员</a>
+                                            {% endif %}
+                                            {% if hasBonusHistoryUserListPermission %}
+                                                {% if mallCardSetting.CRMType == 3 %}
+                                                    <a href="{{ siteDomainCRMMp }}Bonus/UserHistoryList?mallID={{ mallCard.MallId }}&cardno={{ mallCard.CardNo }}&groupID={{ groupID }}" target="_blank" class="btn btn-sm btn-default" style="width:100px;margin-bottom:10px">查看积分明细</a>
+                                                {% elif mallCardSetting.CRMType == 6 %}
+                                                    <a href="{{ siteDomainCRMSaasMp }}point/changeloglist?projectId={{ mallCard.MallId }}&cardno={{ mallCard.CardNo }}&groupID={{ groupID }}" target="_blank" class="btn btn-sm btn-default" style="width:100px;margin-bottom:10px">查看积分明细</a>
+                                                {% else %}
+                                                    <a data-href="/Bonus/UserHistoryList?cardno={{ mallCard.CardNo }}&mallID={{ mallCard.MallId }}&groupID={{ groupID }}" target="_blank" class="btn btn-sm btn-default" style="width:100px;margin-bottom:10px">查看积分明细</a>
+                                                {% endif %}
+                                            {% endif %}
+                                            {% if hasBonusHistoryUserEditPermission %}
+                                                <a data-href="/Bonus/UserBonusAdd?cardno={{ mallCard.CardNo }}&mallID={{ mallCard.MallId }}&groupID={{ groupID }}" target="_blank" class="btn btn-sm btn-default" style="width:100px;margin-bottom:10px">调整积分</a>
+                                            {% endif %}
+                                            {% if hasConsBonusHistoryEditPermission %}
+                                                <a data-href="/Pos/CsTicketBonusEdit?cardno={{ mallCard.CardNo }}&mallID={{ mallCard.MallId }}&groupID={{ groupID }}" target="_blank" class="btn btn-sm btn-default" style="width:100px;margin-bottom:10px">录入消费积分</a>
+                                            {% endif %}
+                                            {% if hasConsBonusHistoryPermission %}
+                                                {% if mallCardSetting.CRMType == 3 %}
+                                                    <a href="{{ siteDomainCRMMp }}Consume/UserConsumeAdd?mallID={{ mallCard.MallId }}&cardno={{ mallCard.CardNo }}&groupID={{ groupID }}" target="_blank" class="btn btn-sm btn-default" style="width:100px;margin-bottom:10px">消费积分记录</a>
+                                                {% elif mallCardSetting.CRMType == 6 %}
+                                                    <a href="{{ siteDomainCRMSaasMp }}point/consumeloglist?projectId={{ mallCard.MallId }}&cardno={{ mallCard.CardNo }}&groupID={{ groupID }}" target="_blank" class="btn btn-sm btn-default" style="width:100px;margin-bottom:10px">消费积分记录</a>
+                                                {% else %}
+                                                    <a data-href="/Consume/UserConsumeAdd?cardno={{ mallCard.CardNo }}&mallID={{ mallCard.MallId }}&groupID={{ groupID }}" target="_blank" class="btn btn-sm btn-default" style="width:100px;margin-bottom:10px">消费积分记录</a>
+                                                {% endif %}
+                                            {% endif %}
+                                        </div>
+                                        <div class="col-md-12" style="margin-top:20px">
+                                            <h3 class="form-section">会员运营</h3>
+                                            <a href="{{ siteDomainCardVoucherMP }}CardVoucher/CardVoucherVerification?mallID={{ mallCard.MallId }}&groupID=1" target="_blank" class="btn btn-sm btn-default" style="width:100px;margin-bottom:10px">核销券</a>
+                                            <a href="{{ siteDomainGiftMP }}Gift/GiftExchange/List?mallID={{ mallCard.MallId }}&groupID=6" target="_blank" class="btn btn-sm btn-default" style="width:100px;margin-bottom:10px">兑换礼品</a>
+                                            <a href="{{ siteDomainMallMp }}Promotion/ActivityList/?mallID={{ mallCard.MallId }}&groupID=1" target="_blank" class="btn btn-sm btn-default" style="width:100px;margin-bottom:10px">报名活动</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                    <div class="portlet-title" style="margin-top: 40px;">
+                        <div class="caption"><i class="icon-user"></i>会员冻结解冻记录</div>
+                    </div>
+                    <div class="tableinner fixed_table">
+                        <table class="table table-bordered table-hover">
+                            {% if changeUserStatusHistoryList and changeUserStatusHistoryList.length > 0 %}
+                            <thead>
+                                <tr>
+                                    <th>冻结/解冻</th>
+                                    <th>操作时间</th>
+                                    <th>操作备注</th>
+                                    <th>操作人</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for entity in changeUserStatusHistoryList %}
+                                <tr>
+                                    <td>{% if entity.UpdateStatus == 1 %}解冻{% elif entity.UpdateStatus == 0 %}冻结{% else %}删除{% endif %}</td>
+                                    <td>{{ entity.CreateTime }}</td>
+                                    <td class="esip-150" title="{{ entity.Remark }}">{{ entity.Remark }}</td>
+                                    <td>{{ entity.Updator }}</td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                            {% else %}
+                            <tbody>
+                                <tr>
+                                    <td style="text-align: center">暂无数据....</td>
+                                </tr>
+                            </tbody>
+                            {% endif %}
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!--调整等级-->
+        <div id="divShowRank" aria-hidden="true" tabindex="-1" class="modal fade" style="display: none;">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                        <h4 id="hxTitles" class="modal-title">调整会员等级</h4>
+                    </div>
+                    <div class="modal-body" style="padding-right: 50px;">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <form id="formRank" role="form" class="form-horizontal">
+                                    <div class="form-body">
+                                        <div class="row">
+                                            <div class="col-md-12">
+                                                <div class="form-group">
+                                                    <label class="control-label col-md-3">会员卡号：</label>
+                                                    <div class="col-md-9">
+                                                        <p id="r_CardNo" class="form-control-static">{{ mallCard.CardNo }}</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="row">
+                                            <div class="col-md-12">
+                                                <div class="form-group">
+                                                    <label class="control-label col-md-3">手机：</label>
+                                                    <div class="col-md-9">
+                                                        <p id="r_Mobile" class="form-control-static">{{ mallCard.Mobile }}</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="row">
+                                            <div class="col-md-12">
+                                                <div class="form-group">
+                                                    <label class="control-label col-md-3">当前积分：</label>
+                                                    <div class="col-md-9">
+                                                        <p id="r_Bonus" class="form-control-static">{{ mallCard.Bonus }}</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="row">
+                                            <div class="col-md-12">
+                                                <div class="form-group">
+                                                    <label class="control-label col-md-3">开卡日期：</label>
+                                                    <div class="col-md-9">
+                                                        <p id="r_ApplyTime" class="form-control-static">{{ mallCard.ApplyTime }}</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="row">
+                                            <div class="col-md-12">
+                                                <div class="form-group">
+                                                    <label class="control-label col-md-3">当前等级：</label>
+                                                    <div class="col-md-9">
+                                                        <p id="r_CardType" class="form-control-static">{{ mallCard.CardTitle }}</p>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="row">
+                                            <div class="col-md-12">
+                                                <div class="form-group">
+                                                    <label class="control-label col-md-3">目标等级：</label>
+                                                    <div class="col-md-9">
+                                                        <select id="r_cardTypeID" class="form-control">
+                                                            {% if mccList and mccList.length > 0 %}
+                                                                {% for mcc in mccList %}
+                                                            <option value="{{ mcc.ID }}">{{ mcc.Title }}</option>
+                                                                {% endfor %}
+                                                            {% endif %}
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="row">
+                                            <div class="col-md-12">
+                                                <div class="form-group">
+                                                    <label class="control-label col-md-3">备注：</label>
+                                                    <div class="col-md-9">
+                                                        {% if gradeCommentList and gradeCommentList.length > 0 %}
+                                                        <input id="isGradeComment" type="hidden" value="1">
+                                                        <select id="selRemark" class="form-control">
+                                                            <option value="">请选择</option>
+                                                            {% for gradeComment in gradeCommentList %}
+                                                            <option value="{{ gradeComment.Comment }}">{{ gradeComment.Comment }}</option>
+                                                            {% endfor %}
+                                                        </select>
+                                                        {% else %}
+                                                        <input id="isGradeComment" type="hidden" value="0">
+                                                        <input name="gRemark" id="gRemark" type="text" maxlength="200"
+                                                            placeholder="请输入备注" class="form-control" value="">
+                                                        {% endif %}
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button id="btnPostRank" class="btn blue" type="button">保存</button>
+                        <button data-dismiss="modal" class="btn default" type="button">关闭</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 是否启用禁用-->
+        <div id="divEnabled" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                        <h4 class="modal-title">提示：{% if mallCard.Status == 0 %}确定要恢复吗？{% else %}确定要冻结吗？{% endif %}</h4>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <form id="formRank" role="form" class="form-horizontal">
+                                    <div class="form-body">
+                                        <div class="row">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-2">备注：</label>
+                                                <div class="col-md-9">
+                                                    <input name="UpdateUserStatusRemark" id="UpdateUserStatusRemark" type="text" maxlength="200"
+                                                        placeholder="请输入备注" class="form-control" value="">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" data-dismiss="modal" class="btn green" id="btnEnabled">确定</button>
+                        <button type="button" data-dismiss="modal" class="btn default">取消</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 是否注销会员-->
+        <div id="divLoginOffMallCardTips" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                        <h4 class="modal-title">提示</h4>
+                    </div>
+                    <div class="modal-body">
+                        <p>确定要注销该会员吗？</p>
+                    </div>
+                    <div class="modal-footer">
+                        <input type="hidden" id="edittag" value="edit" />
+                        <button type="button" data-dismiss="modal" class="btn green" id="btnLoginOffMallCard">确定</button>
+                        <button type="button" data-dismiss="modal" class="btn default">取消</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% endraw %}
+    </script>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="/assets/scripts/constants/memberDicts.js" type="text/javascript"></script>
+<script type="text/javascript">
+    const mallID = Tools.GetParam('mallID') || ''
+    const id = Tools.GetParam('id') || ''
+    const groupID = Tools.GetParam('groupID') || ''
+
+    function loadData(callback) {
+
+        const mockData = {
+            id,
+            mallID,
+            groupID,
+            mallCard: {},
+            userInfo: {},
+            mallCardSetting: {
+                IsThirdCRM: false,
+                CRMType: 0,
+            },
+            cmsUser: {},
+            mallCardFieldsSettingList: [],
+            mallCardOptionsList: [],
+            membertaglist: [],
+            mccList: [],
+            changeUserStatusHistoryList: [],
+            gradeCommentList: [],
+            provinceList: [],
+            regionList: [],
+            // 权限控制字段
+            hasMallMemberEditPermission: window.checkPermission && window.checkPermission(['MallMemberEdit']),
+            hasChangeMemberGradePermission: window.checkPermission && window.checkPermission(['ChangeMemberGrade']),
+            hasChangeMobileHistoryEditPermission: window.checkPermission && window.checkPermission(['ChangeMobileHistoryEdit']),
+            hasMemberModifyStatePermission: window.checkPermission && window.checkPermission(['MemberModifyState']),
+            hasLoginOffMallCardPermission: window.checkPermission && window.checkPermission(['LoginOffMallCard']),
+            hasBonusHistoryUserListPermission: window.checkPermission && window.checkPermission(['BonusHistoryUserList']),
+            hasBonusHistoryUserEditPermission: window.checkPermission && window.checkPermission(['BonusHistoryUserEdit']),
+            hasConsBonusHistoryEditPermission: window.checkPermission && window.checkPermission(['ConsBonusHistoryEdit']),
+            hasConsBonusHistoryPermission: window.checkPermission && window.checkPermission(['ConsBonusHistory']),
+            siteDomain_CRMMp: window.siteDomain_CRMMp, // 客户关系管理
+            siteDomain_CRMSaasMp: window.siteDomain_CRMSaasMp, // 客户关系管理
+            siteDomain_CardVoucherMP: window.siteDomain_CardVoucherMP, // 会员卡
+            siteDomain_GiftMP: window.siteDomain_GiftMP, // 礼品卡
+            siteDomain_MallMp: window.siteDomain_MallMp, // 商城
+            siteDomain: window.siteDomain, // 商城
+            {# siteDomain_CRMMp:'https://crm-t.mallcoo.cn/',
+            siteDomain_CRMSaasMp: 'https://crm-saas.mallcoo.cn/',
+            siteDomain_CardVoucherMP: 'https://cv.mallcoo.cn/',
+            siteDomain_GiftMP: 'https://gift.mallcoo.cn/',
+            siteDomain_MallMp: 'https://mp.mallcoo.cn/', #}
+            CredentialsTypeDict,
+            GenderTypeDicts,
+            EducationDicts,
+            MaritalDicts,
+            HasChildrenDicts,
+            IncomeDicts,
+            ConveyanceDicts,
+            IsPostalDicts,
+            HobbyDicts,
+            FocusInfoDicts,
+            AcceptInfoTypeDicts,
+            ShoppingInterestDicts,
+            ActiveInterestDicts
+        };
+
+        {# function getMemberConfig() {
+            return new Promise(function(resolve, reject) {
+                $.ajax({
+                    type: "POST",
+                    url: mpGlobalUtils.createRequestPath("/common/getMemberConfig?mallID=" + mallID + "&groupID=" + groupID),
+                    data: JSON.stringify({}),
+                    success: function(res) {
+                        resolve(res);
+                    },
+                    error: function(xhr, status, error) {
+                        reject(error);
+                    }
+                });
+            });
+        } #}
+
+        {# function getMallCardSetting() {
+            return new Promise(function(resolve, reject) {
+                $.ajax({
+                    type: "POST",
+                    url: mpGlobalUtils.createRequestPath("/common/getMallCardSetting?mallID=" + mallID + "&groupID=" + groupID),
+                    data: JSON.stringify({}),
+                    success: function(res) {
+                        resolve(res);
+                    },
+                    error: function(xhr, status, error) {
+                        reject(error);
+                    }
+                });
+            });
+        } #}
+
+        function getMemberDetail() {
+            return new Promise(function(resolve, reject) {
+                if (!id) {
+                    resolve(null);
+                    return;
+                }
+                
+                $.ajax({
+                    type: "POST",
+                    url: mpGlobalUtils.createRequestPath("/Member/MallMemberDetail?id=" + id + "&mallID=" + mallID + "&groupID=" + groupID),
+                    data: JSON.stringify({}),
+                    success: function(res) {
+                        resolve(res);
+                    },
+                    error: function(xhr, status, error) {
+                        reject(error);
+                    }
+                });
+            });
+        }
+
+        // 使用Promise.all并行执行三个请求
+        Promise.all([getMemberDetail()])
+            .then(function(results) {
+                var memberDetailRes = results[0];
+                if (memberDetailRes) {
+                    const { MallCard, Userinfo, ChangeUserStatusHistoryList, CmsUser, MallCardFieldsSettingList, MallCardOptionsList, MallCardSetting, MccList, MemberCardConfig, MemberTagList, ProvinceList, RegionList } = memberDetailRes.Data;
+
+                    mockData.mallCard = MallCard;
+                    mockData.userInfo = Userinfo;
+                    mockData.changeUserStatusHistoryList = ChangeUserStatusHistoryList;
+                    mockData.cmsUser = CmsUser;
+                    mockData.mallCardFieldsSettingList = MallCardFieldsSettingList;
+                    mockData.mallCardOptionsList = MallCardOptionsList;
+                    mockData.mallCardSetting = MallCardSetting;
+                    mockData.mccList = MccList;
+                    mockData.provinceList = ProvinceList;
+                    mockData.regionList = RegionList;
+                    mockData.membertaglist = MemberTagList;
+                    mockData.memberCardConfig = MemberCardConfig;
+                }
+
+                // 渲染搜索表单区域
+                mpGlobalUtils.renderNjkTemplate({
+                    containerId: 'a-container',
+                    templateId: 'a-template',
+                    data: mockData
+                });
+                
+                callback();
+            })
+            .catch(function(error) {
+                console.error('请求失败:', error);
+            });
+    }
+
+    window.appInit = function () {
+        loadData(()=>{
+            Tools.CreateJs('/assets/scripts/member/mallmemberedit.js', function () {
+                Edit.init();
+            })
+        });
+    }
+</script>
+{% endblock %}

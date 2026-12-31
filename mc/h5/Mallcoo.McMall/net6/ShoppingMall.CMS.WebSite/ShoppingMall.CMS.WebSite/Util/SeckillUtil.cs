@@ -1,0 +1,94 @@
+﻿using ShoppingMall.CMS.BusinessModel;
+using ShoppingMall.Enum;
+using ShoppingMall.Web.Util;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Web;
+
+namespace ShoppingMall.CMS.WebSite.Util
+{
+    public static class SeckillUtil
+    {
+        public static Dictionary<SeckillPeriod, string> SeckillPeriodDict = new Dictionary<SeckillPeriod, string>
+        {
+            {  SeckillPeriod.P0, SeckillPeriod.P0.GetDescription() },
+            {  SeckillPeriod.P2, SeckillPeriod.P2.GetDescription() },
+            {  SeckillPeriod.P4, SeckillPeriod.P4.GetDescription() },
+            {  SeckillPeriod.P6, SeckillPeriod.P6.GetDescription() },
+            {  SeckillPeriod.P8, SeckillPeriod.P8.GetDescription() },
+            {  SeckillPeriod.P10, SeckillPeriod.P10.GetDescription() },
+            {  SeckillPeriod.P12, SeckillPeriod.P12.GetDescription() },
+            {  SeckillPeriod.P14, SeckillPeriod.P14.GetDescription() },
+            {  SeckillPeriod.P16, SeckillPeriod.P16.GetDescription() },
+            {  SeckillPeriod.P18, SeckillPeriod.P18.GetDescription() },
+            {  SeckillPeriod.P20, SeckillPeriod.P20.GetDescription() },
+            {  SeckillPeriod.P22, SeckillPeriod.P22.GetDescription() },
+        };
+
+        public static List<SeckillItemModel> ConvertToProductAndSpecModels(BusinessModel.ProductAndSpecDomain businessModel)
+        {
+            var result = new List<SeckillItemModel>();
+
+            var products = businessModel.Products;
+            var specs = businessModel.ProductSpecs;
+            var specExpenses = businessModel.ProductSpecExpenses;
+            var photos = businessModel.PhotoUrls;
+            var shops = businessModel.Shops;
+
+            // 默认图片
+            var defaultSrc = Core.WebConfig.DynamicImagePath + "mc/35cab87c-dd16-4cca-8890-1d3f12ccd7f8_50x50_3_0_0.jpg";
+
+            foreach (var product in products)
+            {
+                // 获取商户名称
+                var shopName = shops.FirstOrDefault(t => t.ShopID == product.ShopID)?.ShopName;
+
+
+                // 获取图片
+                var photoFullUrl = "";
+                var photo = photos.FirstOrDefault(t => t.RID == product.ID);
+                var photoUrl = photo?.Url;
+                if (photo != null)
+                {
+                    photoFullUrl = ImageUtility.GetPhotoByUrl(photo.Url, photo.Width, photo.Height, PhotoResizeTypeEnum.Scaling);
+                }
+                photoFullUrl = string.IsNullOrEmpty(photoFullUrl) ? defaultSrc : photoFullUrl;
+
+
+                // 获取指定商品的所有规格
+                var tSpecs = specs.Where(t => t.ProductID == product.ID);
+                foreach (var spec in tSpecs)
+                {
+                    var specExpense = specExpenses.FirstOrDefault(x => x.ProductID == product.ID && x.ProductSpecID == spec.ID);
+                    if (specExpense == null)
+                    {
+                        continue;
+                    }
+
+                    // 组装model
+                    var model = new SeckillItemModel
+                    {
+                        ShopName = shopName,
+
+                        ProductID = product.ID,
+                        ProductCode = product.Code,
+                        ProductName = product.Name,
+                        PhotoUrl = photoUrl,
+                        PhotoFullUrl = photoFullUrl,
+
+                        StoreCount = spec.StoreCount,
+                        PropertyValueIds = spec.PropertyValueIds,
+                        PropertyValueNames = spec.PropertyValueNames,
+                        SpecID = spec.ID,
+                        //MarketPrice = specExpense.MarketPrice //specExpense.MarketPrice 是划线价
+                        MarketPrice = specExpense.SumPrice // SumPrice才是销售价
+                    };
+                    result.Add(model);
+                }
+            }
+
+            return result;
+        }
+    }
+}

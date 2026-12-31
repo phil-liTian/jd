@@ -1,0 +1,405 @@
+@import '../../../_variables.scss';
+
+/* ── rpx 函数（与项目其他组件一致：393px → 750rpx）── */
+$design-scale: 750 / 393;
+@function rpx($value) {
+  @return $value * $design-scale * 1rpx;
+}
+
+/* ── 遮罩层 ── */
+.wbc-qr-mask {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: rgba(0, 0, 0, 0.5);
+  z-index: 100;
+}
+
+/*
+ * ── 弹窗滚动容器 ──
+ * top 由 JS 注入（状态栏 + 44px 导航栏），即从固定头部下沿开始，内容不会再被头部盖住；
+ * 底部到屏幕下沿。外层 catchtouchmove 拦住手势（背后页面不跟着滚），
+ * 内层 scroll-view 负责滚动卡片内容，两者互不影响。
+ */
+.wbc-qr-overlay {
+  position: fixed;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  z-index: 101;
+}
+
+/* 滚动区域铺满容器：容器高度由 top/bottom 决定 */
+.wbc-qr-scroll {
+  height: 100%;
+}
+
+/*
+ * 滚动内容：min-height 由 wxml 注入（100vh - 头部高度），空间足够时卡片垂直居中；
+ * 内容超高时卡片从顶部排列并可滚动，上下留出间距，底部叠加安全区。
+ */
+.wbc-qr-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  padding: rpx(16) 0 unquote('calc(#{rpx(16)} + var(--safe-bottom, 0px))');
+}
+
+/*
+ * 换算比率: 750/393 ≈ 1.908
+ * 卡片 Frame 1982662425: 361×716.9, cornerRadius 12, padding 36
+ */
+.wbc-qr {
+  width: rpx(361);
+  /* 内容不压缩：超过可视高度时由外层容器滚动，而不是把卡片挤变形 */
+  flex-shrink: 0;
+  /* 空间足够时水平垂直居中；内容超高时 auto 边距自动归零，卡片从顶部开始、顶部不被裁切 */
+  margin: auto;
+  border-radius: rpx(12);
+  padding: rpx(36);
+  /* 尚级为默认底色（弹窗打开瞬间/等级未返回时）；各卡级配色由 JS 注入 style（MEMBER_QR_GRADIENTS） */
+  background: linear-gradient(180deg, #018C72 0%, #026E5C 100%);
+  overflow: hidden;
+}
+
+/* ── 等级标题 + 券到期 ── */
+.wbc-qr__header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+/* 尚会员: Noto Serif SC 28px, weight 600 */
+.wbc-qr__title {
+  font-size: rpx(28);
+  font-weight: $fw-semi-bold;
+  line-height: rpx(26);
+  color: #ffffff;
+}
+
+/* Component 24: 122×24, cornerRadius 26, padding 4/8 */
+.wbc-qr__coupon {
+  position: absolute;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  padding: rpx(4) rpx(8);
+  border-radius: rpx(26);
+  background: rgba(255, 255, 255, 0.1);
+  font-family: 'PingFang SC', sans-serif;
+  font-size: rpx(12);
+  font-weight: $fw-regular;
+  line-height: rpx(16);
+  color: #ffffff;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+}
+
+/* icon 16×16 */
+.wbc-qr__coupon-img {
+  width: rpx(16);
+  height: rpx(16);
+  flex-shrink: 0;
+}
+
+/* icon 到文字间距 4px */
+.wbc-qr__coupon-txt {
+  margin-left: rpx(4);
+}
+
+/* ── 升级进度（文案在上，进度条在下）── */
+.wbc-qr__prog {
+  margin-top: rpx(9);
+}
+
+/* 再消费...: PingFang SC 12px, weight 400 */
+.wbc-qr__prog-txt {
+  font-family: 'PingFang SC', sans-serif;
+  font-size: rpx(12);
+  font-weight: $fw-regular;
+  line-height: rpx(17);
+  color: #ffffff;
+}
+
+.wbc-qr__bar {
+  margin-top: rpx(11);
+  height: rpx(4);
+  border-radius: rpx(4);
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.wbc-qr__bar-f {
+  height: 100%;
+  border-radius: rpx(4);
+  background: #ffffff;
+}
+
+/* ── 星级 + 二维码 ── */
+.wbc-qr__body {
+  margin-top: rpx(33);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+/* 星级横向滚动容器：与卡片内容区等宽；星级不足一屏时居中（text-align 继承到 scroll-view 内部容器，
+ * 行内的 .wbc-qr__stars 随之居中），超过一屏时从左缘开始排列、可横向滑动，不会向右溢出卡片 */
+.wbc-qr__stars-scroll {
+  width: 100%;
+  white-space: nowrap;
+  text-align: center;
+}
+
+/* 隐藏横向滚动条（wxml 已设 show-scrollbar="{{false}}"，这里兜底部分机型 WebView 仍显示的情况） */
+.wbc-qr__stars-scroll::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+  color: transparent;
+}
+
+/* 星级容器: 210.8×17.9（行内 flex：宽度由内容撑开，不受滚动容器宽度约束）
+ * vertical-align: top 避免行内盒的基线/ descender 空隙加大与二维码的间距
+ * 左右 padding 由 JS 实测注入（见 index.js measureStarLabels）：星底文字统一居中，
+ * 行超宽横向滚动时首/末星文字的溢出半段落在 padding 内，不被滚动容器裁掉 */
+.wbc-qr__stars {
+  display: inline-flex;
+  align-items: flex-start;
+  vertical-align: top;
+}
+
+.wbc-qr__star-item {
+  display: flex;
+  flex-direction: column;
+  width: rpx(3.58);
+  flex-shrink: 0;
+  /* 左右 margin 对称，星标盒子始终居中于左右两段连接线之间 */
+  margin-left: rpx(3);
+  margin-right: rpx(3);
+}
+
+.wbc-qr__stars .wbc-qr__star-item:first-child {
+  margin-left: 0;
+}
+
+.wbc-qr__stars .wbc-qr__star-item:last-child {
+  margin-right: 0;
+}
+
+/* 星底文字对齐：统一居中；仅影响文字，星星本身通过下方 align-self: center 单独居中 */
+.wbc-qr__star-item.is-start {
+  align-items: flex-start;
+}
+
+.wbc-qr__star-item.is-center {
+  align-items: center;
+}
+
+.wbc-qr__star-item.is-end {
+  align-items: flex-end;
+}
+
+/* Star: 五角星 6×5.5（PNG 图片 12×11px @2x） */
+.wbc-qr__star {
+  /* 星星居中于星标盒子，即居中于左右两段连接线之间 */
+  align-self: center;
+  width: rpx(6);
+  height: rpx(5.5);
+}
+
+/* 连接线: 自适应填充，垂直对齐星星中心（star 高度 5.5 的一半）
+ * min-width 仅为文字宽度未测得时的兜底值；实际最小宽度由 JS 按星底文字实测宽度计算后
+ * 通过行内 style 注入（见 index.js measureStarLabels），避免相邻星底文字重叠 */
+.wbc-qr__star-conn {
+  flex: 1;
+  height: 2rpx;
+  margin-top: rpx(2.75);
+  background: rgba(255, 255, 255, 0.5);
+  min-width: rpx(20);
+}
+
+.wbc-qr__star-conn.is-active {
+  background: #ffffff;
+}
+
+/* 星底到文字间距 */
+.wbc-qr__star-lbl {
+  margin-top: rpx(3);
+  font-family: 'PingFang SC', sans-serif;
+  font-size: rpx(12);
+  font-weight: $fw-regular;
+  line-height: rpx(16);
+  color: rgba(255, 255, 255, 0.5);
+  white-space: nowrap;
+}
+
+.wbc-qr__star-lbl.is-active {
+  color: #ffffff;
+}
+
+/* 星级底(y=17.9) 到 二维码(y=34.9) 间距 17px */
+.wbc-qr__code-w {
+  margin-top: rpx(17);
+  width: rpx(206);
+  height: rpx(206);
+  padding: rpx(18);
+  box-sizing: border-box;
+  background: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.wbc-qr__code {
+  width: 100%;
+  height: 100%;
+}
+
+.wbc-qr__loading {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: rpx(12);
+  color: #999999;
+}
+
+/*
+ * ── 自动刷新提示：二维码下方 16px 居中，图标 12×12 + 间距 4 + 文字 ──
+ * 图标为白色 90% 描边的双向同步箭头，按 Figma 节点尺寸手绘的内联 SVG
+ */
+.wbc-qr__refresh {
+  margin-top: rpx(16);
+  display: flex;
+  align-items: center;
+}
+
+.wbc-qr__refresh-icon {
+  width: rpx(12);
+  height: rpx(12);
+  flex-shrink: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cg stroke='%23ffffff' stroke-opacity='0.9' stroke-width='1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.4 4.2A4.9 4.9 0 0 0 1.3 4.2'/%3E%3Cpath d='M1.3 4.2 2.5 3.3M1.3 4.2 1.1 2.6'/%3E%3Cpath d='M1.6 7.8A4.9 4.9 0 0 0 10.7 7.8'/%3E%3Cpath d='M10.7 7.8 9.5 8.7M10.7 7.8 10.9 9.4'/%3E%3C/g%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-size: 100% 100%;
+}
+
+/* 每60s自动刷新: PingFang SC 12px, 白色 90% */
+.wbc-qr__refresh-txt {
+  margin-left: rpx(4);
+  font-family: 'PingFang SC', sans-serif;
+  font-size: rpx(12);
+  font-weight: $fw-regular;
+  line-height: rpx(18);
+  color: rgba(255, 255, 255, 0.9);
+}
+
+/* ── 信息列表 ── */
+.wbc-qr__info {
+  margin-top: rpx(8);
+}
+
+/*
+ * 每行: padding 20, border-top 白色 0.4
+ * label: Noto Serif SC 12px, weight 500
+ * value: PingFang SC 16px, weight 500 (Medium)
+ * label 到 value 间距 19px
+ */
+.wbc-qr__row {
+  display: flex;
+  align-items: center;
+  padding: rpx(20) 0;
+  border-top: 2rpx solid rgba(255, 255, 255, 0.4);
+}
+
+/* 信息列表首行无需上边框（如会员号码行） */
+.wbc-qr__info .wbc-qr__row:first-child {
+  border-top: none;
+}
+
+.wbc-qr__label {
+  font-family: 'Noto Serif SC', 'Songti SC', serif;
+  font-size: rpx(12);
+  font-weight: $fw-medium;
+  line-height: rpx(24);
+  color: #ffffff;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.wbc-qr__value {
+  margin-left: rpx(19);
+  font-family: 'PingFang SC', sans-serif;
+  font-size: rpx(16);
+  font-weight: $fw-medium;
+  line-height: rpx(24);
+  color: #ffffff;
+  flex: 1;
+  overflow: hidden;
+}
+
+/*
+ * 认证企业 + 适用范围 section: padding 20, border-top 白色 0.4
+ * 内部行无 padding 无 border，行间距 10px
+ */
+.wbc-qr__section {
+  padding: rpx(20) 0;
+  border-top: 2rpx solid rgba(255, 255, 255, 0.4);
+}
+
+.wbc-qr__section .wbc-qr__row {
+  padding: 0;
+  border-top: none;
+}
+
+.wbc-qr__section .wbc-qr__row + .wbc-qr__row {
+  margin-top: rpx(10);
+}
+
+/* 身份标签 Component 97: 68×24, cornerRadius 26, padding 3/12 */
+.wbc-qr__tag {
+  margin-left: auto;
+  flex-shrink: 0;
+  padding: rpx(3) rpx(12);
+  border-radius: rpx(26);
+  background: #ffffff;
+  font-family: 'PingFang SC', sans-serif;
+  font-size: rpx(12);
+  font-weight: $fw-regular;
+  line-height: rpx(18);
+  color: #000000;
+  white-space: nowrap;
+  display: flex;
+  align-items: center;
+  margin-left: rpx(10);
+}
+
+.wbc-qr__tag-img {
+  width: rpx(16);
+  height: rpx(16);
+  flex-shrink: 0;
+}
+
+.wbc-qr__tag-txt {
+  margin-left: rpx(4);
+}
+
+/* ── 关闭按钮 ── */
+.wbc-qr__close {
+  margin-top: rpx(10);
+  height: rpx(48);
+  border-radius: rpx(48);
+  background: #ffffff;
+  font-family: 'Noto Serif SC', 'Songti SC', serif;
+  font-size: rpx(16);
+  font-weight: $fw-semi-bold;
+  line-height: rpx(48);
+  text-align: center;
+  color: #000000;
+}

@@ -1,0 +1,193 @@
+﻿@{
+    ViewBag.Title = "我的订单";
+}
+@section Styles{
+    <link href="@StyleUrl("~/assets/css/mall.css")" rel="stylesheet" type="text/css" />
+    <style type="text/css">
+        .pg_app .hd_nav {
+            display: block;
+        }
+    </style>
+}
+<script type="text/template" id="listview">
+    <%
+    for( var i=0;i< itemlist.length ; i++){
+    var orderhref = "";
+    if(itemlist[i].OrderStatus==1){
+    orderhref="@(Url.RelativeAction("Detail", "Order", Request))?orderTradeId="+itemlist[i].OrderTradeID;
+    }else{
+    orderhref="@(Url.RelativeAction("Detail", "Order", Request))?orderId="+itemlist[i].ID;
+    }
+    %>
+    <div class="myOeder">
+        @*分类显示每个商户下面的商品*@
+        <% itemlist[i].ShopIDList.forEach(function(ShopID){ %>
+        <div class="shopNameBox display_box">
+            <a href="javascript:void(0);" class="name">
+                <i class="icon-shophouse"></i><span><%= itemlist[i].ShopOrderDetailDic[ShopID][0].ShopName %></span><i class="icon-arrow-r"></i>
+            </a>
+           <div class="f-red state"><%= itemlist[i].OrderStatusName %></div>
+        </div>
+        <%
+        itemlist[i].ShopOrderDetailDic[ShopID].forEach(function(orderDetail){
+        var src=util.formatImgUrl(orderDetail.Photo, 71*2, 65*2, 1);
+        var proNames = productUtil.getProNames(orderDetail.PropertyValueNames);
+        %>
+        <div class="p_Info display_box linkOrderDetail" data-href="<%=orderhref%>">
+            <!-- 商品图片 -->
+            <div class="p_img"><img src="<%=src %>" alt=""></div>
+            <!-- 描述信息 -->
+            <div class="p_dec">
+                <div class="p_titBox">
+                    <p class="p_title ">
+                        <%= orderDetail.ProductName %>
+                        <% if(!util.isNullOrEmpty(proNames)){ %>
+                        <%= "(" + proNames + ")" %>
+                        <%}%>
+                    </p>
+                </div>
+                <div class="inter-itme">
+                    <%
+                    var price = priceUtil.getPrice({value:orderDetail.Price});
+                    var bonus = priceUtil.getBonus({value:orderDetail.Bonus});
+                    %>
+                    <p class="box_flex">
+                        <span class="f-priceIn font14"><%= price %></span>元
+                        +
+                        <span class="f-priceIn font14"><%= bonus %></span>积分
+                        <span class="font14">×<%= orderDetail.Quantity %></span>
+                    </p>
+                </div>
+
+                <div class="">
+                    <%
+                    if(orderDetail.IsAllowReturn)
+                    {
+                        var urlApplyRefund = "@(Url.RelativeAction("ApplyRefund", "Order", Request))?orderId=" + itemlist[i].ID+"&orderDetailId="+orderDetail.ID;
+                        var refundBtnDesc=orderDetail.ReturnOrderStatusName;
+                        if(itemlist[i].OrderStatus==2)refundBtnDesc="申请退款";
+                        else if(itemlist[i].OrderStatus==8)refundBtnDesc="申请售后";
+                    %>
+                    <button id="aApplyRefund" class="refundBtn" data-href="<%= urlApplyRefund %>"><%=refundBtnDesc%></button>
+                    <%
+                    }
+                    else if(orderDetail.IsReturned) //售后中(点击进去是退款详情页面)
+                    {
+                    var urlApplyRefundDetail = "@(Url.RelativeAction("ApplyRefundDetail", "Order", Request))?returnOrderId="+orderDetail.ReturnOrderID+"&orderId="+itemlist[i].ID;
+                    %>
+                    <button id="aApplyRefundDetail" class="refundBtn" data-href="<%= urlApplyRefundDetail %>"><%=orderDetail.ReturnOrderStatusName%></button>
+                    <% } %>
+                </div>
+                
+            </div>
+        </div>
+        <% }) }) %>
+        @*<div class="show">显示其余<span>3</span>件商品</div>*@
+        <div class="com clearfixed">
+            <div class="inter-itme">
+                <%
+                var price = priceUtil.getPrice({value:itemlist[i].TotalPrice});
+                var bonus = priceUtil.getBonus({value:itemlist[i].TotalPoints});
+                var tftName = "";
+                if(itemlist[i].PostFee > 0 ){
+                tftName = "（含运费"+util.numFormat(itemlist[i].PostFee,2)+"元）";
+                }
+                %>
+                <p class="box_flex">
+                    总计：
+                    <span class="f-priceIn font14"><%= price %></span>元
+                    +
+                    <span class="f-priceIn font14"><%= bonus %></span>
+                    积分
+                    <%=tftName%>
+                </p>
+            </div>
+        </div>
+
+        <div class="btnsBox">
+            <%
+            //待付款（取消订单）
+            if(itemlist[i].OrderStatus==1){ %>
+            <button orderid="<%= itemlist[i].ID %>" paytype="<%= itemlist[i].PayType %>" class="btnPay f-red red_bd linkOrderDetail" data-href="<%=orderhref%>">去支付</button>
+            <button ordertradeid="<%= itemlist[i].OrderTradeID %>" class="btnCancel">取消订单</button>
+            <% }
+            //已发货（查看物流、确认收货）（已发货或已完成）
+            if(itemlist[i].DeliverType != 1){
+            if(itemlist[i].OrderStatus==4 || itemlist[i].OrderStatus==8){
+            if(itemlist[i].OrderStatus==4){
+            %>
+            <button orderid="<%= itemlist[i].ID %>" class="confirmReceive f-red red_bd">确认收货</button>
+            <% }
+            //该订单填写了物流单号和快递公司编码才会显示查看物流的按钮
+            if(itemlist[i].ExpressComCode != null && itemlist[i].ExpressComCode != "" && itemlist[i].ExpressNumber != null && itemlist[i].ExpressNumber != ""){
+            var urlExpressList = "@(Url.RelativeAction("ExpressList", "Express", Request))?orderId="+itemlist[i].ID;
+            %>
+            <button id="aShowExpressList" data-href="<%= urlExpressList %>" class="searchExpress">查看物流</button>
+            <%
+            }}}
+            //订单已支付且发货方式是自提且没有正在退款中
+            if(itemlist[i].OrderStatus==2 && itemlist[i].TransportFormType==0 && itemlist[i].CanPickUp==1){
+            var urlGetCoupon = "@(Url.RelativeAction("GetCoupon", "Product", Request))?oid="+itemlist[i].ID;
+            %>
+            <button id="aGetCoupon" data-href="<%= urlGetCoupon %>" class="f-red red_bd">提货</button>
+            <%
+            }
+            //订单成功交易，未评价且没有正在进行退款
+            if(itemlist[i].OrderStatus==8 && itemlist[i].IsComment==0){
+            var urlCommentAdd = "@(Url.RelativeAction("CommentAdd", "Product", Request))?orderId="+itemlist[i].ID;
+            %>
+            <button id="aComment" data-href="<%= urlCommentAdd %>" class="f-red red_bd">评价</button>
+            <%} %>
+        </div>
+    </div>
+    <%} %>
+</script>
+
+<div class="wrap">
+    @*@Html.Partial("Header", "我的订单", new ViewDataDictionary() { { "SubHeaderName", "SubHeader_UserOrders" } });*@
+    <header class="hd_nav cofco-nav" id="@(DataSource == Mc.Mall.Enum.DataSource.IOS || DataSource == Mc.Mall.Enum.DataSource.Android ? "hasSubHeaderName" : "")">
+        <a class="icon-backarrow" id="a_orderListBack"></a>
+        <h3 class="tit">我的订单</h3>
+        <div class="pro-kinds horizontal">
+            <a href="javascript:void(0);" id="ALL" class="cur">全部</a>
+            <a href="javascript:void(0);" id="WaitPay">待付款</a>
+            <a href="javascript:void(0);" id="WaitSend">待发货</a>
+            <a href="javascript:void(0);" id="WaitReceive">待收货</a>
+            @*<a href="javascript:void(0);" id="Accomplished">已提货</a>*@
+            <a href="javascript:void(0);" id="WaitComment">待评价</a>
+            <a href="javascript:void(0);" id="Refund">退款</a>
+            <a href="javascript:void(0);" id="Complete">已完成</a>
+        </div>
+    </header>
+
+
+    <div class="all-scroll2 all-orderlistScroll">
+    </div>
+    <!-- 订单为空或没有更多数据 -->
+    <div class="nothings" style="display:none;">
+
+    </div>
+</div>
+
+@section scripts{
+    <script type="text/javascript" src="@ScriptUrl("~/assets/js/Order/list.js")"></script>
+
+    <script type="text/javascript">
+        //查询状态：(0:全部，1：待付款，2：待发货，3：待收货，4：已收货，5：待评价)
+        var orderType = @ViewBag.orderType;
+        var isLoading = false;
+        var currentType;
+
+        var domain_api = "@(WebConfig.SiteDomain_ClientAppService)";
+        var pi = 1;
+        var ps = 20;
+        var pc = 1;
+        var isLoading = false;
+
+        app.onReady(function () {
+            orderList.init();
+            orderList.event();
+        })
+    </script>
+}
+

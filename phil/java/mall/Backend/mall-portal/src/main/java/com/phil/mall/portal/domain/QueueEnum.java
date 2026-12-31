@@ -1,0 +1,42 @@
+package com.phil.mall.portal.domain;
+
+import lombok.Getter;
+
+/**
+ * 消息队列枚举类
+ * Created by phil on 2026/10/9.
+ */
+@Getter
+public enum QueueEnum {
+    /**
+     * 消息通知队列
+     */
+    QUEUE_ORDER_CANCEL("mall.order.direct", "mall.order.cancel", "mall.order.cancel"),
+    /**
+     * 消息通知ttl队列
+     */
+    QUEUE_TTL_ORDER_CANCEL("mall.order.direct.ttl", "mall.order.cancel.ttl", "mall.order.cancel.ttl"),
+    /**
+     * 订单取消死信队列：消费失败（不重投）的消息最终落点
+     */
+    QUEUE_DLQ_ORDER_CANCEL("mall.order.cancel.dlx", "mall.order.cancel.dlq", "mall.order.cancel.dlq");
+
+    /**
+     * 交换名称
+     */
+    private final String exchange;
+    /**
+     * 队列名称
+     */
+    private final String name;
+    /**
+     * 路由键
+     */
+    private final String routeKey;
+
+    QueueEnum(String exchange, String name, String routeKey) {
+        this.exchange = exchange;
+        this.name = name;
+        this.routeKey = routeKey;
+    }
+}

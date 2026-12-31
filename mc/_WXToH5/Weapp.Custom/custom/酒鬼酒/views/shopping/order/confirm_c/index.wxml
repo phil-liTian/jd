@@ -1,0 +1,350 @@
+<import src="/template/global/global.wxml" />
+<template is="globalTpl" data="{{globalTplData: globalTplData}}" />
+<import src="/template/layout/layout.wxml" />
+<template is="globalLayout" data="{{layoutData:layoutData}}" />
+<mc-head backdelta="1" homeurl="123" title="订单支付" backgroundValue="rgba(255,255,255,0)"></mc-head>
+<view class="confirm {{isIos?'iospage':''}}" style="{{wrapStyle}}">
+  <view class="confirm-head">
+    <!--没数据时-->
+    <view wx:if="{{transferType =='transfer'}}" bindtap='gotoPage' data-url='{{chooseAddressUrl}}'>
+      <view class="address">
+        <view class="left">
+          <view class="noaddress" wx:if="{{showaddress && !userAddressBox.ishow}}">请填写收货地址</view>
+          <view class="tlft" wx:if="{{ !(showaddress && !userAddressBox.ishow)}}">
+            <view class="yfont ywj-dizhi"></view>
+            <view class="info">
+              <view class="tit">{{userAddressBox.data.province}} {{userAddressBox.data.city}}
+                {{userAddressBox.data.county}} {{userAddressBox.data.town}}</view>
+              <view class="sub">{{userAddressBox.data.addr}}</view>
+              <view class="mobile">{{userAddressBox.data.un}} {{userAddressBox.data.mobile}}</view>
+            </view>
+          </view>
+        </view>
+        <view class="arrow-r"></view>
+      </view>
+    </view>
+    <view class="transfer" wx:if="{{transferType =='store'}}">
+      <view class="fitem_box" wx:for="{{storeTypeData.Items}}" wx:key="storekey">
+        <view bindtap="handleStoreClick" data-index="{{index}}"
+          class="fitem choosecur {{currentStoreIndex[1]==index?'cur':''}}">
+          <view class="top">
+            <view class="yfont {{item.yfont}}"></view>
+            <view class="tit">{{item.Name}}</view>
+          </view>
+          <view class="btm">贮藏价格 {{item.pshow}}</view>
+        </view>
+        <view wx:if="{{item.HaveFree}}" class="price_tip">限时免费{{item.FreeDuration}}个月</view>
+      </view>
+      <view class="info" bindtap="stroeInfoClick">
+        <view class="yfont ywj-amaze"></view> 储存方式和规则说明
+      </view>
+    </view>
+    <view class="headborder dis_flex" wx:if="{{transferType =='transfer'}}">
+      <view class="item" wx:for="{{headborder}}" wx:key="headerkey"></view>
+    </view>
+  </view>
+  <!-- 订单列表 -->
+  <block>
+    <view class="mallList">
+      <view class="mallItem" wx:for="{{shopGroup}}" wx:for-index="mallidx" wx:for-item="mallItem" wx:key="mallidx">
+        <view class="mall-name dis_flex">
+          订单信息
+          <text class="tit">预计下单后{{responsdata.customDays}}个工作日左右发货</text>
+        </view>
+        <!-- 快递邮递 -->
+        <view class="item-list" wx:if="{{mallItem.deliveryGroup}}">
+          <block wx:for="{{mallItem.deliveryGroup}}" wx:for-index="shopidx" wx:for-item="shopItem" wx:key="shopidx">
+            <view class="item" wx:for="{{shopItem.iidListnew}}" wx:for-index="iididx" wx:for-item="iidItem"
+              wx:key="iididx">
+              <view class="dis_flex">
+                <view class="left">
+                  <image src="{{iidItem.img}}"></image>
+                </view>
+                <view class="right">
+                  <view class="name">{{iidItem.iName}}</view>
+                  <view class="info" wx:if="{{iidItem.actType!=3}}">
+                    <text>{{iidItem.proNamesNew}}</text>
+                  </view>
+                  <view class="right-bottom">
+                    <view class="right-sum">
+                      <text class="unit">¥</text>
+                      <text class="num">{{iidItem.pShow[0]}}.</text>
+                      <text class="rpoint">{{iidItem.pShow[1]}}</text>
+                    </view>
+                    <mc-count1 v="{{iidItem.qua}}" data-indexs="{{[mallidx,shopidx,iididx]}}" countType="small"
+                      min="{{isStaff ? iidItem.qua: 1}}" max="{{iidItem.maxLimit}}" bind:callback="callbackA" isTrue="{{false}}" id="mcCount">
+                    </mc-count1>
+                    <!--员工代下单不允许修改数量 -->
+                    <!-- <view class="right-quantity"> <text> ×{{iidItem.qua}}</text> </view> -->
+                  </view>
+                </view>
+
+              </view>
+            </view>
+            <view class="shiping-mode dis_flex" data-deliverykey="{{shopItem.deliverKey}}"
+              data-shopid="{{mallItem.sid}}" data-defaultvalue='{{shopItem.defaultvalue}}' data-tftype='{{shopItem}}'
+              data-shopitemindex='{{shopidx}}' data-tap='checkmail' bindtap="tapProxy"
+              data-eventarg="DSOrderClickShippingMethod" data-refid="" data-reftit="确认信息"
+              wx:if="{{shopItem.dtl !=4 && transferType=='transfer'}}">
+              <text class="type">配送方式</text>
+              <text>{{shopItem.deliveryName}}</text>
+              <view class="righticon"></view>
+            </view>
+            <view class="shiping-mode dis_flex" bindtap="sendtime" data-deliverykey="{{shopItem.deliverKey}}"
+              data-shopid="{{mallItem.sid}}" data-defaultvalue='{{shopItem.defaultvalue}}' data-tftype='{{shopItem}}'
+              data-shopitemindex='{{shopidx}}'
+              wx:if="{{transferType=='transfer' && shopItem.defaultvalue[1] == 4 && shopItem.l[shopItem.defaultvalue[0]].JDSendCheckCode ==0 && shopItem.isshowsend}}">
+              <text class="type">期望配送时段</text>
+              <text class="f-bold fc_default"
+                wx:if="{{shopItem.SBDTimeStart == '' || shopItem.SBDTimeStart == null }}">请选择配送时段</text>
+              <text class="f-bold fc_default"
+                wx:if="{{shopItem.SBDTimeStart != '' || shopItem.SBDTimeStart != null }}">{{shopItem.showtime}}</text>
+              <view class="righticon"></view>
+            </view>
+            <view class="shiping-tip"
+              wx:if="{{!shopItem.currentDeliveryMode.deliveryModelCanUse && addrId && transferType=='transfer'}}"
+              data-shopItemIndex="{{shopidx}}" data-mallidx="{{mallidx}}" bindtap="showErrorCode">
+              {{shopItem.currentDeliveryMode.deliveryModelCannotUseDisplay}}</view>
+          </block>
+        </view>
+      </view>
+    </view>
+    <mc-discount wx:if="{{seckill.isHaveNoSeckill && confirmType !=1 && responsdata.showCouponModule}}" id='discountModal' dType='{{-1}}'
+      mallID='{{mallID}}' busiType='{{1}}' extraData='{{extraData}}' zeroTip='{{false}}' refreshData='{{refreshData}}'
+      bind:RefreshEvent='discountRefresh' title="选择优惠方式"></mc-discount>
+    <view class="all-money">
+      <view class="money dis_flex">
+        <text class="tit">商品{{responsdata.actType==4?'押金':'总价'}}</text>
+        <text class="val">¥{{totalInfo.p}}</text>
+      </view>
+      <view class="money dis_flex cus"
+        wx:if="{{promList && promList.length >0  && item.PromotionType !=0 && item.PromotionType != 100 && item.PromotionType != 1}}"
+        wx:for="{{promList}}" wx:key="promotionkey">
+        <text class="tit">{{item.PromotionName}}</text>
+        <text class="val f_tipcolor"><text wx:if="{{item.PromotionPoints>0}}">-{{item.PromotionPoints}}{{jifen}}</text>
+          <text>-¥{{item.PromotionPrice }}</text>
+        </text>
+      </view>
+      <view class="money dis_flex cus" wx:if="{{totalInfo.memberdiscount >0 && !isSupply }}">
+        <text class="tit">会员折扣</text>
+        <text class="val f_tipcolor">-¥{{totalInfo.memberdiscount}}</text>
+      </view>
+      <!-- 酒币 -->
+      <view wx:if="{{DistributOrderNo == '' && responsdata.showIntegralModule}}" class="confirmpoint" bindtap="handleShowPointDialog">
+        <view class="lcon"> {{jifen}}抵扣 <text class="jifensub">共{{pointDialog.userAllBouns}}{{jifen}}</text></view>
+        <view class="rcon red">
+          <text wx:if="{{disCountPintData.amount >0 && sureDiscount}}">-¥{{disCountPintData.amountShow}}</text>
+          <view class="yfont ywj-jinru"></view>
+        </view>
+        <!-- <view class="rcon" wx:if="{{disCountPintData.amount<=0}}">请选择<view class="yfont ywj-jinru"></view>
+      </view> -->
+      </view>
+      <view class="money dis_flex" wx:if="{{transferType=='transfer'}}">
+        <text class="tit">配送服务费</text>
+        <text class="val" wx:if="{{!currentDeliveryMode.deliveryModelCanUse}}">--</text>
+        <text class="val" wx:if="{{currentDeliveryMode.deliveryModelCanUse}}">+¥{{totalInfo.del_TotalPrice}}</text>
+      </view>
+      <view class="money dis_flex" wx:if="{{transferType=='store'}}">
+        <text class="tit">储存服务费</text>
+        <text class="val">+{{totalInfo.storeFeeShow}}</text>
+      </view>
+      <view class="money dis_flex btmline allsumb">
+        <text class="tit">小计</text>
+        <text class="val1">共计{{totalInfo.count}}件</text>
+        <text class="val2">¥</text>
+        <text class="val3">{{ totalInfo.totalPriceShow[0]}}.</text>
+        <text class="val4">{{ totalInfo.totalPriceShow[1]}}</text>
+      </view>
+    </view>
+    <!--发票-->
+    <view class="invocie" bindtap="showInvoice"
+      wx:if="{{ !!responsdata && !!responsdata.config && responsdata.config.SupportInvoice && totalInfo.totalPrice >0 }}">
+      <view class="left">发票</view>
+      <view class="right">{{switchStatus ? '商品明细':'不开发票'}}<view class="arrow-r"></view>
+      </view>
+    </view>
+
+
+    <view class="customClear" wx:if="{{responsdata.judge.HasCustomClear}}">
+      <view class="tit">清关信息</view>
+      <view class="detailinfo">
+        <view class="infoitem dis_flex">
+          <view class="name">姓名</view>
+          <input type="text" bindblur='nameinput' placeholder="请输入真实姓名" varlue="{{txtIdentityName}}"
+            placeholder-class="placeholderclass" />
+        </view>
+        <view class="infoitem dis_flex">
+          <view class="name">身份证</view>
+          <input type="text" bindblur='idinput' placeholder="请输入身份证号" varlue="{{txtIdentityNo}}"
+            placeholder-class="placeholderclass" />
+        </view>
+      </view>
+    </view>
+
+    <!--优惠 拼团不显示优惠 confirmtype == 1 表示拼团-->
+    <view class="couponlist" wx:if="{{couplist.length > 0 && confirmType !=  1 }}">
+      <view class="tit">商场优惠</view>
+      <view class="inner">
+        <view class="item" wx:for="{{couplist}}" bindtap="checktap" data-key='{{index}}'>
+          <view class="box_flex">
+            <view class="ftit">{{item.ftit}}</view>
+            <view class="settit">{{item.settit}}</view>
+          </view>
+          <view class="checkBtn {{item.ischecked?'checked':''}}"></view>
+        </view>
+      </view>
+    </view>
+  </block>
+</view>
+<!-- 友情提示框 wx:if="{{promotionTips}}"-->
+<view class="tipsbox">
+  <view class="tipsitem" wx:if="{{showTips}}">
+    <view class="tipstwocontainer">
+      <view class="tipsimage"></view>
+      <view class="tipsname">友情提示：{{responsdata.remind}}</view>
+    </view>
+    <view class="btntips" bindtap="closedTips">
+      <view class="tipsclose" bindtap="closedTips"></view>
+    </view>
+  </view>
+  <view class="tipsitem" wx:if="{{promotionTips}}">
+    <view class="tipscontent">{{promotionTipContent}}</view>
+  </view>
+</view>
+
+<view class="fixb_btn">
+  <view class="ftopbox">
+    <view class="left">
+      <view class="price">
+        <text class="sum">合计</text>
+        <block
+          wx:if="{{totalInfo.totalPrice>=0 && (transferType =='store' ||(currentDeliveryMode.deliveryModelCanUse && transferType =='transfer'))}}">
+          <text class="unit">¥</text>
+          <text class="num">{{totalInfo.totalPriceShow[0]}}.</text>
+          <text class="rpoint">{{totalInfo.totalPriceShow[1]}}</text>
+        </block>
+        <block wx:if="{{!currentDeliveryMode.deliveryModelCanUse && transferType =='transfer' }}">
+          <text class="name">--元</text>
+        </block>
+      </view>
+      <!-- <view class="info">已享金卡会员95折优惠</view> -->
+    </view>
+    <view disabled="{{(!currentDeliveryMode.deliveryModelCanUs && transferType=='transfer')}}"
+      class="btn1 {{!currentDeliveryMode.deliveryModelCanUse && transferType=='transfer'?'disabled':''}}"
+      data-tap='submitOrder' bindtap="tapProxy" data-eventarg="DSOrderClickPay" data-refid="" data-reftit="确认信息"
+      data-paytype="onlinepay">确认支付</view>
+  </view>
+  <view class="underbtn" bindtap="submitOrder" data-paytype="underLinePay"
+    wx:if="{{totalInfo.totalPrice>0 && responsdata.openOfflineRemit}}">线下转账</view>
+</view>
+<mc-dialog content="{{showDeliveryTypecontent}}" isShow="{{showmail}}" bindHandleConfirm="selectmodeConfirm"
+  bindHandleCanle="hidemail">
+  <scroll-view scroll-y style="max-height:600rpx;" catchtouchmove='true'>
+    <view class="deliderylist">
+      <view class="item dis_flex {{selectmodeleindex== index?'current':''}} " wx:for="{{modearray.l}}"
+        bindtap="selectmode" data-secletcindex='{{index}}' wx:key="modelkey" wx:currentval="{{item}}">
+        <view class="item-name">{{item.showname}}</view>
+      </view>
+    </view>
+  </scroll-view>
+</mc-dialog>
+
+
+<!-- 配送时间弹框 -->
+<view class="mask {{_isShow ?'dis_block':'dis_none'}}" catch:touchmove="stopPageScroll"></view>
+<view class="poppay_panel" style="bottom:{{_bottom}}" isShow="{{_isShow}}" catchtouchmove="stopPageScroll">
+  <view class="inner">
+    <!--标题-->
+    <view class="tit font16">选择配送时段
+      <text class="closebtn" bindtap="closepal">×</text>
+    </view>
+
+    <!--内容-->
+    <view class="tcon">
+      <!--左列-->
+      <view class="ldate">
+        <view class="bar {{indexNum == index? 'cur' : ''}}" wx:for="{{leftlist}}" data-index='{{index}}'
+          wx:key="leftkey" bindtap="chosedate">{{item.date}}</view>
+      </view>
+      <!--右列-->
+      <view class="rtime">
+        <block wx:for="{{rigthlist}}" wx:key="rightkey">
+          <view class="bar {{indexNumright == index? 'cur' : ''}}" data-index='{{index}}' bindtap="rightselected">
+            {{item.name}}
+            <view class="yfont ywj-check"></view>
+          </view>
+        </block>
+      </view>
+    </view>
+  </view>
+  <!--按钮-->
+  <view class="sbtn">
+    <button class="s_btn_lg" bindtap="makesureTime">确定</button>
+  </view>
+</view>
+<mc-invoice isShowInvoiceN="{{isShowInvoice}}" bindinvoicepopClose="closeinvoicepop"
+  bindhandleswitchbtn="handleswitchbtn" showInvoicedata="{{invoiceData}}" bindinvoiceID="invoiceIDFun">
+</mc-invoice>
+<mc-poppay isShow='{{isShow}}' bindcloseCB='closepayToast' id='popPay'></mc-poppay>
+<mc-statistics curentpage="wsk_shopping/order/confirm" class="mc-statistics" />
+<!-- 新会员专享弹框 -->
+<mc-confirm modalType="customQuan" bindconfirmCallBack="handleNewMemberActiveBtn" isShow="{{isShowNMAConfirm}}"
+  title="需要符合以下参与条件" confirmText="知道了">
+  <view class="pad10">
+    <view class="taC font16 f_color999">{{nmaContent}}</view>
+  </view>
+</mc-confirm>
+<!--储存方式说明介绍-->
+<mc-dialog content="{{showStorePopConten}}" isShow="{{showStorePop}}" bindHandleConfirm="closeinfopop"
+  bindHandleCanle="closeinfopop">
+  <view class="infopop">
+    <view class="infobg"></view>
+    <view class="infotit">储存方式介绍</view>
+    <view class="infoitem" wx:for="{{storeTypeData.Items}}" wx:key="pkey">
+      <view class="left">
+        <view class="tit">{{item.Name}}</view>
+        <view class="sub">{{item.pshow}}</view>
+        <view class="desc">{{item.Desc}}</view>
+      </view>
+      <image class="img" src="{{item.Photo}}"></image>
+    </view>
+    <view class="infobg btminf"></view>
+    <view class="infotit">储存规则说明</view>
+    <view class="infodes">
+      <mc-richtext text="{{storeTypeData.RuleDesc}}"></mc-richtext>
+    </view>
+  </view>
+  <view class="infoconfirm" bindtap="closeinfopop">
+    <view class="btn">知道了</view>
+  </view>
+</mc-dialog>
+<!--酒币兑换-->
+<mc-dialog content="{{pointDialog}}" isShow="{{pointDialog.isShow}}" bindHandleConfirm="closePointPop"
+  bindHandleCanle="closePointPop">
+  <view class="dialogpop">
+    <view class="diaradio {{index==0?'dialine':''}}" wx:for="{{jiubiDisArr}}" wx:key="jiubikey"
+      bindtap="handleJiubiRadio" data-index="{{index}}">
+      <view class="dritit">{{item.tit}}</view>
+      <view class="dribtn {{item.cur?'dracur':''}}">
+        <view class="yfont  ywj-check" wx:if="{{item.cur}}"></view>
+      </view>
+    </view>
+    <block wx:if="{{jiubiDisArr[1].cur}}">
+      <view class="diatit">请输入需要抵现的酒币数</view>
+      <view class="diamycount">我的酒币：{{pointDialog.userAllBouns}}</view>
+      <view class="'diainput '{{  inputPoint >= 0 ? 'flexbase':'' }}">
+        <image class="diaoimg" src="https://i1.mallcoo.cn/sp_mall/768ar764-7778-4e1d-b9b6-6e6a9bacdb25.png"></image>
+        <input value="{{inputPoint}}" class="{{ inputPoint >= 0? 'input':'' }}" type="digit" placeholder="请输入酒币数量"
+          placeholder-class="placeholderClass" bindinput='handleInputPoint' />
+      </view>
+      <view class="conline"></view>
+      <view class="diasub">
+        <text>最多可使用</text>
+        <image src="https://i1.mallcoo.cn/sp_mall/768ar764-7778-4e1d-b9b6-6e6a9bacdb25.png" class="simage"></image>
+        <text>{{pointDialog.maxBounsShow}} ({{responsdata.bonusRate}}酒币抵扣{{responsdata.priceRate}}元)，</text>
+        <view class="changebtn" bindtap="handleChangePointAll">全部兑换</view>
+      </view>
+    </block>
+    <view class="diabtn normal" bindtap="handleSaveInput">确定</view>
+  </view>
+</mc-dialog>

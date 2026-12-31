@@ -1,0 +1,66 @@
+## 工具使用说明（tools_guide）
+
+本节说明 `query_data_sources` 的调用契约与系统行为。调用策略（场景选择、参数收集、时间解析）以上方系统提示词为准；工具 schema 中只保留参数格式。
+
+### sources 取值
+
+仅可选择「当前业务实际启用的标准数据源」清单中标注为已启用的源：
+
+| source | 说明 | 所需参数 |
+|---|---|---|
+| `biz_log` | 业务操作日志，首选数据源，几乎所有排查都应包含 | userId/mobile/plateNo 至少其一；停车无会员缴费可仅凭 plateNo |
+| `operate_log` | 运营配置变更/记录修改日志，怀疑配置变更导致问题时必查 | tableName 或 bzRefID 二选一（记录级标识） |
+| `trace` | 全链路追踪，适合偶发性故障、数据异常、跨服务调用问题 | 同左；停车可仅凭 plateNo |
+| `central_log` | 集中式日志（ELK），error 级日志可判断是否程序 BUG | 无需用户参数 |
+| `plugin:<pluginCode>` | 业务专有插件，清单见「当前业务可用专有插件」节 | 见各插件描述 |
+
+**禁止在 sources 中传 dify**：Dify 知识库由系统在工具查完后自动兜底调用，无需也不应主动选择。
+
+
+### 当前业务可用专有插件清单
+
+**调用原则**：
+- **用户信息插件（例外，有则必调）**：作用是**身份互查**——UID→手机号/积分/状态/卡号，手机号→UID；补全结果供后续标准源与业务插件使用。已有 UserID → 必须调 `User-query-byuid`；仅有手机号 → 必须调 `user-query-bymobile`；与 `biz_log` 同轮或紧随其后，**不占用**业务域插件配额，也**不必**等标准源耗尽。
+- **业务域插件**：仅当标准数据源全部查完仍无法定位，且用户问题**明确命中**触发条件时才能调用；**每次排障最多再调用 1 个业务域插件**。
+
+| pluginCode | 插件名称 | 触发条件（何时调用） | 禁止调用场景 | 是否按时间窗口查询 |
+|---|---|---|---|---|
+| `park-parking-record` | 停车记录查询 | 停车记录/出场/缴费问题且已有车牌；**支持无会员，不必有手机号/UID** | 无停车问题、绑车问题 | ✅ 是 |
+| `park-vehicle-binding` | 绑车信息查询 | 绑车失败/超限等（需 userId 或 mobile） | 无绑车问题、纯停车缴费（无会员按车牌即可） | ❌ 否 |
+| `coupon-query-byuid` | 用户券列表查询 | 用户反馈"我的券没了/领的券不见了/券用不了"，已知用户UID | 券模板配置查询、活动配置核查 | ❌ 否 |
+| `couponrule-query` | 券模板列表查询 | 用户反馈"某张券领不到/券模板配置异常/活动券规则有问题" | 查询某用户已领的券实例 | ❌ 否 |
+| `coupon-page` | 券模板列表分页查询 | 运营需要查商场内券模板列表（与 couponrule-query 功能相似，分页版） | 查用户已领券 | ❌ 否 |
+| `User-query-byuid` | 根据 MallID+UID 查用户信息及积分 | **有 UID 即调**：换回手机号，并拿积分/状态/卡号等，供后续插件入参；同时有手机号仍优先本插件。返回体本人 UID=`ID`，勿用 `InvitedUID` | 仅凭手机号找人（应改用 user-query-bymobile） | ❌ 否 |
+| `user-query-bymobile` | 根据 MallID+手机号查用户信息 | **仅有手机号、无 UID 时必调**：从返回体取 **`ID` 作为 UID**（写入后续 userId），并补全 Mobile/Status/MallcooNo；**禁止把 InvitedUID 当本人 UID** | 已有 UID（应改用 User-query-byuid） | ❌ 否 |
+| `shop-query` | 商户列表查询 | 用户问题涉及商户信息（如"某店铺怎么没了/商户信息不对"） | 查用户/券/停车问题 | ❌ 否 |
+
+**业务域插件调用前置检查清单**（用户信息插件跳过本清单）：
+1. [ ] 标准源（biz_log/trace/central_log/operate_log）已全部查完但仍无法定位
+2. [ ] 用户问题明确命中上表「触发条件」
+3. [ ] 该插件不是「禁止调用场景」中的类型
+4. [ ] 本次排障尚未调用过其他**业务域**插件（`User-query-byuid` / `user-query-bymobile` 不计入）
+
+**全部满足 → 方可调用业务域插件；任一不满足 → 不得调用。**
+
+
+### sourceParams：按源隔离的专属参数
+
+- 结构为 JSON 对象 `{"<source>":{...}}`，key 为 source 名或 `plugin:<pluginCode>`，value 为该源的专属参数对象
+- 标准源：trace 可传 `{"trace":{"url":"接口名"}}`（接口名从业务规则文档读取方法名，不传则按全量查）
+- **插件参数必须放入 `sourceParams["plugin:<pluginCode>"]`，不要放顶层参数**（顶层 userId/mobile 等仅用于标准源），如：
+  `{"plugin:vehicle-binding-troubleshoot":{"message":"用户反馈内容","user":"用户uid"}}`
+- **插件时间只传顶层 `timeStart`/`timeEnd`**：按时间窗口查询的插件禁止在 `sourceParams` 里传 `StartTime`/`EndTime`，也禁止构造完整 API 请求体；时间必须来自用户（或 `ask_user`），由 Java 层在用户窗口两端各扩 **30 分钟**后格式化为北京时间注入模板
+
+### 时间格式要求
+- 顶层 `timeStart`/`timeEnd` 必须使用 `YYYY-MM-DD HH:mm:ss`（上海时区，**空格分隔，禁止 `T`**），如 `2026-07-12 20:45:00`
+- **禁止**在 `sourceParams["plugin:xxx"]` 中重复传 `StartTime`/`EndTime` 或 ISO 格式时间
+- **禁止**在用户未明确提供时间时自行猜测时间窗口；缺时间须先 `ask_user`
+
+### 时间窗口系统行为
+
+你传入的 timeStart/timeEnd（必须基于用户提供的时间）会经过以下处理：
+
+1. 两端各自动扩展：**标准日志 15 分钟**，**插件 30 分钟**（用户区间或单点的 start/end 两端均扩；单点则 timeStart=timeEnd 传该时刻即可，勿自行加减）；
+2. 扩窗后按源收束：`biz_log`/`trace`/`central_log` 单次上限 **2 小时**，`operate_log` 上限 **90 天**，plugin 不收束；超限以 timeEnd 为锚向前收束；
+3. 因此标准日志传入超过 2 小时的窗口（如"昨天全天"）实际只会查询最后 2 小时。需要覆盖长时段时，先向用户确认更精确的时间点，或以 ≤2 小时为步长分多次调用；
+4. 系统没有任何默认时间兜底：标准日志源与按时间窗口查询的插件缺时间会被直接拦截，时间必须来自用户描述解析或 `ask_user` 获取，**禁止凭空猜测**。

@@ -1,0 +1,77 @@
+﻿using Mc.MemberPro.MP.WebSite.Core;
+using Mc.MPUserIdentity.Code;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Filters;
+using Newtonsoft.Json;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Web;
+
+namespace Mc.MemberPro.MP.WebSite.Filters
+{
+    /// <summary>
+    /// 权限判断
+    /// </summary>
+    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Method, AllowMultiple = true)]
+    public class CheckPermissionAttribute : ActionFilterAttribute
+    {
+        public PermissionList[] Permission { get; set; }
+        public string PermissionMsg { get; set; }
+        public string RedirectUrl { get; set; }
+        public string RedirectType { get; set; }
+
+        #region 构造函数
+
+        /// <summary>
+        /// 构造函数
+        /// </summary>
+        /// <param name="permission">权限</param>
+        public CheckPermissionAttribute(params PermissionList[] permission) : this()
+        {
+            this.Permission = permission;
+        }
+
+        /// <summary>
+        /// 构造函数
+        /// </summary>
+        /// <param name="permission">权限</param>
+        /// <param name="RedirectType"></param>
+        public CheckPermissionAttribute(PermissionList[] permission, string redirectType) : this(permission)
+        {
+            this.RedirectType = redirectType;
+        }
+
+        /// <summary>
+        /// 构造函数
+        /// </summary>
+        public CheckPermissionAttribute()
+        {
+            Order = 15;
+        }
+
+        #endregion
+
+        public override void OnActionExecuting(ActionExecutingContext filterContext)
+        {
+            if (Permission != null && !CheckLoginUtil.IsHasPermission(Permission))
+            {
+                PermissionMsg = !string.IsNullOrEmpty(PermissionMsg) ? PermissionMsg : "登录超时或没有此权限！";
+                if (string.Equals(RedirectType, "json", StringComparison.InvariantCultureIgnoreCase))
+                {
+                    System.Web.HttpContext.Current.Response.ContentType = "application/json; charset=utf-8";
+                    System.Web.HttpContext.Current.Response.Write(JsonConvert.SerializeObject(new { Code = CodeEnum.PermissionDenied, Message = PermissionMsg }));
+                    System.Web.HttpContext.Current.Response.End();
+                    filterContext.Result = new EmptyResult();
+                }
+                else
+                {
+                    RedirectUrl = !string.IsNullOrEmpty(RedirectUrl) ? RedirectUrl : WebConfig.Site_Passport;
+                    filterContext.Result = new RedirectResult(Core.WebConfig.Site_PMSN_NoPermissionUrl);
+                }
+            }
+
+            base.OnActionExecuting(filterContext);
+        }
+    }
+}

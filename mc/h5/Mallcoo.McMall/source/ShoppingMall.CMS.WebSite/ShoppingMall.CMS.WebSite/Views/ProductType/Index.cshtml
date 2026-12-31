@@ -1,0 +1,215 @@
+﻿@model long
+@{
+
+    ViewBag.Title = "商品品类";
+    ViewBag.ParentMenuName = "品类管理";
+    bool IsEdit = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.ProductTypeEdit);
+    bool IsDelete = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.ProductTypeDelete);
+}
+@Html.Partial("BreadCrumb")
+<div class="portlet red-pink box">
+    <div class="portlet-title">
+        <div class="caption">
+            <i class="fa fa-cogs">
+                @if (IsEdit)
+                {
+                    <a title="新增商品品类" data-toggle="modal" href="#add" class="btn btn-danger">新增商品品类<i class="fa fa-plus"></i></a>
+                }
+            </i>
+        </div>
+        <div class="tools">
+            <a href="javascript:;" class="collapse">
+            </a>
+        </div>
+    </div>
+    <div class="portlet-body">
+        <div id="producttype" class="tree-demo">
+        </div>
+    </div>
+</div>
+
+
+<div id="add" class="modal fade" tabindex="-1" aria-hidden="true" data-backdrop="static" data-keyboard="false">
+    <input id="pid" type="hidden" />
+    <div class="modal-dialog">
+        <div class="modal-content" id="addContent">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">新增商品品类</h4>
+            </div>
+            <div class="modal-body">
+                <div class="scroller" style="height:300px" data-always-visible="1" data-rail-visible1="1">
+                    <div class="row">
+                        <div class="col-md-2">
+                            <p>
+                                商品品类
+                            </p>
+                        </div>
+                        <div class="col-md-10">
+                            <div id="container" class="tree-demo">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn default">关闭</button>
+                @if (IsEdit)
+                {
+                    <button type="button" class="btn green" onclick="Save()">保存</button>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="delete" tabindex="-1" aria-hidden="true" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content" id="deleteContent">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">删除</h4>
+            </div>
+            <div class="modal-body">
+                <span id="deletetext"></span>,确认要删除吗?
+            </div>
+            <div class="modal-footer">
+                <input type="hidden" id="deleteid" />
+                <button type="button" class="btn default" data-dismiss="modal">关闭</button>
+                @if (IsDelete)
+                {
+                    <button type="button" class="btn blue" onclick="Delete()">删除</button>
+                }
+            </div>
+        </div>
+        <!-- /.modal-content -->
+    </div>
+    <!-- /.modal-dialog -->
+</div>
+
+@section scripts
+{
+    <link href="~/assets/plugins/jstree/jstree.css" rel="stylesheet" />
+    <script src="~/assets/plugins/jstree/jstree.min.js"></script>
+    <script src="~/assets/scripts/app.js"></script>
+    <script>
+        var mallId = '@Model';
+        $('#add').on('show.bs.modal', function (e) {
+            $('#container').jstree({
+                'core': {
+                    "check_callback": true,
+                    'data': {
+                        "url": "/ProductType/ProductTypeBasic",
+                        "data": function (node) {
+                            return { "id": node.id };
+                        }
+                    }
+                },
+                "plugins": ["wholerow", "checkbox"]
+            });
+        });
+
+        $('#producttype').jstree({
+            'core': {
+                'data': {
+                    "url": "/ProductType/MyProductType?mallID=" + mallId,
+                    "data": function (node) {
+                        return { "id": node.id };
+                    }
+                }
+            },
+            "plugins": ["wholerow"]
+        });
+
+        $('#container').on('select_node.jstree', function (e, data) {
+            var link = $('#' + data.selected).find('a');
+            if (link.length == 2) {
+                $("#pid").val($(link.get(1)).attr("pid"));
+            }
+        });
+
+        var flag = true;
+        function Save() {
+            if (flag) {
+                flag = false;
+                App.blockUI($("#addContent"), false);
+                $.ajax({
+                    type: "post",
+                    url: "@Url.Action("Add", "ProductType")",
+                    data: {
+                        ids: $("#container").jstree("get_top_checked").join(","),
+                        mallId: mallId
+                    },
+                    traditional: true,
+                    success: function (result) {
+                        if (typeof result == "object") {
+                            if (result.AlertMessage) {
+                                App.showTips(result.AlertMessage, 2500);
+                            }
+                            else {
+                                $('#add').modal('hide');
+                                $("#producttype").jstree("refresh");
+                            }
+                            flag = true;
+                            App.unblockUI($("#addContent"));
+                            App.showTips("保存成功");
+                        }
+                    },
+                    error: function () {
+                        App.unblockUI($("#addContent"));
+                        flag = true;
+                    }
+                });
+            }
+        }
+
+
+        function Delete() {
+            if (flag) {
+                flag = false;
+                App.blockUI($("#deleteContent"), false);
+                $.ajax({
+                    type: "post",
+                    url: "@Url.Action("Delete", "ProductType")",
+                    data: {
+                        id: $("#deleteid").val(),
+                        mallId: mallId
+                    },
+                    traditional: true,
+                    success: function (result) {
+                        if (typeof result == "object") {
+                            if (result.AlertMessage) {
+                                App.showTips(result.AlertMessage, 2500);
+                            }
+                            else {
+                                $('#delete').modal('hide');
+                                $("#producttype").jstree("refresh");
+                            }
+                            flag = true;
+                            App.unblockUI($("#deleteContent"));
+                            App.showTips("删除成功");
+                        }
+                    },
+                    error: function () {
+                        flag = true;
+                        App.unblockUI($("#deleteContent"));
+                    }
+                });
+            }
+        }
+
+
+        function PreDelete(id, text) {
+            $("#deleteid").val(id);
+            $("#deletetext").text(text);
+        }
+
+        $('#producttype').on('select_node.jstree', function (e, data) {
+            var link = $('#' + data.selected).find('a');
+            if (link.length == 2 && link.get(1).href != "#" && link.get(1).href != "javascript:;" && link.get(1).href != "") {
+                document.location.href = link.get(1).href;
+                return false;
+            }
+        });
+    </script>
+}

@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="utf-8">
+    <title>选择团购活动</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://i0.mallcoo.net/libs/fonts/css/font.min.css" rel="stylesheet">
+    <link href="https://i0.mallcoo.net/public/cms/mp/plugins/bootstrap/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://i0.mallcoo.net/public/cms/mp/plugins/data-tables/DT_bootstrap.css" rel="stylesheet">
+    <style>
+        body {
+            background: #fff;
+            padding: 15px;
+            margin: 0;
+            font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+        }
+        .form-actions{
+            border-top:0;
+        }
+        .search-area .form-group {
+            margin-bottom: 0;
+        }
+        .table-area {
+            margin-top: 15px;
+        }
+        .table-responsive {
+            overflow-x: auto;
+        }
+        .loading {
+            text-align: center;
+            padding: 30px;
+            color: #999;
+        }
+        .no-data {
+            text-align: center;
+            padding: 30px;
+            color: #999;
+        }
+    </style>
+</head>
+<body>
+    <!-- 搜索区域 -->
+    <div class="search-area">
+        <div class="row">
+            <div class="col-md-12">
+                <div class="portlet box light-grey">
+                    <div class="portlet-body form">
+                        <form role="form" class="form-horizontal">
+                            <div class="form-body">
+                                <div class="row">
+                                    <div class="col-md-4">
+                                        <div class="form-group">
+                                            <label class="col-md-3 control-label">营销活动名称</label>
+                                            <div class="col-md-9">
+                                                <input id="tuanName" name="tuanName" type="text" placeholder="营销活动名称" class="form-control input-large">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row">
+                                    <div class="form-actions fluid">
+                                        <div class="col-md-offset-1 col-md-11">
+                                            <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 列表区域 -->
+    <div class="table-area" id="divList">
+        <div class="loading"><i class="fa fa-spinner fa-spin"></i> 加载中...</div>
+    </div>
+
+    <script src="https://i0.mallcoo.net/public/cms/mp/plugins/jquery-1.10.2.min.js"></script>
+    <script src="https://i0.mallcoo.net/public/cms/mp/plugins/bootstrap/js/bootstrap.min.js"></script>
+    <script>
+        // 如果父页面已经存在 Menu 变量，则直接复用（模态框嵌入模式）
+        // 否则才自己初始化（独立页面模式）
+        if (typeof window.Menu === 'undefined') {
+            window.Menu = {
+                get mallID() {
+                    return new URLSearchParams(window.location.search).get('mallId') || new URLSearchParams(window.location.search).get('mallID') || '';
+                },
+                groupID: function() {
+                    var groupid = new URLSearchParams(window.location.search).get('groupID');
+                    return groupid ? parseInt(groupid) : 0;
+                }
+            };
+        }
+
+        var TuanList = (function() {
+            var getting = false;
+
+            function renderList(dataList) {
+                if (!dataList || dataList.length === 0) {
+                    $('#divList').html('<div class="no-data">暂无数据</div>');
+                    return;
+                }
+                
+                var html = '<div class="table-responsive"><table class="table table-striped table-bordered table-hover">';
+                html += '<thead><tr>';
+                html += '<th style="text-align:center;width:50px;">选择</th>';
+                html += '<th>活动id</th>';
+                html += '<th>活动名称</th>';
+                html += '<th>活动规则</th>';
+                html += '<th>活动标签</th>';
+                html += '<th>活动商品数</th>';
+                html += '</tr></thead><tbody class="tuangouyingxiaohuodong">';
+                
+                for (var i = 0; i < dataList.length; i++) {
+                    var item = dataList[i];
+                    // 接口返回小写字段(id/name/tagName/goodsNumber)，补上模板所需的大写开头别名
+                    if (item.ID == null) item.ID = item.id;
+                    if (item.Name == null) item.Name = item.name;
+                    if (item.TagName == null) item.TagName = item.tagName;
+                    if (item.GoodsNumber == null) item.GoodsNumber = item.goodsNumber;
+                    var itemJson = JSON.stringify(item).replace(/'/g, "&#39;");
+                    html += '<tr>';
+                    html += '<td style="text-align:center;"><input name="Checked" type="radio" data-t=\'' + itemJson + '\'></td>';
+                    html += '<td>' + (item.ID || '') + '</td>';
+                    html += '<td>' + (item.Name || '') + '</td>';
+                    html += '<td>' + (item.txtType || '') + '</td>';
+                    html += '<td>' + (item.TagName || '') + '</td>';
+                    html += '<td>' + (item.GoodsNumber || '') + '</td>';
+                    html += '</tr>';
+                }
+                
+                html += '</tbody></table></div>';
+                $('#divList').html(html);
+
+                // 绑定行点击事件
+                $("#divList tbody tr").click(function() {
+                    $(this).find("td:eq(0) input").prop("checked", true);
+                });
+            }
+
+            function getInviteList(pageIndex) {
+                if (getting) return;
+                getting = true;
+
+                $('#divList').html('<div class="loading"><i class="fa fa-spinner fa-spin"></i> 加载中...</div>');
+
+                var postData = {
+                    mallId: Menu.mallID,
+                    name: $("#tuanName").val(),
+                    pageIndex: (pageIndex == null) ? 1 : pageIndex,
+                    pageSize: 20
+                };
+
+                $.ajax({
+                    type: "POST",
+                    data: JSON.stringify(postData),
+                    contentType: 'application/json',
+                    url: "/api/invite/tuan/ListView?groupID=" + Menu.groupID(),
+                    success: function(res) {
+                        getting = false;
+
+                        if (res && res.m === 1 && res.d) {
+                            renderList(res.d.data || []);
+                        } else if (typeof res === 'string' && res.trim()) {
+                            $('#divList').html(res);
+                        } else {
+                            $('#divList').html('<div class="no-data">暂无数据</div>');
+                        }
+                    },
+                    error: function(res) {
+                        getting = false;
+                        $('#divList').html('<div class="no-data">请求失败</div>');
+                    }
+                });
+            }
+
+            var isInitialized = false;
+
+            return {
+                init: function() {
+                    if (isInitialized) return;
+                    isInitialized = true;
+                    $('#btnSearch').on('click', function() {
+                        getInviteList(1);
+                    });
+                    getInviteList();
+                },
+                getInviteList: getInviteList
+            };
+        })();
+
+        // 全局函数，供外部调用选择团购活动
+        window.confirmTuanOn = function() {
+            var checked = $("#divList .tuangouyingxiaohuodong tr").find("td:eq(0) input:checked");
+            if (checked.length > 0) {
+                return checked.data("t");
+            }
+            return null;
+        };
+
+        window.TuanList = TuanList;
+        // 供父页面弹框调用，与 Index.njk 保持一致
+        window.initTuanListInModal = function() {
+            console.log('Initializing TuanList in modal');
+            TuanList.init();
+        };
+
+        // 弹框加载完成后初始化
+        $(document).ready(function() {
+            TuanList.init();
+        });
+    </script>
+</body>
+</html>

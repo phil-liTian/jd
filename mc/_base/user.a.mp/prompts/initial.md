@@ -1,0 +1,1 @@
+将Mc.ClientUser.MP.WebSite\Views\OutSource目录内容，按照prompts\base.md，prompts\layout.md和prompts\syntax-examples.md的提示词，转译成njk文件，在src新建同名目录及文件

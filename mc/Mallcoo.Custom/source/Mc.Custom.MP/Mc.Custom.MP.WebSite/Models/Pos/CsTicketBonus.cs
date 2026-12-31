@@ -1,0 +1,223 @@
+﻿using Mc.ClientUser.Enum;
+using Mc.Mall.Enum;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Web;
+
+namespace Mc.Custom.MP.WebSite.Models.Pos
+{
+    public class CsTicketBonus
+    {
+        /// <summary>
+        /// 主键
+        /// </summary>
+        public long ID { get; set; }
+        /// <summary>
+        /// 客服台积分自增单号
+        /// </summary>
+        public long CsTicketBonusIncNo { get; set; }
+
+        /// <summary>
+        /// 商场ID
+        /// </summary>
+        public long MallID { get; set; }
+
+        /// <summary>
+        /// 商场名称
+        /// </summary>
+        public string MallName { get; set; }
+
+        /// <summary>
+        ///商家ID
+        /// </summary>
+        public long? ShopID { get; set; }
+
+        /// <summary>
+        /// 商家名称
+        /// </summary>
+        public string ShopName { get; set; }
+
+        /// <summary>
+        /// 用户ID
+        /// </summary>
+        public long UID { get; set; }
+
+        /// <summary>
+        /// 用户姓名
+        /// </summary>
+        public string UserName { get; set; }
+
+        /// <summary>
+        /// 手机号
+        /// </summary>
+        public string Mobile { get; set; }
+
+        /// <summary>
+        /// 会员卡卡号
+        /// </summary>
+        public string CardNo { get; set; }
+
+        /// <summary>
+        /// pos小票图片地址
+        /// </summary>
+        public string CsTicketPhoto { get; set; }
+        /// <summary>
+        /// pos小票图片地址
+        /// </summary>
+        public List<string> CsTicketPhotoList { get; set; }
+        /// <summary>
+        /// 设备ID
+        /// </summary>
+        public string DeviceID { get; set; }
+
+        /// <summary>
+        /// 交易流水号
+        /// </summary>
+        public string SerialNo { get; set; }
+
+        /// <summary>
+        /// 消费金额
+        /// </summary>
+        public double Amount { get; set; }
+
+        /// <summary>
+        /// 积分结果
+        /// </summary>
+        public double Bonus { get; set; }
+
+        /// <summary>
+        /// 上传时间
+        /// </summary>
+        //[BsonDateTimeOptions(Kind = DateTimeKind.Local)]
+        //public DateTime CreateTime { get; set; }
+
+        /// <summary>
+        /// 状态，0：待审核，1：已审核，-1：驳回
+        /// </summary>
+        public PosTicketBonusStatus Status { get; set; }
+
+        /// <summary>
+        /// 支付方式
+        /// </summary>
+        public ClientUser.Enum.PayType PayType { get; set; }
+
+        /// <summary>
+        /// 审核时间
+        /// </summary>
+        public DateTime ApprovedTime { get; set; }
+        /// <summary>
+        /// 服务端处理时间
+        /// </summary>
+        public DateTime? VerifyTime { get; set; }
+        /// <summary>
+        /// 创建时间
+        /// </summary>
+        public DateTime CreateTime { get; set; }
+
+        /// <summary>
+        /// 审核人ID
+        /// </summary>
+        public long ApproverID { get; set; }
+
+        /// <summary>
+        /// 审核人
+        /// </summary>
+        public string Approver { get; set; }
+
+        /// <summary>
+        /// 备注
+        /// </summary>
+        public string Desc { get; set; }
+
+        /// <summary>
+        /// 积分类型
+        /// </summary>
+        public BonusAction BonusAction { get; set; }
+
+        /// <summary>
+        /// 交易时间
+        /// </summary>
+        public DateTime? TradeTime { get; set; }
+        /// <summary>
+        ///审核结果
+        /// </summary>
+        public string VerifyMsg { get; set; }
+        /// <summary>
+        /// 审核状态码
+        /// </summary>
+        public int VerifyErrCode { get; set; }
+        /// <summary>
+        /// 客服台积分类型
+        /// </summary>
+        public CsTicketBonusSource CsTicketBonusSource { get; set; }
+        #region 支付优惠相关字段
+        /// <summary>
+        ///订单总金额=应付金额+优惠金额
+        /// </summary>
+        public double OrderTotalAmount { get; set; }
+        /// <summary>
+        /// 优惠总金额
+        /// </summary>
+        public double PromotionTotalAmount { get; set; }
+        /// <summary>
+        /// 消费支付明细
+        /// </summary>
+        public List<ConsumePayModel> ConsumePayList { get; set; }
+        /// <summary>
+        /// 消费优惠明细
+        /// </summary>
+        public List<ConsumePromotionModel> ConsumePromotionList { get; set; }
+        #endregion
+        /// <summary>
+        /// 构造函数
+        /// </summary>
+        public CsTicketBonus()
+        {
+            Status = PosTicketBonusStatus.Approving;
+            VerifyErrCode = 1;
+            CreateTime = DateTime.Now;
+            ApprovedTime = DateTime.Now;
+
+        }
+
+
+        /// <summary>
+        /// 消费支付实体(暂MP后台客服台积分&&拍照积分使用)
+        /// </summary>
+        public class ConsumePayModel
+        {
+            /// <summary>
+            /// 支付方式
+            /// </summary>
+            public ClientUser.Enum.PayType PayType { get; set; }
+            /// <summary>
+            ///支付金额
+            /// </summary>
+            public double Amount { get; set; }
+            /// <summary>
+            /// 支付单号
+            /// </summary>
+            public string PayNo { get; set; }
+        }
+
+        /// <summary>
+        /// 消费优惠实体(暂MP后台客服台积分&&拍照积分使用)
+        /// </summary>
+        public class ConsumePromotionModel
+        {
+            /// <summary>
+            /// 优惠类型
+            /// </summary>
+            public ClientUser.Enum.PromotionType PromotionType { get; set; }
+            /// <summary>
+            /// 优惠说明
+            /// </summary>
+            public string Desc { get; set; }
+            /// <summary>
+            /// 优惠金额
+            /// </summary>
+            public double Amount { get; set; }
+        }
+    }
+}

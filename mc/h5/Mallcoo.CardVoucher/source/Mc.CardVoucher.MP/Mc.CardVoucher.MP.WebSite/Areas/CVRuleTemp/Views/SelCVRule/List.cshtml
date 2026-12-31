@@ -1,0 +1,741 @@
+﻿@using Mc.CardVoucher.MP.Service.DICT;
+@using Mc.MPUserIdentity.ContractModel;
+@using Mc.CardVoucher.MP.WebSite.Core;
+@using Mc.CardVoucher.MP.WebSite.Areas.CVRuleTemp.Business;
+@using Mc.CardVoucher.Enum;
+
+@{
+    //Layout = "~/Views/Shared/_Layout.cshtml";
+    var staticJs = Mc.CardVoucher.MP.WebSite.Core.WebConfig.Site_JSBasePath + "cms/mp/plugins/";
+
+    ViewBag.Title = "券选择";
+    //List<string> pnameList = ViewBag.PNameList ?? new List<string>();
+    List<PlatformType> platformToShow = ViewBag.platformToShow ?? new List<PlatformType>();
+
+    LevelType level = ViewBag.LevelType;
+    bool isWhole = ViewBag.IsWhole == 1;
+}
+
+@if (isWhole)
+{
+    <!-- css BEGIN -->
+    <link href="@(Mc.CardVoucher.MP.WebSite.Core.WebConfig.Site_JSBasePath2)libs/fonts/css/font.min.css" rel="stylesheet" type="text/css" />
+    <link href="@(staticJs)bootstrap/css/bootstrap.min.css" rel="stylesheet" type="text/css" />
+    <link href="@(staticJs)select2/select2_metro.css" rel="stylesheet" type="text/css" />
+    <link href="@(Mc.CardVoucher.MP.WebSite.Core.WebConfig.Site_JSBasePath)cms/mp/css/app.css" rel="stylesheet" type="text/css" />
+    <link href="@(Mc.CardVoucher.MP.WebSite.Core.WebConfig.Site_JSBasePath)cms/mp/css/style.css" rel="stylesheet" type="text/css" />
+    <!-- css END -->
+    <!-- js BEGIN -->
+    <script src="@(staticJs)jquery/2.1.4/jquery.min.js" type="text/javascript"></script>
+    <script src="@(staticJs)bootstrap/js/bootstrap.min.js" type="text/javascript"></script>
+    <script src="@(staticJs)jquery-slimscroll/jquery.slimscroll.min.js" type="text/javascript"></script>
+    <script src="@(staticJs)jquery.blockui.min.js" type="text/javascript"></script>
+    <script src="@(staticJs)jquery-validation/dist/jquery.validate.min.js" type="text/javascript"></script>
+    <script src="@(staticJs)select2/select2.min.js" type="text/javascript"></script>
+    <script src="@(Mc.CardVoucher.MP.WebSite.Core.WebConfig.Site_JSBasePath)cms/mp/js/common/app.js" type="text/javascript"></script>
+    <!-- js END -->
+}
+
+
+<link href="@(Mc.CardVoucher.MP.WebSite.Core.WebConfig.SiteDomain)assets/css/SelCVRule/list.css?v=20207081800" rel="stylesheet" />
+<link href="@(Mc.CardVoucher.MP.WebSite.Core.WebConfig.SiteDomain)assets/css/Page/CardVoucher/RuleAutoPublick.css" rel="stylesheet" />
+<style type="text/css">
+    #divConfirm.modal, #seller_Mall_Modal_c, #seller_Shop_Modal_c {
+        z-index: 10055 !important;
+    }
+</style>
+
+<!-- tab -->
+<div class="row">
+    <div class="col-md-12">
+        <div class="tabbable-line">
+            <input id="c_platformType" type="hidden" value="1" />
+            <ul class="nav nav-tabs " id="platformTypeUl">
+                @if (level == LevelType.Mall)
+                {
+                    foreach (PlatformType type in Enum.GetValues(typeof(PlatformType)))
+                    {
+                        if (!platformToShow.Contains(type)) { continue; }
+                        var isActive = "";
+                        var typeValue = (int)type;
+                        var liID = "li" + typeValue;
+                        if (type == PlatformType.None) { continue; }
+
+                        if (type == PlatformType.Mallcoo)
+                        {
+                            isActive = "active";
+                        }
+                        <li id="@liID" value="@typeValue" class="@isActive">
+                            <a data-toggle="tab" onclick="ChangePlatformType(this)">
+                                <b>@Mc.CouponCenter.Enum.EnumExt.Description(type)</b>
+                            </a>
+                        </li>
+                    }
+                }
+                else  //集团层和商户层就只有项目券（猫酷）
+                {
+                    <li class="active">
+                        <a data-toggle="tab">
+                            <b>项目券</b>
+                        </a>
+                    </li>
+                }
+            </ul>
+        </div>
+    </div>
+</div>
+
+@*券查询模板*@
+<div class="row" style="margin-top:12px;">
+    <div class="col-md-12">
+        <input id="c_mallID" type="hidden" value=@(ViewBag.mallID) />
+        <input id="c_groupID" type="hidden" value="@ViewBag.mgroupID" />
+        <input id="c_shopID" type="hidden" value=@(ViewBag.shopID) />
+        <input id="c_type" type="hidden" value=@(ViewBag.Type) />
+        <input id="c_vruleID" type="hidden" />
+        <input id="c_applyChannel" type="hidden" value="@(ViewBag.applyChannel)" />
+        <input id="c_verification" type="hidden" value="@(ViewBag.verification)" />
+        <input id="c_isOnlyValidData" type="hidden" value="@(ViewBag.isOnlyValidData.ToString().ToLower())" />
+        <!-- 猫酷券按钮 -->
+        <div class="portlet-title" id="SearchTemplate_Mallcoo" style="background: transparent;">
+            <div class="caption">
+                @{
+                    if (level != LevelType.Shop) //商户券在PC后台不能新增或编辑
+                    {
+                        if (CheckLoginUtil.IsHasPermission(PermissionList.cv_CouponEdit))
+                        {
+                            //新增猫酷券地址处理
+                            string addMallcooRuleUrl = SelCVRuleBusiness.GetAddMallcooRuleUrl(level, ViewBag.mallID, ViewBag.mgroupID);
+
+                            foreach (var dict in DataDict_CardVoucher.CardVoucherTypeDicts)
+                            {
+                                <a class="btn btn-primary" target="_blank" role="button" href="@(addMallcooRuleUrl)@((int)dict.Key)">
+                                    <i class="icon-plus"></i>@("新增")@dict.Value
+                                </a>
+                            }
+                        }
+                    }
+                }
+            </div>
+        </div>
+        <!-- 微信券按钮 -->
+        <div class="portlet-title" id="SearchTemplate_WeiXin" style="background: transparent;display:none;">
+            <div class="caption">
+                @if (CheckLoginUtil.IsHasPermission(PermissionList.cv_CouponEdit))
+                {
+                    //微信券目前还没有在后台做新增界面
+                    @*<a class="btn btn-primary" target="_blank" role="button" href="@(WebConfig.Site_WeixinCouponAdd)?mallID=@(ViewBag.mallID)">
+                <i class="icon-plus"></i>@("新增微信券")
+                </a>*@
+                }
+            </div>
+        </div>
+        <!-- 云闪付券按钮 -->
+        <div class="portlet-title" id="SearchTemplate_YunShanFu" style="background: transparent; display:none;">
+            <div class="caption">
+                @{
+                    if (level == LevelType.Mall) //商户券在PC后台不能新增或编辑
+                    {
+                        if (CheckLoginUtil.IsHasPermission(PermissionList.cv_CouponEdit))
+                        {
+                            //新增云闪付券地址处理
+                            string addYunShanFuRuleUrl = string.Format("{0}CardVoucher/CardVoucherEdit?mallID={1}&groupID=1&cvrid=0", WebConfig.Site_MP_CouponYunShanFu, ViewBag.mallID);
+
+                            <a class="btn btn-primary" target="_blank" role="button" href="@addYunShanFuRuleUrl">
+                                <i class="icon-plus"></i>新增代金券
+                            </a>
+                        }
+                    }
+                }
+            </div>
+        </div>
+        <div class="form-customize">
+            @if (level == LevelType.Mall) //项目层才可能显示
+            {
+                <div class="form-option" id="div_search_BlevelType">
+                    <label for="">券属性</label>
+                    <div>
+                        <select class="form-control" id="sel_BlevelType" name="sel_BlevelType" data-placeholder="券属性">
+                            <option value="4">全部</option>
+                            <option value="2">项目券</option>
+                            <option value="3">集团券</option>
+                        </select>
+                    </div>
+                </div>
+            }
+            else if (level == LevelType.Group)
+            {
+                <!-- 集团层进入时，只显示集团层券模板 -->
+                <input type="hidden" id="sel_BlevelType" name="sel_BlevelType" value="1" />
+            }
+            else
+            {
+                <!-- 商户层进入时，只显示商户层券模板 -->
+                <input type="hidden" id="sel_BlevelType" name="sel_BlevelType" value="5" />
+            }
+            <div class="form-option">
+                <label for="">券类型</label>
+                <div>
+                    <select class="form-control" id="sel_Type" name="sel_Type" data-placeholder="状态">
+                        <option value="0">全部</option>
+                        @foreach (var dict in DataDict_CardVoucher.CardVoucherTypeDicts)
+                        {
+                            if (DataDict_CardVoucher.CardVoucherTypeDicts.Count == 1)
+                            {
+                                <option value="@((int)dict.Key)" selected="selected">@dict.Value</option>
+                            }
+                            else
+                            {
+                                <option value="@((int)dict.Key)">@dict.Value</option>
+                            }
+                        }
+                    </select>
+                </div>
+            </div>
+            <div class="form-option">
+                <label for="">券名称</label>
+                <div>
+                    <input id="txt_Name" name="txt_Name" type="text" placeholder="" class="form-control">
+                </div>
+            </div>
+            @if (level != LevelType.Shop) //非商户层时可以显示集团券模板编号
+            {
+                <div class="form-option" id="div_search_groupRuleNo">
+                    <label for="">集团券模板编号</label>
+                    <div>
+                        <input id="txt_GroupRuleNo" name="txt_GroupRuleNo" type="text" placeholder="" class="form-control">
+                    </div>
+                </div>
+            }
+            @if (level == LevelType.Mall || level == LevelType.Shop)
+            {
+                <div class="form-option">
+                    <label for="">项目券模板编号</label>
+                    <div>
+                        <input id="txt_RuleNo" name="txt_RuleNo" type="text" placeholder="" class="form-control">
+                    </div>
+                </div>
+            }
+            @if (level == LevelType.Shop)
+            {
+                <!-- 商户层进入时，只有商户核销 -->
+                <input type="hidden" id="verifyType" name="verifyType" value="3" />
+            }
+            else
+            {
+                <div class="form-option" id="div_search_verifyType">
+                    <label for="">核销方</label>
+                    <div>
+                        <select class="form-control" id="verifyType" name="verifyType" data-placeholder="">
+                            <option value="0">全部</option>
+                            <option value="2">项目</option>
+                            <option value="3">商家</option>
+                        </select>
+                    </div>
+                </div>
+            }
+            <div class="form-option form-btn">
+                <button id="btnSearch" class="btn green" type="button" onclick="getlist(1)"><i class="icon-search"></i>查询</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 多选控件功能 -->
+@if (ViewBag.SelectType == 2)
+{
+    <div class="row checkbox_clear" id="div_checkbox_clear">
+        <div class="col-md-1">
+            <a onclick="btn_clearCheckbox()">清空所有选择</a>
+            <span id="span_checkbox_clear_tip" style="display:none;">已清空</span>
+        </div>
+    </div>
+}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box" style="overflow: auto;">
+            <div class="portlet-body" id="list">
+            </div>
+        </div>
+        @if (isWhole)
+        {
+            <div style="float: right;margin-right: 100px;">
+                <button id="btn_SelectCoupon" class="btn blue" type="button" style="">保存</button>
+            </div>
+        }
+    </div>
+</div>
+<!-- BEGIN CONFIRM-->
+<div id="divConfirm" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false" style="z-index: 9999;">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title" id="hid_Title">券模板核销方</h4>
+            </div>
+            <div id="div_Modal_Msg" style="word-wrap: break-word;" class="modal-body">
+            </div>
+        </div>
+    </div>
+</div>
+<!-- END CONFIRM-->
+<!-- 适用项目控件 -->
+<div id="seller_Mall_Modal_c" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialogShop">
+        <div class="modal-content" id="seller_Mall_Content_c">
+        </div>
+    </div>
+</div>
+<!-- 核销商户控件 -->
+<div id="seller_Shop_Modal_c" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialogShop">
+        <div class="modal-content" id="seller_Shop_Content_c">
+        </div>
+    </div>
+</div>
+
+
+
+@*<script type="text/javascript" src="@(Mc.CardVoucher.MP.WebSite.Core.WebConfig.SiteDomain)assets/scripts/selcvrule/RulePutList.js"></script>
+    <script type="text/javascript" src="@(Mc.CardVoucher.MP.WebSite.Core.WebConfig.SiteDomain)assets/scripts/AutoComplete.js"></script>*@
+<script type="text/javascript" src="@(Mc.CardVoucher.MP.WebSite.Core.WebConfig.SiteDomain)assets/scripts/Module/ShopShow.js"></script>
+@if (ViewBag.SelectType == 1)   //单选
+{
+    <script type="text/javascript" src="@(Mc.CardVoucher.MP.WebSite.Core.WebConfig.SiteDomain)assets/scripts/selcvrule/SelViewRadio.js?v=202410151720"></script>
+}
+else if (ViewBag.SelectType == 2)   //多选
+{
+    <script type="text/javascript" src="@(Mc.CardVoucher.MP.WebSite.Core.WebConfig.SiteDomain)assets/scripts/selcvrule/SelViewMultiple.js?v=202410151720"></script>
+}
+<script type="text/javascript">
+    //解决在有些电脑上的 select2 自动补全框无法获得焦点进行输入的问题
+    $.fn.modal.Constructor.prototype.enforceFocus = function() {};
+
+    var PageIndex = 1;
+    //每页数量
+    var PageSize = 10;
+
+    var c_couponMP_SiteDomain = "@Mc.CardVoucher.MP.WebSite.Core.WebConfig.SiteDomain";
+
+    var level = @((int)level);
+    var levelMall = 1;
+    var levelGroup = 2;
+    var levelShop = 3;
+
+    //当前已经选中的券模板ID数组
+    if (typeof (ruleIdCheckedArray) == "undefined") {
+        var ruleIdCheckedArray = [];
+    }
+    //当前已经展示过的券模板实体数组
+    var ruleList = [];
+
+    //券平台选择时
+    //platformType券平台，1.猫酷券，3.微信券
+    var ChangePlatformType = function(obj) {
+        var platformType = $(obj).parent().val();
+        $("#c_platformType").val(platformType);
+
+        $("ul[id=platformTypeUl] >li").removeClass();
+
+        $("ul[id=platformTypeUl] > li[value=" + platformType + "]").removeClass().addClass("active");
+
+        switch (platformType) {
+            case 1: //猫酷券
+                $("#SearchTemplate_Mallcoo").css('display', 'block');
+                $("#SearchTemplate_WeiXin").css('display', 'none');
+                $("#SearchTemplate_YunShanFu").css('display', 'none');
+                $("#div_search_BlevelType").show();
+                $("#div_search_verifyType").show();
+                $("#div_search_groupRuleNo").show();
+                break;
+            case 3: //微信券
+                $("#SearchTemplate_Mallcoo").css('display', 'none');
+                $("#SearchTemplate_WeiXin").css('display', 'block');
+                $("#SearchTemplate_YunShanFu").css('display', 'none');
+                $("#div_search_BlevelType").hide();
+                $("#div_search_verifyType").hide();
+                $("#div_search_groupRuleNo").hide();
+                break;
+            case 5: //武商券
+                $("#SearchTemplate_Mallcoo").css('display', 'none');
+                $("#SearchTemplate_WeiXin").css('display', 'none');
+                $("#div_search_BlevelType").hide();
+                $("#div_search_verifyType").hide();
+                $("#div_search_groupRuleNo").hide();
+                break;
+            case 6: //云闪付券
+                $("#SearchTemplate_Mallcoo").css('display', 'none');
+                $("#SearchTemplate_WeiXin").css('display', 'none');
+                $("#SearchTemplate_YunShanFu").css('display', 'block');
+                $("#div_search_BlevelType").hide();
+                $("#div_search_verifyType").hide();
+                $("#div_search_groupRuleNo").hide();
+                break;
+            case 7: //昂捷券
+                $("#SearchTemplate_Mallcoo").css('display', 'none');
+                $("#SearchTemplate_WeiXin").css('display', 'none');
+                $("#div_search_BlevelType").hide();
+                $("#div_search_verifyType").hide();
+                $("#div_search_groupRuleNo").hide();
+                break;
+            case 8: //科传券
+                $("#SearchTemplate_Mallcoo").css('display', 'none');
+                $("#SearchTemplate_WeiXin").css('display', 'none');
+                $("#div_search_BlevelType").hide();
+                $("#div_search_verifyType").hide();
+                $("#div_search_groupRuleNo").hide();
+                break;
+            default:
+                $("#SearchTemplate_Mallcoo").css('display', 'block');
+                $("#SearchTemplate_WeiXin").css('display', 'none');
+                $("#SearchTemplate_YunShanFu").css('display', 'none');
+                $("#SearchTemplate_Type").css('display', 'block');
+                $("#div_search_BlevelType").show();
+                $("#div_search_verifyType").show();
+                $("#div_search_groupRuleNo").show();
+                break;
+        }
+
+        //清空自动填充文本框
+        rulePutList.clearAutoComplete();
+
+        //清空当前选择的券模板ID数组
+        returnItem = null;
+
+        //不用清空已选择券模板ID和展示过的券模板，因为会切换券渠道，如果清空了，再切换就无法正常选中
+        //ruleList = [];
+        //ruleIdCheckedArray = [];
+
+        getlist(1);
+    }
+
+    //加载数据
+    var getlist = function(pageIndex) {
+        $("#c_vruleID").val("");
+        var pageContent = $('#list');
+        App.blockUI(pageContent, false);
+        var postData = {};
+        postData.cvr = {};
+        postData.shopID = $("#c_shopID").val();
+        postData.platformType = $("#c_platformType").val();
+        postData.blevelType = $("#sel_BlevelType").val();
+        postData.cvr.MallID = $("#c_mallID").val();
+        if (level == levelGroup) { //集团层才需要处理集团ID
+            postData.cvr.GroupID = $("#c_groupID").val();
+        }
+        postData.cvr.RuleNo = $("#txt_RuleNo").val();
+        postData.cvr.GroupRuleNo = $("#txt_GroupRuleNo").val();
+        //集团层投放控件，集团券模板编号其实就是券模板编号
+        if (postData.blevelType == 1) {
+            postData.cvr.RuleNo = postData.cvr.GroupRuleNo;
+            postData.cvr.GroupRuleNo = "";
+        }
+        postData.cvr.Name = $("#txt_Name").val();
+        postData.cvr.Type = $("#sel_Type").val();
+        postData.cvr.Verification = $("#verifyType").val();//券的核销类型
+        postData.cvr.State = 3;
+        postData.type = $("#c_type").val();
+        postData.applyChannel = $("#c_applyChannel").val();
+        postData.isOnlyValidData = $("#c_isOnlyValidData").val();
+        //postData.type = "3";
+        postData.pageIndex = pageIndex;
+        postData.pageSize = PageSize;
+
+        //SelView：单选，SelViewMultiple：多选
+        $.ajax({
+            type: "POST",
+            data: postData,
+            url: '@(Mc.CardVoucher.MP.WebSite.Core.WebConfig.SiteDomain)CVRuleTemp/SelCVRule/' + '@(ViewBag.SelectType == 1 ? "SelView" : "SelViewMultiple")',
+            success: function(res) {
+                App.unblockUI(pageContent);
+                $('#list').html(res);
+
+                //券模板自动选中
+                ruleAutoChecked();
+            },
+            error: function(res) {
+                App.unblockUI(pageContent);
+                alert("获取列表失败");
+            }
+        });
+    };
+
+    //券模板自动选中
+    var ruleAutoChecked = function() {
+        if (ruleIdCheckedArray.length == 0) { return; }
+
+        var trList = $("#table_ruleput tbody tr");
+        for (var i = 0; i < trList.length; i++) {
+            var tr = $(trList[i]);
+            var cvrID = parseInt(tr.data("cvrid"));
+            if ($.inArray(cvrID, ruleIdCheckedArray) >= 0) {
+                $(tr.children("td")[1]).trigger("click");
+            }
+        }
+    }
+
+    //最终返回的商家ID（核销商户控件）
+    var seller_shopIdList = [];
+    //最终返回的核销商户对象（核销商户控件）
+    var seller_mallShopList = [];
+    //最终返回的项目ID（适用项目控件）
+    var seller_mallIdList = [];
+
+    //注：从 ~assets/scripts/selcvrule/RulePutList.js 文件复制过来的，直接引用该js文件会导致加载异常
+    //券投放控件js
+    var rulePutList = {
+        //显示适用项目
+        showJoinMall: function(e) {
+            seller_mallIdList = [];
+            var desc = $(e).data("desc");
+            desc = desc + ""; //如果只有一个ID，防止自动变更int类型
+            seller_mallIdList = desc.split(",");
+            rulePutList.initSelMallList();
+        },
+        //显示适用商户
+        showJoinShop: function(e) {
+            seller_mallShopList = [];
+            //适用项目
+            var joinMallList = $(e).data("joinmalljson");
+            //核销商户
+            var joinShopList = $(e).data("joinshopjson");
+
+            seller_mallShopList = shopShow.getChoseResult(joinMallList, joinShopList);
+            rulePutList.initSelShopList();
+        },
+
+        //初始化项目选择控件
+        initSelMallList: function() {
+            var pageContent = $('.page-content');
+            App.blockUI(pageContent, false);
+            $.ajax({
+                type: "Get",
+                xhrFields: { withCredentials: true },
+                url: c_couponMP_SiteDomain + "Module/MallShow?mgroupID=" + $("#c_groupID").val(),
+                success: function(res) {
+                    $("#seller_Mall_Content_c").html(res);
+                    App.unblockUI(pageContent);
+
+                    $("#btnConfirmSeller").hide();
+                    $('#seller_Mall_Modal_c').modal('show');
+                },
+                error: function(res) {
+                    App.showTips('加载数据失败!');
+                    App.unblockUI(pageContent);
+                }
+            });
+        },
+        //初始化商户控件数据
+        initSelShopList: function() {
+            var pageContent = $('.page-content');
+            App.blockUI(pageContent, false);
+            $.ajax({
+                type: "Get",
+                xhrFields: { withCredentials: true },
+                url: c_couponMP_SiteDomain + "Module/ShopShow",
+                success: function(res) {
+                    $("#seller_Shop_Content_c").html(res);
+                    App.unblockUI(pageContent);
+
+                    $("#btnShopConfirmSeller").hide();
+                    $('#seller_Shop_Modal_c').modal('show');
+                },
+                error: function(res) {
+                    App.showTips('加载数据失败!');
+                    App.unblockUI(pageContent);
+                }
+            });
+        },
+
+        //清除自动补全的输入
+        clearAutoComplete: function() {
+            $("#txt_Name").val("");
+
+            $("#s2id_txt_RuleNo").find(".select2-chosen").text("");
+            $("#txt_RuleNo").val("");
+
+            $("#s2id_txt_GroupRuleNo").find(".select2-chosen").text("");
+            $("#txt_GroupRuleNo").val("");
+        },
+
+        //为当前页面初始化自动补全事件
+        initAutoCompleteForPage: function() {
+            //初始化集团券模板编号
+            autoComplete.initAutoComplete({
+                input: $("#txt_GroupRuleNo"),
+                url: c_couponMP_SiteDomain + "Service/AutoCompleteSuggestForCVR",
+                data: function(params) {
+                    return {
+                        fieldName: "RuleNo",
+                        fieldValue: params,
+                        maxSelectSize: 10,
+                        mallID: 0,
+                        groupID: $("#c_groupID").val(),
+                        platformType: $("#c_platformType").val(),
+                        isOnlyValidData: true,
+                        blevelType: 1
+                    };
+                },
+                formatResult: function(repo) {
+                    if (repo.id == "-1") {
+                        if (repo.ruleno == "") {
+                            return "【清空】";
+                        }
+                        return "搜索：" + repo.ruleno;
+                    }
+                    var markup = repo.ruleno + "[" + repo.name + "]";
+                    return markup;
+                },
+                formatSelection: function(repo) {
+                    $("#txt_GroupRuleNo").val(repo.ruleno);
+                    if (repo.id != "-1") {
+                        $("#txt_Name").val(repo.name);
+                    } else {
+                        $("#txt_Name").val("");
+                    }
+                    return repo.ruleno;
+                }
+            });
+
+            //初始化项目券模板编号
+            autoComplete.initAutoComplete({
+                input: $("#txt_RuleNo"),
+                url: c_couponMP_SiteDomain + "Service/AutoCompleteSuggestForCVR",
+                data: function(params) {
+                    autoParams = {
+                        fieldName: "RuleNo",
+                        fieldValue: params,
+                        maxSelectSize: 10,
+                        mallID: $("#c_mallID").val(),
+                        platformType: $("#c_platformType").val(),
+                        isOnlyValidData: true,
+                        blevelType: 4
+                    };
+                    if (level == levelShop) {
+                        autoParams.blevelType = 5;
+                    }
+                    else {
+                        autoParams.blevelType = 4;
+                    }
+
+                    return autoParams;
+                },
+                formatResult: function(repo) {
+                    if (repo.id == "-1") {
+                        if (repo.ruleno == "") {
+                            return "【清空】";
+                        }
+                        return "搜索：" + repo.ruleno;
+                    }
+                    var markup = repo.ruleno + "[" + repo.name + "]";
+                    return markup;
+                },
+                formatSelection: function(repo) {
+                    $("#txt_RuleNo").val(repo.ruleno);
+                    if (repo.id != "-1") {
+                        $("#txt_Name").val(repo.name);
+                    } else {
+                        $("#txt_Name").val("");
+                    }
+                    return repo.ruleno;
+                }
+            });
+        },
+    };
+
+    //注：从 ~assets/scripts/AutoComplete.js 文件复制过来的，直接引用该js文件会导致加载异常
+    //自动补全控件通用js
+    var autoComplete = {
+        //初始化自动补全控件通用方法
+        initAutoComplete: function(complete) {
+            complete.input.select2({
+                ajax: {
+                    url: complete.url,
+                    dataType: 'json',
+                    quietMillis: 250,
+                    delay: 250,
+                    type: "POST",
+                    data: function(params) {
+                        complete.textChanged && complete.textChanged(params);
+                        return complete.data(params);
+                    },
+                    results: function(data, page) { // parse the results into the format expected by Select2.
+                        // since we are using custom formatting functions we do not need to alter the remote JSON data
+                        //这边一个注意事项：data中必须含有id的字段
+                        return { results: data.data };
+                    },
+                    cache: true
+                },
+                //escapeMarkup: function (markup) { return markup; }, // let our custom formatter work
+                minimumInputLength: 0,
+                initSelection: function(element, callback) {
+                    // the input tag has a value attribute preloaded that points to a preselected repository's id
+                    // this function resolves that id attribute to an object that select2 can render
+                    // using its formatResult renderer - that way the repository name is shown preselected
+                    var id = $(element).val();
+                },
+                formatResult: complete.formatResult,
+                formatSelection: complete.formatSelection,
+                dropdownCssClass: "bigdrop", // apply css that makes the dropdown taller
+                escapeMarkup: function(m) { return m; }, // we do not want to escape markup since we are displaying html in results
+            });
+        },
+        //券模板编号控件的部分名称
+        txtRuleNoNamePart: "",
+        //券模板编号名称选择事件处理
+        ruleNameFormatSelection: function(repo, model) {
+            //赋值前先清理相关自动补全内容
+            model.selectRuleID = 0;
+            model.selectGroupRuleID = 0;
+            $("#s2id_txt_RuleNo").find(".select2-chosen").text("");
+            $("#txt_RuleNo").val("");
+            $("#s2id_txt_GroupRuleNo").find(".select2-chosen").text("");
+            $("#txt_GroupRuleNo").val("");
+            $("#s2id_txt_Name").find(".select2-chosen").text("");
+
+            $("#txt_Name").val(repo.name);
+
+            if (repo.id != "-1") {
+                //当前选择的是否为集团券模板名称
+                var isGroupRule = repo.ruleno.indexOf("KQJT") == 0;
+
+                if (isGroupRule) {  //集团券模板
+                    model.selectGroupRuleID = repo.id;
+                    autoComplete.txtRuleNoNamePart = "txt_GroupRuleNo";
+                }
+                else {  //项目券模板
+                    model.selectRuleID = repo.id;
+                    autoComplete.txtRuleNoNamePart = "txt_RuleNo";
+                }
+
+                $("#s2id_" + autoComplete.txtRuleNoNamePart).find(".select2-chosen").text(repo.ruleno);
+                $("#" + autoComplete.txtRuleNoNamePart).val(repo.ruleno);
+            }
+            return repo.name;
+        },
+    };
+
+    //数据初始化
+    var initData = function() {
+        //券核销方
+        var verification = parseInt($("#c_verification").val());
+        if (verification > 0) {
+            $("#verifyType").val(verification);
+        }
+    }
+
+    $(document).ready(function() {
+
+        //兼容iframe的嵌入方式，直接在页面上加保存按钮
+        $(document).delegate("#btn_SelectCoupon", "click", function() {
+            confirmOn();
+        });
+
+        rulePutList.initAutoCompleteForPage();
+
+        initData();
+
+        getlist(1);
+    });
+</script>

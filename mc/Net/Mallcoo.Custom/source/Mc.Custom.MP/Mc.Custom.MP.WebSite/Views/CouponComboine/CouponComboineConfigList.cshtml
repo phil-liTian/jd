@@ -1,0 +1,230 @@
+﻿@using Mc.Mall.GeneralEntity;
+@using Mc.Custom.MP.WebSite.Util;
+@{
+    ViewBag.Title = "券抵扣活动规则列表";
+    //var HasPMS_ConfigEdit = CheckLoginUtil.IsHasPermission(PermissionList.QROpenMallCardEdit);
+}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>@ViewBag.Title
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formList" class="form-horizontal">
+                    <div class="form-body">
+                        <input id="mallID" name="mallID" type="hidden" value="@ViewBag.MallID" />
+                        @*<div class="form-group">
+                                <label class="control-label col-md-2">会员卡号：</label>
+                                <div class="col-md-4">
+                                    <input id="CardNo" name="cardNo" type="text" placeholder="卡号" class="form-control">
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="control-label col-md-2">手机号：</label>
+                                <div class="col-md-4">
+                                    <input id="Mobile" name="mobile" type="text" placeholder="手机号" class="form-control">
+                                </div>
+                            </div>*@
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">状态：</label>
+                            <div class="col-md-4">
+                                <select id="Status" class="form-control select2me" name="Status">
+                                    <option value="" selected="selected">全部</option>
+                                    <option value="1">启用</option>
+                                    <option value="0">禁用</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-2 col-md-9">
+                            <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>活动列表</div>
+                <div class="actions">
+                    @*@if (HasPMS_ConfigEdit)
+                        {*@
+                    <a href="@Url.Action("CouponComboineConfigEdit", "CouponComboine",new { mallid=ViewBag.MallID })" target="_blank" class="btn green btn-sm"><i class="icon-plus"></i>新增</a>
+                    @*}*@
+                    <a href="javascript:void(0);" class="btn green btn-sm" onclick="List.getList();"><i class="icon-refresh"></i>刷新</a>
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList" style="overflow: hidden !important">
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- 删除Modal -->
+<div class="modal fade" id="deleteModal" tabindex="-1" role="dialog" aria-labelledby="deleteModalTitle">
+    <div class="modal-dialog" role="document" style="width:300px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true"></span></button>
+                <h4 class="modal-title" id="deleteModalTitle">提示</h4>
+            </div>
+            <div class="modal-body form-horizontal">
+                <h4>删除此配置？</h4>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">取消</button>
+                <button type="button" class="btn btn-primary" onclick="List.removeItem();">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts
+{
+    <script type="text/javascript">
+        var mallID = '@ViewBag.MallID';
+        //var uploadFileInit = ;
+        var List = function () {
+            var pageContent = $('#divList');
+            var _pageIndex = 1;
+            var getList = function (pageIndex) {
+                if (typeof pageIndex !== "undefined") {
+                    _pageIndex = pageIndex;
+                }
+                var postData = {
+                    pageIndex: _pageIndex || 1,
+                    pageSize: 10,
+                    jsFunc: "List.getList",
+                    status: $("#Status").val(),
+                    mallId: @ViewBag.MallID,
+                };
+
+                App.blockUI(pageContent, false);
+
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    async: false,
+                    url: "/CouponComboine/CouponComboineConfigListView",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+
+                        if (res != null && res != "") {
+                            $("#divList").html(res);
+                        }
+                        fixedTableColumn();
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            };
+
+            var changeStatus = function (id, status) {
+                App.blockUI(pageContent, false);
+
+                $.ajax({
+                    type: "POST",
+                    data: {
+                        MallID: mallID,
+                        ID: id,
+                        Status: status
+                    },
+                    async: false,
+                    url: Menu.siteUrl + "CouponComboine/CouponComboineConfigChangeStatus",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res.Success) {
+                            getList(_pageIndex);
+                        } else {
+                            App.showTips('操作失败，' + res.Message);
+                        }
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            }
+
+            function deleteModal(id) {
+                _id = id;
+                $('#deleteModal').modal('show');
+            }
+
+            function removeItem() {
+                $.ajax({
+                    type: "POST",
+                    data: { MallID: mallID, ID: _id },
+                    async: false,
+                    url: "/CouponComboine/CouponComboineConfigDelete",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        $('#deleteModal').modal('hide');
+                        if (res && res.Success) {
+                            App.showTips('删除成功');
+                            getList();
+                        }
+                        else {
+                            App.showTips(res.Message);
+                        }
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        $('#deleteModal').modal('hide');
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            }
+
+            var form = $("#formList");
+            var handleForm = function () {
+                var error = $('.alert-danger', form);
+                var success = $('.alert-success', form);
+
+                $('#Keyword').keypress(function (e) {
+                    if (e.which == 13) {
+                        getList();
+                    }
+                });
+
+                $("#btnSearch").click(function () {
+                    getList();
+                });
+            }
+
+            return {
+                init: function () {
+                    handleForm();
+                    getList();
+                },
+                getList: getList,
+                changeStatus: changeStatus,
+                deleteModal: deleteModal,
+                removeItem: removeItem,
+            };
+        }();
+
+        Window.appInit = function () {
+            List.getList();
+            $('#btnSearch').click(function () {
+                List.getList();
+            });
+        };
+    </script>
+}

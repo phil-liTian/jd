@@ -1,0 +1,48 @@
+@using Mc.ClientUser.Entity.AliPay
+@using Mc.ClientUser.MP.Business.AliPay
+@model List<AliPayCardUpgradeDetail>
+@{
+    var modern = ViewBag.Modern == true;
+}
+<div class="devcfg-table-scroll">
+    <table class="table devcfg-table devcfg-details">
+        <colgroup>
+            <col class="devcfg-detail-id" />
+            <col class="devcfg-detail-user" />
+            <col />
+            <col class="devcfg-detail-status" />
+            <col class="devcfg-detail-retry" />
+            <col class="devcfg-detail-time" />
+            @if (modern) { <col /><col /><col /><col /><col /> }
+            <col class="devcfg-detail-action" />
+        </colgroup>
+        <thead><tr><th>明细 ID</th><th>用户 ID</th><th>卡关联</th><th>处理状态</th><th>重试次数</th><th>更新时间</th>@if (modern) { <th>回滚状态</th><th>回滚尝试</th><th>回滚目标模板</th><th>回滚错误</th><th>回滚时间</th> }<th>操作</th></tr></thead>
+        <tbody>
+        @if (Model == null || Model.Count == 0)
+        {
+            <tr><td class="devcfg-empty" colspan="@(modern ? 12 : 7)">@(ViewBag.Filtered == true ? "没有匹配的明细，可修改用户 ID 或重置筛选。" : "还没有生成升级或回滚明细。")</td></tr>
+        }
+        @foreach (var item in Model ?? new List<AliPayCardUpgradeDetail>())
+        {
+            var rollbackError = AliPayCardUpgradeDetailQuery.RollbackError(item);
+            <tr>
+                <td class="devcfg-data">@item.ID</td>
+                <td class="devcfg-data">@item.UserID</td>
+                <td class="devcfg-data">@(string.IsNullOrEmpty(item.RefID) ? "—" : item.RefID)</td>
+                <td><span class="devcfg-detail-state is-@AliPayCardUpgradeDetailQuery.StatusKey(item, modern)">@AliPayCardUpgradeDetailQuery.StatusName(item, modern)</span></td>
+                <td class="devcfg-data">@item.RetryCount</td>
+                <td class="devcfg-data devcfg-muted">@item.UpdateTime.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                @if (modern)
+                {
+                    <td>@AliPayCardUpgradeDetailQuery.RollbackStatusName(item.RollbackState)</td>
+                    <td class="devcfg-data">@item.RollbackAttemptCount</td>
+                    <td class="devcfg-data">@(string.IsNullOrEmpty(item.RollbackTargetTemplateID) ? "—" : item.RollbackTargetTemplateID)</td>
+                    <td>@if (!string.IsNullOrEmpty(rollbackError)) { <details><summary>查看回滚错误</summary><span class="devcfg-detail-text">@rollbackError</span></details> } else { <span>—</span> }</td>
+                    <td class="devcfg-data devcfg-muted">@(item.RollbackTime?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—")</td>
+                }
+                <td><button type="button" class="devcfg-link" data-detail-id="@item.ID" aria-label="查看明细 @item.ID">查看明细</button></td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

@@ -1,0 +1,374 @@
+{% extends "base/layout.njk" %}
+{% block title %}邀请活动列表{% endblock %}
+
+{% block css %}{% endblock %}
+
+{% block content %}
+<!-- 引入列表视图模板 -->
+{% include "StudentInvitation/InviteListView.njk" %}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>查询
+                </div>
+                <div class="tools">
+                    <a class="collapse" href="javascript:;"></a>
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-5">
+                                <div class="form-group">
+                                    <label class="col-md-2 control-label">有效期</label>
+                                    <div class="col-md-10 form-inline">
+                                        <input type="text" id="StartTime" class="form-control input-medium daterangepicker-medium" placeholder="开始时间">
+                                        至
+                                        <input type="text" id="EndTime" class="form-control input-medium daterangepicker-medium" placeholder="结束时间">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">邀请活动名称</label>
+                                    <div class="col-md-9">
+                                        <input id="Name" name="Name" type="text" placeholder="邀请活动名称" class="form-control input-large">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-2">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">状态</label>
+                                    <div class="col-md-6">
+                                        <select id="Status" name="Status" class="form-control" data-placeholder="请选择">
+                                            <option value="">全部</option>
+                                            <option value="2">已上线</option>
+                                            <option value="1">已下线</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="form-actions fluid">
+                                <div class="col-md-offset-1 col-md-11">
+                                    <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-reorder"></i>邀请活动列表
+                </div>
+                <div class="actions" id="action-buttons-container">
+                    <script type="text/template" id="action-buttons-template">
+                        {% raw %}
+                        <a href="{{ addUrl }}" class="btn green btn-sm"><i class="icon-plus"></i>新增</a>
+                        <a href="javascript:void(0);" class="btn green btn-sm" id="btn-refresh"><i class="icon-refresh"></i>刷新</a>
+                        <a href="javascript:void(0);" class="btn green btn-sm" id="btn-export"><i class="icon-download"></i>导出</a>
+                        {% endraw %}
+                    </script>
+                </div>
+            </div>
+            <div class="portlet-body" id="divList">
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+    <script type="text/javascript">
+        // 权限检查，默认显示被邀请人奖励列
+        var hasFriendsRewardPermission = true;
+        if (typeof checkPermission !== 'undefined' && window.permissionList && Array.isArray(window.permissionList)) {
+            hasFriendsRewardPermission = checkPermission(['StudentInvitationFriendsReward']);
+        }
+
+        var InviteList = (function() {
+            var getting = false;
+
+            function initDatePicker() {
+                $('#StartTime,#EndTime').daterangepicker({
+                    "timePicker": true,
+                    "singleDatePicker": true,
+                    "timePicker24Hour": true,
+                    "timePickerSeconds": true,
+                    "autoUpdateInput": false,
+                    "locale": {
+                        "applyLabel": "确认",
+                        "cancelLabel": "删除",
+                        "format": "YYYY-MM-DD HH:mm:ss"
+                    },
+                });
+
+                $('#StartTime,#EndTime').on('apply.daterangepicker', function (ev, picker) {
+                    $(this).val(picker.startDate.format('YYYY-MM-DD HH:mm:ss'));
+                });
+
+                $('#StartTime,#EndTime').on('cancel.daterangepicker', function (ev, picker) {
+                    $(this).val('');
+                });
+            }
+
+            function renderActionButtons() {
+                var container = document.getElementById('action-buttons-container');
+                var template = document.getElementById('action-buttons-template').innerHTML;
+                var data = {
+                    addUrl: `${Menu.sitePath}/StudentInvitation/EditInviteActivity?mallID=${Menu.mallID}&groupID=${Menu.groupID()}`
+                };
+                container.innerHTML = nunjucks.renderString(template, data);
+
+                // 绑定刷新和导出按钮事件
+                document.getElementById('btn-refresh').addEventListener('click', function() {
+                    getInviteList();
+                });
+                document.getElementById('btn-export').addEventListener('click', function() {
+                    exportInviteList();
+                });
+            }
+
+            function controlFriendsRewardCol() {
+                // 只有明确检查无权限时才隐藏列
+                if (hasFriendsRewardPermission === false) {
+                    $('.friends-reward-col').hide();
+                }
+            }
+
+            function renderList(data) {
+                var template = document.getElementById('b-template').innerHTML;
+                
+                // 调试信息
+                console.log('Menu object:', window.Menu);
+                console.log('Menu.sitePath:', window.Menu ? window.Menu.sitePath : 'undefined');
+                
+                var html = nunjucks.renderString(template, {
+                    dataList: data.dataList,
+                    hasFriendsReward: hasFriendsRewardPermission,
+                    groupID: data.groupID,
+                    colspanCount: hasFriendsRewardPermission ? 8 : 7,
+                    Menu: window.Menu || {}
+                });
+                $('#divList').html(html);
+
+                // 调试：检查渲染后的链接
+                console.log('Rendered HTML sample:', html.substring(0, 500));
+                var firstEditBtn = $('.edit-btn').first();
+                if (firstEditBtn.length) {
+                    console.log('First edit button data-href:', firstEditBtn.data('href'));
+                }
+
+                // 控制被邀请人奖励列显示
+                controlFriendsRewardCol();
+
+                // 绑定操作按钮事件
+                bindOperationEvents();
+
+                // 渲染分页
+                if (data.pager) {
+                    $("#pager").mcPager({
+                        pageIndex: data.pager.pageIndex || 1,
+                        pageSize: data.pager.pageSize || 10,
+                        totalPageCount: data.pager.totalCount || 0,
+                        className: "pagination",
+                        ajaxProviderFormat: "InviteList.getList({0})"
+                    });
+                }
+            }
+
+            function bindOperationEvents() {
+                // 编辑按钮
+                $('.edit-btn').on('click', function(e) {
+                    e.preventDefault();
+                    var url = $(this).data('href');
+                    console.log('Edit button clicked, URL:', url);
+                    location.href = url;
+                });
+
+                // 状态切换按钮
+                $('.status-btn').on('click', function() {
+                    var id = $(this).data('id');
+                    var status = $(this).data('status');
+                    changeStatus(id, status);
+                });
+
+                // 查看记录按钮
+                $('.record-btn').on('click', function(e) {
+                    e.preventDefault();
+                    var url = $(this).data('href');
+                    console.log('Record button clicked, URL:', url);
+                    location.href = url;
+                });
+            }
+
+            //获取分页列表
+            var getInviteList = function(pageIndex) {
+                if (getting) return;
+                getting = true;
+
+                var pageContent = $('#divList');
+                App.blockUI(pageContent, false);
+
+                var postData = {
+                    mallId: Menu.mallID,
+                    status: $("#Status").val(),
+                    name: $("#Name").val(),
+                    startTime: $("#StartTime").val(),
+                    endTime: $("#EndTime").val(),
+                    jsFunc: "InviteList.getList",
+                    pageIndex: (pageIndex == null) ? 1 : pageIndex,
+                    pageSize: App.PageSize
+                };
+
+                $.ajax({
+                    type: 'POST',
+                    contentType: 'application/json',
+                    url: '/api/invite/StudentInvitation/ListView',
+                    data: JSON.stringify(postData),
+                    success: function(res) {
+                        App.unblockUI(pageContent);
+                        getting = false;
+
+                        if (res && res.m === 1 && res.d) {
+                            var data = res.d;
+                            renderList({
+                                dataList: data.data || [],
+                                hasFriendsReward: hasFriendsRewardPermission,
+                                groupID: Menu.groupID(),
+                                pager: {
+                                    pageIndex: data.pageIndex || 1,
+                                    pageSize: data.pageSize || 10,
+                                    totalCount: data.totalCount || 0
+                                }
+                            });
+                        } else {
+                            $('#divList').html('<div style="text-align:center;padding:20px;">暂无数据</div>');
+                            App.showTips(res.e || '加载数据失败');
+                        }
+                    },
+                    error: function(res) {
+                        App.unblockUI(pageContent);
+                        getting = false;
+                        $('#divList').html('<div style="text-align:center;padding:20px;">请求失败</div>');
+                    }
+                });
+            };
+
+            var getList = function(pageIndex) {
+                getInviteList(pageIndex);
+            };
+
+            var exportInviteList = function() {
+
+                // 构建查询参数
+                var params = {
+                    mallId: parseInt( Menu.mallID),
+                    name: $('#Name').val() || '',
+                    status: parseInt($('#Status').val()) || '',
+                    startTime: $('#StartTime').val() || '',
+                    endTime: $('#EndTime').val() || '',
+                };
+
+                // 将参数转换为URL查询字符串
+                var queryString = Object.keys(params).map(function(key) {
+                    return encodeURIComponent(key) + '=' + encodeURIComponent(params[key]);
+                }).join('&');
+
+                App.showTips("正在导出，请稍候...", 1500);
+
+                // 使用GET方式跳转
+                let url = '/api/invite/StudentInvitation/ExportInviteList?' + queryString
+                location.href = url;
+            };
+
+            var changeStatus = function(inviteID, oldStatus) {
+                var intStatus = 0;
+                var msg = "";
+                if (oldStatus == 2) {  // OnLine
+                    msg = "您确定要下线该活动么？";
+                    if (!confirm(msg)) {
+                        return;
+                    }
+                    intStatus = 1;
+                } else {
+                    msg = "上线该活动会同步下线其他活动，确定上线么？";
+                    if (!confirm(msg)) {
+                        return;
+                    }
+                    intStatus = 2;
+                }
+
+                var pageContent = $('#divList');
+                App.blockUI(pageContent, false);
+
+                $.ajax({
+                    type: "POST",
+                    contentType: "application/json",
+                    url: "/api/invite/StudentInvitation/ChangeInviteActivityStatus",
+                    data: JSON.stringify({
+                        mallId: Menu.mallID,
+                        id: inviteID,
+                        status: intStatus
+                    }),
+                    success: function(res) {
+                        App.unblockUI(pageContent);
+                        if (res && res.m === 1) {
+                            App.showTips("保存成功！", 1500, function() {
+                                getInviteList();
+                            });
+                        } else {
+                            App.showTips(res.e || '保存失败', 1500);
+                        }
+                    },
+                    error: function(res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('保存失败，请重试!');
+                    }
+                });
+            };
+
+            return {
+                init: function() {
+                    initDatePicker();
+                    renderActionButtons();
+                    bindSearchEvent();
+                    getInviteList();
+                },
+                getInviteList: getInviteList,
+                getList: getList,
+                exportInviteList: exportInviteList,
+                changeStatus: changeStatus
+            };
+
+            function bindSearchEvent() {
+                // 绑定查询按钮点击事件
+                $('#btnSearch').on('click', function() {
+                    getInviteList(1); // 从第一页开始查询
+                });
+            }
+        })();
+
+        // 全局函数，供分页组件调用
+        List = InviteList;
+
+        Window.appInit = function() {
+            InviteList.init();
+        };
+    </script>
+{% endblock %}

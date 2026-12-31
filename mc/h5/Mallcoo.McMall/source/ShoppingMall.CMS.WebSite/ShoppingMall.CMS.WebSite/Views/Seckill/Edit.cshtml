@@ -1,0 +1,520 @@
+﻿@using ShoppingMall.CMS.BusinessModel;
+@using ShoppingMall.Entity;
+@model Seckill
+@{
+    ViewBag.Title = "秒杀";
+    ViewBag.ParentMenuName = "营销活动";
+
+    var IsEdit = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.SeckillEdit);
+
+    var readOnly = (bool)ViewBag.ReadOnly;
+    List<Mall.Entity.Shop> shops = ViewBag.Shops as List<Mall.Entity.Shop>;
+}
+@Html.Partial("BreadCrumb")
+
+@section styles{
+    <link href="~/assets/css/progressive.css" type="text/css" rel=" stylesheet" />
+    <style>
+        .customizeStyle {
+            min-height: 300px;
+            position: relative;
+        }
+
+            .customizeStyle .blockElement {
+                opacity: 1 !important;
+            }
+    </style>
+}
+
+<form id="form1" action="" class="form-horizontal customizeStyle">
+    <input type="hidden" value="@ViewBag.MallConfig.ProductMoney" id="productMoney" />
+    <input type="hidden" value="@ViewBag.MallConfig.ProductBonus" id="productBonus" />
+    <input id="ID" name="ID" type="hidden" value="@Model.ID" />
+    <input id="MallID" name="MallID" type="hidden" value="@ViewBag.MallID" />
+    <input id="ItemModels" type="hidden" value="@(Newtonsoft.Json.JsonConvert.SerializeObject(ViewBag.ItemModels))" />
+    <div class="portlet green box">
+        <div class="portlet-body">
+            <div class="portlet">
+                <div class="portlet">
+                    <div class="portlet-title">
+                        <div class="caption">活动设置</div>
+                    </div>
+                </div>
+            </div>
+            <div class="row ">
+                <div class="col-md-8">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">活动类型</label>
+                        <div class="col-md-9">
+                            <select id="activityTypeSelect" class="form-control" name="ActivityType" style="width:200px;display: inline;" onchange="Edit.activityTypeChange()" disabled="@(Model.ID > 0)">
+                                <option value="2" selected="@((Model.ID > 0&&Model.ActivityType==ShoppingMall.Enum.SeckillType.ValidityPeriod)||Model.ID==0)">普通秒杀</option>
+                                <option value="1" selected="@((Model.ID > 0&&Model.ActivityType==ShoppingMall.Enum.SeckillType.TimePeriod))">限时秒杀</option>
+                            </select>
+                            <div id="tipMsg" style="color:red;font-size:12px;display: inline;">需升级小程序至2.5.43及以上版本</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row divExpire" style="display:none;">
+                <div class="col-md-8">
+                    <div class="form-group">
+                        <label class="control-label col-md-3"> <span class="required">*</span>活动时间</label>
+                        <div class="col-md-4 form_datetime">
+                            <div class="input-group date form_datetime">
+                                <input id="BeginTime" @(readOnly ? "disabled" : "") name="BeginTime" type="text" value="@(Model.ID>0 ? Model.BeginTime.ToString("yyyy-MM-dd HH:mm:00"):"")" size="16" readonly="" class="form-control" placeholder="开始时间" autocomplete="off" data-date-format="yyyy-mm-dd HH:mm:00">
+                                <span class="input-group-btn">
+                                    <button type="button" class="btn default date-reset" @(readOnly ? "disabled" : "") onclick="Edit.clearDate($('#BeginTime'))"><i class="fa fa-times"></i></button>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="col-md-4 form_datetime">
+                            <div class="input-group date form_datetime">
+                                <input id="EndTime" @(readOnly ? "disabled" : "") name="EndTime" type="text" value="@(Model.ID>0 ? Model.EndTime.ToString("yyyy-MM-dd HH:mm:59"):"")" size="16" readonly="" class="form-control" placeholder="结束时间" autocomplete="off" data-date-format="yyyy-mm-dd HH:mm:59">
+                                <span class="input-group-btn">
+                                    <button type="button" class="btn default date-reset" @(readOnly ? "disabled" : "") onclick="Edit.clearDate($('#EndTime'))"><i class="fa fa-times"></i></button>
+                                </span>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+
+            <div class="row divPeriod">
+                <div class="col-md-8">
+                    <div class="form-group">
+                        <label class="control-label col-md-3"> <span class="required">*</span>活动时间</label>
+                        <div class="col-md-5 form_datetime">
+                            <div class="input-group date form_datetime">
+                                <input id="ActivityDate" @(readOnly ? "disabled" : "") name="ActivityDate" type="text" value="@(Model.ID>0 ? Model.ActivityDate.ToString("yyyy-MM-dd"):"")" size="16" readonly="" class="form-control" placeholder="开始时间" autocomplete="off" data-date-format="yyyy-mm-dd">
+                                <span class="input-group-btn">
+                                    <button type="button" class="btn default date-reset" @(readOnly ? "disabled" : "") onclick="Edit.clearActivityDate()"><i class="fa fa-times"></i></button>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="col-md-4">
+                            <select id="Period" name="Period" class="form-control select2" autocomplete="off" @(readOnly ? "disabled" : "")>
+                                <option value="-1">请选择</option>
+                                @foreach (var t in ShoppingMall.CMS.WebSite.Util.SeckillUtil.SeckillPeriodDict)
+                                {
+                                    <option value="@((int)t.Key)" @(Model.ID > 0 && Model.Period == t.Key ? "selected" : "")>@t.Value</option>
+                                }
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-8">
+                    <div class="form-group">
+                        <label class="control-label col-md-3"><span class="required">*</span>活动名称</label>
+                        <div class="col-md-5">
+                            <input type="text" id="Name" name="Name" placeholder="请输入活动名称，限20个字" class="form-control" value="@Model.Name" @(readOnly ? "readonly" : "") maxlength="20">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-8">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">排序权重</label>
+                        <div class="col-md-5">
+                            <input type="text" id="Rank" name="Rank" class="form-control" value="@Model.Rank" @(readOnly ? "readonly" : "") autocomplete="off" placeholder="请输入整数">
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-8">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">库存释放 </label>
+                        <div class="col-md-5">
+                            @if (Model.ID > 0 && Model.StockReleaseType == 1)
+                            {
+                                <input type="checkbox" id="StockReleaseType" name="StockReleaseType" class="make-switch" checked data-on="success" data-off="warning">
+                            }
+                            else
+                            {
+                                <input type="checkbox" id="StockReleaseType" name="StockReleaseType" class="make-switch" data-on="success" data-off="warning">
+                            }
+                            <div style="color:gray;">活动有效期结束后自动释放剩余已锁定商品库存并下线活动</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row divExpire" style="display:none;">
+                <div class="col-md-8">
+                    <div class="form-group">
+                        <label class="control-label col-md-3">按时段配置</label>
+                        <div class="col-md-5">
+                            @if (Model.ID > 0 && Model.PartTimeList.Count > 0)
+                            {
+                                <input type="checkbox" id="OpenedPT" name="OpenedPT" class="make-switch" checked data-on="success" data-off="warning">
+                            }
+                            else
+                            {
+                                <input type="checkbox" id="OpenedPT" name="OpenedPT" class="make-switch" data-on="success" data-off="warning">
+                            }
+                            <div style="color:gray;">活动有效期内按以下时段循环开启秒杀活动</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row divExpire" id="weekSelect" style="display:none;">
+                <div class="col-md-8">
+                    <div class="form-group">
+                        <label class="control-label col-md-3"></label>
+                        <div class="col-md-9">
+                            <div class="checkbox-list">
+                                <label class="checkbox-inline">
+                                    <input type="checkbox" value="1" name="PartTimeList" checked="@(Model.ID>0&&Model.PartTimeList.IndexOf(1)>-1)">
+                                    周一
+                                </label>
+                                <label class="checkbox-inline">
+                                    <input type="checkbox" value="2" name="PartTimeList" checked="@(Model.ID>0&&Model.PartTimeList.IndexOf(2)>-1)">
+                                    周二
+                                </label>
+                                <label class="checkbox-inline">
+                                    <input type="checkbox" value="3" name="PartTimeList" checked="@(Model.ID>0&&Model.PartTimeList.IndexOf(3)>-1)">
+                                    周三
+                                </label>
+                                <label class="checkbox-inline">
+                                    <input type="checkbox" value="4" name="PartTimeList" checked="@(Model.ID>0&&Model.PartTimeList.IndexOf(4)>-1)">
+                                    周四
+                                </label>
+                                <label class="checkbox-inline">
+                                    <input type="checkbox" value="5" name="PartTimeList" checked="@(Model.ID>0&&Model.PartTimeList.IndexOf(5)>-1)">
+                                    周五
+                                </label>
+                                <label class="checkbox-inline">
+                                    <input type="checkbox" value="6" name="PartTimeList" checked="@(Model.ID>0&&Model.PartTimeList.IndexOf(6)>-1)">
+                                    周六
+                                </label>
+                                <label class="checkbox-inline">
+                                    <input type="checkbox" value="7" name="PartTimeList" checked="@(Model.ID>0&&Model.PartTimeList.IndexOf(7)>-1)">
+                                    周日
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row divDPT divExpire" style="display:none;">
+                <div class="col-md-8">
+                    <div class="form-group">
+                        <label class="control-label col-md-3"></label>
+                        <div class="col-md-9">
+                            <div class="checkbox-list">
+                                <label class="checkbox-inline">
+                                    <input type="checkbox" value="1" name="openedDPT" onchange="Edit.dptChange()" @(Model.ID > 0 && Model.DPTList.Count > 0 ? "checked" : "")>
+                                    配置单日时段
+                                    <button id="btnAddDPT" type="button" class="btn blue">新增</button>
+                                </label>
+                                <br />
+                                <br />
+                                <span style="color:gray">
+                                    &nbsp; &nbsp;&nbsp; 若不填写适用时间，则默认可用时段为每日00:00:00-23:59:59
+                                </span>
+                            </div>
+
+                            <div id="divDPT" class="col-md-9">
+
+                                @if (Model.ID > 0 && Model.DPTList.Count > 0)
+                                {
+                                    var list = Model.DPTList.Select(x => new { x.TimeBegin, x.TimeEnd }).Distinct().OrderBy(x => x.TimeBegin).ToList();
+                                    foreach (var item in list)
+                                    {
+                                        var startTime = (item.TimeBegin.Hours + ":" + (item.TimeBegin.Minutes < 10 ? "0" + item.TimeBegin.Minutes : "" + item.TimeBegin.Minutes));
+                                        var endTime = (item.TimeEnd.Hours + ":" + (item.TimeEnd.Minutes < 10 ? "0" + item.TimeEnd.Minutes : "" + item.TimeEnd.Minutes));
+
+                                        <div style="border:1px solid #cccccc; display: inline-block; padding:7px;">
+                                            <div style="display:inline-block; width:110px;">
+                                                <input name="txt_TimeBegin" type="text" class="form-control inputmask" tabindex="104" value="@startTime" data-inputmask="'alias': 'time'">
+                                            </div>
+                                            <label style="display:inline-block; margin-left:10px; margin-right:10px;">至</label>
+                                            <div style="display:inline-block; width:110px;">
+                                                <input name="txt_TimeEnd" type="text" class="form-control inputmask" tabindex="104" value="@endTime" data-inputmask="'alias': 'time'">
+                                            </div>
+                                            <div style="display:inline-block;">
+
+
+                                                <button type="button" name="btn_DeleteDPT" class="btn btn-default">删除</button>
+                                            </div>
+                                        </div>
+                                    }
+                                }
+                                else
+                                {
+                                    <div style="border:1px solid #cccccc; display: inline-block; padding:7px;">
+                                        <div style="display:inline-block; width:110px;">
+                                            <input name="txt_TimeBegin" type="text" class="form-control inputmask" tabindex="104" data-inputmask="'alias': 'time'">
+                                        </div>
+                                        <label style="display:inline-block; margin-left:10px; margin-right:10px;">至</label>
+                                        <div style="display:inline-block; width:110px;">
+                                            <input name="txt_TimeEnd" type="text" class="form-control inputmask" tabindex="104" data-inputmask="'alias': 'time'">
+
+                                        </div>
+                                        <div style="display:inline-block;">
+                                            <button type="button" name="btn_DeleteDPT" class="btn btn-default">删除</button>
+                                        </div>
+                                    </div>
+                                }
+
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="portlet-body">
+            <div class="portlet">
+                <div class="portlet-title">
+                    <div class="caption">商品设置</div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="form-group">
+                        <label class=" col-md-3 col-md-offset-2"><span class="required" style="color:red">*</span>&nbsp;选择商品</label>
+                        <label class="control-label col-md-7">&nbsp;</label>
+                        <div class=" col-md-9 col-md-offset-2" style=""> <span style="color:gray;">最多选择5000个商品，一个商品SKU只能参加一个时间段里的一个活动。</span></div>
+                    </div>
+                    <div class="form-group">
+                        <div class="col-md-6">
+                            @if (!readOnly)
+                            {
+                                <a href="javascript:void(0);" id="btnAddProduct" style="margin-left:115px;">添加秒杀商品</a>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="table-responsive" id="items">
+                        @*@Html.Partial("~/Views/Seckill/ItemListView.cshtml", new { model = new Request<List<SeckillItemModel>> { Data = new List<SeckillItemModel> { new SeckillItemModel { ProductName = "xx2" } } } })*@
+                        @Html.Partial("~/Views/Seckill/ItemListView.cshtml")
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div style="background-color: #f5f5f5; border-top: 1px solid #e5e5e5; padding: 20px 10px;">
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="col-md-6">
+                        <div class="col-md-offset-3 col-md-9">
+                            @if (IsEdit && !readOnly)
+                            {
+                                <input type="button" id="btnSave" onclick="return Edit.doEdit()" class="btn light green" value="保存" />
+                            }
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+</form>
+
+
+
+@*新增精选商品时的选择模块Start*@
+<div id="itemSelectModal" class="modal fade bs-modal-lg" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog" style="width: 75%; height: 100%; position: absolute; left: 13%; margin: 0px !important; ">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                @*<h4 id="lblSelTitle" class="modal-title">选择商品</h4>*@
+
+                <div class="row portlet-subtitle">
+                    <div class="col-md-12 progressive" style="width:50%;margin-left:-50px;">
+                        <div data-count="1" class="active" id="tab1">选择商品</div>
+                        <div data-count="2" id="tab2">设置秒杀价</div>
+                    </div>
+                </div>
+
+            </div>
+            <div class="modal-body">
+                <form id="itemSelectFormInfo" class="horizontal-form">
+                    <div class="form-body" data-always-visible="1" data-rail-visible1="1">
+                        <div class="row">
+                            <div class="form-group col-md-12" style="margin-left:0px;">
+                                <div class="col-md-3">
+                                    <input type="text" id="keyword" placeholder="商品编码、商品名称、sku编码" class="form-control inline" onkeydown="if(event.keyCode==13)return false;" />
+                                </div>
+
+                                <div class="col-md-3">
+                                    <select id="ShopID" name="ShopID" class="form-control select2me">
+                                        <option value="0">全部商户</option>
+                                        @foreach (var item in shops)
+                                        {
+                                            <option value="@item.ID">@item.Name</option>
+                                        }
+                                    </select>
+                                </div>
+                                <button id="btnSearchItem" class="btn blue" type="button"><i class="icon-search"></i>搜索</button>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="table-responsive" id="list"></div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+
+                <form id="itemSelectFormInfo2" class="horizontal-form" style="display:none;">
+                    <div class="form-body" data-always-visible="1" data-rail-visible1="1">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="table-responsive" id="list2"></div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button id="btnSwitchModal" type="button" class="btn blue" onclick="Edit.switchModal()" style="">下一步</button>
+                <button id="btnCancel" type="button" data-dismiss="modal" class="btn default">关闭</button>
+                <button id="btnConfirmOK" type="button" class="btn blue" style="display:none;">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+@*新增精选商品时的选择模块End*@
+
+
+<div id="changeRankOKModal" class="modal fade bs-modal-lg" tabindex="-1" aria-hidden="true">
+    <input type="hidden" id="specID" />
+    <div class="modal-dialog" style="width:56%; height:100%;position: absolute;left: 26%;margin: 0px !important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 id="lblSelTitle" class="modal-title">修改排序权重</h4>
+            </div>
+            <div class="modal-body">
+                <form action="#" class="horizontal-form">
+                    <div class="form-body" data-always-visible="1" data-rail-visible1="1">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">排序权重</label>
+                                    <div class="col-md-5">
+                                        <input type="number" class="form-control" id="textRank" step="1" min="0" max="9999" autocomplete="off" placeholder="请输入整数">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn default">取消</button>
+                <button id="btnChangeRankOK" type="button" class="btn blue">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<div id="changeSeckillPriceOKModal" class="modal fade bs-modal-lg" tabindex="-1" aria-hidden="true">
+    <input type="hidden" id="specID" />
+    <div class="modal-dialog" style="width:56%; height:100%;position: absolute;left: 26%;margin: 0px !important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 id="lblSelTitle" class="modal-title">修改秒杀价</h4>
+            </div>
+            <div class="modal-body">
+                <form action="#" class="horizontal-form">
+                    <div class="form-body" data-always-visible="1" data-rail-visible1="1">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">秒杀价</label>
+                                    <div class="col-md-5">
+                                        <input type="hidden" id="textProductName" />
+                                        <input type="hidden" id="textPropertyValueNames" />
+                                        <input type="hidden" id="textMarketPrice" />
+                                        <input type="number" id="textSeckillPrice" step="1" min="0" max="9999" class="form-control input-medium inline" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn default">取消</button>
+                <button id="btnChangeSeckillPriceOK" type="button" class="btn blue">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="changeSeckillStockOKModal" class="modal fade bs-modal-lg" tabindex="-1" aria-hidden="true">
+    <input type="hidden" id="txtspecID" />
+    <div class="modal-dialog" style="width:56%; height:100%;position: absolute;left: 26%;margin: 0px !important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 id="lblSelTitle" class="modal-title">修改秒杀库存</h4>
+            </div>
+            <div class="modal-body">
+                <form action="#" class="horizontal-form">
+                    <div class="form-body" data-always-visible="1" data-rail-visible1="1">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">秒杀库存</label>
+                                    <div class="col-md-5">
+                                        <input type="hidden" id="txtProductName" />
+                                        <input type="hidden" id="txtPropertyValueNames" />
+                                        <input type="hidden" id="txtStock" />
+                                        <input type="number" id="txtSeckillStock" step="1" min="0" max="99999" class="form-control input-medium inline" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn default">取消</button>
+                <button id="btnChangeSeckillStockOK" type="button" class="btn blue">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts{
+    <link href="~/assets/css/select2/select2.css" rel="stylesheet" />
+    <script src="~/assets/scripts/calculationUtil.js?v=2020007171505"></script>
+    <script src="~/assets/scripts/select2/select2.min.js"></script>
+    <!--inputmask-->
+    <script src="https://i0.mallcoo.net/public/cms/mp/plugins/jquery.inputmask/inputmask.js"></script>
+    <script src="https://i0.mallcoo.net/public/cms/mp/plugins/jquery.inputmask/inputmask.numeric.extensions.js"></script>
+    <script src="https://i0.mallcoo.net/public/cms/mp/plugins/jquery.inputmask/jquery.inputmask.js"></script>
+    <script src="https://i0.mallcoo.net/public/cms/mp/plugins/jquery.inputmask/jquery.inputmask.bundle.min.js"></script>
+    <!--inputmask:end-->
+
+    <script src="~/assets/scripts/seckill/edit.js?v=20240318"></script>
+    <script type="text/javascript">
+        $(document).ready(function () {
+            Edit.init();
+        });
+    </script>
+}

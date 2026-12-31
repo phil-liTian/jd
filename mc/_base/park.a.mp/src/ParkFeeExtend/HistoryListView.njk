@@ -1,0 +1,275 @@
+<style>
+    .tr-hover {
+        background-color: #f5f5f5;
+    }
+
+    .btnpad {
+        font-size: 13px !important;
+        padding: 0 !important;
+    }
+</style>
+
+<script type="text/template" id="list-template">
+{% raw %}
+
+<div class="tableinner" style="overflow-x:scroll;">
+    <table class="table table-bordered fixed_table table-responsive">
+        <thead>
+            <tr>
+                <th style="text-align:center">车场名称</th>
+                <th style="text-align:center">车辆流水号</th>
+                <th style="text-align:center">线上车场订单号</th>
+                <th style="text-align:center">支付交易编号</th>
+                <th style="text-align:center">线下车场订单号</th>
+                <th style="text-align:center">车牌号</th>
+                <th style="text-align:center">磁卡/小票</th>
+                <th style="text-align:center">停车时长(分钟)</th>
+                <th style="text-align:center">会员卡号</th>
+                <th style="text-align:center">手机号</th>
+                {% for key, value in dic %}
+                    {% set or = key | int %}
+                    {% if (or <= 10 and value.DiscountName.indexOf('积分') > -1) or (or > 10 and (value.DiscountType == discountType.Bonus or value.DiscountName.indexOf('积分') > -1)) %}
+                        <th style="text-align:center">积分</th>
+                    {% endif %}
+                    <th style="text-align:center">{{ value.DiscountName }}扣时长（分钟）</th>
+                    <th style="text-align:center">{{ value.DiscountName }}抵扣金额（元）</th>
+                {% endfor %}
+                <th style="text-align:center">应付金额（元）</th>
+                <th style="text-align:center">总优惠金额（元）</th>
+                <th style="text-align:center">实缴金额（元）</th>
+                <th style="text-align:center">缴费方式</th>
+                <th style="text-align:center">支付方式</th>
+                <th style="text-align:center">支付状态</th>
+                <th style="text-align:center">支付时间</th>
+                <th style="text-align:center">退权益状态</th>
+                <th style="text-align:center">退款状态</th>
+                <th style="text-align:center">订单状态</th>
+                <th style="text-align:center">创建时间</th>
+                <th style="text-align:center">开票状态</th>
+                <th style="text-align:center">发票中心订单号</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            {% if parkFeeOrderList and parkFeeOrderList.length > 0 %}
+                {% for order in parkFeeOrderList %}
+                    {% set color = '' %}
+                    {# 积分扣减异常(粉) #}
+                    {% if order.VerifyStatus == verifyStatus.BounsVerifyFail %}
+                        {% set color = 'background-color:#f2a0c3!important' %}
+                    {% endif %}
+                    {# 停车券核销异常(蓝) #}
+                    {% if order.VerifyStatus == verifyStatus.CouponVerifyFail %}
+                        {% set color = 'background-color:#36d5d5!important' %}
+                    {% endif %}
+                    {# 车场接口异常(黄) #}
+                    {% if order.ExternCallStatus == externCallStatus.Fail %}
+                        {% set color = 'background-color:#ffb848!important' %}
+                    {% endif %}
+                    <tr style="{{ color | safe }}">
+                        <td style="text-align: center">{{ order.ParkName }}</td>
+                        <td style="text-align: center">{{ order.SerialNumber }}</td>
+                        <td style="text-align: center"><span data-name="OrderTradeNo">{{ order.OrderTradeNo }}</span></td>
+                        {% if order.PaymentPlatformTradeNo %}
+                            <td style="text-align: center">
+                                <a target="_blank" href="{{ SiteDomain_MP_PAY }}PaymentOrders/List?mallID={{ order.MallID }}&groupID=3&transactionId={{ order.PaymentPlatformTradeNo }}" class="btn btnpad purple"> {{ order.PaymentPlatformTradeNo }}</a>
+                            </td>
+                        {% else %}
+                            <td style="text-align: center">{{ order.PaymentPlatformTradeNo }}</td>
+                        {% endif %}
+                        <td style="text-align: center">{{ order.FeeID }}</td>
+                        <td style="text-align: center">{{ order.PlateNo }}</td>
+                        <td style="text-align: center">{{ order.Barcode }}</td>
+                        <td style="text-align: center">{{ order.ParkingMinutes }}</td>
+                        {% set CardNo = '无' %}
+                        {% if order.MemberInfo and order.MemberInfo.CardNo %}
+                            {% set CardNo = order.MemberInfo.CardNo %}
+                        {% endif %}
+                        <td style="text-align: center">{{ CardNo }}</td>
+                        {% set Mobile = '无' %}
+                        {% if order.MemberInfo and order.MemberInfo.UserMobile %}
+                            {% set Mobile = order.MemberInfo.UserMobile %}
+                        {% endif %}
+                        {% if Mobile == '无' %}
+                            <td style="text-align: center">{{ Mobile }}</td>
+                        {% else %}
+                            <td style="text-align: center">
+                                <a target="_blank" href="{{ SiteDomain_MP_USER }}Member/UserList?mallID={{ order.MallID }}&groupID=5&Mobile={{ Mobile }}" class="btn btnpad purple"> {{ Mobile }}</a>
+                            </td>
+                        {% endif %}
+                      
+                        {% for key, value in dic %}
+                            {% set prefix = 'CustomFee' %}
+                            {% if value.IsStandard %}
+                                {% set prefix = 'StandardFee' %}
+                            {% endif %}
+                            {% set AmountOffest = 0 %}
+                            {% set TimeOffset = 0 %}
+                            {% set fieldName1 = prefix + 'AmountOffest' + key %}
+                            {% set fieldName2 = prefix + 'TimeOffset' + key %}
+                            {% if order[fieldName1] %}
+                                {% set AmountOffest = order[fieldName1] | float %}
+                            {% endif %}
+                            {% if order[fieldName2] %}
+                                {% set TimeOffset = order[fieldName2] | float %}
+                            {% endif %}
+                            {% set or = key | int %}
+                            {% if or <= 10 and value.DiscountName.indexOf('积分') > -1 %}
+                                {% set bousCount = 0 %}
+                                {% set fieldName3 = prefix + 'IDs' + key %}
+                                {% if order[fieldName3] %}
+                                    {% set bousCount = order[fieldName3] | float %}
+                                {% endif %}
+                                <td style="text-align: center;{% if bousCount > 0 %}background-color:#E6F2FB{% endif %}">{{ bousCount }}</td>
+                            {% elif value.DiscountType == discountType.Bonus or value.DiscountName.indexOf('积分') > -1 %}
+                                {% set bousCount = 0 %}
+                                {% set fieldName3 = prefix + 'IDs' + key %}
+                                {% if order[fieldName3] %}
+                                    {% set bousCount = order[fieldName3] | float %}
+                                {% endif %}
+                                <td style="text-align: center;{% if bousCount > 0 %}background-color:#E6F2FB{% endif %}">{{ bousCount }}</td>
+                            {% endif %}
+                            <td style="text-align: center;{% if TimeOffset > 0 %}background-color:#E6F2FB{% endif %}">{{ TimeOffset }}</td>
+                            <td style="text-align: center;{% if AmountOffest > 0 %}background-color:#E6F2FB{% endif %}">{{ fenToYuan(AmountOffest)}}</td>
+
+                        {% endfor %}
+                        <td style="text-align: center">{{ fenToYuan(order.ParkingFee) }}</td>
+                        <td style="text-align: center">{{ fenToYuan(order.ParkingFee - order.OrderPrice) }}</td>
+                        <td style="text-align: center">{{ fenToYuan(order.OrderPrice) }}</td>
+                        {% set PayChannel = '' %}
+                        {% if order.PayChannel == 0 %}
+                            {% set PayChannel = '线上缴费' %}
+                        {% elif order.PayChannel == 1 %}
+                            {% set PayChannel = '线下缴费' %}
+                        {% elif order.PayChannel == 2 %}
+                            {% set PayChannel = '无感停车' %}
+                        {% elif order.PayChannel == 3 %}
+                            {% set PayChannel = '无' %}
+                        {% elif order.PayChannel == 4 %}
+                            {% set PayChannel = '免停车费' %}
+                        {% endif %}
+                        <td style="text-align: center">{{ PayChannel }}</td>
+                        {% set PayType = '默认' %}
+                        {% if order.PayType in [payType.AliPay, payType.AliPayWap, payType.AliAppPay, payType.AliWapPay, payType.AliJsPay, payType.AliMinPay, payType.YunGuAliMinPay] %}
+                            {% set PayType = '支付宝' %}
+                        {% elif order.PayType == payType.AliNoSec %}
+                            {% set PayType = '支付宝免密' %}
+                        {% elif order.PayType in [payType.MpPay, payType.WeixinPay, payType.WxMin, payType.JsbWxPay, payType.CCBWxMinPay, payType.YunGuWxMinPay] %}
+                            {% set PayType = '微信' %}
+                        {% elif order.PayType in [payType.WxNoSec, payType.WxPointNoSec] %}
+                            {% set PayType = '微信免密' %}
+                        {% elif order.PayType in [payType.EBank, payType.UnionPay, payType.UnionPayControl, payType.UnionPayAllWay] %}
+                            {% set PayType = '银联全渠道' %}
+                        {% elif order.PayType == payType.Cash %}
+                            {% set PayType = '现金' %}
+                        {% elif order.PayType == payType.PaPay %}
+                            {% set PayType = '平安付' %}
+                        {% elif order.PayType == payType.WftWx %}
+                            {% set PayType = '威富通' %}
+                        {% elif order.PayType in [payType.UmsWxPay, payType.UmsMinPay, payType.QmfMinPay] %}
+                            {% set PayType = '银联商务' %}
+                        {% elif order.PayType == payType.TenPay %}
+                            {% set PayType = '财付通' %}
+                        {% elif order.PayType == payType.BaiDuWapPay %}
+                            {% set PayType = '百度Wap支付' %}
+                        {% elif order.PayType in [payType.Mobile, payType.CinemaCard] %}
+                            {% set PayType = '其他' %}
+                        {% elif order.PayType in [payType.NoSelect, payType.MemberPoint] %}
+                            {% set PayType = '无' %}
+                        {% elif order.PayType == payType.CmbPay %}
+                            {% set PayType = '招行一网通' %}
+                        {% elif order.PayType == payType.CmbNoSecPay %}
+                            {% set PayType = '招行免密' %}
+                        {% elif order.PayType == payType.CmbQRPay %}
+                            {% set PayType = '招商二维码支付' %}
+                        {% elif order.PayType == payType.JdPay %}
+                            {% set PayType = '京东白条' %}
+                        {% elif order.PayType == payType.JdNoSecPay %}
+                            {% set PayType = '白条无感支付' %}
+                        {% elif order.PayType == payType.YunShanFuMinPay %}
+                            {% set PayType = '云闪付' %}
+                        {% elif order.PayType == payType.ICBCWxMin %}
+                            {% set PayType = '工行' %}
+                        {% elif order.PayType == payType.CustomerPayment %}
+                            {% set PayType = '客服台缴费' %}
+                        {% endif %}
+                        <td style="text-align: center">{{ PayType }}</td>
+                        {% set OrderStatus = '' %}
+                        {% if order.PayStatus == payOrderStatus.WaitPay %}
+                            {% set OrderStatus = '未支付' %}
+                        {% elif order.PayStatus == payOrderStatus.Payed %}
+                            {% set OrderStatus = '已支付' %}
+                        {% endif %}
+                        <td style="text-align: center">{{ OrderStatus }}</td>
+                        <td style="text-align: center">{% if order.PayTime %}{{ order.PayTime }}{% endif %}</td>
+                        {% set ParkDiscountStatus = '' %}
+                        {% if order.ParkDiscountStatus == parkDiscountStatus.None %}
+                            {% set ParkDiscountStatus = '无需退权益' %}
+                        {% elif order.ParkDiscountStatus == parkDiscountStatus.MoneyRefunding %}
+                            {% set ParkDiscountStatus = '待退权益' %}
+                        {% elif order.ParkDiscountStatus == parkDiscountStatus.RefundSuccess %}
+                            {% set ParkDiscountStatus = '已退权益' %}
+                        {% elif order.ParkDiscountStatus == parkDiscountStatus.RefundFail %}
+                            {% set ParkDiscountStatus = '退权益失败' %}
+                        {% endif %}
+                        <td style="text-align: center">{{ ParkDiscountStatus }}</td>
+
+                        <td style="text-align: center">{{ order.ParkRefundStatusDesc }}</td>
+
+                        {% set ParkOrderStatus = '' %}
+                        {% if order.ParkOrderStatus == parkOrderStatus.WaitPay %}
+                            {% set ParkOrderStatus = '未支付' %}
+                        {% elif order.ParkOrderStatus == parkOrderStatus.Payed %}
+                            {% set ParkOrderStatus = '已支付' %}
+                        {% elif order.ParkOrderStatus == parkOrderStatus.Success %}
+                            {% set ParkOrderStatus = '交易成功' %}
+                        {% elif order.ParkOrderStatus == parkOrderStatus.Fail %}
+                            {% set ParkOrderStatus = '交易失败' %}
+                        {% endif %}
+                        <td style="text-align: center;font-weight:bold;">{{ ParkOrderStatus }}</td>
+                        <td style="text-align: center">{{ order.CreateTime }}</td>
+
+                        {% if order.InvoiceOrderNo %}
+                            {% if order.InvoiceStatus != null %}
+                                <td style="text-align: center;">{{ order.InvoiceStatusDesc }}</td>
+                            {% else %}
+                                <td style="text-align: center;">未申请开票</td>
+                            {% endif %}
+                            <td style="text-align: center">
+                                <a target="_blank" href="javascript:void(0);" data-href="{{ SiteDomain_MP_INVOICECENTER }}invoiceorder/invoiceorderlist?mallID={{ order.MallID }}&groupID=3&invOrderNo={{ order.InvoiceOrderNo }}" class="btn btnpad purple"> {{ order.InvoiceOrderNo }}</a>
+                            </td>
+                        {% else %}
+                            <td style="text-align: center;">未申请开票</td>
+                            <td style="text-align: center;"></td>
+                        {% endif %}
+                    </tr>
+                {% endfor %}
+            {% else %}
+                <tr>
+                    <td colspan="14" style="text-align: center;">暂无数据</td>
+                </tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+
+<div id="pager"></div>
+
+{# {% if pager %}
+    <div style="width:112px;margin-top:10px;margin-left:15px;float:left;">
+        <select onchange="ParkFeeOrder.PageSelect()" id="pageSize_wrap" name="pageSize_wrap" class="form-control" data-placeholder="分页条数">
+            <option value="5" {% if pageSize == 5 %}selected{% endif %}>5条/每页</option>
+            <option value="10" {% if pageSize == 10 %}selected{% endif %}>10条/每页</option>
+            <option value="20" {% if pageSize == 20 %}selected{% endif %}>20条/每页</option>
+            <option value="30" {% if pageSize == 30 %}selected{% endif %}>30条/每页</option>
+            <option value="40" {% if pageSize == 40 %}selected{% endif %}>40条/每页</option>
+            <option value="50" {% if pageSize == 50 %}selected{% endif %}>50条/每页</option>
+        </select>
+    </div>
+{% endif %} #}
+<div style="display:none;">{{ ErrorMessage }}</div>
+<div style="display:none;">{{ connStringHistory }}</div>
+<div style="display:none;">{{ MessageTemp }}</div>
+
+{% endraw %}
+</script>

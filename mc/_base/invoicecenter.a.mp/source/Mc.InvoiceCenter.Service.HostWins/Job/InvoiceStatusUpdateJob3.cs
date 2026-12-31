@@ -1,0 +1,181 @@
+﻿using Mc.CacheEntity;
+using Mc.InvoiceCenter.ClientApp.Repository;
+using Mc.InvoiceCenter.ClientApp.Service.ContractModel;
+using Mc.InvoiceCenter.Entity;
+using Mc.InvoiceCenter.Enum;
+using Mc.InvoiceCenter.Service.HostWins.Util;
+using Mc.Mall.Code;
+using Mc.Mall.Enum;
+using Mc.MallCardHelper;
+using MongoDB.Driver;
+using MongoDB.Repository;
+using Quartz;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading.Tasks;
+
+namespace Mc.InvoiceCenter.Service.HostWins.Job
+{
+    /// <summary>
+    /// 24小时-7天 60分钟一次
+    /// </summary>
+    public class InvoiceStatusUpdateJob3 : IJob
+    {
+        private InvoiceOrderRepo invoiceOrderRepo => RepositoryContainer.Resolve<InvoiceOrderRepo>();
+
+        private InvoiceOrderLogRepo invoiceOrderLogRepo => RepositoryContainer.Resolve<InvoiceOrderLogRepo>();
+
+        private InvoiceConfigRepo invoiceConfigRepo => RepositoryContainer.Resolve<InvoiceConfigRepo>();
+
+        private static RedisCacheService redisCacheService = new RedisCacheService();
+
+        public void Execute(IJobExecutionContext context)
+        {
+            Action ac = async () =>
+            {
+                await InvoiceStatusUpdate();
+            };
+            ac.Invoke();
+        }
+
+        /// <summary>
+        /// 更新开票状态
+        /// 中税|航信|百旺（上海）|百旺（江苏）
+        /// 24小时-7天 60分钟一次
+        /// </summary>
+        /// <returns></returns>
+        public async Task InvoiceStatusUpdate()
+        {
+            var needUpdateList = await invoiceOrderRepo.GetListAsync(InvoiceOrderRepo.Filter.Where(e => e.InvoiceStatus == Enum.InvoiceStatus.InvoiceOpening && CommonUtil.InvoicePlatformsGroup2.Contains(e.Platform)
+                    && e.InvoiceTime <= DateTime.Now.AddHours(-24) && e.InvoiceTime >= DateTime.Now.AddDays(-7)), 
+                    sort: InvoiceOrderRepo.Sort.Ascending(e => e.RetryCount), limit: 500);
+            if (needUpdateList.Count > 0)
+            {
+
+                foreach (var order in needUpdateList)
+                {
+                    try
+                    {
+                        var invoceConfig = await order.MallID.GetInvoiceConfig(order.BusinessNumber, order.BusinessType);
+                        if (invoceConfig == null)
+                        {
+                            await AddInvoiceOrderLog(order, OrderLogEvent.InvalidInvoiceConfig);
+                            continue;
+                        }
+                        // 查询发票开票状态
+                        var queryParam = new QueryBillStatusRequest
+                        {
+                            appId = invoceConfig.Account,
+                            appSecret = invoceConfig.Secret,
+                            id = order.InvoiceID,
+                            mid = order.MallID,
+                            Nsrsbh = order.SalesTaxNo,
+                            OrderNo = order.InvoiceOrderNo
+                        };
+                        var client_mid = DataDict.PlatformMapper[(InvoicePlatform)invoceConfig.Platform];
+                        var openResult = await Task.Factory.StartNew(() => MallCardOutSideHelper.AnyMallCard(new MVip.Contract.Param.AnyParam
+                        {
+                            MallID = client_mid,
+                            Method = "GetCreateBillStatus",
+                            Args = new List<string> { queryParam.ToJson() }
+                        })).ConfigureAwait(false);
+                        if (string.IsNullOrEmpty(openResult.Data))
+                        {
+                            continue;
+                        }
+                        // 开票结果
+                        var statusRes = openResult.Data.ToObject<QueryBillStatusResponse>();
+                        if (statusRes.code == 3)
+                        {
+                            // 开票成功
+                            await AddInvoiceOrderLog(order, OrderLogEvent.InvoiceSuccess, openResult.Data);
+                            order.InvoiceStatus = InvoiceStatus.InvoiceSuccess;
+                            order.InvoiceDetail = new InvoiceDetail
+                            {
+                                InvoiceCode = statusRes.@object.fpdm,
+                                InvoiceNo = statusRes.@object.fphm,
+                                Drawer = statusRes.@object.kpr,
+                                DrawerID = statusRes.@object.kprId
+                            };
+                            // 查询发票地址
+                            var queryInvoiceParam = new GetBillRequest
+                            {
+                                appId = invoceConfig.Account,
+                                appSecret = invoceConfig.Secret,
+                                mid = order.MallID,
+                                fpdm = statusRes.@object.fpdm,
+                                fphm = statusRes.@object.fphm,
+                                Nsrsbh = order.SalesTaxNo,
+                                OrderNo = order.InvoiceOrderNo,
+                                InvoiceID = order.InvoiceID
+                            };
+
+                            var invoiceResult = await Task.Factory.StartNew(() => MallCardOutSideHelper.AnyMallCard(new MVip.Contract.Param.AnyParam
+                            {
+                                MallID = client_mid,
+                                Method = "GetBillInfo",
+                                Args = new List<string> { queryInvoiceParam.ToJson() }
+                            })).ConfigureAwait(false);
+                            if (invoiceResult.Code == 0)
+                            {
+                                await AddInvoiceOrderLog(order, OrderLogEvent.QueryPDFFail, openResult.Message);
+                                continue;
+                            }
+                            var bill = invoiceResult.Data.ToObject<Bill>();
+                            if (bill == null)
+                            {
+                                await AddInvoiceOrderLog(order, OrderLogEvent.QueryPDFFail, openResult.Message);
+                                continue;
+                            }
+                            order.InvoiceTime = bill.kprq;
+                            order.InvoiceUrl = bill.url;
+                        }
+                        else if (statusRes.code == 6)
+                        {
+                            // 开票失败
+                            await AddInvoiceOrderLog(order, OrderLogEvent.InvoiceFail, openResult.Message);
+                            order.InvoiceStatus = InvoiceStatus.InvoiceFail;
+                        }
+                        else if (statusRes.code == 4)
+                        {
+                            // 开票中
+                            continue;
+                        }
+                        order.HasInvoiceUrl = true;
+                        if (string.IsNullOrEmpty(order.InvoiceUrl))
+                        {
+                            order.HasInvoiceUrl = false;
+                        }
+                        // 更新订单
+                        var filter = InvoiceOrderRepo.Filter.Where(e => e.ID == order.ID);
+                        var updator = InvoiceOrderRepo.Update.Set(e => e.InvoiceStatus, order.InvoiceStatus).Set(e => e.InvoiceTime, order.InvoiceTime)
+                            .Set(e => e.InvoiceDetail, order.InvoiceDetail).Set(e => e.InvoiceUrl, order.InvoiceUrl)
+                            .Set(e => e.HasInvoiceUrl, order.HasInvoiceUrl);
+                        await invoiceOrderRepo.FindOneAndUpdateAsync(filter, updator);
+                    }
+                    catch (Exception ex)
+                    {
+                        await AddInvoiceOrderLog(order, OrderLogEvent.Exception, ex.ToString());
+                    }
+                }
+            }
+        }
+
+        public async Task AddInvoiceOrderLog(InvoiceOrder order, OrderLogEvent evt, string thirdLog = "", string job = "Job3")
+        {
+            var log = new InvoiceOrderLog
+            {
+                InterfaceLog = thirdLog,
+                LogEvent = evt,
+                LogMsg = evt.GetDesc(),
+                LogTime = DateTime.Now,
+                Operator = job + ": 发票状态更新服务",
+                OrderID = order.ID,
+                OrderNo = order.InvoiceOrderNo,
+                OrderTime = order.CreateTime
+            };
+            await invoiceOrderLogRepo.InsertAsync(log);
+        }
+    }
+}

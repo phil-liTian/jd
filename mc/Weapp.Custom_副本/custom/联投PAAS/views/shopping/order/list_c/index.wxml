@@ -1,0 +1,206 @@
+<!-- views/integralMall/order/index.wxml -->
+<import src="/template/global/global.wxml" />
+<template is="globalTpl" data="{{globalTplData: globalTplData}}" />
+<import src="/template/layout/layout.wxml" />
+<template is="globalLayout" data="{{layoutData:layoutData}}" />
+<mc-head backdelta="1" homeurl="123" title="我的订单"></mc-head>
+<!-- userQR -->
+<view class="mallOrder">
+  <view class="tabs dis_flex" style="{{wrapStyle}}">
+    <block wx:for="{{categories}}" wx:key="index">
+      <view class="item {{indexNum == index?'selected':''}}" bindtap="orderstateBtnClicked" data-state="{{item.Id}}" data-index="{{index}}">
+        {{item.Name}}
+      </view>
+    </block>
+  </view>
+  <view style="height:{{windowHeight}}px;" class="mallList">
+    <mc-pull-refresh id="pulldown" pulldownStyle="height: 100%;" showLoadingText="{{!loading && listdata.length < 1 ? false :true}}" bindrefresh="handleRefresh" bindloadmore="handleLoadMore" backgroundTextStyle="dark">
+      <!-- waitpay 待付款蓝色  waitreceiv 待收货黄色  aftersale 售后红色  haspayed 绿色 -->
+      <!-- 代付款 OrderStatus==1?'waitpay':''}} {{itemlist.OrderStatus==2 || itemlist.OrderStatus==4?'waitreceiv':'' -->
+      <block wx:if="{{listdata.length >0 }}" wx:for="{{listdata}}" wx:key="itemlistkey" wx:for-index="itemlistidx" wx:for-item="itemlist">
+        <view class="mallItem {{itemlist.dealStatusClass}}" wx:for="{{itemlist.ShopIDList}}" wx:key="shopidkey" wx:for-index="shopididx" wx:for-item="shopiditem">
+          <view class="mall-name dis_flex" bindtap="goshopURL" data-shopid="{{itemlist.ShopOrderDetailDic[shopiditem][0].ShopID}}" data-ordertype="{{itemlist.OrderType}}">
+            <view class="tit-box">
+              <view class="tit ellipsis">
+                {{itemlist.ShopOrderDetailDic[shopiditem][0].ShopName}}
+              </view>
+              <view class="arrow-r"></view>
+            </view>
+            <view class="tips">{{itemlist.OrderStatusName}}</view>
+          </view>
+          <block wx:for="{{itemlist.ShopOrderDetailDic[shopiditem]}}" wx:key="shopdetailkey" wx:for-index="shopdetailidx" wx:for-item="shopdetailitem">
+            <view class="item-list" data-url="{{itemlist.orderhref}}" bindtap='gotoPage'>
+              <view class="item dis_flex">
+                <view class="left dis_flex">
+                  <view class="tips" wx:if="{{!!itemlist.DeliverTypeName}}">
+                    <text>{{itemlist.DeliverTypeName}}</text>
+                  </view>
+                  <image src='{{shopdetailitem.img}}'></image>
+                </view>
+                <view class="right">
+                  <view class="name">{{shopdetailitem.ProductName}}</view>
+                  <view class="info">
+                    <text>{{shopdetailitem.PropertyValueNamesNew}}</text>
+                  </view>
+                  <view class="right-bottom">
+                    <view class="right-sum">
+                      <view wx:if="{{shopdetailitem.Bonus>0}}" class="dis_flex">
+                        {{shopdetailitem.Bonus}}
+                        <view class="money">{{jifen}}</view>
+                        <view wx:if="{{shopdetailitem.Price>0}}">+</view>
+                      </view>
+                      <view wx:if="{{shopdetailitem.Price>0}}" class="dis_flex">
+                        {{shopdetailitem.Price}}
+                        <view class="money">元</view>
+                      </view>
+                      <view wx:if="{{shopdetailitem.Price<=0 && shopdetailitem.Bonus<=0}}" class="dis_flex">
+                        {{shopdetailitem.Price}}
+                        <view class="money">元</view>
+                      </view>
+                    </view>
+                    <view class="right-quantity">
+                      <text>×{{shopdetailitem.Quantity}}</text>
+                    </view>
+                  </view>
+                </view>
+              </view>
+            </view>
+          </block>
+          <view class="all-money dis_flex">
+            <view class="num">共{{itemlist.ShopOrderDetailDic[shopiditem].length}}件 总金额：</view>
+            <view class="money" style="display:flex">
+              <view wx:if="{{itemlist.TotalPoints>0}}" class="dis_flex">
+                {{itemlist.TotalPoints}}
+                <view class="moneys">{{jifen}}</view>
+                <view wx:if="{{itemlist.TotalPrice>0}}">+</view>
+              </view>
+              <view wx:if="{{itemlist.TotalPrice>0}}" class="dis_flex">
+                {{itemlist.TotalPrice}}
+                <view class="moneys">元</view>
+              </view>
+              <view wx:if="{{itemlist.TotalPrice<=0 && itemlist.TotalPoints<=0}}" class="dis_flex">
+                {{itemlist.TotalPrice}}
+                <view class="moneys">元</view>
+              </view>
+            </view>
+            <view class="freight" wx:if="{{itemlist.PostFee>0}}">(含运费{{itemlist.PostFee}}元)</view>
+          </view>
+          <!-- 待付款 -->
+          <block wx:if="{{itemlist.OrderStatus==1}}">
+            <view class="foot-btns dis_flex">
+              <view class="counttime">{{itemlist.time.minute}}分{{itemlist.time.second}}秒后订单关闭</view>
+              <button data-orderid='{{itemlist.OrderTradeID}}' bindtap='btnCanleOrder'>取消</button>
+              <button class="topay" data-url="{{itemlist.orderhref}}" bindtap='gotoPage'>
+                去支付
+              </button>
+            </view>
+          </block>
+          <view class="foot-btns dis_flex" wx:if="{{itemlist.OrderStatus!=1}}">
+            <button bindtap='buyagain' data-ordertype="{{itemlist.OrderType}}" data-shopitem='{{itemlist.ShopOrderDetailDic[shopiditem]}}' wx:if="{{!itemlist.HideShoppingCart}}">
+              再次购买
+            </button>
+            <!-- 福禄充值卡密按钮wx:if="{{itemlist.ShowCardKey}}" -->
+            <mc-rechargeCardInfo wx:if="{{itemlist.ShowCardKey}}" orderId="{{itemlist.ID}}"></mc-rechargeCardInfo>
+            <!-- 待收货 -->
+            <block wx:if="{{itemlist.DeliverType!=1}}">
+              <!-- //该订单填写了物流单号和快递公司编码才会显示查看物流的按钮 -->
+              <button wx:if="{{(itemlist.OrderStatus==4 || itemlist.OrderStatus==8) && (itemlist.ExpressComCode != null && itemlist.ExpressComCode != '' && itemlist.ExpressNumber != null && itemlist.ExpressNumber != '')}}" bindtap='gotoPage' data-url='{{itemlist.urlExpressList}}'>
+                查看物流
+              </button>
+              <button wx:if="{{itemlist.OrderStatus==4 }}" data-orderid='{{itemlist.ID}}' bindtap='confirmReceive'>
+                确认收货
+              </button>
+            </block>
+            <block wx:if="{{itemlist.CanPickUp}}">
+              <!-- 提货 -->
+              <view class="pickewm" bindtap="pickUpCode" data-oid="{{itemlist.ID}}">
+                <view class="iconfont iconerweima"></view>
+                提货码
+              </view>
+            </block>
+            <block wx:elif="{{itemlist.isShowNewCoponCode }}">
+              <!-- 券商品 -->
+              <view class="pickewm" bindtap="couponCode" data-item="{{itemlist.couponList}}">
+                <view class="iconfont iconerweima"></view>
+                兑换券
+              </view>
+            </block>
+            <block wx:elif="{{itemlist.ShowCouponCode  }}">
+              <!-- 享库存 -->
+              <view class="pickewm" bindtap="xiangkucunCouponCode" data-id="{{itemlist.ID}}">
+                <view class="iconfont iconerweima"></view>
+                兑换券
+              </view>
+            </block>
+            <block wx:if="{{itemlist.OrderStatus==8 && !itemlist.IsComment}}">
+              <button class="toev-btn" bindtap='gotoPage' data-url='{{itemlist.commenturl}}'>
+                评价
+              </button>
+            </block>
+            <block wx:if="{{itemlist.OrderType==2 && !itemlist.GroupOrderStatus == 2}}">
+              <button class="toev-btn" bindtap='sharepop' data-item='{{itemlist}}'>邀请好友</button>
+            </block>
+          </view>
+        </view>
+      </block>
+      <view class="datanone" wx:if="{{!loading && listdata.length < 1}}">
+        <view class="inner">
+          <image src="https://i1.mallcoo.cn/sp_mall/79u7ld73-1b2d-4fda-907c-fbce0a34d41c.png"></image>
+          <view class="state font16">目前没有任何订单哦...</view>
+        </view>
+      </view>
+    </mc-pull-refresh>
+  </view>
+  <!-- 券码弹窗 -->
+  <mc-confirm modalType="customQuan" bindconfirmCallBack="confirm" isShowTitle="{{false}}" isShow="{{showCodeToast}}" confirmText="关闭">
+    <view class="depop">
+      <view class="taC font16 mart20">提货券</view>
+      <image src="{{toastCodeData.VCode_href}}" mode="widthFix"></image>
+      <view class="taC font14">{{toastCodeData.VCode}}</view>
+    </view>
+  </mc-confirm>
+  <!-- 分享弹框 -->
+  <view class="mask {{isShowpop?'dis_block':'dis_none'}}" bindtap='closepal' catchtouchmove="stopPageScroll"></view>
+  <view class="hbsharepop" style="{{isShowpop?'bottom:0':'bottom:-100%'}}" catchtouchmove="stopPageScroll">
+    <button class="bar" open-type="share">发送给朋友</button>
+    <view class="bar" bindtap="sendposter">生成海报</view>
+    <view class="bar mart10" bindtap="closepal">取消</view>
+  </view>
+  <!-- 删除提示框 -->
+  <mc-confirm modalType="normal" bindconfirmCallBack="hideRefuseConModal" bindcancelCallBack="hideRefuseConModal" isShow="{{showCancel}}" title="{{title}}" content="{{content}}" cancelText="取消" confirmText="确定"></mc-confirm>
+  <mc-statistics curentpage="wsk_shopping/order/list" class="mc-statistics" />
+</view>
+<mc-postershow posterdata="{{posterdata}}" id="showposter" bind:sharefunct='sharefunct'></mc-postershow>
+<import src="/template/userQRCCode.wxml" />
+<template is="userQRCCode" data="{{codeJson:codeJson}}" />
+<!-- 兑换券弹窗 -->
+<mc-confirm modalType="customQuan1" bindconfirmCallBack="confirm" isShowTitle="{{false}}" isShow="{{isShowCoupoonCode}}" confirmText="关闭">
+  <view class="quanpop">
+    <view class="infortitle">可直接点击以下券进行核销</view>
+    <scroll-view scroll-y style="height: 90%">
+      <view class="quanlist" wx:for="{{couponList}}" wx:key="couponkey" wx:if="{{couponList.length}}">
+        <view class="quantitle">{{item.title}}</view>
+        <mc-quan id="mcquan" customQuanData="{{item.coupon}}" bind:showToastCopon="showToastCopon" isnewToast="true" bind:onlyShowQuanCodeToast='onlyShowQuanCodeToast' bind:isShowOringalToast="isShowOringalToast"></mc-quan>
+      </view>
+      <view class="xkcs" wx:for="{{xiangkucunCodeList}}" wx:key="couponkey" wx:if="{{xiangkucunCodeList.length}}">
+        <view class="xkc {{item.Status !=0 ? 'item_disable':''}}" bindtap="xiangkucunCouponCode" data-item="{{item}}">
+          <view class="xkc-lft">
+            <image src="{{item.Photo}}" class="img" mode="widthFix"></image>
+            <view class="lft-rig">
+              <view class="rig-tp" style="{{item.Status != 0 ?'text-decoration: line-through;':''}}">
+                {{item.Code}}
+              </view>
+              <view class="rig-btm">{{item.timeS}}</view>
+            </view>
+          </view>
+          <view class="xkc-rig">
+            <view class="iconfont iconerweima" wx:if="{{item.Status == 0}}"></view>
+            <view class="rig-txt" wx:else>{{item.statusname}}</view>
+          </view>
+        </view>
+      </view>
+    </scroll-view>
+  </view>
+</mc-confirm>
+<mc-confirm bindconfirmCallBack="errconfirmFuc" isShow="{{errorTipsShow}}" title="{{errorTips.title}}" confirmText="确定" btnType='1' content="{{errorTips.content}}"></mc-confirm>
+<mc-quanToast id="mcquant" toastData="{{toastData}}"></mc-quanToast>

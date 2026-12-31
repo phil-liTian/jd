@@ -1,0 +1,142 @@
+﻿using Mc.MPUserIdentity.AuthService.Client.Auth;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Net.Http;
+using System.Text;
+using System.Threading.Tasks;
+using System.Web.Http.Controllers;
+using System.Web.Http.Filters;
+
+namespace Mc.MPUserIdentity.AuthService.Client.WebApi
+{
+    public class CheckTokenAttribute : ActionFilterAttribute
+    {
+        /// <summary>
+        /// 登录地址
+        /// </summary>
+        public string LoginUrl { get; set; }
+
+        /// <summary>
+        /// 回调地址
+        /// </summary>
+        public string CallbackUrl { get; set; }
+
+        /// <summary>
+        /// 当前域
+        /// </summary>
+        public string CurrentDomain { get; set; }
+
+        /// <summary>
+        /// 
+        /// </summary>
+        public bool EnableAuthorization { get; set; }
+
+        /// <summary>
+        /// 
+        /// </summary>
+        public Func<HttpResponseMessage> MustLoginResponse { get; set; }
+
+        /// <summary>
+        /// 构造函数
+        /// </summary>
+        /// <param name="mustLoginResponse"></param>
+        /// <param name="loginUrl"></param>
+        /// <param name="currentDomain">当前站点域</param>
+        /// <param name="callbackUrl"></param>
+        /// <param name="enableAuthorization"></param>
+        public CheckTokenAttribute(Func<HttpResponseMessage> mustLoginResponse, string loginUrl, string currentDomain, string callbackUrl = null, bool enableAuthorization = false)
+        {
+            this.MustLoginResponse = mustLoginResponse;
+            this.LoginUrl = loginUrl;
+            this.CurrentDomain = currentDomain;
+            this.CallbackUrl = callbackUrl;
+            this.EnableAuthorization = enableAuthorization;
+        }
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <param name="actionContext"></param>
+        public override void OnActionExecuting(HttpActionContext actionContext)
+        {
+            //验证用户登录状态
+            bool isLogin = WebSiteAuth.IsLogin();
+            if (!isLogin)
+            {
+                //JsonDataResult result = new JsonDataResult();
+                //result.Code = (int)CodeEnum.UserTokenError;
+                //result.Message = "请先登录MP后台";
+                //filterContext.Result = result;
+                GetLoginRedirect(actionContext);
+            }
+            else if (EnableAuthorization)
+            {
+                var authorize = actionContext.ControllerContext.Controller as IAuthorize;
+                if (authorize != null)
+                {
+                    var request = actionContext.ControllerContext.Request;
+                    var query = QueryString(request.RequestUri.Query);
+                    Auth.Authorizer.Init(authorize, GetValue(query, "mgroupid"), GetValue(query, "mallid"), GetValue(query, "shopid"), GetLoginRedirect, actionContext, GetLoginRedirect, GetLoginRedirect, GetLoginRedirect);
+                }
+            }
+
+            base.OnActionExecuting(actionContext);
+        }
+
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <param name="filterContext"></param>
+        /// <returns></returns>
+        private void GetLoginRedirect(object actionContext)
+        {
+            ((HttpActionContext)actionContext).Response = MustLoginResponse();
+        }
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <typeparam name="T"></typeparam>
+        /// <param name="dict"></param>
+        /// <param name="key"></param>
+        /// <returns></returns>
+        private T GetValue<T>(Dictionary<string, T> dict, string key)
+        {
+            if (dict.ContainsKey(key))
+            {
+                return dict[key];
+            }
+            else
+            {
+                return default(T);
+            }
+        }
+
+        /// <summary>
+        /// 
+        /// </summary>
+        /// <param name="query"></param>
+        /// <returns></returns>
+        private Dictionary<string, string> QueryString(string query)
+        {
+            var res = new Dictionary<string, string>();
+            if (!string.IsNullOrWhiteSpace(query))
+            {
+                var temp = query.Split('&');
+                foreach (var kv in temp)
+                {
+                    var temp2 = kv.Split('=');
+                    if (temp2.Length > 1)
+                    {
+                        res.Add(temp2[0].ToLower(), temp2[1]);
+                    }
+                }
+            }
+
+            return res;
+        }
+
+    }
+}

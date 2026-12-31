@@ -1,0 +1,1027 @@
+﻿@using ShoppingMall.Web.Util;
+@model ShoppingMall.CMS.WebSite.Models.OrderIndexModel
+@{
+    ViewBag.Title = "订单列表";
+    ViewBag.ParentMenuName = "订单管理";
+
+    bool IsExport = false;
+    bool sendBacth = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.ShopSendBatch);
+    if (ViewBag.groupID > 0)
+    {
+        IsExport = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.GroupOrder);
+    }
+    else { 
+        IsExport = ViewBag.IsPCL == 1 ? ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.PCL_OrderList) : ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.OrderExport);
+    }
+}
+<style type="text/css">
+    .table td {
+        white-space: nowrap;
+    }
+
+    .orderNoteFormWidth {
+        width: 40% !important;
+    }
+
+    .express_tab span {
+        padding: 5px 10px;
+        background-color: #eee;
+        cursor: pointer;
+    }
+
+        .express_tab span.active {
+            background-color: #ccc;
+        }
+
+    .group_suffix {
+        display: flex;
+    }
+
+    .div_suffix {
+        display: flex;
+        align-items: center;
+        margin-left: 5px;
+    }
+</style>
+
+<!--常规物流发货-->
+<form id="fahuoform" role="form" class="form-horizontal">
+    <div id="fahuo" class="modal fade" tabindex="-1" aria-hidden="true">
+        <input type="hidden" name="FaHuoOrderId" id="FaHuoOrderId" value="0" />
+        <input type="hidden" name="FaHuoMallId" id="FaHuoMallId" value="0" />
+        <div class="modal-dialog modal-wide">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                    <h4 class="modal-title express_tab">
+                        <span class="active" id="cl_online" onclick="Order.changeSendType(1)">线上发货</span><span id="cl_offline" onclick="Order.changeSendType(2)">自行发货</span>
+                    </h4>
+                </div>
+                <div class="modal-body">
+                    <div id="sendByOnline">
+                        <div class="row">
+                            <div class="form-group">
+                                <label class="control-label col-md-2"><span class="required">*</span>请选择快递公司：</label>
+                                <div class="col-md-4">
+                                    <div class="radio-list" id="deliveryCompany" style="margin-left: 25px;">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group">
+                                <label class="control-label col-md-2"><span class="required">*</span>请选择服务类型：</label>
+                                <div class="col-md-8">
+                                    <select class="form-control" name="serviceType" id="serviceType">
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group">
+                                <label class="col-md-2 control-label"><span class="required">*</span>预约上门取件时间：</label>
+                                <div class="col-md-3">
+                                    <div class="form_datetime">
+                                        <input id="preTime" name="preTime" type="text" size="16" readonly="" value="" class="form-control" placeholder="预约上门取件时间" autocomplete="off" data-date-format="yyyy-mm-dd hh:ii:00">
+
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group">
+                                <label class="col-md-2 control-label"><span class="required">*</span>预约上门取件地址：</label>
+                                <div style="display:flex;">
+                                    <div class="col-md-3">
+                                        <div class="form_datetime">
+                                            <select class="form-control" name="preAddressId" id="preAddress" onchange="Order.setFormUser()">
+                                            </select>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-2" style="display:flex;">
+                                        <div style=" line-height: 30px;">
+                                            <a href="/ShopAddress/Index?shopID=@ViewBag.ShopID" target="_blank"> 去配置</a>
+                                        </div>
+                                        <div style=" line-height: 30px;margin-left:30px;">
+                                            <a href="javascript:void(0);" onclick="Order.getShopAddress()"> 刷新</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group">
+                                <label class="control-label col-md-2"><span class="required">*</span>发件人姓名：</label>
+                                <div class="col-md-4">
+                                    <input class="form-control" name="fromUser" id="fromUser" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group">
+                                <label class="control-label col-md-2"><span class="required">*</span>发件人手机号：</label>
+                                <div class="col-md-4">
+                                    <input class="form-control" name="fromMobile" id="fromMobile" />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group">
+                                <label class="control-label col-md-2"><span class="required">*</span>包裹数：</label>
+                                <div class="col-md-4 group_suffix">
+                                    <input type="number" class="form-control" id="pakages" name="pakages" onkeypress="value=value.replace(/[^\d]/g,'')" value="1" />
+                                    <div class="div_suffix">件</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group">
+                                <label class="control-label col-md-2"><span class="required">*</span>货物总重量：</label>
+                                <div class="col-md-4 group_suffix">
+                                    <input type="number" class="form-control" id="weight" name="weight" />
+                                    <div class="div_suffix">kg</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group">
+                                <label class="control-label col-md-2"><span class="required">*</span>货物长度：</label>
+                                <div class="col-md-2 group_suffix">
+                                    <input type="number" class="form-control" name="length" id="length" />
+                                    <div class="div_suffix">cm</div>
+                                </div>
+                                <label class="control-label col-md-1"><span class="required">*</span>宽度：</label>
+                                <div class="col-md-2 group_suffix">
+                                    <input type="text" class="form-control" name="width" id="width" onkeypress="value=value.replace(/[^\d]/g,'')" />
+                                    <div class="div_suffix">cm</div>
+                                </div>
+                                <label class="control-label col-md-1"><span class="required">*</span>高度：</label>
+                                <div class="col-md-2 group_suffix">
+                                    <input type="text" class="form-control" name="height" id="height" onkeypress="value=value.replace(/[^\d]/g,'')" />
+                                    <div class="div_suffix">cm</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-group">
+                                <label class="control-label col-md-2">是否保价：</label>
+                                <div class="col-md-8">
+                                    <div class="radio-list">
+                                        <label class="radio-inline">
+                                            <input type="radio" name="insured" value="1" onclick="Order.IsInsured()">
+                                            是
+                                        </label>
+                                        <label class="radio-inline">
+                                            <input type="radio" name="insured" value="2" onclick="Order.IsInsured()" checked>
+                                            否
+                                        </label>
+                                    </div>
+
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row" id="InsuredPriceDiv" style="display:none;">
+                            <div class="form-group">
+                                <label class="control-label col-md-2">保价金额：</label>
+                                <div class="col-md-2 group_suffix">
+                                    <input type="number" class="form-control" id="insuredPrice" name="insuredPrice" />
+                                    <div class="div_suffix">元</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div id="sendByOffline" style="display:none;">
+                        <table class="table table-bordered table-hover" id="table_ExpressList">
+                            <thead>
+                                <tr>
+                                    <th>物流公司</th>
+                                    <th>快递单号</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody_ExpressList">
+                                @for (int i = 0; i < 5; i++)
+                                {
+                                    <tr>
+                                        <td>
+                                            <div class="form-group">
+                                                <div class="col-md-8">
+                                                    <select id="expresscompanyid_@i" class="form-control select2me" name="expresscompanyid_@i">
+                                                        @if (Model.ExpressCompanys.Count > 0)
+                                                        {
+                                                            <option value="0">请选择</option>
+                                                            foreach (var expresscompany in Model.ExpressCompanys)
+                                                            {
+                                                                <option value="@expresscompany.ID">@expresscompany.CompanyName</option>
+                                                            }
+                                                        }
+                                                    </select>
+                                                </div>
+                                            </div>
+                                        </td>
+                                        <td><input id="expressnumber_@i" name="expressnumber_@i" type="text" placeholder="请输入快运单号" class="form-control"></td>
+                                    </tr>
+                                }
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="modal-footer">
+                        <button id="btnSend" class="btn blue" type="button">确定</button>
+                        <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">关闭</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+<!--京东速配发货-->
+<form id="jdfahuoform" role="form" class="form-horizontal">
+    <div id="jdfahuo" class="modal fade" tabindex="-1" aria-hidden="true">
+        <input type="hidden" name="JDFaHuoOrderId" id="JDFaHuoOrderId" value="0" />
+        <div class="modal-dialog modal-wide">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <input type="hidden" name="ExpectFinishTime" id="ExpectFinishTime" value="" />
+                    <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                    <h4 class="modal-title">京东速配</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">包裹数量：</label>
+                                <div class="col-md-6" style="margin-top: 8px;">
+                                    <input id="WaybillCount" name="WaybillCount" type="number" min="0" step="0" max="999" oninput="value = value.replace(/[^\d]/g, '');if (value > 999) { value = 999 } else if (value < 0) { value=0}" placeholder="请输入包裹数量，单位：个" class="form-control input-large stock">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">预约提货时间：</label>
+                                <div class="col-md-6 form_datetime">
+                                    <div style="display:table;">
+                                        <input id="PickUpStartTime" name="PickUpStartTime" type="text" size="16" value="" class="form-control col-md-5" placeholder="预约提货时间开始" autocomplete="off">
+                                        <span class="input-group-btn">
+                                            <button type="button" class="btn default date-reset" onclick="ClearPickUpStartTime()"><i class="fa fa-times"></i></button>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        @*<div class="col-md-12">
+                        <div class="form-group">
+                        <label class="control-label col-md-3">预约提货时间结束：</label>
+                        <div class="col-md-6 form_datetime">
+                        <div style="display:table;">
+                        <input id="PickUpEndTime" name="PickUpEndTime" type="text" size="16" value="" class="form-control col-md-5" placeholder="预约提货时间结束" autocomplete="off">
+                        <span class="input-group-btn">
+                        <button type="button" class="btn default date-reset" onclick="ClearPickUpEndTime()"><i class="fa fa-times"></i></button>
+                        </span>
+                        </div>
+                        </div>
+                        </div>
+                        </div>*@
+
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">用户期望送达时间：</label>
+                                <div class="col-md-6" style="margin-top: 8px;">
+                                    <span class="control-label" id="SBDTimeDesc" name="SBDTimeDesc">无</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">商品类型：</label>
+                                <div class="col-md-6">
+                                    <select id="GoodsType" name="GoodsType" class="form-control select2me" autocomplete="off">
+                                        <option value="1">食品小吃</option>
+                                        <option value="2">饮料</option>
+                                        <option value="3">鲜花</option>
+                                        <option value="8">文印票务</option>
+                                        <option value="9">便利店</option>
+                                        <option value="19">同城电商</option>
+                                        <option value="20">医药</option>
+                                        <option value="21">蛋糕</option>
+                                        <option value="24">酒品</option>
+                                        <option value="25">小商品市场</option>
+                                        <option value="26">服装</option>数码
+                                        <option value="27">汽修零配</option>
+                                        <option value="28">数码</option>
+                                        <option value="29">小龙虾</option>
+                                        <option value="5">其他</option>
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button id="btnJDSend" class="btn blue" type="button">确定</button>
+                        <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">关闭</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+<!-- BEGIN divFuncItem-->
+<div id="orderNote" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog modal-wide orderNoteFormWidth ">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">添加备注信息</h4>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="orderNoteform" role="form" class="form-horizontal" novalidate="novalidate">
+                            <input type="hidden" id="OrderNoteOrderId" name="OrderNoteOrderId" value="0" />
+                            <div class="form-body">
+                                <!--/row-->
+                                <div class="row mb15">
+                                    <div class="col-md-12">
+                                        <textarea id="OrderNote" name="OrderNote" style="margin: 0px; width: 100%; height: 150px;resize:none;" rows="3" maxlength="50" onchange="this.value=this.value.substring(0, 50)" onkeydown="this.value=this.value.substring(0, 50)" onkeyup="this.value=this.value.substring(0, 50)"></textarea>
+                                    </div>
+                                </div>
+                                <label style="color:grey;float:right">限50个字</label>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="btnSaveNote" class="btn blue" type="button">保存</button>
+                <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- END divFuncItem-->
+
+<div class="modal fade" id="verify" tabindex="-1" aria-hidden="true" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">验证</h4>
+            </div>
+            <div class="modal-body">
+                提货券：<span id="verifytext"></span>,确认要验证吗?
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn default" data-dismiss="modal">关闭</button>
+                <button type="button" class="btn blue" onclick="verify()" id="btnVerify">验证</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<div id="couponDetailListView" class="modal fade" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-wide" style="width:55% !important;height: 100%;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <input type="hidden" name="CouponDetailModelOrderID" id="CouponDetailModelOrderID" />
+                <h4 class="modal-title"><span style="color:red;">券明细</span></h4>
+            </div>
+            <div class="modal-body">
+                <div class="portlet-body">
+                    <div class="table-responsive" id="importFailListDiv">
+                        <table class="table table-striped table-bordered table-hover">
+                            <thead>
+                                <tr>
+                                    <th>商品名称</th>
+                                    <th>规格名称</th>
+                                    <th class="coupon_temp">券模板名称</th>
+                                    <th class="coupon_temp">券模板编号</th>
+                                    <th>券码</th>
+                                    <th>状态</th>
+                                    <th class="coupon_temp">发放失败原因</th>
+                                </tr>
+                            </thead>
+                            <tbody id="CouponDetailList"></tbody>
+                        </table>
+                    </div>
+                    <div style="margin-top: -20px;width:100%;max-height:550px;overflow:auto; border-bottom:1px solid #dddddd">
+                        <table id="table_couponDetailList" class="table table-striped table-bordered table-hover">
+                            <tbody id="CouponDetailList2"></tbody>
+                        </table>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">关闭</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@Html.Partial("OrderPageShared")
+
+@if (ViewBag.IsPCL == 1)
+{
+    @Html.Partial("BreadCrumb")
+}
+else
+{
+    @Html.Partial("ShopBreadCrumb")
+}
+
+<div class="row">
+    <div class="col-md-12">
+        <!-- BEGIN Portlet PORTLET-->
+        <div class="portlet box red-sunglo">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="fa fa-gift"></i>查询
+                </div>
+                <div class="tools">
+                    <a href="javascript:;" class="collapse" data-original-title="" title="">
+                    </a>
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="form1" class="form-horizontal">
+                    <input id="ShopID" name="ShopID" type="hidden" value="@(ViewBag.IsPCL != 1 ? ViewBag.ShopID : 0)" autocomplete="off">
+                    <input id="MallID" name="MallID" type="hidden" value="@ViewBag.MallID" autocomplete="off">
+                    <input id="GroupID" name="GroupID" type="hidden" value="@ViewBag.groupID" autocomplete="off">
+                    <input id="IsPCL" name="IsPCL" type="hidden" value="@ViewBag.IsPCL" autocomplete="off">
+                    <input id="GroupOrderNo" name="GroupOrderNo" type="hidden" value="@ViewBag.GroupOrderNo" autocomplete="off">
+                    <div class="form-body">
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">商品名称：</label>
+                            <div class="col-md-6">
+                                <input id="ProductName" name="ProductName" type="text" class="form-control" placeholder="输入商品名称" autocomplete="off">
+                            </div>
+                        </div>
+                        <!--/row-->
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">商品价格：</label>
+                            <div class="col-md-2">
+                                <input id="ProductLPrice" name="ProductLPrice" type="text" class="form-control" placeholder="输入最低价格" onkeyup="javascript:checkNum(this);" autocomplete="off">
+                            </div>
+                            <div class="col-md-2">
+                                <input id="ProductHPrice" name="ProductHPrice" type="text" class="form-control" placeholder="输入最高价格" onkeyup="javascript:checkNum(this);" autocomplete="off">
+                            </div>
+                        </div>
+                        <!--/row-->
+
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">下单时间：</label>
+                            <div class="col-md-3">
+                                <div class="form_datetime">
+                                    <input id="StartTime" name="StartTime" type="text" size="16" readonly="" value="@DateTime.Now.AddMonths(-1).ToString("yyyy-MM-dd")" class="form-control" placeholder="开始时间" autocomplete="off" data-date-format="yyyy-mm-dd">
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="form_datetime">
+                                    <input id="EndTime" name="EndTime" type="text" size="16" readonly="" value="@DateTime.Now.ToString("yyyy-MM-dd")" class="form-control" placeholder="结束时间" autocomplete="off" data-date-format="yyyy-mm-dd">
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">支付时间：</label>
+                            <div class="col-md-3">
+                                <div class="input-group date form_datetime">
+                                    <input id="PayStartTime" name="PayStartTime" type="text" size="16" readonly="" value="" class="form-control" placeholder="开始时间" autocomplete="off" data-date-format="yyyy-mm-dd">
+                                    <span class="input-group-btn">
+                                        <button type="button" class="btn default date-reset" onclick="ClearPayStartTime()"><i class="fa fa-times"></i></button>
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="input-group date form_datetime">
+                                    <input id="PayEndTime" name="PayEndTime" type="text" size="16" readonly="" value="" class="form-control" placeholder="结束时间" autocomplete="off" data-date-format="yyyy-mm-dd">
+                                    <span class="input-group-btn">
+                                        <button type="button" class="btn default date-reset" onclick="ClearPayEndTime()"><i class="fa fa-times"></i></button>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        @if (ViewBag.groupID == 0)
+                        {
+                            <div class="form-group">
+                                <label class="col-md-2 control-label">用户期望送达时间：</label>
+                                <div class="col-md-3">
+                                    <div class="input-group date form_datetime">
+                                        <input id="SBDTimeStart" name="SBDTimeStart" type="text" size="16" readonly="" class="form-control" placeholder="开始时间" autocomplete="off" data-date-format="yyyy-mm-dd hh:ii">
+                                        <span class="input-group-btn">
+                                            <button type="button" class="btn default date-reset" onclick="ClearSBDTimeStart()"><i class="fa fa-times"></i></button>
+                                        </span>
+                                    </div>
+                                </div>
+                                <div class="col-md-3">
+                                    <div class="input-group date form_datetime">
+                                        <input id="SBDTimeEnd" name="SBDTimeEnd" type="text" size="16" readonly="" class="form-control" placeholder="结束时间" autocomplete="off" data-date-format="yyyy-mm-dd hh:ii">
+                                        <span class="input-group-btn">
+                                            <button type="button" class="btn default date-reset" onclick="ClearSBDTimeEnd()"><i class="fa fa-times"></i></button>
+                                        </span>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">确认收货时间：</label>
+                            <div class="col-md-3">
+                                <div class="input-group date form_datetime">
+                                    <input id="ReceiptTimeStart" name="ReceiptTimeStart" type="text" size="16" readonly="" class="form-control" placeholder="开始时间" autocomplete="off" data-date-format="yyyy-mm-dd">
+                                    <span class="input-group-btn">
+                                        <button type="button" class="btn default date-reset" onclick="ClearReceiptTimeStart()"><i class="fa fa-times"></i></button>
+                                    </span>
+                                </div>
+                            </div>
+                            <div class="col-md-3">
+                                <div class="input-group date form_datetime">
+                                    <input id="ReceiptTimeEnd" name="ReceiptTimeEnd" type="text" size="16" readonly="" class="form-control" placeholder="结束时间" autocomplete="off" data-date-format="yyyy-mm-dd">
+                                    <span class="input-group-btn">
+                                        <button type="button" class="btn default date-reset" onclick="ClearReceiptTimeEnd()"><i class="fa fa-times"></i></button>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        @if (ViewBag.IsPCL == 1)
+                        {
+                            <div class="form-group">
+                                <label class="col-md-2 control-label">商场：</label>
+                                <div class="col-md-6">
+                                    <select id="MallIDs" name="MallIDs" data-placeholder="全部" autocomplete="off" class="form-control select2me">
+                                        <option value="0">全部</option>
+                                        @foreach (var mall in Model.Malls)
+                                        {
+                                            <option value="@mall.MallID">[@mall.MallID]@mall.MallName</option>
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+                            @if (ViewBag.groupID == 0)
+                            {
+                                <div class="form-group">
+                                    <label class="col-md-2 control-label">商铺：</label>
+                                    <div class="col-md-6">
+                                        <select id="ShopIDs" name="ShopIDs" disabled="disabled" data-placeholder="全部" autocomplete="off" class="form-control select2me">
+                                            <option value="0">全部</option>
+                                            @foreach (var shop in Model.Shops)
+                                            {
+                                                <option value="@shop.ShopID">@shop.ShopName</option>
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                            }
+
+                            <div class="form-group">
+                                <label class="col-md-2 control-label">所属渠道：</label>
+                                <div class="col-md-6">
+                                    <select id="ChannelID" name="ChannelID" data-placeholder="全部" autocomplete="off" class="form-control select2me">
+                                        <option value="0">全部</option>
+                                        @foreach (var productChannel in Model.ProductChannels)
+                                        {
+                                            <option value="@productChannel.ID">@productChannel.Name</option>
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+                            @if (ViewBag.groupID == 0)
+                            {
+                                <div class="form-group">
+                                    <label class="col-md-2 control-label">订单类型：</label>
+                                    <div class="col-md-6">
+                                        <select id="OrderLevel" name="OrderLevel" class="form-control" data-placeholder="全部" autocomplete="off">
+                                            <option value="0">全部</option>
+                                            <option value="1">公共库商品订单</option>
+                                            <option value="2">商场自建商品订单</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="form-group">
+                                    <label class="col-md-2 control-label">订单类型：</label>
+                                    <div class="col-md-6">
+                                        <select id="OrderLevel" name="OrderLevel" class="form-control" data-placeholder="全部" autocomplete="off">
+                                            <option value="0">全部</option>
+                                            <option value="1">集团自建商品订单</option>
+                                            <option value="2">商场同步商品订单</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            }
+
+                        }
+                        <!--/row-->
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">订单状态：</label>
+                            <div class="col-md-6">
+                                <select id="Status" name="Status" class="form-control" data-placeholder="全部" autocomplete="off">
+                                    <option value="0">全部</option>
+                                    <option value="1">未支付</option>
+                                    <option value="2">已支付</option>
+                                    <option value="3">已受理</option>
+                                    <option value="4">已发货</option>
+                                    <option value="8">成功交易订单</option>
+                                    <option value="10">交易关闭</option>
+
+                                </select>
+                            </div>
+                        </div>
+
+
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">退款状态：</label>
+                            <div class="col-md-6">
+                                <select id="ReturnStatus" name="ReturnStatus" class="form-control" data-placeholder="全部" autocomplete="off">
+                                    <option value="0">全部</option>
+                                    <option value="1">退款中</option>
+                                    <option value="2">已退款</option>
+                                    <option value="5">已退款（部分）</option>
+                                    <option value="3">非退款</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">拼单状态：</label>
+                            <div class="col-md-6">
+                                <select id="GroupOrderStatus" name="GroupOrderStatus" class="form-control" data-placeholder="全部" autocomplete="off">
+                                    <option value="0">全部</option>
+                                    <option value="1">未开团</option>
+                                    <option value="2">拼团中</option>
+                                    <option value="3">拼团成功</option>
+                                    <option value="4">拼团失败</option>
+                                    <option value="5">系统关闭</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!--/row-->
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">支付方式：</label>
+                            <div class="col-md-6">
+                                @{
+                                    List<Tuple<int, string>> OwnPayTypeTupList = OrderHelper.OwnPayType(ViewBag.MallID);
+                                }
+                                <select id="OwnPayType" name="OwnPayType" class="form-control" data-placeholder="全部" autocomplete="off">
+                                    <option value="0">全部</option>
+                                    @foreach (var tup in OwnPayTypeTupList)
+                                    {
+                                        <option value="@tup.Item1">@tup.Item2</option>
+                                    }
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">订单编号：</label>
+                            <div class="col-md-6">
+                                <input id="OrderNo" name="OrderNo" type="text" placeholder="请输入订单编号" class="form-control" autocomplete="off">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">支付流水号：</label>
+                            <div class="col-md-6">
+                                <input id="OrderNo" name="OrderTradeNo" type="text" placeholder="请输入支付流水号" class="form-control" autocomplete="off">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">关键字：</label>
+                            <div class="col-md-6">
+                                <input id="Keyword" name="Keyword" type="text" placeholder="收货人昵称、手机号，下单人ID、手机号" class="form-control" autocomplete="off">
+                            </div>
+                        </div>
+                        @if (ViewBag.IsPCL != 1)
+                        {
+                            <div class="form-group">
+                                <label class="col-md-2 control-label">核销状态：</label>
+                                <div class="col-md-6">
+                                    <select id="UseStatus" name="UseStatus" class="form-control" data-placeholder="全部" autocomplete="off">
+                                        <option value="0">全部</option>
+                                        <option value="1">未核销</option>
+                                        <option value="2">已核销</option>
+                                    </select>
+                                </div>
+                            </div>
+                        }
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">参与营销活动：</label>
+                            <div class="col-md-6">
+                                <select id="PromotionType" name="PromotionType" class="form-control" data-placeholder="全部" autocomplete="off">
+                                    <option value="">全部</option>
+                                    <option value="100">秒杀</option>
+                                    <option value="200">优惠券</option>
+                                    <option value="300">满减</option>
+                                    <option value="500">拼团</option>
+                                    <option value="600">勋章</option>
+                                    <option value="900">积分抵现</option>
+                                    <option value="2010">会员权益优惠</option>
+
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-3 col-md-9">
+                            <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+        <!-- END Portlet PORTLET-->
+    </div>
+</div>
+
+
+
+<div class="portlet box light-grey ">
+</div>
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>订单列表</div>
+                <div class="actions">
+                    @if (ViewBag.IsPCL == 1)
+                    {
+                        if (ViewBag.groupID > 0)
+                        {
+                            <a href="/PCL/ImportExcel/GroupDelivery?mgroupId=@ViewBag.groupID" target="_blank" class="btn green btn-sm"><i class="icon-arrow-up"></i>&nbsp;批量发货</a>
+
+                        }
+                        else
+                        {
+                            <a href="/PCL/ImportExcel/Delivery" target="_blank" class="btn green btn-sm"><i class="icon-arrow-up"></i>&nbsp;批量发货</a>
+                        }
+
+                        if (ViewBag.groupID == 0)
+                        {
+                            <a href="/PCL/GroupOrder/PCLIndex" target="_blank" class="btn green btn-sm">拼团订单</a>
+                        }
+                        @*     else
+                        {
+                            <a href="/PCL/GroupOrder/GroupIndex?mgroupID=@ViewBag.groupID" target="_blank" class="btn green btn-sm">拼团订单</a>
+                        } *@
+                    }
+                    else
+                    {
+                        if (sendBacth)
+                        {
+                            <a href="@Url.Action("ShopDelivery", "ImportExcel", new {shopID=ViewBag.ShopID})" target="_blank" class="btn green btn-sm"><i class="icon-arrow-up"></i>&nbsp;批量发货</a>
+                        }
+                        <a href="@Url.Action("Index", "GroupOrder", new { shopID=ViewBag.ShopID})" target="_blank" class="btn green btn-sm">拼团订单</a>
+                    }
+                    @if (IsExport)
+                    {
+                        <a onclick="excelData(1);" id="outPut" class="btn green btn-sm"><i class="icon-arrow-down"></i>导出Excel订单</a>
+                        <a onclick="excelData(2);" class="btn green btn-sm"><i class="icon-arrow-down"></i>导出Excel对账单</a>
+                    }
+
+                    <a href="javascript:void(0);" class="btn green btn-sm" onclick="Order.getOrderList(1);"><i class="icon-refresh"></i>刷新</a>
+
+                </div>
+            </div>
+            <div class="tab-content">
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!--速配转成普通物流订单-->
+<form id="jdTransformform" role="form" class="form-horizontal">
+    <div id="jdTransform" class="modal fade" tabindex="-1" aria-hidden="true">
+        <input type="hidden" name="jdTransformOrderId" id="jdTransformOrderId" value="0" />
+        <div class="modal-dialog modal-wide">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                    <h4 class="modal-title">京东速配转成普通物流订单</h4>
+                </div>
+                <div class="modal-body">
+                    <div>
+                        <table class="table table-bordered table-hover" id="table_ExpressList">
+                            <thead>
+                                <tr>
+                                    <th>物流公司</th>
+                                    <th>快递单号</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody_ExpressList">
+                                <tr>
+                                    <td>
+                                        <div class="form-group">
+                                            <div class="col-md-8">
+                                                <select class="form-control select2me" name="expresscompanyid" id="txtExpresscompanyid">
+                                                    @if (Model.ExpressCompanys.Count > 0)
+                                                    {
+                                                        <option value="0">请选择</option>
+                                                        foreach (var expresscompany in Model.ExpressCompanys)
+                                                        {
+                                                            <option value="@expresscompany.ID">@expresscompany.CompanyName</option>
+                                                        }
+                                                    }
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td><input id="txtExpressNumber" name="expressnumber" type="text" placeholder="请输入快运单号" class="form-control"></td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                    <div class="modal-footer">
+                        <button onclick="Order.JDSendToOrdinarySubmit()" class="btn blue" type="button">确定</button>
+                        <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">关闭</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+
+@section scripts
+{
+    <script>
+        var mallId = "@ViewBag.MallID";
+    </script>
+    <script src="~/assets/scripts/order/order.js?v=@ShoppingMall.CMS.WebSite.Core.WebConfig.JS_VERSION"></script>
+    <script src="~/assets/scripts/traderebate/orderrebate.js?v=@ShoppingMall.CMS.WebSite.Core.WebConfig.JS_VERSION"></script>
+    <link href="~/assets/css/select2/select2.css" rel="stylesheet" />
+    <script src="~/assets/scripts/select2/select2.min.js"></script>
+    <script type="text/javascript" src="~/assets/plugins/laydate/laydate.js"></script>
+    <script>
+        var handling = false;
+        //type：1 | 订单，2 | 对账单
+        var excelData = function (type) {
+            //获取搜索条件
+            var rqData = $("#form1").serialize();
+
+            if(isGroup){
+               downLoadHtml = "<a href=\"/PCL/DownLoadCenter/Index?mgroupId="+groupId+"\">下载中心</a>";
+            }
+            else if (isPcl == 1) {
+                rqData.IsPCL = 1;
+                downLoadHtml = "<a href=\"/PCL/DownLoadCenter/Index\">下载中心</a>";
+
+            }
+            else {
+                downLoadHtml = "<a href=\"/DownLoadCenter/Index?shopID=" + shopid + "\">下载中心</a>";
+            }
+
+            if (handling) {
+                App.showTips("操作处理中，请稍等！");
+                return false;
+            }
+            var pageContent = $('#divList').closest('.portlet');
+            App.blockUI(pageContent, false);
+
+            handling = true;
+            if(isGroup){
+                downLoadHtml=downLoadGroupHtml;
+            }
+
+            var url = "/Order/Export";
+            if (isPcl == 1) {
+                url = "/Order/PCLExport"
+            }
+            if(isGroup){
+             url = "/PCL/Order/GroupExport";
+            }
+            if (type == 2) {
+                url = "/Order/AccountStatementExport";
+                if (isPcl == 1) {
+                    url = "/Order/PCLAccountStatementExport";
+                }
+                if(isGroup){
+                  url = "/PCL/Order/GroupAccountStatementExport";
+                }
+            }
+
+            $.ajax({
+                type: "POST",
+                timeout: 2000,
+                data: rqData,
+                url: url,
+                success: function (res) {
+
+                },
+                error: function (res) {
+                    App.showTips("操作失败");
+                },
+                complete: function (xhr, ts) {
+                    handling = false;
+                    App.unblockUI(pageContent);
+
+                    App.showTips("任务已创建，请稍后前往" + downLoadHtml + "进行下载", 5000);
+                }
+            });
+
+            return false;
+
+        }
+
+
+        function ClearStartTime() {
+            $("#StartTime").val("");
+        }
+
+        function ClearEndTime() {
+            $("#EndTime").val("");
+        }
+
+        function ClearPayStartTime() {
+            $("#PayStartTime").val("");
+        }
+
+        function ClearPayEndTime() {
+            $("#PayEndTime").val("");
+        }
+
+        function ClearSBDTimeStart() {
+            $("#SBDTimeStart").val("");
+        }
+
+        function ClearSBDTimeEnd() {
+            $("#SBDTimeEnd").val("");
+        }
+
+        function ClearReceiptTimeStart() {
+            $("#ReceiptTimeStart").val("");
+        }
+
+        function ClearReceiptTimeEnd() {
+            $("#ReceiptTimeEnd").val("");
+        }
+
+
+        function ClearPickUpStartTime() {
+            $("#PickUpStartTime").val("");
+        }
+
+        function ClearPickUpEndTime() {
+            $("#PickUpEndTime").val("");
+        }
+        //function ClearExpectFinishTime() {
+        //    $("#ExpectFinishTime").val("");
+        //}
+
+        //普通物流发货
+        function FaHuo(mallId, shopId, orderId) {
+            var currentOrderID = $("#FaHuoOrderId").val();
+            $("#FaHuoMallId").val(mallId);
+
+            if (currentOrderID != orderId) {
+
+                $("#FaHuoOrderId").val(orderId);
+
+                for (var i = 0; i < 5; i++) {
+                    $("#expresscompanyid_" + i + " option[value='0']").prop("selected", true);
+                    $("#expressnumber_" + i).val("");
+                    $("#expresscompanyid_" + i).trigger("change");
+                }
+            }
+            Order.getOrderDelivery(mallId, shopId, orderId)
+
+        }
+
+        //京东速配发货
+        function JDFaHuo(orderId, sbdTimeStart, sbdTimeEnd) {
+            var currentOrderID = $("#JDFaHuoOrderId").val();
+            if (currentOrderID != orderId) {
+                $("#JDFaHuoOrderId").val(orderId);
+                if (sbdTimeStart != "" && sbdTimeEnd != "") {
+                    $("#SBDTimeDesc").text(sbdTimeStart + "  -  " + sbdTimeEnd);
+                    $("#ExpectFinishTime").val(sbdTimeStart);
+                }
+                else {
+                    $("#SBDTimeDesc").text("无");
+                    $("#ExpectFinishTime").val("");
+                }
+            }
+        }
+
+        //添加备注
+        function OrderNote(orderId, orderNote) {
+            var currentOrderID = $("#OrderNoteOrderId").val();
+
+            if (currentOrderID != orderId) {
+                $("#OrderNoteOrderId").val(orderId);
+                $("#OrderNote").val(orderNote)
+            }
+        }
+
+        $(document).ready(function () {
+            Order.init($("#IsPCL").val());
+        });
+    </script>
+}

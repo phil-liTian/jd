@@ -1,0 +1,228 @@
+﻿@{
+    ViewBag.Title = "购物车";
+}
+@section Styles{
+    <link href="@StyleUrl("~/assets/css/mall.css")" rel="stylesheet" type="text/css" />
+    <style>
+        .ckbShop {
+            border: 1px #d2d2d2 solid;
+        }
+    </style>
+}
+    <script type="text/template" id="listTemp">
+        <%
+        for(var i in resData) {
+        var m = resData[i];
+        var shopTotalPrice = 0;
+        var shopTotalBonus = 0;
+        @*var hasShowSTBonus = true;
+        var hasShowSTPrice = true;*@
+        for(var j = 0; j < m.length; j++) {
+        if(((m[j].ExpensesType & 1) == 1 || m[j].ExpensesType == 4) && m[j].Price > 0){ shopTotalPrice += m[j].Price * m[j].Quantity; }
+        if(((m[j].ExpensesType & 2) == 2 || m[j].ExpensesType == 4) && m[j].Bonus > 0){ shopTotalBonus += m[j].Bonus * m[j].Quantity; }
+        }
+        %>
+        <!-- 商户 -->
+        <div class="gwc_InfoBox edit" data-sid="<%= i %>">
+            <!-- 店铺名称 -->
+            <div class="gwc_shopNameBox">
+                <div class="ckbbox0"><div class="ckbShop green_bg" data-name="ckbShop"><i class="icon-check"></i></div></div>
+                <div class="con">
+                    <div class="gwc_shopName"><%= shopList[i] %></div>
+                    <div class="gwc_shopAct">
+                    </div>
+                </div>
+            </div>
+            <%= itemTemp.render({ list: m }) %>
+            <!--商户优惠及汇总 -->
+            <div class="shopTotle clearfixed" id="shopTotal_<%= i %>">
+                <%= shopTotalTemp.render({shopTotalPrice : shopTotalPrice, shopTotalBonus: shopTotalBonus}) %>
+            </div>
+        </div>
+        <%
+        }
+        %>
+    </script>
+<!-- 商户汇总 -->
+<script type="text/template" id="shopTotalTemp">
+    <%
+    shopTotalPrice = priceUtil.getPrice({value:shopTotalPrice});
+    shopTotalBonus = priceUtil.getBonus({value:shopTotalBonus});
+    %>
+    <div class="inter-itme fr">
+        <p class="price">
+            合计:
+            <em><%= shopTotalPrice %></em>元
+            +
+            <em><%= shopTotalBonus %></em>积分
+        </p>
+    </div>
+</script>
+
+<!-- 商品信息展示 -->
+<script type="text/template" id="itemTemp">
+    <%
+    if(list != null && list.length > 0) {
+    for(var i = 0; i < list.length; i++) {
+    var m = list[i];
+    var price = priceUtil.getPrice({value:m.Price});
+    var point = priceUtil.getBonus({value:m.Bonus});
+
+    var proNames = productUtil.getProNames(m.PropertyValueNames);
+    %>
+    <!-- 店铺商品 -->
+    <div class="gwc_productBox " data-item-id="<%= m.ProductID + '_' + m.PropertyValueIds %>" data-id="<%= m.ID %>" data-checked="true">
+        <div class="p_out">
+            <div class="p_inner abc clearfixed">
+                <div class="p_Info fl">
+                    <!-- 选择图标 -->
+                    <div class="ckbbox1"><div class="ckbShop green_bg" data-name="ckbItem"><i class="icon-check"></i></div></div>
+                    <div class="con">
+                        <!-- 商品图片 -->
+                        <div class="p_img"><img src="<%= util.formatImgUrl(m.Photo, 146, 134,0, 0, 100,'jpg') %>" /></div>
+                        <!-- 描述信息 -->
+                        <div class="p_dec">
+                            <div class="p_titBox">
+                                <div class="inter-itme">
+                                    <p class="font16 ellipsis">
+                                        <%= m.ProductName %>
+                                        <% if(!util.isNullOrEmpty(proNames)){ %>
+                                        <%= "(" + proNames + ")" %>
+                                        <%}%>
+                                    </p>
+                                    <div class="price1 p_price1 mt10 p-pad0 dis_flex">
+                                        <p class="box_flex ellipsis">
+                                            <span class="f-priceIn font14"><%= price %></span> 元
+                                            +
+                                            <span class="f-priceIn font14"><%= point %></span> 积分
+                                        </p>
+                                        <p class="font14">
+                                            ×<span class="quantity"><%= m.Quantity %></span>
+                                        </p>
+                                    </div>
+                                </div>
+                            </div>
+                            <!-- 产品数量 -->
+                            <div class="addplus clearfixed addplus-btn">
+                                <div class="mc_count clearfixed" data-id="<%= m.ProductID %>">
+                                    <span class="minus"></span>
+                                    <input type="tel" value="<%= m.Quantity %>" class="num">
+                                    <span class="plus"></span>
+                                </div>
+                                <i class="icon-check"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="p_del fl">删除</div>
+            </div>
+        </div>
+    </div>
+    <% } } %>
+</script>
+<!-- 总计 -->
+<script id="totalPriceTemp" type="text/template">
+    <%
+    var price = priceUtil.getPrice({value:data.p});
+    var point = priceUtil.getBonus({value:data.b});
+    %>
+    <p class="price">总计（不含运费）：</p>
+    <p class="price1">
+        <em><span class="f-priceIn font14"><%=price%></span> 元</em>
+        <em>+</em>
+        <em><span class="f-priceIn font14"><%=point%></span> 积分</em>
+        <span class="freight_money"></span>
+    </p>
+</script>
+
+<div class="wrap">
+    @Html.Partial("Header", "购物车", new ViewDataDictionary(ViewData) { { "SubHeaderName", "SubHeader_ShoppingCart" } })
+    <div class="all-scroll">
+        <div id="gwcBox">
+            <div id="shoppingCartList"></div>
+        </div>
+
+        <!-- 购物车为空 -->
+        <div class="nothings" style="display:none;">
+            <p><img src="@Request.GetCurrentDomain()assets/images/common/nothins.png" style="height:133px; margin:10px 0;" /></p>
+            购物车还是空的，好可怜的～
+        </div>
+
+        <div class="cofco-footer" id="shoppingCartSettlement" style="display:none;">
+            <div class="cofco-affirm">
+                <div class="inter-itme" id="allTotalBox">
+                </div>
+                <button class="cofco-affirm-btn" id="btnBuynow">
+                    结算
+                </button>
+                <button class="cofco-affirm-btn" style="display: none" id="btnClear">
+                    清空购物车
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
+@section scripts{
+    <script type="text/javascript" src="@ScriptUrl("~/assets/js/plugins/mc-count.js")"></script>
+    <script type="text/javascript" src="@ScriptUrl("~/assets/js/User/shoppingCart.js")"></script>
+
+    <script type="text/javascript">
+        var template, itemTemp, shopTotalTemp;
+        var isEdit = false;
+        var text = $("#itemTemp").html();
+        var shopList = {};
+        var viewBagTitle = "@ViewBag.Title";2
+        var urlConfirm = "@(Url.RelativeAction("Confirm","Order",Request))";
+
+        //编辑按钮
+        function editBtn() {
+            if ($(".editBtn").html() == "编辑") {
+                //隐藏商品名称下面的金额和积分描述
+                $(".p_price").hide();
+                $(".p_price1").hide();
+
+                appNative.header.rightText("完成", "editBtn");
+                $(".editBtn").html("完成");
+                $(".gwc_shopNameBox .ckbShop").hide();
+                $(".ckbShop").removeClass('green_bg').addClass('red_bg');
+                $('.ckbShop i').removeClass('icon-check').addClass('c-minus');
+                $("#btnBuynow").hide();
+                $("#btnClear").show();
+
+                $(".addplus").show();
+            }
+            else {
+                //显示商品名称下面的金额和积分描述
+                $(".p_price").show();
+                $(".p_price1").show();
+
+                appNative.header.rightText("编辑", "editBtn");
+                $(".editBtn").html("编辑");
+
+                $(".gwc_shopNameBox .ckbShop").show();
+                $(".ckbShop").removeClass('red_bg').addClass('green_bg');
+                $('.ckbShop i').removeClass('c-minus').addClass('icon-check')
+                $("#btnBuynow").show();
+                $("#btnClear").hide();
+
+                //遍历显示状态
+                $('.gwc_productBox').each(function () {
+                    if (($(this).attr("data-checked")) == 'false') {
+                        $(this).find(".ckbShop").removeClass('green_bg');
+                    }
+                })
+
+                $(".addplus").hide();
+            }
+        }
+        app.onReady(function () {
+            appNative.header.rightText("编辑", "editBtn");
+            shoppingCart.init();
+        });
+        app.onAction(function () {
+            shoppingCart.action();
+        });
+
+    </script>
+}
+

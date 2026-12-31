@@ -1,0 +1,172 @@
+﻿@using Mc.Mall.Entity;
+@using Mc.Mall.MP.Business;
+@using Mc.Mall.MP.WebSite.Models.PageV2;
+@using Mc.Mall.Entity.PageBuild;
+@{
+    Layout = null;
+    List<PageIndexDraftModel> pageList = ViewBag.PageList ?? new List<PageIndexDraftModel>();
+
+    List<PageJsonDraft> pageJsonList = ViewBag.PageJsonDraftList ?? new List<PageJsonDraft>();
+
+}
+<style type="text/css">
+    .showApplyToTitle {
+        white-space: normal;
+        width: 220px;
+        letter-spacing: 0;
+        overflow: hidden;
+        display: -webkit-box;
+        text-overflow: ellipsis;
+        -webkit-line-clamp: 3; /*要显示的行数*/
+        -webkit-box-orient: vertical;
+    }
+
+    #pageApplyToTb td {
+        vertical-align: middle;
+    }
+</style>
+<div class=" fixed_table">
+    <table class="table table-striped table-bordered table-hover" id="pageApplyToTb">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>页面标题</th>
+                <th>页面位置</th>
+                <th class="tdTitle">绑定的应用</th>
+                <th>创建时间</th>
+                <th>最后修改时间</th>
+                <th>状态</th>
+                <th>备注</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @if (pageList != null && pageList.Count > 0)
+            {
+                foreach (var item in pageList)
+                {
+                    <tr>
+                        <td>@item.ID</td>
+                        <td>@(item.PageSettingName) @Html.Raw((item.IsActive && item.PageType!= Mc.Mall.Enum.PageBuild.PageType.Custom)?"<span style='color:#0099FF;'>（当前配置)</span>":"")</td>
+                        @{
+                            var pageTypeName = "";
+                            try
+                            {
+                                pageTypeName = item.PageType == Mc.Mall.Enum.PageBuild.PageType.None ? "" : DataDict.PageTypeDict[item.PageType];
+                            }
+                            catch
+                            {
+
+                            }
+                        }
+                        <td>
+                            @(pageTypeName)
+                        </td>
+                        @{
+                            var applyData_Html = string.Empty;
+                            var applyData_Title = string.Empty;
+                            var isCanPublish = 0;
+                            if (item.ApplyTo_Publish!=null && item.ApplyTo_Publish.Count > 0)
+                            {
+                                foreach(var pubitem in item.ApplyTo_Publish)
+                                {
+                                    applyData_Html = string.IsNullOrEmpty(applyData_Html) ? pubitem : (applyData_Html + "<br/>" + pubitem);
+
+                                    applyData_Title = string.IsNullOrEmpty(applyData_Title) ? pubitem : (applyData_Title + "," + pubitem);
+                                }
+                            }
+                            if(item.ApplyTo_NotPublish!=null && item.ApplyTo_NotPublish.Count>0)
+                            {
+                                foreach (var pubitem in item.ApplyTo_NotPublish)
+                                {
+                                    applyData_Html = string.IsNullOrEmpty(applyData_Html) ? pubitem : (applyData_Html + "<br/>" + pubitem);
+
+                                    applyData_Title = string.IsNullOrEmpty(applyData_Title) ? pubitem : (applyData_Title + "," + pubitem);
+                                }
+                            }
+                        }
+                        <td title="@applyData_Title">
+                            <div >
+                                @Html.Raw(applyData_Html)
+                            </div>
+                        </td>
+
+                        <td>@item.CreateTime,@item.Creator</td>
+                        <td>@item.UpdateTime,@item.Updator</td>
+                        @{
+                            var isPublishSuccess = 0;
+                            var publishStatusStr = "未发布";
+                            if (item.PageType == Mc.Mall.Enum.PageBuild.PageType.Custom || item.PageType == Mc.Mall.Enum.PageBuild.PageType.None)
+                            {
+                                publishStatusStr = "";
+                            }
+                            else
+                            {
+                                if (item.PageType == Mc.Mall.Enum.PageBuild.PageType.ShoppingIndex || item.PageType == Mc.Mall.Enum.PageBuild.PageType.VipMember || item.PageType == Mc.Mall.Enum.PageBuild.PageType.MemberEquity)
+                                {
+                                    publishStatusStr = item.PublishState == 1 ? "已发布" : "";
+                                    isPublishSuccess = item.PublishState == 1 ? 1 : 0;
+                                }
+                                else
+                                {
+                                    if (string.IsNullOrEmpty(applyData_Html))
+                                    {
+                                        publishStatusStr = "";
+                                    }
+                                    else
+                                    {
+                                        publishStatusStr = item.PublishState == 1 ? "已发布" : "未发布";
+                                        isPublishSuccess = item.PublishState == 1 ? 1 : 0;
+                                    }
+                                }
+                            }
+                            if (publishStatusStr == "已发布")
+                            {
+                                isCanPublish = 1;
+                            }
+                        }
+                        <td>@publishStatusStr</td>
+                        <td>
+                            <div class="showApplyToTitle">
+                                @item.PageDesc
+                            </div>
+                        </td>
+                        <td style="vertical-align: middle;">
+                            <!-- 不管在什么状态下都能编辑 -->
+                            <a href="@Url.Action("PageEdit", "PageV2", new { ID = item.ID, mallID = item.MallID, groupID = 7, step = 2 })" class="btn default btn-xs purple cursorhand"><i class="icon-edit"></i>编辑</a>
+
+                            @if (pageJsonList.Find(x => x.PageID == item.ID) != null)
+                                    {
+                                        var pageTypeInt = (int)item.PageType;
+                                <!-- 点击弹出复制页面 -->
+                                <a href="javascript:void(0)" onclick="PageList.showPageCopy(@item.ID,@isPublishSuccess,@item.IsContainsH5,@pageTypeInt)" class="btn default btn-xs purple cursorhand">复制地址</a>
+                            }
+                            <!-- 点击弹出页面，配置页面相关数据【包含页面表i他 发布的页面 绑定的应用】-->
+                            <a href="javascript:void(0)" onclick="PageList.openPageSetting(@item.ID,@isCanPublish)" class="btn default btn-xs purple cursorhand">设置</a>
+                            <!-- 复制页面 -->
+                            <a href="javascript:void(0)" onclick="PageList.beginCopy(@item.ID)" class="btn default btn-xs purple cursorhand">复制</a>
+                            <!-- 在页面被编辑或有 -->
+                            @if (!string.IsNullOrEmpty(applyData_Html) && item.PublishState == 0)
+                            {
+                                <a href="javascript:void(0)" onclick="PageList.publishClick(@item.ID,true)" class="btn default btn-xs purple cursorhand">发布</a>
+                            }
+                            @if (item.PublishState != 1 && item.IsActive==false)
+                            {
+                                <a href="javascript:void(0)" onclick="PageList.delIndexPage(@item.ID,@item.MallID)" class="btn default btn-xs purple cursorhand"><i class="el-icon-delete"></i>删除</a>
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="15" style="        text-align: center;">暂无数据</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+@*分页*@
+@Html.Raw(ViewBag.pager)

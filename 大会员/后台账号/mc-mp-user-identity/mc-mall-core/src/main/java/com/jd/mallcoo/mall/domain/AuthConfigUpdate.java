@@ -1,0 +1,92 @@
+package com.jd.mallcoo.mall.domain;
+
+import com.jd.mallcoo.mp.user.enums.AuthTypeEnum;
+
+/**
+ * @author damon
+ * @date 2020-08-18
+ */
+public class AuthConfigUpdate {
+
+    /**
+     * 登录设置主键
+     */
+    private long id;
+
+    /**
+     * 是否闲置登出
+     */
+    private boolean autoLogout;
+
+    /**
+     * 闲置登出时长，单位：分。不开启闲置登出时，该字段为 null
+     */
+    private Integer autoLogoutMinute;
+
+    /**
+     * 是否开启二次验证
+     */
+    private boolean auth;
+
+    /**
+     * 二次验证类型，不开启二次验证时，该字段为 null
+     */
+    private AuthTypeEnum authType;
+
+    /**
+     * 是否强制修改密码
+     */
+    private boolean forceModifyPassword;
+
+    /**
+     * 修改密码周期，单位：天。不开启强制修改密码时，该字段为 null
+     */
+    private Integer modifyValidDays;
+
+    /**
+     * @param id        登录设置主键
+     * @param autoLogout          是否闲置登出
+     * @param autoLogoutMinute    闲置登出时长，单位：分。不开启闲置登出时，该字段为 null
+     * @param auth                是否开启二次验证
+     * @param authType            二次验证类型，不开启二次验证时，该字段为 null
+     * @param forceModifyPassword 是否强制修改密码
+     * @param modifyValidDays     修改密码周期，单位：天。不开启强制修改密码时，该字段为 null
+     */
+    public AuthConfigUpdate(long id, boolean autoLogout, Integer autoLogoutMinute, boolean auth, AuthTypeEnum authType, boolean forceModifyPassword, Integer modifyValidDays) {
+        this.id = id;
+        this.autoLogout = autoLogout;
+        this.autoLogoutMinute = autoLogoutMinute;
+        this.auth = auth;
+        this.authType = authType;
+        this.forceModifyPassword = forceModifyPassword;
+        this.modifyValidDays = modifyValidDays;
+    }
+
+    public long getId() {
+        return id;
+    }
+
+    public boolean isAutoLogout() {
+        return autoLogout;
+    }
+
+    public Integer getAutoLogoutMinute() {
+        return autoLogoutMinute;
+    }
+
+    public boolean isAuth() {
+        return auth;
+    }
+
+    public AuthTypeEnum getAuthType() {
+        return authType;
+    }
+
+    public boolean isForceModifyPassword() {
+        return forceModifyPassword;
+    }
+
+    public Integer getModifyValidDays() {
+        return modifyValidDays;
+    }
+}

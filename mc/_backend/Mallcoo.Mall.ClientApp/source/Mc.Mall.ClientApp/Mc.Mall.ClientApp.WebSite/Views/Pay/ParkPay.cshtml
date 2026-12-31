@@ -1,0 +1,64 @@
+﻿
+@{
+
+    ViewData["headName"] = "微信支付";
+    ViewBag.Title = ViewData["headName"];
+    ViewBag.BodyClass = "bodyClass";
+}
+
+@Html.Partial("Header", ViewData["headName"])
+
+@section scripts
+{
+    <script>
+        if ($IsFromMp) {
+            document.addEventListener('WeixinJSBridgeReady', function onBridgeReady() {
+                parkPay();
+            }, false);
+        }
+        else {
+            parkPay();
+        }
+
+        function parkPay() {
+            var url = 'V2/ParkFee/PayOrder_SP';
+            var param = '_at=1&_mc=&_pv=&_s=' + _type + '&curl=&mid=@(ViewBag.MallID)&pt=@(ViewBag.PT)&murl=&openid=@ViewBag.OpenID&m=@(ViewBag.UserID)&pid=@(ViewBag.PID)&cph=@(ViewBag.CPH)&barcode=@(ViewBag.BarCode)&resultURL=&couponId=@(ViewBag.CouponID)&isUseBonus=@(ViewBag.IsUseBonus)&isUseMallAllowance=@(ViewBag.IsUseMallAllowance)&poid=@(ViewBag.Poid)&t2=@(ViewBag.T2)&chooseBonus=@(ViewBag.chooseBonus)&isUseVipRights=@(ViewBag.isUseVipRights)';
+            var postData = {
+                Url: url,
+                Param: param
+            };
+
+            invokeAPI($SiteDomain_API + "PayService/GetPayTokenApi", postData, {
+                successCallback: function (res) {
+                    if (res.m == 1) {
+                        WeixinJSBridge.invoke('getBrandWCPayRequest', {
+                            "appId": res.d.appId,
+                            "timeStamp": res.d.timeStamp,
+                            "nonceStr": res.d.nonceStr,
+                            "package": res.d.package,
+                            "signType": "MD5",
+                            "paySign": res.d.paySign
+                        }, function (resD) {
+                            if (resD.err_msg == "get_brand_wcpay_request:ok") {
+                                app.gotoPage(util.getQueryString("url") + "?orderid=" + res.d.oid + "&pid=" + util.getQueryString("pid"))
+                            }
+                            else {
+                                if (resD.err_msg == "get_brand_wcpay_request:cancel") {
+                                    ui_ctrl.mcAlert("<p style='text-align:center'>取消支付！</p>", "提示", function () { app.backPage(); }, "确定");
+                                }
+                                else {
+                                    ui_ctrl.mcAlert("<p style='text-align:center'>支付失败！</p>", "提示", function () { app.backPage(); }, "确定");
+                                }
+                            }
+                        });
+                    }
+                    else {
+                        ui_ctrl.showError(res);
+                    }
+                }
+            });
+        }
+
+    </script>
+}
+

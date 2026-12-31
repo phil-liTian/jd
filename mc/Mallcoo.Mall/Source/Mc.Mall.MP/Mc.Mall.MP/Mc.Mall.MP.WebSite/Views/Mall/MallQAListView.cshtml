@@ -1,0 +1,297 @@
+﻿@using Mc.Mall.Entity;
+@using Mc.Mall.MP.WebSite.Util;
+@using Mc.Mall.MP.Business;
+@using Mc.Mall.Enum;
+@using Newtonsoft.Json;
+
+@model IEnumerable<MallLable>
+@{
+    Layout = null;
+    var mallQAList = ViewBag.MallQAList == null ? new List<MallQA>() : ViewBag.MallQAList as List<MallQA>;
+
+    bool hasEdit = Mc.Mall.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(Mc.Mall.MP.WebSite.Util.PermissionList.MallQAEdit);
+    bool hasDelete = Mc.Mall.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(Mc.Mall.MP.WebSite.Util.PermissionList.MallQADelete);
+    //bool isLabelled = Mc.Mall.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(Mc.Mall.MP.WebSite.Util.PermissionList.Labelled);
+
+    Func<MallQA, string> JudgeName = x =>
+    {
+        string strName = "姓名/称呼：";
+        //if (x.SourceType == 1)
+        //{
+        //    strName = "姓名：";
+        //}
+        //if (x.SourceType == 2)
+        //{
+        //    strName = "称呼：";
+        //}
+        if (!string.IsNullOrEmpty(x.UserName))
+        {
+            strName += x.UserName;
+        }
+        return strName;
+
+    };
+
+    Func<int, string> souType = x =>
+    {
+        switch (x)
+        {
+            case 1:
+                return "用户端";
+            case 2:
+                return "客服台";
+            default:
+                return "";
+        }
+
+    };
+
+
+}
+<style>
+    .clearfixed:after {
+        content: ".";
+        clear: both;
+        display: block;
+        height: 0;
+        overflow: hidden;
+    }
+
+    .clearfixed {
+        zoom: 1;
+        display: block;
+    }
+
+    .fancycon a {
+        float: left;
+    }
+
+    .td_lab {
+        min-width: 0;
+        max-width: 150px;
+        white-space: normal;
+        word-break: break-all;
+    }
+
+    .cus-w-user {
+        color: #1586d2;
+        float: left;
+        margin-left: 13px;
+        white-space: normal;
+        word-break: break-all;
+        max-width: -ms-calc(100% - 73px);
+        max-width: -webkit-calc(100% - 73px);
+        max-width: -moz-calc(100% - 73px);
+        max-width: calc(100% - 73px);
+    }
+</style>
+
+<div class="col-md-12">
+    <div class="tableinner table-responsive">
+        <table class="table table-bordered table-hover " id="mallQADataList">
+            <thead>
+                <tr>
+                    <th><input type="checkbox" name="all" onclick="MallQAList.checkAll(this);" /></th>
+                    <th style="min-width:260px;">用户</th>
+                    <th>反馈内容</th>
+                    <th>反馈来源</th>
+                    <th>标签</th>
+                    <th width="100px;">操作</th>
+                </tr>
+            </thead>
+            <tbody>
+                @if (mallQAList != null && mallQAList.Count() > 0)
+                {
+                    foreach (var mallQA in mallQAList)
+                    {
+                        <tr data-MallQA="@mallQA">
+                            <td><input type="checkbox" name="item" value="@(mallQA.ID)" onclick="MallQAList.initCheckBoxAction(this);" /></td>
+                            <td style="width: 350px;">
+                                <a style="cursor:pointer;" href='@((mallQA.UID>0 || !string.IsNullOrEmpty(mallQA.UserMobile))?Url.Action("UserMallQAList", "Mall", new { mallID = mallQA.MallID, uid = mallQA.UID, phone=mallQA.UserMobile, userNickName = mallQA.UserNickName,id=mallQA.ID }):" javascript:void(0); "  )      '>
+                                    <div style="float:left;">
+                                        @if (!string.IsNullOrEmpty(mallQA.UserPhoto))
+                                        {
+                                            var src = (mallQA.UserPhoto.IndexOf("http://") > -1 || mallQA.UserPhoto.IndexOf("https://") > -1) ? mallQA.UserPhoto : Mc.Web.Util.ImageUtility.GetPhotoByUrl(mallQA.UserPhoto, 60, 60, Mc.Web.Util.PhotoResizeTypeEnum.FillUp);
+
+                                            if (!string.IsNullOrEmpty(src))
+                                            {
+                                                <img src='@(src)' class="image" style="width:60px;height:60px;border-radius:100% !important;" />
+                                            }
+                                        }
+                                        else
+                                        {
+                                            var defaultSrc = Mc.Mall.MP.WebSite.Util.CommonBLL.DynamicImagePath + WebConfig.img_folder + WebConfig.DefaultSrc;
+
+                                            <img src='@(defaultSrc)' class="image" style="width:60px;height:60px; border:1px solid #cccccc ; border-radius:100% !important;" />
+                                        }
+                                    </div>
+
+                                    <div class="cus-w-user">
+                                        <span>@(JudgeName(mallQA))</span>
+                                        <br />
+                                        <span>昵称：@mallQA.UserNickName</span>
+                                        <br />
+                                        <span>手机号：@mallQA.UserMobile</span>
+                                        <br />
+                                        <span>卡号：@mallQA.UserCardNo</span>
+                                    </div>
+                                </a>
+                            </td>
+                            <td>
+                                <div style="">
+                                    @if (mallQA.Status == Mc.Mall.Enum.Status.Deleted)
+                                    {
+                                        <div style="white-space:normal;color:#cccccc;word-break:break-all;"><s>@mallQA.Content</s></div>
+                                    }
+                                    else
+                                    {
+                                        <div style="white-space:normal;word-break:break-all;">@mallQA.Content</div>
+                                    }
+
+                                    <div class="fancycon clearfixed">
+                                        @if (mallQA.PhotoList != null && mallQA.PhotoList.Count > 0)
+                                        {
+
+                                            foreach (var item in mallQA.PhotoList)
+                                            {
+                                                var src = Mc.Web.Util.ImageUtility.GetPhotoByUrl(item.Url, 300, 300, Mc.Web.Util.PhotoResizeTypeEnum.FillUp);
+                                                //var src = Mc.Web.Util.ImageUtility.GetPhotoByUrl(item, 1, 40, Mc.Web.Util.PhotoResizeTypeEnum.HeightBase);
+                                                if (!string.IsNullOrEmpty(src))
+                                                {
+                                                    @*<img src="@src" style="width:60px;" class="image" />*@
+                                                    <a style="margin-right:3px;" class='fancybox-button' data-rel='fancybox-button' title='图片' href='@(Mc.Web.Util.ImageUtility.GetPhotoByUrl(item.Url, 600, 1, Mc.Web.Util.PhotoResizeTypeEnum.WidthBase))'>
+                                                        <div class='zoom'>
+                                                            <img src='@(src)' class="image" style="width:60px;" alt='图片' />
+                                                            <div class='zoom-icon'></div>
+                                                        </div>
+                                                    </a>
+                                                }
+                                            }
+
+                                        }
+                                    </div>
+                                    <div style="color:#666666;">
+                                        <span> @mallQA.CreateTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")</span>
+                                    </div>
+                                    <br />
+                                    <div style="color:#c09853; white-space:normal;word-break:break-all;">
+                                        @if (!string.IsNullOrEmpty(mallQA.ReContent))
+                                        {<span>回复：</span>@mallQA.ReContent}
+
+                                    </div>
+
+                                    <div class="fancycon clearfixed">
+                                        @if (mallQA.RePhotoList != null && mallQA.RePhotoList.Count > 0)
+                                        {
+
+                                            foreach (var item in mallQA.RePhotoList)
+                                            {
+                                                var src = Mc.Web.Util.ImageUtility.GetPhotoByUrl(item.Url, 300, 300, Mc.Web.Util.PhotoResizeTypeEnum.FillUp);
+                                                //var src = Mc.Web.Util.ImageUtility.GetPhotoByUrl(item, 1, 40, Mc.Web.Util.PhotoResizeTypeEnum.HeightBase);
+                                                if (!string.IsNullOrEmpty(src))
+                                                {
+                                                    @*<img src="@src" style="width:60px;" class="image" />*@
+                                                    <a style="margin-right:3px;" class='fancybox-button' data-rel='fancybox-button' title='图片' href='@(Mc.Web.Util.ImageUtility.GetPhotoByUrl(item.Url, 600, 1, Mc.Web.Util.PhotoResizeTypeEnum.WidthBase))'>
+                                                        <div class='zoom'>
+                                                            <img src='@(src)' class="image" style="width:60px;" alt='图片' />
+                                                            <div class='zoom-icon'></div>
+                                                        </div>
+                                                    </a>
+                                                }
+                                            }
+
+                                        }
+                                    </div>
+
+                                    <div style="color:gray;">
+                                        @if (!string.IsNullOrEmpty(mallQA.ReUserName))
+                                        {<span>[@mallQA.ReUserName]</span> @(mallQA.ReTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss"))}
+                                    </div>
+                                    <br />
+                                </div>
+                            </td>
+
+                            <td>
+                                @(souType(mallQA.SourceType))
+                            </td>
+
+                            <td style="width: 150px;">
+                                <div class="td_lab">
+                                    @{
+                                        string strLab = "";
+                                        if (mallQA.LableID != null)
+                                        {
+                                            var list1 = new List<string>();       //Contains(x=>);
+                                            foreach (var item in mallQA.LableID)
+                                            {
+                                                list1.Add(Model.Where(x => x.ID == item).FirstOrDefault().LableName);
+                                            }
+                                            foreach (var item in list1.Distinct())
+                                            {
+                                                strLab += item + "；<br/>";
+                                            }
+
+                                        }
+
+                                        if (strLab.Length > 6)
+                                        {
+                                            @Html.Raw(strLab.Substring(0, strLab.Length - 6))
+                                        }
+                                        else
+                                        {
+                                            @Html.Raw(strLab)
+                                        }
+
+                                    }
+
+
+                                </div>
+                            </td>
+
+                            <td>
+
+
+                                @if (hasEdit)
+                                {
+                                    var mallQAObj = JsonConvert.SerializeObject(mallQA);
+                                    <a href="javascript:void(0);" onclick="MallQAList.showMallQA('@Url.Encode(mallQAObj).Replace("+","%20")');" class="btn default btn-xs purple"><i class="icon-edit"></i>回复</a>
+                                    <a href="javascript:void(0);" onclick="MallQAList.showLabelled(@mallQA.ID);" class="btn default btn-xs purple"><i class="icon-edit"></i>打标签</a>
+                                }
+
+                                @if (mallQA.Status == Mc.Mall.Enum.Status.Deleted)
+                                {
+                                    if (hasEdit)
+                                    {
+                                        <a href="javascript:void(0);" class="btn default btn-xs black" onclick="MallQAList.resumedShowsMallQA (@mallQA.ID);"><i class="icon-plus"></i>显示</a>
+                                    }
+                                }
+                                else
+                                {
+                                    if (hasDelete)
+                                    {
+                                        <a href="javascript:void(0);" class="btn default btn-xs black" onclick="MallQAList.deleteMallQA(@mallQA.ID);"><i class="icon-trash"></i>删除</a>
+                                    }
+                                }
+
+                                @*<a data-toggle="modal" href="#divShowDialog" onclick="Comment.showDialogList(@comment.RID,@comment.UID);" class="btn default btn-xs purple"><i class="icon-edit"></i>对话详情</a><a data-toggle="modal" href="#divShowDialog" onclick="Comment.showDialogList(@comment.RID,@comment.UID);" class="btn default btn-xs purple"><i class="icon-edit"></i></a>*@
+                            </td>
+                        </tr>
+                    }
+                }
+                else
+                {
+                    <tr>
+                        <td colspan="5" style="text-align: center;">暂无意见反馈信息</td>
+                    </tr>
+                }
+            </tbody>
+        </table>
+    </div>
+</div>
+@*分页*@
+
+@Html.Raw(ViewBag.pager)
+
+
+
+

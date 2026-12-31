@@ -1,0 +1,280 @@
+﻿
+@{
+    ViewBag.Title = "积分查询";
+    ViewBag.BodyClass = "bodyClass";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+
+}
+
+@section styles{
+    <style>
+        .total-count {
+            position: relative;
+            display: table;
+            width: -webkit-calc(100% - 20px);
+            width: calc(100% - 20px);
+            margin: 15px 10px 0;
+            padding: 20px 0;
+            -moz-border-radius: 5px;
+            border-radius: 5px;
+            background: #fff;
+        }
+
+        .total-cell {
+            position: relative;
+            display: table-cell;
+            width: 50%;
+            text-align: center;
+            padding: 0 5px;
+        }
+
+            .total-cell:first-child:after {
+                content: '';
+                position: absolute;
+                display: block;
+                top: 50%;
+                right: 0;
+                margin-top: -21px;
+                height: 42px;
+                width: 1px;
+                background: #E1E1E1;
+            }
+
+        .total-count .score {
+            margin-top: 10px;
+        }
+
+            .total-count .score em {
+                margin-right: 5px;
+                font-size: 32px;
+            }
+
+        .total-count .tel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+        }
+
+        .jf-list .item {
+            position: relative;
+            padding: 10px;
+            border-bottom: 1px #f4f4f4 solid;
+            background-color: #fff;
+        }
+
+            .jf-list .item h3 {
+                margin-bottom: 8px;
+                width: 80%;
+            }
+
+            .jf-list .item p {
+                color: #999;
+                font-size: 12px;
+            }
+
+            .jf-list .item .score {
+                position: absolute;
+                top: 5px;
+                right: 10px;
+                color: #666;
+                text-align: right;
+                font-size: 14px;
+                font-size: 20px;
+            }
+
+                .jf-list .item .score em {
+                    margin-right: .08rem;
+                }
+
+                .jf-list .item .score span {
+                    display: block;
+                }
+
+                .jf-list .item .score cite {
+                    float: right;
+                    overflow: hidden;
+                    max-width: 160px;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                }
+
+            .jf-list .item .time {
+                margin-left: .267rem;
+                color: #999;
+                font-size: 12px;
+            }
+
+            .jf-list .item .c_BonusType {
+                display: inline-block;
+                overflow: hidden;
+                max-width: 50%;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+
+        .f-blue {
+            color: #56b9f2 !important;
+        }
+
+        .f-brown {
+            color: #ff6054 !important;
+        }
+
+        .f-green {
+            color: #6bce67 !important;
+        }
+    </style>
+}
+
+<div class="jf-con wrap">
+    <div class="total-count">
+        <div class="total-cell">
+            <span class="font14 f_color999">今日积分</span>
+            <div class="score fc_default font14"><em id="todayBonus"></em>积分</div>
+        </div>
+        <div class="total-cell">
+            <span class="font14 f_color999">总积分</span>
+            <div class="score fc_default font14"><em id="totalBonus"></em>积分</div>
+        </div>
+    </div>
+    <h3 class="sec_tit font14">积分信息</h3>
+    <div class="jf-list" id="thelist">
+
+    </div>
+</div>
+<div class="loadnew" id="loadmsg" style="display:none">以上为全部</div>
+
+
+<script type="text/x-dot-template" id="list">
+    {{if(it!=null && it.length>0){}}
+    {{for(var i=0; i<it.length; i++){}}
+    <div class="item">
+        <h3 class="font14 ellipsis">
+            <span class="c_desc">{{=((it[i].ProductName||"")==""?it[i].Type:it[i].ProductName)}}</span> &nbsp;&nbsp;&nbsp; <span class="score font18 {{=(it[i].Bonus>=0?"f-green":"f-brown")}}"> {{=(it[i].Bonus>=0?"+":"")}}{{=it[i].Bonus}} </span>
+        </h3>
+        <p class="c_time"><em id="point_time">{{=it[i].TransactionTime}}</em><em class="c_BonusType fr">{{=it[i].Type}}</em> </p>
+    </div>
+    {{}}}
+    {{}}}
+</script>
+
+@section scripts{
+<script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script>
+        var pageIndex = 1, pageSize = 15;
+        var over = false; //所有数据
+        var loading = false; //加载状态
+
+        var page = {
+            getList: function (isAppend) {
+                var _this = this;
+                if (loading) {//正在加载中不能加重复加载
+                    return false;
+                }
+                if (over) {
+                    return false;
+                }
+                loading = true;
+                var postData = {
+                    MallID: $mid,//商场ID
+                    pageIndex: pageIndex,
+                    pageSize: pageSize,
+                    Mobile: util.queryStringToObj(util.getCookie("_userInfo"))["mobile"],
+                };
+                invokeAPI($SiteDomain_API + "point/GetBonusList", postData, {
+                    successCallback: function (res) {
+                        var Data = res.d.Details;
+
+                        // 最后一页
+                        if (Data != null) {
+                            if (Data.length < pageSize) {
+                                over = true;
+                                if (pageIndex != 1 && Data.length == 0) {
+                                    return;
+                                }
+                            }
+                        }
+                        else {
+                            over = true;
+                            return;
+                        }
+
+                        pageIndex += 1;
+                        var str = '';
+
+                        if (Data != null && Data.length > 0) {
+                            var list = doT.template($('#list').html());
+                            str = list(Data);
+                        }
+                        else {
+                            str = "<div class=\"nodata\">暂无数据</div>";
+                        }
+                        $('.jf-list').append(str);
+                        // 加载结束
+                        loading = false;
+                        if (over && $(".nodata").length == 0) {
+                            $("#loadmsg").show();
+                        }
+                    },
+                    errorCallback: function (err) {
+                        //ui_ctrl.showTip(err.e);
+                        // 加载结束
+                        loading = false;
+                        if (err.m == 320) { app.gotoPage($login_url); return false; }
+
+                        var str = "<div class=\"nodata\">暂无数据</div>";
+                        $('.jf-list').html(str);
+
+                    }
+                });
+            },
+            queryBonus: function () {
+                var postData = {
+                    MallID: $mid//商场ID
+                };
+                invokeAPI($SiteDomain_API + "point/queryTodayBonus", postData, {
+                    successCallback: function (res) {
+                        var _t = res.d.split('|');
+                        //今日积分
+                        $("#todayBonus").text(_t[1]);
+                        //总积分
+                        $("#totalBonus").text(_t[0]);
+                    },
+                    errorCallback: function (res) {
+                        if (res.m == 320) { app.gotoPage($login_url); return false; }
+
+                        $("#todayBonus").text(0);
+                        $("#totalBonus").text(0);
+                    }
+                });
+            },
+        }
+
+        app.onReady(function () {
+            // 继续加载
+            window.addEventListener('scroll', loadNewList, false);
+        })
+        app.onAction(function () {
+
+            if (!$IsLogin) {
+                // 跳转至登陆页面
+                app.gotoPage($login_url);
+            }
+            else {
+                page.getList();
+                page.queryBonus();
+            }
+
+        })
+
+        var loadNewList = function () {
+            var h = document.documentElement.clientHeight;
+            var h1 = document.documentElement.scrollHeight;
+            var h2 = document.body.scrollTop || document.documentElement.scrollTop;
+            // 离底部100px && 非加载中状态
+            if (h2 >= h1 - h - 400 && !loading && !over) {
+                page.getList(true);
+            }
+        }
+    </script>
+}

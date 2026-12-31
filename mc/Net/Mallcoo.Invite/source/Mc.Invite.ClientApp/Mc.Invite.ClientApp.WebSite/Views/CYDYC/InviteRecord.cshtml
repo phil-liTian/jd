@@ -1,0 +1,161 @@
+﻿
+@{
+    ViewBag.Title = "邀请记录";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+
+}
+
+@section styles{
+    <link href="@StyleUrl("~/assets/cydyc/css/invite.css?v=2")" rel="stylesheet" />
+}
+
+
+<div class="wrap recordpg">
+    <div class="record-main" id="list">
+
+    </div>
+    <div class="loadnew" id="loadmsg" style="display: none">以上为全部</div>
+</div>
+
+<script type="text/x-dot-template" id="list_temp">
+    {{?it.List!=null}}
+    {{for(var i = 0;i<it.List.length;i++){}}
+    {{var item =it.List[i];}}
+    {{var date = util.dateFormat(item.DateTime,'yyyy.MM.dd HH:mm');}}
+    <div class="record-list">
+        <div class="box_flex">
+            <div class="record-font1 fc_default">{{=item.Name}}</div>
+            <div class="record-font2">{{=item.Mobile}}</div>
+            <div class="record-font3">
+                <img src="https://i1.mallcoo.cn/sp_mall/62j8549c-067a-4211-98f2-3fa011877f07.png" />
+                <span class="record-font3">{{=item.DateTime}}</span>
+            </div>
+        </div>
+    </div>
+    {{} }}
+    {{?}}
+</script>
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script type="text/javascript">
+        var pageIndex = 1, pageSize = 24;
+        var over = false; //所有数据
+        var loading = false; //加载状态
+        app.onAction(function () {
+
+        })
+        app.onReady(function () {
+            var userid = util.getCookie("_uid");
+            if (util.isNullOrEmpty(userid)) {
+                var regparam = "_ops_id=20000&_ops_data=" + encodeURIComponent("邀请记录") + "&";
+                let loginUrl = $SiteDomain_UserCenter_WebSite + $mid + '/login/?' + regparam + 'redirectUrl=' + encodeURIComponent(window.location.href);
+                app.gotoPage(loginUrl);
+            } else {
+                loadData();
+                // 继续加载
+                window.addEventListener('scroll', loadNewList, false);
+            }
+        })
+        function loadData(isAppend) {
+            var requestData = {
+                MallID: $mid,
+                UID: util.getCookie("_uid"),
+                pageIndex: pageIndex,
+                pageSize: pageSize
+            };
+            invokeAPI($SiteDomain_API + "XTD/GetInvitedHistory", requestData, {
+                successCallback: function (res) {
+                    var data = res.d;
+                    var str = '';
+                    // 最后一页
+                    if (data.List != null) {
+
+                        var _count = data.InviteCount;
+                        var _normalIndex = 0;
+                        var _rewardCount = 0;
+
+                        //是否有奖励
+                        if (data.List.length > data.InviteCount) {
+                            //处理头部数据
+                            for (var _i = 0; _i < data.List.length; _i++) {
+                                if (data.List[_i].RewardStatus != 1) {
+                                    _normalIndex = _i;
+                                    var isfull = false;
+
+                                    if (data.RewardCount >= data.LimitCount) {
+                                        isfull = true;
+                                    }
+                                    for (var _j = _i; _j >= 0; _j--) {
+                                        if (isfull) {
+                                            data.List[_j].InviteIndex = 0;
+                                        } else {
+                                            data.List[_j].InviteIndex = data.InviteCount - 1 - _j;
+                                        }
+                                    }
+                                    break;
+                                }
+                            }
+                            for (var _i = _normalIndex; _i < data.List.length; _i++) {
+                                data.List[_i].InviteIndex = _count;
+                                _count--;
+                                if (_count === 0) {
+                                    _count = data.InviteCount;
+                                }
+                            }
+                        } else {
+                            for (var _i = 0; _i < data.List.length; _i++) {
+                                data.List[_i].InviteIndex = data.List.length - _i;
+                            }
+                        }
+                        str = doT.template($('#list_temp').html())(data);
+                        if (data.List.length < pageSize) {
+                            over = true;
+                            if (pageIndex == 1 && data.List.length == 0) {
+                                str = "<div class=\"nodata\">暂无数据</div>";
+                            }
+                        }
+                    }
+                    else {
+                        str = "<div class=\"nodata\">暂无数据</div>";
+                        over = true;
+                        return;
+                    }
+                    pageIndex += 1;
+                    if (isAppend) {
+                        $('#list').append(str);
+                    } else {
+                        $('#list').html(str);
+                    }
+                    // 加载结束
+                    loading = false;
+                    if (over && $(".nodata").length == 0) {
+                        $("#loadmsg").show();
+                    }
+
+                },
+                errorCallback: function () {
+                    loading = false;
+                    var str = "<div class=\"nodata\">暂无数据</div>";
+                    $('.jf-list').html(str);
+                },
+                showLoadingFun: function () {
+                    lib.showLoading();
+                },
+                hideLoadingFun: function () {
+                    lib.hideLoading();
+                }
+            });
+        }
+
+        var loadNewList = function () {
+            var h = document.documentElement.clientHeight;
+            var h1 = document.documentElement.scrollHeight;
+            var h2 = document.body.scrollTop || document.documentElement.scrollTop;
+            // 离底部100px && 非加载中状态
+            if (h2 >= h1 - h - 400 && !loading && !over) {
+                page.getList(true);
+            }
+        }
+    </script>
+}

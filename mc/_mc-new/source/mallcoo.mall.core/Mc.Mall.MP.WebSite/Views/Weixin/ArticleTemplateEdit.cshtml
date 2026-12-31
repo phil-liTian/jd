@@ -1,0 +1,367 @@
+﻿@using Mc.Mall.Entity;
+@using Mc.Mall.Enum;
+@using Mc.Mall.MP.Business;
+@using Mc.Web.Util;
+@{
+
+    Layout = "~/Views/Shared/_LayoutWeixin.cshtml";
+    if (ViewBag.isFromMenuEdit)
+    {
+        Layout = "~/Views/Shared/_LayoutArticle.cshtml";
+    }
+    ViewBag.Title = "微信素材管理";
+    WeixinArticleTemplate model = ViewBag.Model as WeixinArticleTemplate;
+    model.ArticleList = model.ArticleList ?? new List<WeixinArticle>();
+    var first = model.ArticleList.Count > 0 ? model.ArticleList[0] : new WeixinArticle() { Type = ActivityType.Activity, TargetPageType = TargetPageType.List };
+}
+
+@{
+    <style>
+        .page-header-fixed .page-container {
+            margin-top: 0;
+        }
+
+        body {
+            overflow-x: hidden;
+        }
+    </style>
+}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            @*<div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-user"></i>@ViewBag.Title 编辑
+                </div>
+            </div>*@
+            <div class="portlet-body form">
+                <form id="formInfo" action="#" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div style="width: 400px; float: left;">
+                                    <div class="picks_container" id="pickslist">
+
+                                        <ul class="editList">
+                                            <li>
+                                                <div class="first editModel">
+                                                    <div class="photo">
+                                                        @{
+                                                            var src = ImageUtility.GetPhotoByUrl(first.Thumb, 300, 1,PhotoResizeTypeEnum.WidthBase);
+                                                            src = string.IsNullOrEmpty(src) ? WebConfig.DefaultSrcFullAddr : src;
+                                                        }
+                                                        <img src="@src" srcvalue="@first.Thumb">
+                                                    </div>
+                                                    <h4 data-url="@first.Url" data-abstract="@first.Abstract" data-description="@first.Description" data-category="@((int)first.TargetPageType)" data-type="@((int)first.Type)" data-type1="@(first.CategoryID.HasValue?first.CategoryID.Value.ToString():"")" data-type2="@(first.SubCategoryID.HasValue?first.SubCategoryID.Value.ToString():"")" data-sysfunc="@(first.TargetPageType==TargetPageType.Link?((int)first.Type).ToString():"")" data-id="@first.RefID" class="photo_bottom">@first.Title</h4>
+                                                    <div class="item_mask">
+                                                        <a href="javascript:;" class="btn" onclick="edit(this)"><i class="icon-edit"></i>编辑 </a>
+                                                        @*<a href="javascript:;" class="btn" onclick="delPhoto(this)"><i class="icon-trash"></i>删除 </a>*@
+                                                    </div>
+                                                    <!-- fl web图片路径保存 -->
+                                                    <input type="hidden" name="hidWebImg" value="@first.Thumb" />
+                                                </div>
+                                            </li>
+
+                                            @if (model.ArticleList.Count > 1)
+                                            {
+                                                for (int i = 1; i < model.ArticleList.Count; i++)
+                                                {
+                                                    var item = model.ArticleList[i];
+                                                    <li>
+                                                        <div class="first editModel">
+                                                            <div class="photo">
+                                                                @{
+                                                                    src = ImageUtility.GetPhotoByUrl(item.Thumb, 300, 1, PhotoResizeTypeEnum.WidthBase);
+                                                                    src = string.IsNullOrEmpty(src) ? WebConfig.DefaultSrcFullAddr : src;
+                                                                }
+                                                                @*2015-04图片上传地址整合*@
+                                                                <img src="@src" srcvalue="@item.Thumb" >
+                                                            </div>
+                                                            <h4 data-url="@item.Url" data-abstract="@first.Abstract" data-description="@item.Description" data-category="@((int)item.TargetPageType)" data-type="@((int)item.Type)" data-type1="@(item.CategoryID.HasValue?item.CategoryID.Value.ToString():"")" data-type2="@(item.SubCategoryID.HasValue?item.SubCategoryID.Value.ToString():"")" data-sysfunc="@(item.TargetPageType==TargetPageType.Link?((int)item.Type).ToString():"")" data-id="@item.RefID" class="photo_bottom">@item.Title</h4>
+                                                            <div class="item_mask">
+                                                                <a href="javascript:;" class="btn" onclick="edit(this)"><i class="icon-edit"></i>编辑 </a>
+                                                                @*<a href="javascript:;" class="btn" onclick="remove(this)"><i class="icon-trash"></i>删除 </a>*@
+                                                            </div>
+                                                            <input type="hidden" name="hidWebImg" value="@item.Thumb" />
+                                                        </div>
+                                                    </li>
+                                                                        }
+                                                                    }
+
+                                        </ul>
+                                        <div class="add-btn">+</div>
+                                    </div>
+
+                                </div>
+                                <div style="width:-moz-calc(100% - 400px);-webkit-width:calc(100% - 400px);width:calc(100% - 400px);float: left;">
+                                    <div class="row" id="editPanel" style="position: relative">
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-2">
+                                                    <span class="required">*</span>标题：
+                                                </label>
+                                                <div class="col-md-10">
+                                                    <div class="input-group">
+                                                        <input class="form-control" type="text" id="title" autofocus="" style="width:380px" />
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-12" id="divAbstract">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-2">
+                                                    摘要：
+                                                </label>
+                                                <div class="col-md-10">
+                                                    <div class="input-group">
+                                                        <input id="hidAbstract" type="hidden" value="@first.Abstract" />
+                                                        <textarea id="Abstract" name="Abstract" onchange="changeEdit(this)" placeholder="单图文用" style="width:380px" class="form-control" rows="4"></textarea>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-2">
+                                                    <span class="required">*</span>封面：
+                                                </label>
+                                                <div class="col-md-10">
+                                                    <img id="img_photo" style="width: 300px;" defaultsrc="@WebConfig.DefaultSrcFullAddr" src="@(string.IsNullOrEmpty(first.Thumb) ? WebConfig.DefaultSrcFullAddr : ImageUtility.GetPhotoByUrl(first.Thumb, 300, 1, PhotoResizeTypeEnum.WidthBase))" alt="" />
+                                                    <div style="float: left; width: 100%">
+                                                        <input type="file" style="display: none;" id="photoUploadify" />
+                                                    </div>
+                                                    <div style="float: left; width: 100%">
+                                                        <span class="label label-danger">注意!</span>
+                                                        <span id="sizetip"></span>
+                                                    </div>
+                                                </div>
+                                            </div>
+
+                                        </div>
+
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-2">
+                                                    类别：
+                                                </label>
+                                                <div class="col-md-10">
+                                                    <div class="input-group">
+                                                        <select id="Category" name="Category" class="form-control input-small inline" data-placeholder="请选择">
+                                                            @{
+                                                                var targetPageTypeDict = DataDict.TargetPageTypeDict;
+                                                                foreach (var dict in targetPageTypeDict)
+                                                                {
+                                                                    <option value="@((int)dict.Key)">@dict.Value</option>
+                                                                }
+                                                            }
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                        <div class="col-md-12">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-2" id="lblLevel2">列表：</label>
+                                                <div class="col-md-10">
+                                                    <div class="input-group">
+                                                        <select id="listType" name="Type" class="form-control input-small inline" data-placeholder="请选择">
+                                                            @{
+                                                                var listActivityTypeDict = DataDict.ActivityTypeDict;
+                                                                foreach (var dict in listActivityTypeDict)
+                                                                {
+                                                                    <option value="@((int)dict.Key)">@dict.Value</option>
+                                                                }
+                                                            }
+                                                        </select>
+                                                        <select id="listType1" name="Type1" class="form-control input-small inline" data-placeholder="请选择"></select>
+                                                        <select id="listType2" name="Type2" class="form-control input-small inline" data-placeholder="请选择"></select>
+                                                        <span id="spDetail" style="display:none">
+                                                            <select id="type" name="Type" class="form-control input-small inline" data-placeholder="请选择">
+                                                                @{
+                                                                    var activityTypeDict = DataDict.ActivityTypeDict;
+                                                                    foreach (var dict in activityTypeDict)
+                                                                    {
+                                                                        <option value="@((int)dict.Key)">@dict.Value</option>
+                                                                    }
+                                                                }
+                                                            </select>
+                                                            <a class="btn green" data-toggle="modal" href="#activityModal" id="showActivityModal">选择</a>
+                                                        </span>
+                                                        <span id="linkDetail" style="display:none">
+                                                            <input type="text" class="form-control" id="url" autocomplete="off" style="width:400px;">
+                                                        </span>
+                                                        <select id="ActivityType_Link" class="form-control input-small inline"  style="display:none">
+                                                            <option value="">请选择</option>
+                                                            @{
+                                                                var listActivityTypeDict_Link = DataDict.ActivityTypeDict_Link;
+                                                                foreach (var item in listActivityTypeDict_Link)
+                                                                {
+                                                                    <option value="@((int)item.Key)">@item.Value</option>
+                                                                }
+                                                            }
+                                                        </select>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div style="height:250px;" id="divDistance"></div>
+                    <div class="form-actions fluid">
+                        <div style="text-align:center;">
+                            <input type="hidden" id="ID" name="ID" value="@(model.ID)" />
+                            <input type="hidden" id="MallID" name="MallID" value="@(ViewBag.mallID)" />
+                            <button class="btn green" type="button" id="btnSave"><i class="icon-pencil"></i>保存</button>
+                            @*<button type="reset" class="btn default">重置</button>*@
+                            @*@if (ViewBag.isBack)
+                            {
+                                <button type="reset" class="btn default" id="goBack">返回</button>
+                            }*@
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="activityModal" class="modal fade" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-wide">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">优惠活动绑定</h4>
+            </div>
+            <div class="modal-body">
+                <form id="activityformInfo" action="#" class="horizontal-form">
+                    <div class="form-body" data-always-visible="1" data-rail-visible1="1">
+                        <div class="row">
+                            <div class="form-group col-md-12">
+                                <input type="text" id="keyword" class="form-control input-medium inline" placeholder="请输入编号/名称" />
+                                <button id="btnSearch" class="btn blue" type="button"><i class="icon-search"></i>搜索</button>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="portlet box">
+                                    <div class="portlet-body">
+                                        <div class="table-responsive" id="list">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn default">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="htmlModal" class="modal fade" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-wide">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">绑定HTML页面</h4>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="htmlformInfo" role="form" class="form-horizontal">
+                            <div class="form-body">
+                                <div class="form-group">
+                                    <label class="col-md-2 control-label">标题</label>
+                                    <div class="col-md-8">
+                                        <input type="text" class="form-control" id="title2" autocomplete="off" placeholder="标题">
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="control-label col-md-2">图片</label>
+                                    <div class="col-md-8">
+                                        <div class="fileupload fileupload-new" data-provides="fileupload">
+                                            <div class="fileupload-new thumbnail" style="width: 300px; height: 160px; overflow: hidden">
+                                                <img id="Img2" srcvalue="" style="width: 300px;" defaultsrc="@(WebConfig.DefaultSrcFullAddr)" src="@(WebConfig.DefaultSrcFullAddr)" />
+                                            </div>
+                                            <div style="height:30px;">
+                                                <input id="photoUploadify2" type="file" style="width: 100px; display: none;" />
+                                                <a style="float: left; background-color: #e5e5e5; color: #333; width: 56px; height: 25px; text-align: center; line-height: 25px; vertical-align: middle; margin: 5px 10px; text-decoration: none; cursor: pointer; " onclick="delHTMLPhoto();">删除 </a>
+                                            </div>
+                                            <div id="divQueueForUploadify" style="margin-top: 5px;"></div>
+                                        </div>
+                                        <span class="label label-danger">注意!</span>
+                                        <span style="margin: 10px auto;">图片尺寸限制：1280*570；图片格式支持：PNG、JPG、JPEG；最大支持4M</span>
+                                    </div>
+                                </div>
+                                <div class="form-group">
+                                    <label class="col-md-2 control-label">链接地址</label>
+                                    <div class="col-md-8">
+                                        @*<input type="text" class="form-control" id="url" autocomplete="off">*@
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <a class="btn blue" onclick="saveHTMLPick();">确认</a>
+                @*<button type="button" class="btn blue" onclick="saveHTMLPick();">确认</button>*@
+                <button type="button" class="btn default" data-dismiss="modal">取消</button>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+@*确认删除*@
+<div id="confirmDelSec" aria-hidden="true" tabindex="-1" class="modal fade" style="display: none;">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <b>提示</b>
+            </div>
+            <div class="modal-body">
+                确认要删除吗？
+            </div>
+            <div class="modal-footer">
+                <button data-dismiss="modal" class="btn default" type="button">取消</button>
+                <button data-dismiss="modal" id="delSecMenu" class="btn blue" type="button">确认</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts
+{
+    <script type="text/javascript" src="/assets/scripts/mptools.js"></script>
+    <script type="text/javascript">
+        var id = '@(model.ID)';
+        var mallID = '@(model.MallID)';
+    </script>
+    @if (ViewBag.isFromMenuEdit)
+    {
+        <script type="text/javascript">
+            Tools.CreateJs(Menu.siteUrl + 'assets/scripts/weixin/articletemplateedit.js', function () {
+                Edit.init();
+            });
+        </script>
+    }
+    else {
+        <script type="text/javascript">
+            //Window.appInit = function () {
+                Tools.CreateJs(Menu.siteUrl + 'assets/scripts/weixin/articletemplateedit.js', function () {
+                    Edit.init();
+                });
+            //}
+        </script>
+    }
+}

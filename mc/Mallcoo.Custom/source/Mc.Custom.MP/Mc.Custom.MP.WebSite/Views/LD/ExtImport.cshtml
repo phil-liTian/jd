@@ -1,0 +1,665 @@
+﻿@{
+    var ot = ViewBag.OT;
+    ViewBag.Title = ot == 1 ? "商户业态映射数据导入" : "商户楼层映射数据导入";
+    var parentCategorys = ViewBag.ParentCategorys as List<Mc.Mall.Service.ContractModel.MallCategoryV2Model>;
+    var childCategorys = ViewBag.ChildCategorys as List<Mc.Mall.Service.ContractModel.MallCategoryV2Model>;
+}
+
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>
+                    @ViewBag.Title
+                    <a style="color:red;padding-left:20px;"></a>
+                    <a href="@(ot==1?"https://oss.mallcoo.cn/public/76tcc79c-5b44-47bb-ba05-9eb800c452df.xlsx?alias=%e5%95%86%e6%88%b7%e4%b8%9a%e6%80%81%e6%98%a0%e5%b0%84%e6%a8%a1%e6%9d%bf.xlsx":"https://oss.mallcoo.cn/public/6ft21ec6-85f0-4629-a9bc-e0984b8979ab.xlsx?alias=%e6%a5%bc%e5%b1%82%e6%98%a0%e5%b0%84%e6%a8%a1%e6%9d%bf.xlsx")" class="green"
+                       style="padding-left:30px;text-decoration:underline;font-size:14px;">点击此处下载数据导入模板</a>
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formSearch" class="form-horizontal" enctype="multipart/form-data">
+                    <div class="form-body">
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">项目：</label>
+                            <div class="col-md-3">
+                                <input id="file" name="file" type="file" accept="application/vnd.ms-excel,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-2 col-md-9" id="btnDiv">
+                            <input type="hidden" name="MallID" id="MallID" value="@ViewBag.mallID" />
+                            <button id="btnImport" class="btn green" type="button" data-loading-text="导入中..."><i class="icon-search"></i>导入</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>@(ViewBag.OT==2?"楼层映射查询": "业态映射查询")
+                </div>
+                <div class="tools">
+                    <a class="collapse" href="javascript:;"></a>
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" class="form-horizontal">
+                    <div class="form-body">
+                        <input id="mallID" name="MallID" type="hidden" value="@ViewBag.mallID" />
+                        <div class="row">
+                            @if (ViewBag.OT == 1)
+                            {
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label class="col-md-4 control-label" style="width:200px">关键字查询</label>
+                                        <div class="col-md-8">
+                                            <input id="keyword" name="keyword" type="text" placeholder="CEM一级编码，CRM二级编码,猫酷一级业态代码,猫酷二级业态代码,业态名称" class="form-control input-xlarge">
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label class="col-md-4 control-label" style="width:200px">关键字查询</label>
+                                        <div class="col-md-8">
+                                            <input id="keyword" name="keyword" type="text" placeholder="CRM楼层ID，CRM楼层名称,猫酷楼层ID,猫酷楼层名称" class="form-control input-xlarge">
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                            <div class="row">
+                                <div class="form-actions fluid">
+                                    <div class="col-md-offset-1 col-md-11">
+                                        <button id="btnSearch" class="btn green" type="button" onclick="List.getExtImportList()"><i class="icon-search"></i>查询</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-reorder"></i>@(ViewBag.OT==2?"楼层映射记录": "业态映射记录")
+                </div>
+                <div class="actions">
+                    <a onclick="@(ViewBag.OT == 2?"List.editFloorShip('')":"List.editCommShip('')")" href="javascript:void(0);" class="btn green btn-sm"><i class="icon-plus"></i>新增</a>
+                </div>
+            </div>
+            <div class="portlet-body" id="divList">
+
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="divModal_FloorShip" class="modal fade bs-example-modal-sm" role="dialog" aria-hidden="true" style="z-index:10;">
+    <div class="modal-dialog modal-sm" style="width: 600px !important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 id="hxTitle" class="modal-title">楼层映射管理</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <form id="divFloorShipFrom" role="form" class="form-horizontal form">
+                    <input id="floorShipId" name="ID" type="hidden" />
+                    <div class="row">
+                        <div class="form-group">
+                            <div class="col-md-11">
+                                <label class="control-label col-md-4">CRM楼层ID :</label>
+                                <div class="col-md-7">
+                                    <input id="Crm_Floor_ID" name="Crm_Floor_ID" type="text" class="form-control" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="form-group">
+                            <div class="col-md-11">
+                                <label class="control-label col-md-4">CRM楼层名称 :</label>
+                                <div class="col-md-7">
+                                    <input id="Crm_Floor_Name" name="Crm_Floor_Name" type="text" class="form-control" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="form-group">
+                            <div class="col-md-11">
+                                <label class="control-label col-md-4">猫酷楼层ID :</label>
+                                <div class="col-md-7">
+                                    <input id="Mallcoo_Floor_ID" name="Mallcoo_Floor_ID" type="text" class="form-control" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="form-group">
+                            <div class="col-md-11">
+                                <label class="control-label col-md-4">猫酷楼层名称 :</label>
+                                <div class="col-md-7">
+                                    <input id="Mallcoo_Floor_Name" name="Mallcoo_Floor_Name" type="text" class="form-control" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="form-group">
+                            <div class="col-md-11">
+                                <label class="control-label col-md-4">猫酷街区ID :</label>
+                                <div class="col-md-7">
+                                    <input id="Mallcoo_Block_ID" name="Mallcoo_Block_ID" type="text" class="form-control" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="form-group">
+                            <div class="col-md-11">
+                                <label class="control-label col-md-4">猫酷街区名称 :</label>
+                                <div class="col-md-7">
+                                    <input id="Mallcoo_Block_Name" name="Mallcoo_Block_Name" type="text" class="form-control" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button id="btnConfirm" class="btn blue" type="button" onclick="List.addFloorShop();">保存</button>
+                <button data-dismiss="modal" class="btn default" type="button">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="divModal_CtegoryShip" class="modal fade bs-example-modal-sm" role="dialog" aria-hidden="true" style="z-index:10;">
+    <div class="modal-dialog modal-sm" style="width: 600px !important;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 id="hxTitle" class="modal-title">业态映射管理</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <form id="divCategoryShipFrom" role="form" class="form-horizontal form">
+                    <input id="categoryShipId" name="ID" type="hidden" />
+                    <div class="row">
+                        <div class="form-group">
+                            <div class="col-md-11">
+                                <label class="control-label col-md-4">第三方一级业态编码 :</label>
+                                <div class="col-md-7">
+                                    <input id="Crm_First_Code" name="Crm_First_Code" type="text" class="form-control" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="form-group">
+                            <div class="col-md-11">
+                                <label class="control-label col-md-4">第三方二级业态编码 :</label>
+                                <div class="col-md-7">
+                                    <input id="Crm_Second_Code" name="Crm_Second_Code" type="text" class="form-control" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="form-group">
+                            <div class="col-md-11">
+                                <label class="control-label col-md-4">第三方业态名称 :</label>
+                                <div class="col-md-7">
+                                    <input id="Crm_Name" name="Crm_Name" type="text" class="form-control" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="form-group">
+                            <div class="col-md-11">
+                                <label class="control-label col-md-4">第三方品牌分类 :</label>
+                                <div class="col-md-7">
+                                    <input id="Crm_Brand_Type" name="Crm_Brand_Type" type="text" class="form-control" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="form-group">
+                            <div class="col-md-11">
+                                <label class="control-label col-md-4">猫酷一级业态 :</label>
+                                <div class="col-md-7">
+                                    <select id="Mallcoo_First_Code" onchange="List.mcFirstCategoryChange()" name="Mallcoo_First_Code" class="form-control">
+                                        @if (parentCategorys != null && parentCategorys.Any())
+                                        {
+                                            foreach (var category in parentCategorys)
+                                            {
+                                                <option value="@category.ID">@category.Name</option>
+                                            }
+                                        }
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="form-group">
+                            <div class="col-md-11">
+                                <label class="control-label col-md-4">猫酷二级业态 :</label>
+                                <div class="col-md-7">
+                                    <select id="Mallcoo_Second_Code" data-source="@(Url.Encode(Newtonsoft.Json.JsonConvert.SerializeObject(childCategorys)))" name="Mallcoo_Second_Code" class="form-control">
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="form-group">
+                            <div class="col-md-11">
+                                <label class="control-label col-md-4">设置为默认业态 :</label>
+                                <div class="col-md-7">
+                                         <input type="checkbox" id="IsDefaultCommercialType" name="IsDefaultCommercialType" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button id="btnConfirm" class="btn blue" type="button" onclick="List.addCategoryShip();">保存</button>
+                <button data-dismiss="modal" class="btn default" type="button">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts
+{
+    <script type="text/javascript">
+        var a = null;
+        App.UploadBaseURL = "/LDRels";
+        Window.appInit = function () {
+            List.init();
+            List.getExtImportList();
+        }
+
+        var List = function () {
+
+            var pageContent = $('#divList');
+            var dateRangePicker = new Object();
+            var getList = function (pageIndex) {
+                //App.blockUI(pageContent, false);
+            };
+            var form = $("#formList");
+            var handleForm = function () {
+                $("#btnExport").click(function () {
+                    exportList();
+                });
+                $("#btnImport").click(function () {
+                    importA();
+                });
+            }
+            var handleUploadify = function () {
+                //var folder = "mc";
+                App.uploadifive("Uploadify", "上传", 56, 25, "divQueueForUploadify", '/Temp/ImportExcel/', App.UpLoadType.File, function () {
+                    console.log(arguments);
+                    if (arguments[3] != null && arguments[2] != null) {
+                        var resJSON = eval('(' + arguments[3] + ')');
+                        if (resJSON.err == '') {
+                        }
+                        else {
+                            window.alert(resJSON.err);
+                        }
+                    }
+                });
+            };
+            //获取分页列表
+            var getExtImportList = function (pageIndex) {
+
+                var pageContent = $('#divList');
+                App.blockUI(pageContent, false);
+
+                var postData = {
+                    mallId: Menu.mallID,
+                    jsFunc: "List.getExtImportList",
+                    pageIndex: (pageIndex == null) ? 1 : pageIndex,
+                    pageSize: App.PageSize,
+                    keyword: $("#keyword").val(),
+                    type: "@ViewBag.OT"
+                };
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    url: "/LD/ExtImportListView",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res != null && res != "") {
+                            $('#divList').html(res);
+                        } else {
+                            $('#divList').html("暂无数据");
+                        }
+                        //fixedTableColumn();
+                    },
+                    error: function (res) {
+                    }
+                });
+            }
+
+
+            var deleteRelationrShip = function (id,ot) {
+                $.ajax({
+                    url: "/ld/DelRelationShip",
+                    type: "POST",
+                    data: { id: id, ot:ot},
+                    success: function (res) {
+                        if (res.success) {
+                            App.showTips('删除成功', 1500, function () {
+                                getExtImportList()
+                            });
+                        }
+                        else {
+                            App.showTips(res.message || '操作失败');
+                        }
+                    },
+                    error: function () {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            }
+
+            var editFloorShip = function (data) {
+                if (data) {
+                    var ship = JSON.parse(decodeURIComponent(data));
+                    $("#floorShipId").val(ship.ID);
+                    $("#Crm_Floor_ID").val(ship.Crm_Floor_ID);
+                    $("#Crm_Floor_Name").val(ship.Crm_Floor_Name);
+                    $("#Mallcoo_Floor_ID").val(ship.Mallcoo_Floor_ID);
+                    $("#Mallcoo_Floor_Name").val(ship.Mallcoo_Floor_Name);
+                    $("#Mallcoo_Block_ID").val(ship.Mallcoo_Block_ID);
+                    $("#Mallcoo_Block_Name").val(ship.Mallcoo_Block_Name);
+                }
+                $("#divModal_FloorShip").modal("show")
+            }
+
+            var addFloorShop = function () {
+                var postData = $("#divFloorShipFrom").serializeObject()
+                postData.MallID = Menu.mallID
+
+                $.ajax({
+                    url: "/ld/EditFloorShip",
+                    type: "POST",
+                    data: postData,
+                    success: function (res) {
+                        if (res.success) {
+                            App.showTips('保存成功', 1500, function () {
+                                $("#divModal_FloorShip").modal("hide")
+                                getExtImportList()
+                            });
+                        }
+                        else {
+                            App.showTips(res.message || '操作失败');
+                        }
+                    },
+                    error: function () {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            }
+
+            var addCategoryShip = function () {
+                var postData = $("#divCategoryShipFrom").serializeObject()
+                postData.MallID = Menu.mallID
+                postData.Mallcoo_First_Name = $("#Mallcoo_First_Code option:selected").text()
+                postData.Mallcoo_Second_Name = $("#Mallcoo_Second_Code option:selected").text()
+                
+                if (postData.IsDefaultCommercialType && postData.IsDefaultCommercialType == "on") {
+                    postData.IsDefaultCommercialType = true;
+                }
+                else {
+                    postData.IsDefaultCommercialType = false;
+                }
+                
+                $.ajax({
+                    url: "/ld/EditCategoryShip",
+                    type: "POST",
+                    data: postData,
+                    success: function (res) {
+                        if (res.success) {
+                            App.showTips('保存成功', 1500, function () {
+                                $("#divModal_CtegoryShip").modal("hide")
+                                getExtImportList()
+                            });
+                        }
+                        else {
+                            App.showTips(res.message || '操作失败');
+                        }
+                    },
+                    error: function () {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            }
+
+            
+            var editCommShip = function (data) {
+                if (data) {
+                    var ship = JSON.parse(decodeURIComponent(data));
+                    $("#categoryShipId").val(ship.ID);
+                    $("#Crm_First_Code").val(ship.Crm_First_Code);
+                    $("#Crm_Second_Code").val(ship.Crm_Second_Code);
+                    $("#Crm_Name").val(ship.Crm_Name);
+                    $("#Crm_Brand_Type").val(ship.Crm_Brand_Type);
+                    $("#Mallcoo_First_Code").val(ship.Mallcoo_First_Code);
+                    mcFirstCategoryChange()
+                    $("#Mallcoo_Second_Code").val(ship.Mallcoo_Second_Code);
+                    if (ship.IsDefaultCommercialType)
+                    {
+                        $('.checker').find("span").addClass("checked")
+                        $('#IsDefaultCommercialType').attr("checked", "checked");
+                    }
+                    else {
+                        $('.checker').find("span").removeClass("checked")
+                        $('#IsDefaultCommercialType').removeAttr("checked");
+                    }
+                   
+                }
+                $("#divModal_CtegoryShip").modal("show")
+            }
+
+            var mcFirstCategoryChange = function () {
+                var currPar = $("#Mallcoo_First_Code").val();
+                var childrens = JSON.parse(decodeURIComponent($("#Mallcoo_Second_Code").data("source")));
+                var options = ''
+                $("#Mallcoo_Second_Code").empty()
+                childrens.forEach(item => {
+                    if (item.ParentID == currPar) {
+                        options += ' <option  value="' + item.ID + '">' + item.Name+'</option>'
+                    }
+                })
+                $("#Mallcoo_Second_Code").append(options)
+            }
+
+            return {
+                init: function () {
+                    handleForm();
+                    handleUploadify();
+                    mcFirstCategoryChange();
+                },
+                getList: getList,
+                getExtImportList: getExtImportList,
+                deleteRelationrShip: deleteRelationrShip,
+                editFloorShip: editFloorShip,
+                addFloorShop: addFloorShop,
+                editCommShip: editCommShip,
+                mcFirstCategoryChange: mcFirstCategoryChange,
+                addCategoryShip: addCategoryShip
+            };
+        }();
+        var valid = function (postData) {
+            if (postData.startTime === undefined || postData.endTime === undefined || postData.startTime.length === 0 || postData.endTime.length === 0) {
+                App.showTips("请选择时间");
+                return false;
+            }
+            return true;
+        }
+
+        function importA() {
+            btnLoading('btnImport');
+            var data = new FormData();
+            data.append('mallId', $('#MallID').val());
+            data.append('type', "@ViewBag.OT");
+            data.append('file', $('#file').prop('files')[0]);
+            $.ajax({
+                type: 'POST',
+                url: "/LD/DoExtImport",
+                data: data,
+                cache: false,
+                processData: false,
+                contentType: false,
+                success: function (res) {
+                    if (res.success) {
+                        App.showTips("导入完成");
+                    }
+                    else {
+                        App.showTips("导入出错，请检查数据格式");
+                        // createDownload(res);
+                    }
+                },
+                error: function (res) {
+                    console.log(res);
+                    App.showTips("导入出错，请检查数据格式");
+                },
+                complete: function () {
+                    btnReset('btnImport');
+                }
+            });
+        }
+        function exportList() {
+            var rqData = "";
+            var formJson = $('#formSearch').serializeObject();
+            if (!valid(formJson)) {
+                return false;
+            }
+            btnLoading('btnExport');
+            $.each(formJson, function (i, v) {
+                rqData += i + "=" + v + "&";
+            });
+            rqData += Math.random();
+
+            //ajax
+            $.ajax("/report/WYIMSReportExport?" + rqData, {
+                method:"get",
+                success: function (res) {
+                    if (res.code == "success") {
+                        createDownload(res);
+                    } else {
+                        App.showTips(res.message);
+                    }
+                },
+                error: function (res) {
+                    console.log(res);
+                    App.showTips("查询出错");
+                },
+                complete: function () {
+                    btnReset('btnExport');
+                    //$('#btnShopExport').button('reset');
+                    //$('#btnAreaExport').removeAttr('disabled');
+                    //$('#btnCouponShopExport').removeAttr('disabled');
+                    //$('#btnCouponAreaExport').removeAttr('disabled');
+                }
+            })
+            //location.href = "/report/taikoolishopreportexport?" + rqData;
+        }
+
+        function createFile(str) {
+            var bytes = window.atob(str),
+                n = bytes.length,
+                u8arr = new Uint8Array(n);
+            while (n--) {
+                u8arr[n] = bytes.charCodeAt(n);
+            }
+            return new Blob([u8arr], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        }
+
+        function createDownload(res) {
+            var a = document.createElement("a");
+            a.href = window.URL.createObjectURL(createFile(res.data)); //下载路径指向这个文件对象
+            a.download =res.name;
+            document.body.appendChild(a);
+            a.click();    //指定页面自动下载文件
+        }
+
+        function btnLoading(id) {
+            $('.btnDiv>button').attr('disabled', 'disabled');
+            $('#' + id).button('loading');
+        }
+        function btnReset(id) {
+            $('.btnDiv>button').removeAttr('disabled');
+            $('#' + id).button('reset');
+        }
+
+        function createFile(str) {
+            var bytes = window.atob(str),
+                n = bytes.length,
+                u8arr = new Uint8Array(n);
+            while (n--) {
+                u8arr[n] = bytes.charCodeAt(n);
+            }
+            return new Blob([u8arr]);
+        }
+
+        function createDownload(res) {
+            var a = document.createElement("a");
+            a.href = window.URL.createObjectURL(createFile(res.data)); //下载路径指向这个文件对象
+            a.download = res.name;
+            document.body.appendChild(a);
+            a.click();    //指定页面自动下载文件
+        }
+
+        Date.prototype.format = function (fmt) {
+            var week = ["周日", "周一", "周二", "周三", "周四", "周五", "周六"];
+            var o = {
+                "M+": this.getMonth() + 1,                 //月份
+                "d+": this.getDate(),                    //日
+                "h+": this.getHours(),                   //小时
+                "m+": this.getMinutes(),                 //分
+                "s+": this.getSeconds(),                 //秒
+                "q+": Math.floor((this.getMonth() + 3) / 3), //季度
+                "S": this.getMilliseconds(),             //毫秒
+                "Week": week[this.getDay()]
+            };
+            if (/(y+)/.test(fmt)) {
+                fmt = fmt.replace(RegExp.$1, (this.getFullYear() + "").substr(4 - RegExp.$1.length));
+            }
+            for (var k in o) {
+                if (new RegExp("(" + k + ")").test(fmt)) {
+                    fmt = fmt.replace(RegExp.$1, (RegExp.$1.length == 1) ? (o[k]) : (("00" + o[k]).substr(("" + o[k]).length)));
+                }
+            }
+            return fmt;
+
+        };
+    </script>
+}

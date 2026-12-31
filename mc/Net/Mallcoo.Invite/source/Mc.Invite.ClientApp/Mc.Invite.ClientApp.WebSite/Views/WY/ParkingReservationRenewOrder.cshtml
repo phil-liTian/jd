@@ -1,0 +1,144 @@
+﻿
+@{
+    ViewBag.Title = "延长预留时长";
+    Layout = "~/Views/Shared/_LayoutAppJS103.cshtml";
+}
+
+@section styles{
+    <link rel="stylesheet" href="../../assets/wy/tn/css/index.css" />
+    <style type="text/css">
+        .pop_list_wrap { }
+        .pop_list li { margin-bottom: 8px; }
+        .pop_list li .val, .pop_list li .tit { display: inline-block; }
+        .pop_list li .tit { text-align: right; width: 80px; }
+        .pop_list li .val { text-align: left; width: 95px; }
+    </style>
+}
+
+
+<div class="wrap">
+    <div class="delayTime" id="delayTime">
+    </div>
+</div>
+
+<script type="text/x-dot-template" id="delayTime_temp">
+    {{?it!=null}}
+    <div class="item">
+        <div class="prtit">车牌</div>
+        <p class="con">{{=it.Plate.substring(0,2)}}·{{=it.Plate.substring(2)}}</p>
+    </div>
+    <div class="item">
+        <div class="prtit">预留时长</div>
+        <p class="con">延长{{=it.RenewMinute}}分钟</p>
+    </div>
+    <div class="item">
+        <div class="prtit">支付方式</div>
+        <div class="paykind dis_flex">
+            <div class="item cur" data-method="2">{{=it.Bonus}}积分</div>
+            <div class="item" data-method="1">{{=it.Amount}}元</div>
+        </div>
+    </div>
+    <button class="p_all_btn" id="submitBtn">延长并支付</button>
+    {{?}}
+</script>
+
+@section scripts{
+    @*<script type="text/javascript" src="~/assets/js/datetimeformat.js"></script>*@
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script type="text/javascript">
+        var postData = { MallID: $mid, PayMethod: 2 };
+        var orderInfo = {};
+        //window.$mcMoveIcon = { hasHome: false, hasRefresh: false, hasTop: true };
+        app.onReady(function () {
+            load();
+        });
+
+        function load() {
+            invokeAPI($SiteDomain_API + "Parking/ParkingReservationRenewInfo", { MallID: $mid }, {
+                successCallback: function (res) {
+                    console.log(res);
+                    orderInfo = res.d;
+                    postData.OrderNo = res.d.OrderNo;
+                    postData.CallbackUrl = $SiteDomain + $mid + "/wy/parkingreservationdetail?orderNo=";
+                    var str = doT.template($('#delayTime_temp').html())(res.d);
+                    $("#delayTime").html(str);
+                    bindData(res);
+                },
+                errorCallback: function (res) {
+                    lib.showError(res.e);
+                }
+            })
+        }
+
+        function bindData(res) {
+
+            $(".paykind .item").click(function () {
+                $this = $(this);
+                $this.addClass("cur").siblings().removeClass("cur");
+                postData.PayMethod = $this.data('method');
+            })
+
+            $('#submitBtn').click(function () {
+                invokeAPI($SiteDomain_API + "Parking/ParkingReservationRenewOrder", postData, {
+                    successCallback: function (res) {
+                        console.log(res);
+                        //积分
+                        if (postData.PayMethod === 2) {
+                            app.gotoPage($SiteDomain + $mid + "/wy/parkingreservationdetail");
+                        } else {
+                            if (res.d != null && res.d.PayOrderID != "" && res.d.PayOrderID != null) {
+                                app.gotoPage($SiteDomain_PayCenter + $mid + "/pay/payorder?id=" + res.d.PayOrderID);
+                            } else {
+                                app.gotoPage($SiteDomain + $mid + "/wy/parkingreservationdetail");
+                            }
+                        }
+                    },
+                    errorCallback: function (res) {
+                        ///延长待支付则重载页面内容
+                        if (res.m === 8) {
+                            load();
+                        } else {
+                            lib.showError(res.e);
+                        }
+                    }
+                })
+            });
+
+            //订单已关闭
+            if (res.d.Status == 2) {
+                app.gotoPage($SiteDomain + $mid + '/WY/ParkingReservationOrderList');
+            }
+            //延长待支付状态
+            if (res.d.Status == 8) {
+
+                var content = '<div class="pop_list_wrap"><ul class="pop_list"><li><span class="tit">订单车辆：</span><span class="val">' + res.d.Plate.substring(0, 2) + '·' + res.d.Plate.substring(2) + '</span></li><li><span class="tit">待支付：</span><span class="val">' + res.d.Amount + '元</span></li></ul></div>'
+
+                lib.mcConfirm(content, '您有一笔待支付延长订单', function () {
+                    app.gotoPage($SiteDomain_PayCenter + $mid + "/pay/payorder?id=" + res.d.RenewPayOrderID);
+                }, '去支付', function () {
+                    invokeAPI($SiteDomain_API + "Parking/ParkingReservationCancelRenew", postData, {
+                        successCallback: function (res) {
+                            app.gotoPage($SiteDomain + $mid + '/WY/ParkingReservationDetail');
+                        },
+                        errorCallback: function (res) {
+                            lib.showError(res.e);
+                        }
+                    });
+                }, '放弃延长');
+
+                //lib.mcDialogNoBold('未支付，是否继续支付', '去支付', function () {
+                //    app.gotoPage($SiteDomain_PayCenter + $mid + "/pay/payorder?id=" + orderInfo.RenewPayOrderID);
+                //}, '放弃延长', function () {
+                //    invokeAPI($SiteDomain_API + "Parking/ParkingReservationCancelRenew", postData, {
+                //        successCallback: function (res) {
+                //            app.gotoPage($SiteDomain + $mid + '/WY/ParkingReservationDetail');
+                //        },
+                //        errorCallback: function (res) {
+                //            lib.showError(res.e);
+                //        }
+                //    });
+                //});
+            }
+        }
+    </script>
+}

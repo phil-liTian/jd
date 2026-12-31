@@ -1,0 +1,114 @@
+﻿
+@{
+    ViewBag.Title = "券详情";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+
+
+@section styles{
+    <link rel="stylesheet" href="@StyleUrl("~/assets/ws/css/index.css?v=2")">
+}
+
+<header class="hd_nav">
+    <a href="#" class="icon-back_previous"></a>
+    <h3 class="tit">券详情</h3>
+</header>
+<div class="couponbagDetail">
+    <div class="detail-head">
+        <img src="" class="dcode" style=" margin-bottom: 4px;"/>
+        <div class="coupon_no" id="coupon_no" style=" font-size: 13px; color: #000;"></div>
+        <div class="datetime" id="eff_date" style="margin-top:6px;"></div>
+        <div class="datetime" id="exp_date"></div>
+    </div>
+    <div class="dworditem" style="display:none;">
+        <div class="tit">券金额</div>
+        <div class="qnum">
+            ￥<span class="cost">23</span>
+        </div>
+    </div>
+    <div class="dworditem">
+        <div class="tit">详细说明</div>
+        <div class="xheditorReset" id="desc">
+
+        </div>
+    </div>
+    <div class="dworditem">
+        <div class="tit">详细规则</div>
+        <div class="xheditorReset" id="rule">
+
+        </div>
+    </div>
+</div>
+
+@section scripts {
+
+    <script>
+
+        var page = {
+            init: function () {
+ 
+            },
+            GetCouponDetails: function () {
+                var tid = util.getQueryString('tid');
+                if (util.isNullOrEmpty(tid)) {
+                        lib.showError("未获取有效券码！");
+                    return;
+                }
+                var postData = {
+                    MallID: $mid,
+                    CouponNo: tid
+                }
+                invokeAPI($SiteDomain_API + "WS/WSGetCouponDetails", postData, {
+                    successCallback: function (res) {
+                        if (res.d) {
+                            if (!util.isNullOrEmpty(res.d.detail_usage_desc)) {
+                                $('#desc').html(res.d.detail_usage_desc);
+                            }
+                            if (!util.isNullOrEmpty(res.d.simple_usage_rule)) {
+                                $('#rule').html(res.d.simple_usage_rule);
+                            }
+                            if (res.d.coupon_no && res.d.coupon_no.length > 8) {
+                                var coupon_no = res.d.coupon_no
+                                    .match(/(.{4})(.*)(.{4})/)
+                                    .slice(1)
+                                    .reduce(function (value, item, index) {
+                                        return index === 1 ? value + "****" : value + item;
+                                    });
+                                $("#coupon_no").text(coupon_no)
+                            }
+                            $('#eff_date').text("生效日期：" + util.dateFormat(res.d.eff_date, "yyyy-MM-dd"));
+                            $('#exp_date').text("失效日期：" + util.dateFormat(res.d.exp_date, "yyyy-MM-dd"));
+                            if (!util.isNullOrEmpty(res.d.amount)) {
+                                $('.dworditem').show();
+                                $('.cost').text(res.d.amount);
+                            }
+                            var qrurl = $SiteDomain_Home + $mid + "/service/CreateQrCode?code=" + res.d.qrcode + "&w=184&h=184";
+                            $(".dcode").attr('src', qrurl);
+                        }
+
+                    },
+                    errorCallback: function (res) {
+                        lib.showError(res.e);
+
+                    }
+                });
+            },
+        }
+        app.onReady(function () {
+            page.init();
+            var userid = util.getCookie("_uid");
+            if (util.isNullOrEmpty(userid)) {
+                var regparam = "_ops_id=20000&_ops_data=" + encodeURIComponent("定制券包详情") + "&";
+                let loginUrl = $SiteDomain_UserCenter_WebSite + $mid + '/login/?' + regparam + 'redirectUrl=' + encodeURIComponent(window.location.href);
+                app.gotoPage(loginUrl);
+                return;
+            }
+            page.GetCouponDetails();
+
+        })
+        app.onAction(function () {
+
+        })
+    </script>
+
+}

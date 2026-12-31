@@ -1,0 +1,180 @@
+﻿@using Mc.Mall.Code;
+@using Mc.Promotion.ActivityEntity;
+@using Mc.Mall.Enum;
+@using Mc.Promotion.MP.Business;
+@{
+    Layout = null;
+    var actList = ViewBag.ActList == null ? new List<Promotion>() : ViewBag.ActList as List<Promotion>;
+}
+<style>
+    .tr-hover {
+        background-color: #f5f5f5;
+    }
+</style>
+
+<script>
+    $("tbody tr").click(function () {
+        $("tbody tr").removeClass("tr-hover");
+        $(this).addClass("tr-hover");
+    });
+</script>
+
+<div class="tableinner" style="overflow-x:scroll;">
+    <table class="table table-bordered fixed_table table-responsive">
+        <thead>
+            <tr>
+                <th>活动ID</th>
+                <th>活动名称</th>
+                <th>一级分类</th>
+                <th>二级分类</th>
+                <th>列表展示</th>
+                <th>活动阶段</th>
+                <th>排序权重</th>
+                <th>活动时间</th>
+                <th>展示时间</th>
+                <th>需要报名</th>
+                <th>场次类型</th>
+                <th>需审核</th>
+                <th>商户名称</th>
+                <th>最后修改</th>
+                <th>状态</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @if (actList != null && actList.Count() > 0)
+            {
+                foreach (var actEn in actList)
+                {
+                    <tr>
+                        <td>@actEn.ID</td>
+                        <td class="esip-250" title="@actEn.Name">@actEn.Name</td>
+                        <td>@actEn.CategoryName</td>
+                        <td>@actEn.SubCategoryName</td>
+                        <td>@(actEn.NotShowInList ? "隐藏" : "展示")</td>
+                        <td>
+                            @{
+                                var jieduan = "";
+                                if (actEn.StartTime > DateTime.Now)
+                                {
+                                    jieduan = "即将开始";
+                                }
+                                else if (actEn.EndTime < DateTime.Now)
+                                {
+                                    jieduan = "已结束";
+                                }
+                                else if (actEn.StartTime <= DateTime.Now && actEn.EndTime > DateTime.Now)
+                                {
+                                    jieduan = "进行中";
+                                }
+                                @jieduan
+                                ;
+                            }
+                        </td>
+                        <td>@actEn.Rank</td>
+                        <td>
+                            @actEn.StartTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")<br />
+                            @actEn.EndTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")
+                        </td>
+                        <td>
+                            @(actEn.ShowStartTime.HasValue ? actEn.ShowStartTime.Value.ToString("yyyy-MM-dd HH:mm:ss") : "")<br />
+                            @(actEn.ShowEndTime.HasValue ? actEn.ShowEndTime.Value.ToString("yyyy-MM-dd HH:mm:ss") : "")
+                        </td>
+                        <td>
+                            @(actEn.IsNeedSign ? "是" : "否")
+                        </td>
+                        <td>
+                            @{
+                                var desc = "";
+                                switch (actEn.SessionType)
+                                {
+                                    case PromotionSessionType.Single:
+                                        desc = "单场次";
+                                        break;
+                                    case PromotionSessionType.Multi:
+                                        desc = "多场次";
+                                        break;
+                                    case PromotionSessionType.Cycle:
+                                        desc = "周期性";
+                                        break;
+                                    default:
+                                        break;
+                                }
+                            }
+                            @desc
+                        </td>
+                        <td>
+                            @(actEn.IsAudit ? "是" : "否")
+                        </td>
+                        <td>
+                            @(actEn.ShopName)
+                        </td>
+                        <td>@actEn.UpdateTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") ，@(string.IsNullOrEmpty(actEn.Updator) ? actEn.Creator : actEn.Updator)</td>
+                        <td style="text-align: center;">
+                            @{
+                                var state = "--";
+                                switch ((int)actEn.MerchantReviewStatus)
+                                {
+                                    case 1:
+                                        break;
+                                    case 2:
+                                        state = "待审核";
+                                        break;
+                                    case 5:
+                                        state = "审核驳回";
+                                        break;
+                                    case 10:
+                                        state = "已上线";
+                                        break;
+                                    case 15:
+                                        state = "已下线";
+                                        break;
+                                }
+                            }
+                            @state
+                            @if (actEn.MerchantReviewStatus == MerchantReviewStatus.UnAudited)
+                            {
+                                <br />
+                                <a href="javascript:void(0)" class="btn default btn-xs purple" onclick="MerchantList.changePass(@actEn.ID);"><i class="icon-edit"></i>审核通过</a>
+                                <a href="javascript:void(0)" class="btn default btn-xs purple" onclick="MerchantList.changeRefund(@actEn.ID);"><i class="icon-edit"></i>审核驳回</a>
+                            }
+                            else if (actEn.MerchantReviewStatus == MerchantReviewStatus.AuditReject)
+                            {
+                                <br />
+                                <a href="javascript:void(0)" class="btn default btn-xs purple" onclick="MerchantList.showRefundRemark(@actEn.ID,'@System.Web.HttpUtility.UrlEncode(actEn.RejectRemark)');"><i class="icon-edit"></i>驳回理由</a>
+                            }
+
+
+                        </td>
+                        <td>
+                            @if (actEn.IsNeedSign)
+                            {
+                                string url = $"{Url.Content("~/a/hui/Activity/SignList")}?mallID={actEn.MallID}&activityId={actEn.ID}";
+                                <a data-href="@url" target="_blank" class="btn default btn-xs purple">报名列表</a>
+                            }
+                            @{
+                                var acturl = $"{Url.Content("~/a/hui/Activity/ActivityEdit")}?ID={actEn.ID}&mallID={actEn.MallID}&groupID={ViewBag.groupID}";
+                            }
+                            <a href="@acturl" class="btn default btn-xs purple">查看</a>
+                            <a href="@Url.Action("PQRSceneEdit", "PQRCode", new { mallID = actEn.MallID, activityId = actEn.ID, activityName = actEn.Name, activityEndTime = actEn.EndTime, activityStartTime = actEn.StartTime, activityType =1, appid = 5, _its = 4,groupID =1 })" class="btn default btn-xs purple">生成二维码</a>
+
+                            @{
+                                acturl = $"{Url.Content("~/a/hui/Activity/OrderList")}?acitivityID={actEn.ID}&mallID={actEn.MallID}&groupID={ViewBag.groupID}";
+                            }
+                            <a href="@acturl" class="btn default btn-xs purple" target="_blank">查看订单</a>
+                        </td>
+                    </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="14" style="text-align: center;">暂无数据</td>
+                </tr>
+            }
+        </tbody>
+    </table>
+</div>
+
+@Html.Raw(ViewBag.pager)

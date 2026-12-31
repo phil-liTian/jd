@@ -1,0 +1,214 @@
+﻿
+@{
+    ViewBag.Title = "商品码生成";
+    ViewBag.ParentMenuName = "定制管理";
+}
+
+@Html.Partial("BreadCrumb")
+
+<style>
+    [v-cloak] {
+        display: none;
+    }
+
+    .form .form-bordered .form-group .control-label {
+        padding: 15px;
+    }
+</style>
+<div id="app" v-cloak>
+    <div class="row">
+        <div class="col-md-12">
+            <div class="portlet box green">
+                <div class="portlet-title">
+                    <div class="caption"><i class="icon-reorder"></i>商品码生成</div>
+                </div>
+                <div class="portlet-body form">
+                    <form id="form1" class="form-horizontal form-bordered">
+                        <div class="form-body">
+
+
+                            <div class="form-group">
+                                <label class="control-label col-md-3">品牌</label>
+                                <div class="col-md-9">
+                                    <div>
+                                        {{formData.brand}}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="control-label col-md-3">规格</label>
+                                <div class="col-md-3">
+                                    <select class="form-control select2me select2skuId" v-model="formData.skuId" @@change="skuIdChange()">
+                                        <option v-for="item in skuList" :value="item.PropertyValueIds">{{item.PropertyValueNames}}【{{item.Code}}】</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="control-label col-md-3">SKUID</label>
+                                <div class="col-md-9">
+                                    <div>
+                                        {{formData.skuCode}}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="control-label col-md-3">批次</label>
+                                <div class="col-md-2">
+                                    <select name="shops" class="form-control select2me select2batch" v-model="formData.batch">
+                                        <option v-for="item in batchList" :value="item">{{item}}</option>
+                                    </select>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="control-label col-md-3">当前批次剩余</label>
+                                <div class="col-md-9">
+                                    <div>
+                                        {{remainCount}}
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="control-label col-md-3">当前批次已生成总量</label>
+                                <div class="col-md-9">
+                                    <div>
+                                        {{totalCount}}
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="control-label col-md-3">本次生成数量</label>
+                                <div class="col-md-2">
+                                    <input type="text" class="form-control" v-model="formData.count">
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <label class="control-label col-md-3">本次流水号区间</label>
+                                <div class="col-md-9">
+                                    <div>
+                                        {{formData.serialNbrRange}}
+                                    </div>
+                                </div>
+                            </div>
+
+
+
+                            <div class="form-actions fluid">
+                                <div class="col-md-offset-3 col-md-9">
+                                    <button class="btn green" type="button" id="btnSave" @@click="createBarCode()">生成商品码</button>
+                                    <button class="btn " type="button" id="btnSave" @@click="click_modal()">查看各个批次已生成数量</button>
+                                </div>
+                            </div>
+
+                            <div class="form-group">
+                                <div id="table">
+                                    <div class="table-responsive" id="divList">
+                                        <table id="table_items" class="table table-striped table-bordered table-hover">
+                                            <thead>
+                                                <tr>
+                                                    <th>ID</th>
+                                                    <th>规格</th>
+                                                    <th>批次</th>
+                                                    <th>生成数量</th>
+                                                    <th>流水号区间</th>
+                                                    <th>生成时间</th>
+                                                    <th>生成人</th>
+                                                    <th>操作</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <tr v-for="item in table.list">
+                                                    <td>{{item.ID}}</td>
+                                                    <td>{{item.SkuName}}</td>
+                                                    <td>{{item.Batch}}</td>
+                                                    <td>{{item.Count}}</td>
+                                                    <td>{{item.SerialNbrRange}}</td>
+                                                    <td>{{formatTime(item.CreateTime)}}</td>
+                                                    <td>{{item.Creator}}</td>
+                                                    <td>
+                                                        <a :href="'/CustomActivity/DownLoadFile?id='+item.ID+'&mallId='+item.MallID" target="_blank" class="btn default btn-xs">下载</a>
+
+                                                    </td>
+                                                </tr>
+                                            </tbody>
+                                        </table>
+                                        <pager v-show="table.total>0" ref="pageRef" :pindex="formData.pageIndex" :psize="formData.pageSize" :ptotal="table.total"> </pager>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="itemSelectModal" class="modal fade bs-modal-lg" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog" style="width:50%; height:100%;position: absolute;left: 26%;margin: 0px !important;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                    <h4 id="lblSelTitle" class="modal-title">当前各个批次已生成数量</h4>
+                </div>
+                <div class="modal-body">
+                    <form id="itemSelectFormInfo" action="#" class="horizontal-form">
+                        <div class="form-body" data-always-visible="1" data-rail-visible1="1">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="table-responsive" id="list" style="max-height:500px;">
+                                        <table class="table table-striped table-bordered table-hover">
+                                            <thead>
+                                                <tr>
+                                                    <th>规格</th>
+                                                    <th>SKUID</th>
+                                                    <th>批次号</th>
+                                                    <th>已生成商品码总量</th>
+                                                    <th>存酒率</th>
+                                                    <th>指导价</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                <template v-for="item in skuBatchList" v-if="skuBatchList.length>0">
+                                                    <tr v-for="(it,index) in item.BatchList" v-if="item.BatchList">
+                                                        <td>{{it.Sku}}</td>
+                                                        <td>{{it.SkuID}}</td>
+                                                        <td>{{it.Batch}}</td>
+                                                        <td>{{it.Total}}</td>
+                                                        <td v-if="index==0" :rowspan="item.BatchList.length">{{item.DepositRate}}</td>
+                                                        <td v-if="index==0" :rowspan="item.BatchList.length">{{item.GuidePrice}}</td>
+                                                    </tr>
+                                                </template>
+
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" data-dismiss="modal" class="btn default">关闭</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+@Html.Partial("Template_View")
+
+
+@section scripts{
+    <link href="~/assets/css/select2/select2.css" rel="stylesheet" />
+    <script src="~/assets/scripts/select2/select2.min.js"></script>
+    <script src="~/assets/plugins/vue/vue.js"></script>
+    <script src="~/assets/scripts/templateJs/pageTempalte.js"></script>
+    <script>
+        var mallId = "@ViewBag.MallID";
+        var productId = "@ViewBag.ProductID";
+    </script>
+    <script src="~/assets/scripts/custom/activity/barCodeConfig.js?v=@DateTime.Now.ToString("yyyyMMddHHmmss")"></script>
+}
+

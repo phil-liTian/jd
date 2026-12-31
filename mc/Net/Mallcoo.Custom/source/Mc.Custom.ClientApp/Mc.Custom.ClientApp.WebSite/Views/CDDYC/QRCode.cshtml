@@ -1,0 +1,122 @@
+﻿
+@{
+    ViewBag.Title = "积分抵现";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+
+
+@section styles{
+    <style>
+        .jfmoney {
+            padding: 50px;
+        }
+
+            .jfmoney button {
+                width: 200px;
+                line-height: 44px;
+                color: #fff;
+                font-size: 16px;
+                background-color: #cba768;
+                margin: 20px 0;
+            }
+
+        .jftext1 {
+            margin-top: 100px;
+        }
+
+        .jftext3 {
+            margin-top: 15px;
+        }
+    </style>
+}
+
+<div class="jfmoney taC">
+    <img id="qrimg" />
+    <p class="font16 jftext3" id="qrtext"></p>
+    <p class="font16 jftext1" id="msg"> 您好！您的积分余额为：--分</p>
+    <button class="s_btn_lg font16" id="refresh">刷新</button>
+    <p class="font16 jftext2" id="time">二维码刷新时间为：60秒</p>
+    @if (ViewData["tsmeg"] != null)
+    {
+        <p class="font16 jftext2" id="time">@ViewData["tsmeg"].ToString().Split(',')[0]</p>
+        <p class="font16 jftext2" id="time">@ViewData["tsmeg"].ToString().Split(',')[1]</p>
+    }
+</div>
+
+@section scripts{
+    <script>
+        var $SiteDomain_Home_WebSite = '@BasicWebConfig.SiteDomain_Home';
+
+        var page = {
+            count: 60,
+            timeout:null,
+            init: function () {
+                var _this = this;
+                $('#refresh').click(function () {
+                    _this.getQRCode();
+                    clearTimeout(_this.timeout);
+                    _this.count = 61;
+                    _this.startCount();
+                });
+
+                setTimeout(function () {
+                    _this.startCount();
+                }, 1000);
+            },
+            startCount: function () {
+                var _this = this;
+
+                _this.count--;
+                var time = "二维码刷新时间为：" + _this.count + "秒";
+                $('#time').text(time);
+                if (_this.count == 0) {
+                    clearTimeout(_this.timeout);
+                    location.reload();
+                    return;
+                }
+                _this.timeout = setTimeout("page.startCount()",1000);
+              },
+            getQRCode: function () {
+                var _this = this;
+                var postData = {
+                    MallID: $mid
+                }
+                invokeAPI($SiteDomain_API + 'CDDYC/GetQRCode', postData, {
+                    successCallback: function (res) {
+                        if (res.d != null && res.d.data != null) {
+                            var model = res.d.data;
+                            var msg = model.name + "您好！您的积分余额为：" + model.usableScore + "分";
+                            $('#msg').text(msg);
+                            $('#qrtext').text(model.qrCode);
+                            var qrurl = $SiteDomain_Home_WebSite + $mid + "/service/CreateQrCode?code=" + model.qrCode + "&w=200&h=200";
+                            $("#qrimg").attr("src", qrurl);
+
+                        }
+
+                    }, errorCallback: function (err) {
+                        if (err.m == 320) { app.gotoPage($login_url); return false; }
+                        if (err.m == 403) {
+                            var centerurl = $SiteDomain_UserCenter_WebSite + $mid + '/center';
+                            ui_ctrl.mcDialog(err.e, "确定", function () { app.gotoPage(centerurl); });
+                            return false;
+                        }
+                        var url = $SiteDomain_Home + 'error.html?msg=' + err.e;
+                        location.href = url;
+                        //app.gotoPage(url);
+                    }
+                })
+            },
+
+        }
+
+        app.onAction(function () {
+            page.init();
+            page.getQRCode();
+        })
+        app.onReady(function () {
+
+        })
+
+    </script>
+}
+

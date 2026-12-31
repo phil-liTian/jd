@@ -1,0 +1,58 @@
+﻿using Raven.CacheClient;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace Mc.Gift.ClientApp.Service
+{
+    public class RedisServiceClient
+    {
+        private RedisCacheService redisCacheService;
+
+        #region RedisServiceClient instance
+        private static Lazy<RedisServiceClient> _instance = new Lazy<RedisServiceClient>(() => new RedisServiceClient());
+
+        public static RedisCacheService CacheInstance
+        {
+            get
+            {
+                return _instance.Value.redisCacheService;
+            }
+        }
+
+        private RedisServiceClient()
+        {
+            redisCacheService = new RedisCacheService();
+            redisCacheService.ConnectionMultiplexer.PreserveAsyncOrder = false;
+        }
+        #endregion
+    }
+
+    public class RedisCacheService : RedisCacheClient
+    {
+        private static readonly string connectionString = System.Configuration.ConfigurationManager.AppSettings["Cache_Custom"];
+        private static int database
+        {
+            get
+            {
+                int db = 0;
+                var dbStr = System.Configuration.ConfigurationManager.AppSettings["Cache_Custom_DB"];
+                if (!string.IsNullOrWhiteSpace(dbStr))
+                {
+                    db = int.Parse(dbStr);
+                }
+                return db;
+            }
+        }
+
+        /// <summary>
+        /// 
+        /// </summary>
+        public RedisCacheService() :
+            base(connectionString, database)
+        {
+        }
+    }
+}

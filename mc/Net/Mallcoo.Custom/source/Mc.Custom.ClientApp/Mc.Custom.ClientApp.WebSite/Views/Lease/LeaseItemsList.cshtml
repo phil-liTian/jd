@@ -1,0 +1,593 @@
+﻿@{
+    ViewBag.Title = "选择租借物品";
+    ViewBag.BodyClass = "bodyClass";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+@section styles
+{
+    <link href="@StyleUrl("~/assets/Lease/css/rentservice.css?v=1.5")" rel="stylesheet" type="text/css" />
+    <style>
+        button.reservebtn:disabled .inner {
+            background: #DDDDDD;
+        }
+    </style>
+}
+<div class="wrap">
+    <div class="choosegoods">
+        <div class="clist">
+
+        </div>
+        <div class="fixedcontent taC" style="display:none;" id="defaultList">
+            <img src="../../assets/Lease/images/empty.png" width="90">
+            <span class="font14 f_color999"></span>
+        </div>
+    </div>
+
+    <!--预约 onclick="basicPage.BookLease()" 预约仅用于商场租借物品登记，请至商场客服台付款并领取物品 -->
+    <div class="bottom">
+        <div class="stext" id="btnDes"></div>
+        <button class="reservebtn dis_none" id="btnBookLease">
+            <div class="inner">
+                <div class="font16" id="btnText">预 约</div>
+            </div>
+        </button>
+    </div>
+
+    <!--预约-->
+    @*<button class="reservebtn dis_none" onclick="basicPage.BookLease()" id="btnBookLease">
+            <div class="inner">
+                <div class="font16" id="btnText"></div>
+                <div class="stext" id="btnDes"></div>
+            </div>
+        </button>*@
+</div>
+<!--弹框-->
+<div class="mask"></div>
+<div id="pop-rent" class="poppay_panel">
+    <div class="inner" id="Poppay_Panel">
+
+    </div>
+</div>
+
+<!--选择领取点弹框-->
+<div id="pop-address" class="poppay_panel">
+    <div class="inner">
+        <!--标题-->
+        <div class="tit font16">
+            选择领取点
+            <span class="closebtn">×</span>
+        </div>
+        <!--地点选择-->
+        <div class="address-wrap" id="Address_Panel">
+            <!--- dot --->
+        </div>
+        <!--按钮-->
+        <div class="btnbox">
+            <div class="notice">注意：请到选择的领取点领取物品，并在该点归还！</div>
+            <button id="pay-button" class='s_btn_lg disabled'>支付押金</button>
+        </div>
+    </div>
+</div>
+
+
+<script type="text/x-dot-template" id="list">
+    {{if(it!=null && it.length>0){}}
+    {{for(var i=0; i<it.length; i++){}}
+
+    <div class="item {{=it[i].Status!=1?"disabled":""}} {{=basicPage.selectLID==it[i].ID?"cur":""}}" data-lid="{{=it[i].ID}}">
+        <div class="bd dis_flex">
+            <img src="{{=util.formatImgUrl(it[i].Image, 100, 100, 4)}}" width="40" />
+            {{var isPoint = it[i].IsOpenBonusExchange; isVip = it[i].IsOpenMemberCardConfig;}}
+            {{ if(it[i].Status==2 || it[i].Status==5){ }}
+            <div class="rent">
+			    <div class="name font18">{{=it[i].Name}}</div>
+				<!-- 会员标签 -->
+                {{if(isVip){ }}
+    				<div class="vip">会员专享</div>
+                {{} }}
+			</div>
+                {{if(it[i].Status==2){}}
+    	       	<div class="allRented">
+			    	已全部借出
+		    	</div>
+                {{}else if(it[i].Status==5){}}
+            	<div class="allRented">
+		    		租借到期不再出借
+		    	</div>
+                {{}}}
+
+            {{}else{}}
+                {{ if(isPoint){ }}
+                <div class="col">
+		        	<div class="dis_flex row align">
+                        <div class="rent">
+                            <div class="name font18">{{=it[i].Name}}</div>
+                        </div>
+                        <div class="infor">
+                        {{ if(it[i].ServiceCharge != null) { }}
+                            {{ var str = "次"; }}
+                            {{ if(it[i].ServiceCharge.ServiceType == 1) { }}
+                            {{ str = "半小时"; }}
+                            {{ } }}
+                            <span class="name"><strong class="count">{{=it[i].ServiceCharge.Money}}</strong>元/{{=str}}</span>
+                        {{ }else{ }}
+                            <span class="name"><strong class="count">0</strong>元/次</span>
+                        {{ } }}
+
+                        </div>
+                    </div>
+                    <div class="dis_flex row">
+                        <!-- <div class="block"></div> -->
+                        {{if(isVip){ }}
+    				    <div class="vip">会员专享</div>
+                        {{} }}
+                        <div class="label">
+                            <!-- 积分是否可用 -->
+                            <span class="point"><i class="icon"></i>可用积分</span>
+                            <span class="deposit">押金{{=it[i].Amount}}元</span>
+                        </div>
+                    </div>
+                </div>
+                {{}else{}}
+                <div class="rent">
+			        <div class="name font18">{{=it[i].Name}}</div>
+			    	<!-- 会员标签 -->
+                    {{if(isVip){ }}
+    				<div class="vip">会员专享</div>
+                    {{} }}
+                </div>
+        	    <div class="infor dis_flex">
+
+                        {{ if(it[i].ServiceCharge != null) { }}
+                            {{ var str = "次"; }}
+                            {{ if(it[i].ServiceCharge.ServiceType == 1) { }}
+                            {{ str = "半小时"; }}
+                            {{ } }}
+                            <span class="name"><strong class="count">{{=it[i].ServiceCharge.Money}}</strong>元/{{=str}}</span>
+                        {{ }else{ }}
+                            <span class="name"><strong class="count">0</strong>元/次</span>
+                        {{ } }}
+
+			       <div class="label">
+			    	    <span class="deposit">押金{{=it[i].Amount}}元</span>
+			        </div>
+		        </div>
+                {{}}}
+            {{}}}
+        </div>
+    </div>
+    {{}}}
+    {{}}}
+</script>
+
+<script type="text/x-dot-template" id="popdetail_panel">
+ {{if(it!=null){}}
+
+    <!--标题-->
+    <div class="tit font16">
+        租借说明
+        <span class="closebtn">×</span>
+    </div>
+    <!-- 租借物品 -->
+    <div class="titleName">{{=it.Name}}</div>
+
+    <div class="pinner">
+    <!-- 领取点 -->
+    <div class="commonbox place">
+        <div class="title">领取点</div>
+        {{ if(it.StockAddressList != null && it.StockAddressList.length > 0) { }}
+            {{for(var i=0; i<it.StockAddressList.length; i++){}}
+                {{var addressInfo = it.StockAddressList[i];}}
+                <div class="item dis_flex">
+                <div class="name">{{=addressInfo.Address}}</div>
+                <div class="last">剩余：{{=addressInfo.Count}}</div>
+                </div>
+            {{ } }}
+        {{ } }}
+
+    </div>
+    <!-- 收费方式 -->
+    <div class="commonbox chargeway">
+    {{ let overStr = ""; }}
+    {{ let overMessageStr = ""; }}
+    {{ if(it.OverTimeMoney > 0){ }}
+    {{ overStr = "超时费：" + it.OverTimeMoney + "元/半小时"; }}
+    {{ overMessageStr = "逾期按超时费收取费用"; }}
+    {{ } }}
+        <div class="title">收费方式<span class="dnum">{{=overStr}}</span></div> @*超时费：{{=it.OverTimeMoney}}元/半小时*@
+         {{ if(it.IsOpenBonusExchange) { }}
+              <div class="stit">可用积分抵扣：<span class="count">1元={{=it.BonusExchange}}积分</span><span style="float:right;">{{=overMessageStr}}</span></div>
+         {{ }else{ }}
+              <div class="stit">不可用积分抵扣 <span style="float:right;">{{=overMessageStr}}</span></div>
+         {{ } }}
+    				<div class="cwrap">
+					<div class="ctit bar">
+						<span></span>
+            {{ if(it.ServiceCharge != null) { }}
+                   {{ var str = "次"; }}
+                   {{ if(it.ServiceCharge.ServiceType == 1) { }}
+                   {{ str = "半小时"; }}
+                   {{ } }}
+            {{ } }}
+						<span>租借费 (元/{{=str}})</span>
+						<span>押金（元）</span>
+					</div>
+					<div class="cflist">
+     {{if(it.CardLevelCostList){ }}
+     {{for(var i=0; i<it.CardLevelCostList.length; i++){}}
+        {{var costInfo = it.CardLevelCostList[i];}}
+    					<div class="bar {{=it.CardTypeID==costInfo.CardID?"cur":""}}">
+							<span>{{=costInfo.Title}}</span>
+							<span>{{=costInfo.Money<=0?"0":costInfo.Money}}</span>
+							<span>{{=costInfo.Amount<=0?"0":costInfo.Amount}}</span>
+						</div>
+
+     {{ } }}
+     {{ } }}
+					</div>
+         {{if(!util.isNullOrEmpty(it.UpgradeUrl)){ }}
+					<div class="upbtns" data-url="{{=it.UpgradeUrl}}" id="upgradeurl" ><i></i>我要升级</div>
+         {{ } }}
+				</div
+
+        <!-- 归还通知 -->
+        <div class="notice">
+
+            {{if(it.DateLimitType==2){}}
+            <p><strong>最晚归还时间：请于租借后{{=it.LeaseTimeLimitEF}}小时内归还</strong></p>
+            {{}else if(it.DateLimitType==1){}}
+                {{ if(it.LeaseDateLimit==0){}}
+                 <p><strong>最晚归还时间：请于当天{{=it.LeaseTimeLimit.substring(0,it.LeaseTimeLimit.lastIndexOf(":"))}}前归还</strong></p>
+                {{ }else if(it.LeaseDateLimit==1){}}
+                {{ var time = it.LeaseTimeLimit.substring(it.LeaseTimeLimit.lastIndexOf('.')+1); }}
+                 <p><strong>最晚归还时间：请于次日{{=time.substring(0,time.lastIndexOf(":"))}}前归还</strong></p>
+                {{ }else if(it.LeaseDateLimit==2){}}
+                 {{ var time = it.LeaseTimeLimit.substring(it.LeaseTimeLimit.lastIndexOf('.')+1); }}
+                <p><strong>最晚归还时间：请于第三天{{=time.substring(0,time.lastIndexOf(":"))}}前归还</strong></p>
+                {{ }else if(it.LeaseDateLimit==6){}}
+                {{ var time = it.LeaseTimeLimit.substring(it.LeaseTimeLimit.lastIndexOf('.')+1); }}
+                 <p><strong>最晚归还时间：请于第七天{{=time.substring(0,time.lastIndexOf(":"))}}前归还</strong></p>
+                {{ }else if(it.LeaseDateLimit==14){}}
+                {{ var time = it.LeaseTimeLimit.substring(it.LeaseTimeLimit.lastIndexOf('.')+1); }}
+                 <p><strong>最晚归还时间：请于第十五天{{=time.substring(0,time.lastIndexOf(":"))}}前归还</strong></p>
+                {{}}}
+            {{}}}
+
+            @*<p>{{=remark}}</p>*@
+        </div>
+        @*<div class="overtime">逾期按超时费收取费用</div>*@
+    </div>
+            {{ if(!util.isNullOrEmpty(it.ItemRemark)) { }}
+    			<!-- 物品租借说明 -->
+				<div class="commonbox">
+    				<div class="title">物品租借说明</div>
+					<div class="xheditorReset">{{=it.ItemRemark}}</div>
+				</div>
+            {{ } }}
+
+    </div>
+    <!--按钮-->
+    {{if(it.IsOpenMemberCardConfig){ }}
+        {{ if(it.IsForVIP) { }}
+        <div class="btnbox">
+        <div class="viptext">会员专享</div>
+        <button class='s_btn_lg' id="rent-btn" @*onclick="basicPage.BookLease()"*@>立即租借</button>
+        </div>
+        {{ }else{ }}
+        <div class="btnbox">
+        <div class="viptext">会员专享</div>
+        <button class='s_btn_lg disabled'>会员专享</button>
+        </div>
+        {{ } }}
+
+    {{ } else { }}
+        <div class="btnbox">
+        <button class='s_btn_lg' id="rent-btn" @*onclick="basicPage.BookLease()"*@>立即租借</button>
+        </div>
+    {{ } }}
+
+
+{{}}}
+
+
+</script>
+
+<script type="text/x-dot-template" id="address_list">
+     {{if(it!=null && it.length > 0){}}
+        {{ var act = "active"; }}
+        {{for(var i=0; i<it.length; i++){}}
+        {{ var item = it[i]; if(item.IsDefault == 1) { act = ""; } }}
+        {{ } }}
+        <div class="default {{=act}}">请选择</div>
+        {{for(var i=0; i<it.length; i++){}}
+        {{ var item = it[i]; var itemAct = "";}}
+        {{ if(item.IsDefault == 1) { itemAct = "active"; } }}
+          <div class="{{=itemAct}}" data-addressid="{{=item.AddressId}}">{{=item.Address}}</div>
+        {{}}}
+    {{}}}
+</script>
+
+@section scripts{
+    <script src="@(BasicWebConfig.SiteDomain_Res)libs/zepto/1.1.6/zepto.min.js"></script>
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script>
+        //$SiteDomain_API = "https://m-t.mallcoo.cn/api/custom/";
+        var pageIndex = 1, pageSize = 10;
+        var over = false; //所有数据
+        var loading = false; //加载状态
+        var isBookLease = false;//是否正在实行预约
+        var basicPage = {
+            selectLID: 0,
+            addressList:[],
+            init: function () {
+                var self = this;
+                $(".clist .item:not(.disabled)").live('click', function () {
+                    $(this).addClass("cur").siblings().removeClass("cur");
+                })
+
+                //弹框
+                $(".reservebtn").click(function () {
+                    var select = $(".clist .item.cur");
+                    if (select.length != 1) {
+                        ui_ctrl.showError("请选择一个租借物品！");
+                        return;
+                    }
+                    $('#Poppay_Panel').html("");
+                    $('#Address_Panel').html("");
+                    var leaseID = select.data('lid');
+                    self.getLeaseItemDetail(leaseID);
+
+                })
+                //支付租金
+                $("#pay-button").click(function (e) {
+                    if ($(e.target).hasClass('disabled')) {
+                        return;
+                    }
+                    var selectAddress = $(".address-wrap div.active");
+                    if (selectAddress.length != 1) {
+                        ui_ctrl.showError("请选择租借地点！");
+                        return;
+                    }
+                    var addressid = selectAddress.data('addressid');
+                    if (util.isNullOrEmpty(addressid)) {
+                        ui_ctrl.showError("请选择租借地点！");
+                        return;
+                    }
+                    $(".mask").hide();
+                    $("#pop-rent").css("bottom", "-100%");
+                    $("#pop-address").css("bottom", "-100%");
+                    $('#pay-button').addClass('disabled');
+                    $("body").removeClass("bodyFixScroll");
+
+                    basicPage.BookLease(addressid);
+                })
+                $(document).delegate('.closebtn', 'click', function () {
+                    $(".mask").hide();
+                    $("#pop-rent").css("bottom", "-100%");
+                    $("#pop-address").css("bottom", "-100%");
+                    $('#pay-button').addClass('disabled');
+                    $("body").removeClass("bodyFixScroll");
+                })
+                $(document).delegate('#rent-btn', 'click', function () {
+                    $(".mask").show();
+                    $("#pop-rent").css("bottom", "-100%");
+                    $("#pop-address").css("bottom", "0");
+                    $("body").addClass("bodyFixScroll");
+                    //默认选择 默认租借点
+                    if (basicPage.addressList != null && basicPage.addressList.length > 0) {
+                        basicPage.addressList.forEach(function (item) {
+                            if (item.IsDefault == 1) {
+                                $('#pay-button').removeClass('disabled')
+                            }
+                        });
+                    }
+                })
+
+                //选择租借点
+                $(document).delegate(".address-wrap div", 'click', function (e) {
+                    if ($(e.target).hasClass('default')) {
+                        $('#pay-button').addClass('disabled')
+                    } else {
+                        $('#pay-button').removeClass('disabled')
+                    }
+                    $(e.target).addClass("active").siblings().removeClass("active")
+                })
+
+                $(document).delegate("#upgradeurl", 'click', function (e) {
+
+                    var upUrl = $(e.target).data("url");
+                    if (upUrl != "") {
+                        app.gotoPage(upUrl);
+                    }
+                })
+                this.getLeaseItemsConfig();
+                window.addEventListener('scroll', this.loadonnew, false);
+
+                var lid = util.getQueryString("lid")
+                if (lid > 0) {
+                    self.selectLID = lid;
+                    let isagreement = util.getCookie("_lease_agreement");
+                    if (isagreement != 1) {
+                        app.gotoPage($SiteDomain + $mid + "/Lease/index?lid=" + lid);
+                    } else {
+                        $('#Poppay_Panel').html("");
+                        $('#Address_Panel').html("");
+                        self.getLeaseItemDetail(lid);
+                    }
+                }
+
+            },
+            getLeaseItemsConfig: function () {
+                var _this = this;
+                var postData = {
+                    MallID: $mid//商场ID
+                }
+                invokeAPI($SiteDomain_API + "Lease/LeaseItemsConfig", postData, {
+                    successCallback: function (res) {
+                        var config = res.d;
+                        _this.getLeaseItems(true);
+                        $("#pay-button").text("支付押金");
+                        if (config.BookStatisticsCount >= config.LeaseCountLimit) {
+                            $("#btnBookLease").attr("disabled", true);
+                            $("#btnBookLease #btnText").html("抱歉！您最多可租借" + config.LeaseCountLimit + "件物品");//.addClass("btn");
+                            $(".bottom #btnDes").remove();
+                        } else if (config.IsOnlyReservation) {
+                            $("#btnBookLease #btnText").html("预约");
+                            $("#pay-button").text("预约租借");
+                            $(".bottom #btnDes").html("预约仅用于商场租借物品登记，请至商场客服台付款并领取物品");
+                        } else {
+                            $("#btnBookLease #btnText").html("预约并支付押金");//.addClass("btn");
+                            $(".bottom #btnDes").remove();
+                        }
+                    },
+                    errorCallback: function (err) {
+                        $("#defaultList span").html(err.e || "网络出现异常,请重试");
+                        $("#defaultList").show();
+                    }
+                }, 1)
+            },
+            getLeaseItemDetail: function (leaseID) {
+                var _this = this;
+                var postData = {
+                    MallID: $mid,//商场ID
+                    ID: leaseID
+                }
+                invokeAPI($SiteDomain_API + "Lease/GetLeaseItemInfo", postData, {
+                    successCallback: function (res) {
+                        var detail = res.d;
+                        if (detail != null) {
+                            $(".mask").show();
+                            $("#pop-rent").css("bottom", "0");
+                            var poppay_panel = doT.template($('#popdetail_panel').html());
+                            $('#Poppay_Panel').append(poppay_panel(detail));
+                            $("body").addClass("bodyFixScroll");
+
+                            basicPage.addressList = detail.StockAddressList;
+                            var address_panel = doT.template($('#address_list').html());
+                            $('#Address_Panel').append(address_panel(detail.StockAddressList));
+                        }
+                    },
+                    errorCallback: function (err) {
+                        ui_ctrl.showError(err.e || "网络出现异常,请重试");
+                    }
+                }, 1)
+            },
+            getLeaseItems: function (frist) {//frist为true的时候表示是第一次加载
+                var self = this;
+                if (loading) {//
+                    return false;
+                }
+                if (frist) {
+                    pageIndex = 1;
+                    over = false;
+                }
+                if (over) {//所有数据加载完成不在往后执行
+                    return false;
+                }
+                loading = true;
+                var postData = {
+                    MallID: $mid,//商场ID
+                    PageIndex: pageIndex,
+                    PageSize: pageSize,
+                }
+                $("#defaultList").hide()
+                invokeAPI($SiteDomain_API + "Lease/LeaseItems", postData, {
+                    successCallback: function (res) {
+                        loading = false;
+                        var result = res.d;
+
+                        if (pageIndex == 1) {
+                            $('.clist').html("");
+                        }
+                        if (result == null || result.length == 0) {//没有数据
+                            over = true;
+                            if (pageIndex == 1) {//第一页
+                                $("#defaultList span").html("暂无可租借物品");
+                                $("#defaultList").show();
+                                return
+                            } else {
+                                str = "<div class=\"nodata\">以上为全部</div>";
+                                $('.clist').append(str);
+                            }
+                        } else {
+                            var str = '';
+                            var list = doT.template($('#list').html());
+                            str = list(result);
+                            if (result.length < pageSize) {
+                                str += "<div class=\"nodata\">以上为全部</div>";
+                                over = true;
+                            }
+                            $('.clist').append(str);
+                        }
+                        pageIndex++;
+                        $("#btnBookLease").removeClass("dis_none");
+                    },
+                    errorCallback: function (err) {
+                        $("#defaultList span").html(err.e || "网络出现异常,请重试");
+                        $("#defaultList").show();
+                        loading = false;
+                    }
+                }, 1)
+            },
+            //预约
+            BookLease: function (addressId) {
+                if (isBookLease) {
+                    return;
+                }
+                var select = $(".clist .item.cur");
+                if (select.length != 1) {
+                    ui_ctrl.showError("请选择一个租借物品！");
+                    return;
+                }
+                isBookLease = true;
+                var postData = {
+                    MallID: $mid,//商场ID
+                    LID: select.data('lid'),
+                    AddressId: addressId,
+                    CallbackUrl: $SiteDomain + $mid + "/Lease/PayResult?orderNo=",
+                }
+                invokeAPI($SiteDomain_API + "Lease/BookLease", postData, {
+                    successCallback: function (res) {
+                        var resultData = res.d
+                        if (resultData.PayOrderID != "" && resultData.PayOrderID != null) {
+                            app.gotoPage($SiteDomain_PayCenter + $mid + "/pay/payorder?id=" + resultData.PayOrderID);
+                        } else {
+                            app.gotoPage($SiteDomain + $mid + "/Lease/ReserveResult?orderNo=" + resultData.OrderNo + "&isSuccess=true");
+                        }
+                        isBookLease = false;
+                    },
+                    errorCallback: function (err) {
+                        isBookLease = false;
+                        if (util.isNullOrEmpty(err.m)) {
+                            ui_ctrl.showError("网络出现异常,请重试");
+                            return;
+                        }
+                        app.gotoPage($SiteDomain + $mid + "/Lease/ReserveResult?message=" + encodeURI(err.e) + "&isSuccess=false");
+                    }
+                }, 1)
+            },
+            loadonnew: function () {
+                var h = document.documentElement.clientHeight,
+                    h1 = document.documentElement.scrollHeight,
+                    h2 = document.body.scrollTop || document.documentElement.scrollTop;
+                // 离底部100px && 非加载中状态
+                if (h2 >= h1 - h - 400 && !loading) {
+                    basicPage.getLeaseItems(false);
+                }
+            }
+        };
+        //弹框
+        app.onReady(function () {
+
+            var userid = util.getCookie("_uid");
+            if (util.isNullOrEmpty(userid)) {//判断是否登录，增加开卡来源
+                var regparam = "_ops_id=24&_ops_data=" + encodeURIComponent("物品租借") + "&";
+                let loginUrl = $SiteDomain_UserCenter_WebSite + $mid + '/login/?' + regparam + 'redirectUrl=' + encodeURIComponent(window.location.href);
+                app.gotoPage(loginUrl);
+            } else {
+                basicPage.init();
+            }
+        });
+    </script>
+}
+

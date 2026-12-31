@@ -1,0 +1,165 @@
+﻿@using Mc.Mall.Code;
+@using Mc.Mall.GeneralEntity;
+@using Mc.Custom.MP.WebSite.Util;
+@{
+    ViewBag.Title = "商户消费凭证";
+}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>查询
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formList" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="form-group">
+                            <label class="col-md-1 control-label">商户名称：</label>
+                            <div class="col-md-2">
+                                <input name="shopname" type="text" placeholder="商场名称" class="form-control">
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-2 col-md-9">
+                            <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>商户消费凭证</div>
+                <div class="actions">
+                    <a href="javascript:void(0);" class="btn green btn-sm" onclick="Page.getList();"><i class="icon-refresh"></i>刷新</a>
+                    <a href="/ITC/AddShopConsumeVoucher?mallID=@ViewBag.MallID" target="_blank" class="btn green btn-sm"><i class="icon-plus"></i>新增</a>
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList" style="overflow: hidden !important">
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+@section scripts
+{
+    <script type="text/javascript">
+    var mallId = '@ViewBag.MallID';
+    //var uploadFileInit = ;
+    var Page = function () {
+        var pageContent = $('#divList');
+        var _pageIndex = 1;
+        var _sortType;
+        var _id = 0;
+        var getList = function (pageIndex) {
+            if (typeof pageIndex !== "undefined") {
+                _pageIndex = pageIndex;
+            }
+            var postData = $('#formList').serializeObject();
+            postData.mallId = mallId;
+            postData.pageIndex = _pageIndex || 1;
+            postData.pageSize = 10;
+            postData.jsFunc = "Page.getList";
+            App.blockUI(pageContent, false);
+
+            $.ajax({
+                type: "POST",
+                data: postData,
+                async: false,
+                url: "/ITC/ShopConsumeVoucherListView",
+                success: function (res) {
+
+                    if (res != null && res != "") {
+                        $("#divList").html(res);
+                    }
+                    fixedTableColumn();
+                },
+                error: function (res) {
+                    App.showTips('操作失败，请重试！');
+                },
+                complete: function () {
+                    App.unblockUI(pageContent);
+                }
+            });
+        };
+
+        var delShopConsumeVoucher = function (target) {
+            var postData = {
+                ID: $(target).data("id")
+            };
+            console.info(postData);
+            var message = "确认要删除该配置信息吗？";
+            if (confirm(message)) {
+                $.ajax({
+                    url: "/ITC/DelShopConsumeVoucher",
+                    type: "POST",
+                    data: postData,
+                    success: function (res) {
+                        if (res.m == 1) {
+                            App.showTips('操作成功！');
+                            setTimeout(function () {
+                                Page.getList();
+                            }, 2000);
+                        }
+                        else {
+                            App.showTips(res.message || '操作失败');
+                        }
+                    },
+                    error: function () {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            }
+        };
+
+        var form = $("#formList");
+        var handleForm = function () {
+
+            $('#Keyword').keypress(function (e) {
+                if (e.which == 13) {
+                    getList();
+                }
+            });
+
+            $("#btnSearch").click(function () {
+                getList(1);
+            });
+        }
+        return {
+            init: function () {
+                handleForm();
+                getList();
+            },
+            pageIndex: _pageIndex,
+            getList: getList,
+            delShopConsumeVoucher: delShopConsumeVoucher
+        };
+    }();
+
+    Window.appInit = function () {
+        Page.init();
+        $('#btnSearch').click(function () {
+            Page.getList();
+        });
+        $('#modal_mallcardType').change(function () {
+            $('#modal_file').uploadifive('destroy');
+            uploadifive({ cardType: $('#modal_mallcardType').val() });
+        })
+        uploadifive({ cardType: $('#modal_mallcardType').val() });
+    };
+    </script>
+}

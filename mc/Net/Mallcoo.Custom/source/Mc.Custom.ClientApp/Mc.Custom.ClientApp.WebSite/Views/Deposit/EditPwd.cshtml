@@ -1,0 +1,219 @@
+﻿
+@{
+    ViewBag.Title = "修改密码";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+
+@section styles{
+    <link rel="stylesheet" href="@StyleUrl("~/assets/Deposit/css/index.css?v=1")" />
+
+}
+<div class="changePwd">
+    <div class="step step1">
+        <ul>
+            <li>修改密码需完成以下认证</li>
+            <li>请输入<b id="mobile"></b>收到的短信验证码</li>
+            <li class="inputbox dis_flex">
+                <input type="text" id="vcode" placeholder="请输入短信验证码">
+                <span id="get_code">获取验证码</span>
+            </li>
+        </ul>
+        <div class="btn disabled" id="tapNext">下一步</div>
+    </div>
+    <div class="step step2" style="display:none;">
+        <ul>
+            <li class="inputbox">
+                <label>新密码</label>
+                <input type="password" id="newpwd1" placeholder="请输入6位数字" maxlength="6" oninput="if(value.length>6){value = value.slice(0, 6)}else{value=value.replace(/\D/g,'')}">
+                <span class="del" onclick="page.clearPwd('newpwd1')"></span>
+            </li>
+            <li class="inputbox">
+                <label>再次输入一遍新密码</label>
+                <input type="password" id="newpwd2" placeholder="请输入6位数字" maxlength="6" oninput="if(value.length>6){value = value.slice(0, 6)}else{value=value.replace(/\D/g,'')}">
+                <span class="del" onclick="page.clearPwd('newpwd2')"></span>
+            </li>
+        </ul>
+        <div class="btn disabled" id="submit">确认修改</div>
+    </div>
+    <div class="err"><span>两次密码输入不一致</span></div>
+</div>
+
+
+
+@section scripts{
+    <script>
+        var page = {
+            init: function () {
+                var self = this;
+                var userInfo = util.queryStringToObj(util.getCookie("_userInfo"));
+                if (userInfo != null && userInfo.mobile != undefined) {
+                    $("#mobile").data("mobile", userInfo.mobile).text(userInfo.mobile.substring(0, 3) + "****" + userInfo.mobile.substring(7));
+                }
+                $('#get_code').on('click', function () {
+                    // 30s内禁用按钮
+                    if ($(this).hasClass('disabled')) { return false }
+                    self.getMessage();
+                });
+                $('#vcode').bind("input propertychange", function (event) {
+                    if ($("#vcode").val().length >=4 ) {
+                        $('#tapNext').removeClass('disabled');
+                    } else {
+                        $('#tapNext').addClass('disabled');
+                    }
+                });
+                $('.inputbox input').bind("input propertychange", function (event) {
+                    var new1 = $('#newpwd1').val();
+                    var new2 = $('#newpwd2').val();
+                    if (new1.length == 6 && new2.length == 6) {
+                        $('#submit').removeClass('disabled');
+                    } else {
+                        $('#submit').addClass('disabled');
+                    }
+                });
+                $('#tapNext').on('click', function () {
+                   var timeout =  $('#tapNext').data('val');
+                   if (timeout >= 120) {
+                       lib.showError("验证码已过期，请重新获取");
+                        return;
+                    }
+                    var code = $('#vcode').val();
+                    if (util.isNullOrEmpty(code)) {
+                        lib.showError("请输入验证码");
+                    } else {
+                        //self.checkVCode(code);
+                        var scode = $('#vcode').data('code');
+                        if(code == scode){
+                            $('.step1').hide();
+                            $('.step2').show();
+                        } else {
+                            lib.showError("请输入正确的验证码");
+                        }
+                    }
+                });
+                $('#submit').on('click', function () {
+                    var reg = /^[0-9]{6}$/;// /^d{10}$/;
+                    var new1 = $('#newpwd1').val();
+                    var new2 = $('#newpwd2').val();
+                    if (reg.test(new1) && reg.test(new2)) {
+                        //alert("验证通过");
+                    } else {
+                        lib.showError("请输入数字密码");
+                        return;
+                    }
+                    if(new1 != new2){
+                        lib.showError("两次密码输入不一致");
+                        return;
+                    }
+                    self.PaymentPasswordChange();
+                });
+            },
+            getMessage: function () {
+                var _this = this;
+                var postData = {
+                    MallID: $mid,
+                    Mobile: $('#mobile').data('mobile'),
+                    //SMSType: 4
+                }
+                invokeAPI($SiteDomain_Custom_API + 'Deposit/ShortMessageAcquisition', postData, {
+                    successCallback: function (res) {
+                        lib.showError('短信验证码发生成功');
+                        $('#vcode').data('code', res.d);
+                        _this.countdown();
+                        $('#tapNext').data('val',0);
+
+                    }, errorCallback: function (err) {
+                        lib.showError(err.e);
+                    }
+                });
+            },
+            //倒计时（登陆、注册）
+            countdown: function () {
+                var n = 60;
+                lib.hideError();
+                $('#get_code').addClass('disabled');
+                var t = setInterval(function () {
+                    if (n == 0) {
+                        clearInterval(t);
+                        $('#get_code').html('发送验证码');
+                        $('#get_code').removeClass('disabled');
+                        n = 60;
+                        return false;
+                    }
+                    $('#get_code').html(' ' + n-- + ' s');
+                }, 1000);
+
+                var time = 0;
+                var tOut = setInterval(function () {
+                    if (time >= 120) {
+                        clearInterval(tOut);
+                        $('#tapNext').data('val',time);
+                        //time = 120;
+                        return false;
+                    }
+                    time++;
+                }, 1000);
+
+            },
+            checkVCode: function (code) {
+                var _this = this;
+                var postData = {
+                    MallID: $mid,
+                    Mobile: $('#mobile').data('mobile'),
+                    SMSType: 4,
+                    Code: code
+                }
+                invokeAPI($SiteDomain_Custom_API + 'Common/VerifyVCode', postData, {
+                    successCallback: function (res) {
+                        $('.step1').hide();
+                        $('.step2').show();
+
+                    }, errorCallback: function (err) {
+                        lib.showError(err.e);
+                    }
+                });
+            },
+            clearPwd: function (inputid) {
+                $('#' + inputid).val("");
+            },
+            PaymentPasswordChange: function () {
+                var _this = this;
+                var postData = {
+                    MallID: $mid,
+                    Mobile: $('#mobile').data('mobile'),
+                    VCode: $('#vcode').val(),
+                    NewPwd: $('#newpwd2').val()
+                }
+                invokeAPI($SiteDomain_Custom_API + 'Deposit/PaymentPasswordChange', postData, {
+                    successCallback: function (res) {
+               
+                        var url = $SiteDomain + $mid + '/Deposit/EditResult?result=1';
+                        app.gotoPage(url);
+
+                    }, errorCallback: function (err) {
+                        //lib.showError(err.e);
+                        var url = $SiteDomain + $mid + '/Deposit/EditResult?result=0';
+                        app.gotoPage(url);
+                    }
+                });
+
+            },
+
+            
+        }
+        app.onReady(function () {
+            var userid = util.getCookie("_uid");
+            if (util.isNullOrEmpty(userid)) {//判断是否登录，增加开卡来源
+                var regparam = "_ops_id=20003&_ops_data=" + encodeURIComponent("定制储值卡") + "&";
+                let loginUrl = $SiteDomain_UserCenter_WebSite + $mid + '/login/?' + regparam + 'redirectUrl=' + encodeURIComponent(window.location.href);
+                app.gotoPage(loginUrl);
+            } else {
+                page.init();
+            }
+            //page.init();
+        })
+        app.onAction(function () {
+
+        })
+
+    </script>
+}

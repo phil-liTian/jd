@@ -1,0 +1,105 @@
+﻿var Edit = function () {
+    var form = $('#cardfieldform');
+    //保存
+    var saveInfo = function () {
+      
+        if (form.validate().form()) {
+            var pageContent = $('#divcontent');
+            App.blockUI(pageContent, false);
+
+            // 表单数据
+            var formData = form.serializeObject();
+
+            var postData = {
+                formData: JSON.stringify(formData)
+            };
+            $.ajax({
+                type: "POST",
+                data: postData,
+                url: "/DiscountManage/SaveParkCouponWhiteListV2",
+                success: function (res) {
+                    App.unblockUI(pageContent);
+                    if (res != null && res != "") {
+                        if (res.success == true) {
+                            App.showTips("保存成功！", 1500, function () {
+                                setTimeout(function () {
+                                    //window.location.reload();
+                                    location.href = "/ParkExtend/List?mallID=" + $("#mallID").val() + "&groupid=6";
+                                });
+                            })
+                        }
+                        else {
+                            $("#divErr").modal("show");
+                            $("#divErr .modal-title").text(res.err);
+                            $("#divErr .showErr").text(res.sames);
+                            //App.showTips(res.err);
+                        }
+                    }
+                },
+                error: function (res) {
+                    App.unblockUI(pageContent);
+                    App.showTips("保存失败，请重试!");
+                }
+            });
+        }
+    }
+
+    $('#btnSave').click(function () {
+        saveInfo();
+    });
+
+    var handleForm = function () {
+
+        var error = $('.alert-danger', form);
+        var success = $('.alert-success', form);
+        form.validate({
+            errorElement: 'span', //default input error message container
+            errorClass: 'help-block', // default input error message class
+            focusInvalid: true, // do not focus the last invalid input
+            ignore: "",
+            rules: {
+                PlateUseNumber: {
+                    //min: 1,
+                    digits: true,
+                },
+            },
+            messages: {
+                PlateUseNumber: {
+                    //min: "请输入大于0的整数",
+                    digits: "请输入大于0数字",
+                },
+            },
+
+            invalidHandler: function (event, validator) { //display error alert on form submit
+                success.hide();
+                error.show();
+            },
+            highlight: function (element) { // hightlight error inputs
+                $(element)
+                    .closest('.form-group').addClass('has-error'); // set error class to the control group
+            },
+            unhighlight: function (element) { // revert the change done by hightlight
+                $(element)
+                    .closest('.form-group').removeClass('has-error'); // set error class to the control group
+            },
+            success: function (label) {
+                label
+                    .closest('.form-group').removeClass('has-error'); // set success class to the control group
+            },
+            submitHandler: function (form) {
+                success.show();
+                error.hide();
+            }
+        });
+
+       
+    }
+
+    return {
+        init: function () {
+            handleForm();
+
+        },
+        //ExportOpenUser: ExportOpenUser
+    };
+}();

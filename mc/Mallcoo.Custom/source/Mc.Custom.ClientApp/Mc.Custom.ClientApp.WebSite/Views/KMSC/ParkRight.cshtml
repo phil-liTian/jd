@@ -1,0 +1,161 @@
+﻿
+@{
+    ViewBag.Title = "停车权益";
+        Layout = "~/Views/Shared/_LayoutV2.cshtml";
+
+}
+
+@section styles
+{
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)libs/keyboard-plate/keyboard.css">
+    <link href="@StyleUrl("~/assets/kmsc/css/kmsc.css")" rel="stylesheet" />
+}
+
+<div class="wrap">
+    <header class="hd_nav">
+        <a href="javascript:void(0);" class="icon-back_previous" data-back=""></a>
+        <h3 class="tit font18">停车权益</h3>
+    </header>
+    <div class="park_infor park_right font16 dis_none">
+        <h3 class="cardtit">--</h3>
+        <div class="pb_arch dis_flex">
+            <!--银卡会员时加 sgrade-->
+            <img src="../../assets/kmsc/images/parch.png" width="90px">
+            <div class="con">
+                <strong>停车券</strong>
+                <p><span id="hours">-</span>小时抵扣券</p>
+            </div>
+        </div>
+        <div class="weui-flex-wrapper">
+            <div class="weui-flex car-plate plate-input" id="plate-input">
+                <div class="weui-flex__item"></div>
+                <div class="weui-flex__item"></div>
+                <div class="weui-flex__item"></div>
+                <div class="weui-flex__item"></div>
+                <div class="weui-flex__item"></div>
+                <div class="weui-flex__item"></div>
+                <div class="weui-flex__item"></div>
+                <div class="weui-flex__item"></div>
+            </div>
+            <!-- 键盘 -->
+            <div id="keyboard" tabindex="0"></div>
+        </div>
+        <div class="carPlate-history">
+            <ul class="carnos dis_flex">
+            </ul>
+            <i class="icon icon-edit"></i>
+        </div>
+        <div class="dbtns dis_flex">
+            <button class="font14 spelabel" onclick="page.gotoGift()"><i class="payicon"></i>积分兑换停车券</button>
+            <button class="font14 spelabel"  onclick="page.bindCoupon()"><i class="cashicon"></i>绑定并领取停车券</button>
+        </div>
+    </div>
+</div>
+
+@section scripts
+{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/jquery/2.2.4/jquery.min.js"></script>
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/keyboard-plate/keyboard.js"></script>
+    <script src="@ScriptUrl("~/assets/kmsc/js/plate.js")"></script>
+    <script type="text/javascript">
+        var page = {
+            plateNo: "",
+            delPlateNos: [],
+            init: function () {
+                if (!$IsLogin) {
+                    app.gotoPage($login_url);
+                    return;
+                }
+                
+                $(".carPlate-history").on('click', '.icon', function () {
+                    if ($(this).hasClass("icon-save")) {
+                        $(".carPlate-history li").removeClass("cur");
+                        $(".icon").removeClass("icon-save").addClass("icon-edit");
+                        page.delUserPlateNo();
+                    } else {
+                        $(".carPlate-history li").addClass("cur");
+                        $(".icon").removeClass("icon-edit").addClass("icon-save");
+                    }
+                    $(".carPlate-history").on('click', '.cur', function () {
+                        $(this).remove();
+                        page.delPlateNos.push($.trim($(this).text()));
+                        if ($(".carPlate-history li").length == 0) {
+                            $(".carPlate-history .icon").hide();
+                        }
+                    })
+                })
+                this.getRewarkCoupon();
+            },
+            delUserPlateNo: function () {
+                var that = this;
+                if (that.delPlateNos.length == 0)
+                {
+                    return;
+                }
+                invokeAPI($SiteDomain_Park_API + "BindCar/UnBindCar", { MallID: $mid, PlateNo: that.delPlateNos.join(',') }, {
+                    successCallback: function (res) {
+                        that.delPlateNos = [];
+                        that.getHistoryPlate();
+                    },
+                    errorCallback: function (res) {
+                        ui_ctrl.showError(res.e || "网络出现异常,请重试");
+                    }
+                });
+            },
+            getHistoryPlate: function () {
+                var that = this;
+                invokeAPI($SiteDomain_Park_API + "BindCar/BindCarList", { MallID: $mid, UID: util.getCookie("_uid") }, {
+                    successCallback: function (res) {
+                        var pns = "";
+                        $.each(res.d, function (index, item) {
+                            pns += "<li><em>" + item.PlateNo + "</em></li>"
+                        });
+                        $(".carnos").html(pns);
+                    },
+                    errorCallback: function (err) {
+                        ui_ctrl.showError(err.e || "网络出现异常,请重试");
+                    }
+                });
+            },
+            getRewarkCoupon: function () {
+                var that = this;
+                invokeAPI($SiteDomain_API + "KMSC/QueryRight", { MallID: $mid }, {
+                    successCallback: function (res) {
+                        $("#hours").text(res.d.Hours);
+                        $(".cardtit").text(res.d.CardLevel);
+                        $(".park_infor").removeClass("dis_none");
+                        that.getHistoryPlate();
+                    },
+                    errorCallback: function (res) {
+                        ui_ctrl.showError(res.e || "网络出现异常,请重试");
+                    }
+                });
+            },
+            gotoGift: function () {
+                app.gotoPage($SiteDomain_Gift + $mid);
+            },
+            bindCoupon: function () {
+                var plateNo = $.trim($.form.plate);
+                if (plateNo == "") {
+                    lib.showTip('请先选择车牌号!');
+                    return;
+                }
+                invokeAPI($SiteDomain_API + "KMSC/BindParkCoupon", { MallID: $mid, CarNo: plateNo, Channel: 2 }, {
+                    successCallback: function (res) {
+                        app.gotoPage($SiteDomain + $mid + "/kmsc/CouponSuccess?pn=" + plateNo
+                         + "&ct=" + $.trim("停车券")
+                         + "&ce=" + $.trim("4小时抵扣券")
+                         + "&cu=" + encodeURIComponent(res.e));
+                    },
+                    errorCallback: function (res) {
+                        ui_ctrl.showError(res.e || "网络出现异常,请重试");
+                    }
+                });
+            }
+        };
+
+        app.onReady(function () {
+            page.init();
+        });
+    </script>
+}

@@ -1,0 +1,258 @@
+﻿@using Mc.MPUserIdentity.Entity;
+@using Mc.MPUserIdentity.Enum;
+@using Mc.MPUserIdentity.ContractModel;
+
+@{
+    Role role = ViewBag.role ?? new Role();
+    CMSUserSModel user = ViewBag.user ?? new CMSUserSModel();
+
+    List<long> currentSiteList = ViewBag.CurrentRoleSiteList ?? new List<long>();//当前登录用户SiteIDList
+
+    ViewBag.Title = (role.ID > 0) ? "自定义角色编辑" : "自定义角色";
+    ViewBag.ParentMenuName = "系统设置";
+    ViewBag.ParentMenuUrl = Url.Action("Info", "Account");
+
+    List<Site> siteList = ViewBag.SiteList ?? new List<Site>();
+
+    var mallList = ViewBag.mallList as List<Mc.Mall.GeneralEntity.Mall>;
+    var mallGroupList = ViewBag.mallGroupList as List<Mc.Mall.Entity.MallGroup>;
+
+    bool isSuperAdmin = ViewBag.isSuperAdmin;
+
+    var _permissIDList = "";
+    if (role.PermissionIDList != null && role.PermissionIDList.Count > 0)
+    {
+        _permissIDList = string.Join(",", role.PermissionIDList);
+    }
+
+    var iscopy = Request.QueryString["iscopy"] == "1";
+}
+<style>
+    .form-group .checkbox-inline {
+        padding-left: 0 !important;
+        margin-right: 10px;
+    }
+
+        .form-group .checkbox-inline:first-child {
+            padding-left: 10px !important;
+        }
+
+    .help-inline {
+        margin-left: 5px;
+        margin-top: 20px;
+    }
+</style>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-user"></i>@ViewBag.Title</div>
+            </div>
+            <div class="portlet-body form">
+                <form id="formInfo" action="#" class="form-horizontal">
+                    <input type="hidden" id="ID" name="ID" value="@role.ID" />
+                    <input type="hidden" id="iscopy"  value="@Request.QueryString["iscopy"]" />
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-10">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3"><span class="required">*</span>角色类型：</label>
+                                    <div class="checkbox-list">
+                                        <div class="checkbox-inline" style="padding:0;margin-left:1px">
+                                            <div class="radio-list">
+                                                @if (user.IdentityType == CMSUserType.InnerUser)
+                                                {
+                                                    <label style="padding-left:22px;" class="radio-inline"><input type="radio" name="RoleType" value="1" @(role.RoleType == RoleType.Currency ? "checked" : "") @(role.ID > 0 ? "disabled='disabled'" : "") />通用角色</label>
+                                                    <label class="radio-inline"><input type="radio" name="RoleType" value="2" @(role.RoleType == RoleType.MallGroup ? "checked" : "") @(role.ID > 0 ? "disabled='disabled'" : "") />集团角色</label>
+                                                    <label class="radio-inline"><input type="radio" name="RoleType" value="3" @(role.RoleType == RoleType.Mall ? "checked" : "") @(role.ID > 0 ? "disabled='disabled'" : "") />商场角色</label>
+                                                }
+                                                else if (user.IdentityType == CMSUserType.MallGroupUser || user.IdentityType == CMSUserType.OperatingUser)
+                                                {
+                                                    <label style="padding-left:22px;" class="radio-inline"><input type="radio" name="RoleType" value="2" @(role.RoleType == RoleType.MallGroup ? "checked" : "") @(role.ID > 0 ? "disabled='disabled'" : "") />集团角色</label>
+                                                    <label class="radio-inline"><input type="radio" name="RoleType" value="3" @(role.RoleType == RoleType.Mall ? "checked" : "") @(role.ID > 0 ? "disabled='disabled'" : "") />商场角色</label>
+                                                }
+                                                else
+                                                {
+                                                    <label style="padding-left:22px;" class="radio-inline"><input type="radio" name="RoleType" value="3" checked="checked" @(role.ID > 0 ? "disabled='disabled'" : "") />商场角色</label>
+                                                }
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            @if (user.IdentityType == CMSUserType.MallUser || user.IdentityType == CMSUserType.GroupMallUser || user.IdentityType == CMSUserType.OperatingUser || user.IdentityType == CMSUserType.MallGroupUser)
+                            {
+                                <div id="divMallList" class="col-md-10" style="display:@(role.RoleType==RoleType.Mall?"block":"none")">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">
+                                            <span class="required">*</span>所属商场：
+                                        </label>
+                                        <div class="col-md-4">
+                                            <select id="mallIDList" name="MallID" class="form-control">
+
+                                                @if (mallList != null && mallList.Count > 0)
+                                                {
+                                                    <option value="">请选择</option>
+                                                    foreach (var mall in mallList)
+                                                    {
+                                                        <option value="@mall.ID" @(role.MallID == mall.ID ? "selected" : "")>@mall.Name</option>
+                                                    }
+                                                }
+                                            </select>
+                                            <input type="hidden" id="mallName" name="MallName" value="@ViewBag.CurrentRoleMallName" />
+                                        </div>
+                                    </div>
+                                </div>
+                                <div id="divMallGroupList" class="col-md-10" style="display:none">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">
+                                            <span class="required">*</span>所属集团：
+                                        </label>
+                                        <div class="col-md-4">
+                                            <select id="mallGroupIDList" name="MallGroupID" class="form-control">
+                                                @if (mallGroupList != null && mallGroupList.Count > 0)
+                                                {
+                                                    <option value="">请选择</option>
+                                                    foreach (var mallGroup in mallGroupList)
+                                                    {
+                                                        <option value="@mallGroup.ID" @(role.MallGroupID == mallGroup.ID ? "selected" : "")>@mallGroup.Name</option>
+                                                    }
+                                                }
+                                            </select>
+                                            <input type="hidden" id="mallGroupName" name="MallGroupName" value="@ViewBag.CurrentRoleMallGroupName" />
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                            else if (user.IdentityType == CMSUserType.InnerUser)
+                            {
+                                <div id="divMallList1" class="col-md-10" style="display:@(role.RoleType==RoleType.Mall?"block":"none")">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">
+                                            <span class="required">*</span>所属商场：
+                                        </label>
+                                        <div class="col-md-4  input-group">
+                                            <input type="hidden" id="mallIDList1" name="MallID" value="@role.MallID" class="form-control select2">
+                                            <input type="hidden" id="mallName" name="MallName" value="@ViewBag.CurrentRoleMallName" />
+                                            <span class="input-group-btn">
+                                                <button id="btnClearMall" class="btn blue" type="button" title="清除当前选择的商场">清空</button>
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div id="divMallGroupList1" class="col-md-10" style="display:none">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">
+                                            <span class="required">*</span>所属集团：
+                                        </label>
+                                        <div class="col-md-4  input-group">
+                                            <input type="hidden" id="mallGroupIDList1" name="MallGroupID" value="@role.MallGroupID" class="form-control select2">
+                                            <input type="hidden" id="mallGroupName" name="MallGroupName" value="@ViewBag.CurrentRoleMallGroupName" />
+                                            <span class="input-group-btn">
+                                                <button id="btnClearMallGroup" class="btn blue" type="button" title="清除当前选择的集团">清空</button>
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            }
+                        </div>
+                        <div class="row">
+                            <div class="col-md-10">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">
+                                        <span class="required">*</span>角色名称：
+                                    </label>
+                                    <div class="col-md-4">
+                                        <input class="form-control" type="text" @((role.ID > 0 && !user.RoleIDList.Contains(1)) && !iscopy ? "readonly" : "") value="@role.Name" name="Name" />
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                        <div class="row">
+                            <div class="col-md-10">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">
+                                        描述：
+                                    </label>
+                                    <div class="col-md-4">
+                                        <input class="form-control" type="text" value="@role.Desc" name="Desc" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-10">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">
+                                        选择站点：
+                                    </label>
+                                    <div class="col-md-4">
+                                        <select id="SiteIDList" class="form-control select2me" name="SiteIDList" multiple>
+                                            @if (siteList != null && siteList.Count > 0)
+                                            {
+                                                bool isHasSiteID = false;
+                                                if (role.SiteIDList != null && role.SiteIDList.Count > 0)
+                                                {
+                                                    isHasSiteID = true;
+                                                }
+                                                foreach (var siteItem in siteList)
+                                                {
+                                                    if (!isHasSiteID)
+                                                    {
+                                                        <option value="@(siteItem.ID)" @(siteItem.ID == 1 ? "selected" : "")>@siteItem.Name</option>
+                                                    }
+                                                    else
+                                                    {
+                                                        <option value="@(siteItem.ID)" @((!string.IsNullOrEmpty(siteItem.Name) && role.SiteIDList.Contains(siteItem.ID)) ? "selected" : "")>@siteItem.Name</option>
+                                                    }
+                                                }
+                                            }
+                                        </select>
+                                    </div>
+
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-10">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">
+                                        @*选择权限点：*@
+                                    </label>
+                                    <!-- 待选择块 -->
+                                    <div>
+                                        <div class="col-md-9" id="roleSelDiv">
+
+                                        </div>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-2 col-md-9">
+                            <button class="btn green" type="button" @(isSuperAdmin ? "disabled" : "") id="btnSave"><i class="icon-pencil"></i>保存</button>
+                            <button type="reset" class="btn default">重置</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts
+{
+    <script src="/assets/scripts/role/roleedit.js?v=3.4"></script>
+    <script type="text/javascript">
+        jQuery(document).ready(function () {
+            Edit.init();
+        });
+    </script>
+}

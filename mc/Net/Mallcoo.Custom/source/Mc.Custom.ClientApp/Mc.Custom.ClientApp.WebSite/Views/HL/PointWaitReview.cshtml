@@ -1,0 +1,166 @@
+﻿
+@{
+    ViewBag.BodyClass = "bodyClass";
+}
+@section styles{
+    <link href="../../assets/HL/css/hlcenter.css" rel="stylesheet" />
+    <style type="text/css">
+        .nodata { padding: 0; }
+        .scorevip { border: none; }
+    </style>
+}
+
+<div class="wrap">
+    <header class="hd_nav">
+        <a href="javascript:history.go(-1);" class="icon-back_previous"></a>
+        <h3 class="tit font18">待审批积分记录</h3>
+    </header>
+    <!--列表-->
+    <div class="scorelist" id="point_list">
+    </div>
+    <div class="loadnew" id="loadmsg" style="display: none">以上为全部</div>
+</div>
+
+<script type="text/x-dot-template" id="point_list_temp">
+    {{?it!==null&&it.length>0}}
+    {{for(var i = 0;i < it.length;i++){}}
+    {{var item = it[i];}}
+    <div class="item">
+        @*<h3 class="font16">{{=page.OperationTypes[item.OperationType]}}</h3>
+        {{?item.TenantName!==null&&item.TenantName.length>0}}
+        <p class="subtit">{{=item.TenantName}}</p>
+        {{?}}
+        <p class="time">{{=item.ChangeTime}}</p>
+        <span class="score fc_default1 font14">{{=item.ChangePoint}} 积分</span>*@
+
+        <h3 class="font16">{{=item.TenantName}}</h3>
+        <p class="time">{{=item.TransactionDate}}</p>
+        @*<span class="score fc_default1 font14">{{=item.TransactionAmount}} 元</span>*@
+    </div>
+    {{} }}
+    {{?}}
+</script>
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script src="../../assets/HL/js/PointCommon.js"></script>
+    <script src="../../assets/js/datetimeformat.js"></script>
+    <script src="../../assets/HL/js/PointRecord.js"></script>
+    <script type="text/javascript">
+        var loading = false;
+        var over = false;
+        var loadCallback = function (isOver) {
+            loading = false;
+            over = isOver;
+            if (over && $(".nodata").length == 0) {
+                $("#loadmsg").show();
+            }
+        };
+        app.onReady(function () {
+            hl_common.init();
+            //分页加载
+            window.addEventListener('scroll', loadNewList, false);
+        })
+        app.onAction(function () {
+            //page.init($mid, $uid);
+            //page.PageSize = 50;
+            page.GetPointHistory(false, loadCallback);
+        })
+
+        var loadNewList = function () {
+            var h = document.documentElement.clientHeight;
+            var h1 = document.documentElement.scrollHeight;
+            var h2 = document.body.scrollTop || document.documentElement.scrollTop;
+            // 离底部100px && 非加载中状态
+            if (h2 >= h1 - h - 400 && !loading && !over) {
+                loading = true;
+                page.GetPointHistory(true, loadCallback);
+            }
+        }
+
+        var page = {
+            MallID: $mid,
+            UID: util.getCookie("_uid"),
+            PageIndex: 1,
+            PageSize: 8,
+            TotalRecord: 0,
+            OrderField: "PointDate",
+            OrderType: "DESC",
+            BeginDate: "",//yyyy-MM-dd
+            EndDate: "",//new Date().addDate(1).format("yyyy-MM-dd"),
+            Status: 100000001,
+            QueryScope: 0,
+            init: function (mallid, uid) {
+                this.MallID = mallid;
+                this.UID = uid;
+            },
+            GetPointHistory: function (isAppend, callback) {
+                if (isAppend === undefined) {
+                    isAppend = false;
+                }
+                if (!isAppend) {
+                    this.PageIndex = 1;
+                }
+                var postData = {
+                    MallID: this.MallID,
+                    UID: this.UID,
+                    BeginDate: page.BeginDate,
+                    EndDate: page.EndDate,
+                    PageIndex: this.PageIndex,
+                    PageSize: this.PageSize,
+                    OrderField: this.OrderField,
+                    OrderType: this.OrderType,
+                    Status: this.Status,
+                    QueryScope: this.QueryScope
+                };
+                invokeAPI($SiteDomain_API + "hl/GetTransactionHistory", postData, {
+                    successCallback: function (res) {
+                        if (res.d !== null) {
+                            var data = res.d;
+                            console.log(data);
+                            var str = doT.template($('#point_list_temp').html())(data.TransactionRecords);
+                            if (util.isNullOrEmpty(str)) {
+                                str = '<div class="scorevip taC nodata"><img src="../../assets/hl/images/nodata.png" width="180px" class="imgpic2"><p class="font16 f_color666">暂无记录</p></div>';
+                            }
+                            page.PageIndex++;
+                            page.TotalRecord += data.TransactionRecords.length;
+                            if (isAppend) {
+                                $('#point_list').append(str);
+                            } else {
+                                $('#point_list').html(str);
+                            }
+                            if (typeof callback === "function") {
+                                callback(page.TotalRecord > data.RecordCount);
+                            }
+                        }
+                        lib.hideLoading();
+                    },
+                    errorCallback: function (res) {
+                        lib.hideLoading();
+                        if (res.Code === 320) { app.gotoPage($login_url); return false; }
+                        lib.showError(res.e);
+                        if (typeof callback === "function") {
+                            callback(false);
+                        }
+                    },
+                    showLoadingFun: function () {
+                        lib.showLoading();
+                    },
+                    hideLoadingFun: function () {
+                        lib.hideLoading();
+                    }
+                }, 1);
+            },
+            SwitchMonths: function (month, callback) {
+                if (month !== undefined) {
+                    page.BeginDate = new Date().addMonth(month).format('yyyy-MM-dd');
+                } else {
+                    page.BeginDate = "";
+                }
+                this.PageIndex = 0;
+                page.GetPointHistory(false, callback);
+            }
+        };
+
+    </script>
+}

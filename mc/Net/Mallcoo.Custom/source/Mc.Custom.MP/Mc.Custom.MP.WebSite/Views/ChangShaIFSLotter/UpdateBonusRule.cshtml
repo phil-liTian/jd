@@ -1,0 +1,292 @@
+﻿@{
+    ViewBag.Title = "修改商户消费积分规则";
+}
+@using Mc.Custom.Entity.ChangShaIFS;
+@model IFSShopConsumeBonusRule
+@using Newtonsoft.Json;
+@section css{
+    <style>
+
+        .seller_SelShopCss {
+            display: inline-block;
+            margin-left: 10px;
+            margin-bottom: 5px;
+            color: #3D95E1;
+            font-size: 16px;
+            cursor: pointer;
+        }
+    </style>
+}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>@ViewBag.Title
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formSave" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="form-group">
+                            <label class="col-md-3 control-label"><span class="required">*</span>规则名称：</label>
+                            <div class="col-md-4">
+                                <input id="RuleTitle" name="RuleTitle" value="@Model.RuleTitle" type="text" class="form-control" />
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-3 control-label"><span class="required">*</span>规则生效时间：</label>
+                            <div class="col-md-4">
+                                <input id="seTime" value="@(Model.StartTime.ToString("yyyy-MM-dd HH:mm:ss")+"~"+Model.EndTime.ToString("yyyy-MM-dd HH:mm:ss"))" type="text" class="form-control daterangepicker-biglarge" readonly>
+                                <input id="StartTime" value="@(Model.StartTime.ToString("yyyy-MM-dd HH:mm:ss"))" name="StartTime" type="hidden" size="16" readonly class="form-control" placeholder="开始时间">
+                                <input id="EndTime" value="@(Model.EndTime.ToString("yyyy-MM-dd HH:mm:ss"))" name="EndTime" type="hidden" size="16" readonly class="form-control" placeholder="结束时间">
+                            </div>
+
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-3 control-label"><span class="required">*</span>商户：</label>
+                            <div class="col-md-4">
+                                <span class="seller_SelShopCss" type="button">
+                                    <span class="has-Business-Select-Num" id="Shops" data-sobjs="@(JsonConvert.SerializeObject(Model.Shops))" data-sids="@(JsonConvert.SerializeObject(Model.Shops.Select(e=>e.ShopID).ToList()))">@(Model.Shops.Count)</span>家商户,点击修改
+                                </span>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-3 control-label"><span class="required">*</span>积分倍率：</label>
+                            <div class="col-md-4">
+                                <input id="BonusMagnification" name="BonusMagnification" value="@Model.BonusMagnification" type="text" maxlength="40" class="form-control requirednum" />
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="col-md-3 control-label"><span class="required">*</span>门槛金额：</label>
+                            <div class="col-md-4">
+                                <input id="AmountThreshold" name="AmountThreshold" value="@Model.AmountThreshold" type="text" maxlength="40" class="form-control requirednum" />
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-3 control-label"><span class="required">*</span>上限金额：</label>
+                            <div class="col-md-4">
+                                <input id="AmountUpperLimit" name="AmountUpperLimit" value="@Model.AmountUpperLimit" type="text" maxlength="40" class="form-control requirednum" />
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-3 control-label"><span class="required">*</span>最大赠送积分：</label>
+                            <div class="col-md-4">
+                                <input id="BonusUpperLimit" name="BonusUpperLimit" value="@Model.BonusUpperLimit" type="text" maxlength="40" class="form-control requirednum" />
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <div class="col-md-offset-3 col-md-9">
+                                <input type="hidden" name="MallID" id="MallID" value="@ViewBag.MallID" />
+                                <input type="hidden" name="ID" id="D" value="@Model.ID" />
+                                <button id="btnSave" class="btn green" type="button">保存</button>
+                                <button type="button" class="btn" id="btnCancel">取消</button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<div id="seller_Modal" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialogShop">
+        <div class="modal-content" id="seller_Content">
+        </div>
+    </div>
+</div>
+
+
+@section scripts
+{
+    <script type="text/javascript">
+
+        Window.appInit = function () {
+            Page.InIt();
+        }
+
+        var isSubmit = false;
+        var seller_shopIdList = [];
+        var unselected_shopIdList = [];
+
+        var Page = function () {
+            var opShop;
+            var inIt = function () {
+                $('.daterangepicker-biglarge').daterangepicker({
+                    "ranges": {
+                        '今天': [moment().format('YYYY-MM-DD HH:mm:ss'), moment().add(1, 'days').format('YYYY-MM-DD HH:mm:ss')],
+                        '昨天': [moment().add(-1, 'days').format('YYYY-MM-DD HH:mm:ss'), moment().format('YYYY-MM-DD HH:mm:ss')],
+                        '后7天': [moment().format('YYYY-MM-DD HH:mm:ss'), moment().add(7, 'days').format('YYYY-MM-DD HH:mm:ss')],
+                        '后30天': [moment().format('YYYY-MM-DD HH:mm:ss'), moment().add(30, 'days').format('YYYY-MM-DD HH:mm:ss')],
+                        '这个月': [moment().format('YYYY-MM') + '-01 00:00:00', moment().format('YYYY-MM') + '-' + moment().daysInMonth() + " 00:00:00"],
+                        '下个月': [moment().add(1, 'months').format('YYYY-MM') + '-01' + " 00:00:00", moment().add(1, 'months').format('YYYY-MM') + '-' + moment().add(1, 'months').daysInMonth() + " 00:00:00"],
+                    },
+                    "autoUpdateInput": false,
+                    "timePicker": true,
+                    "timePicker24Hour": true,
+                    "timePickerSeconds": true,
+                    "locale": {
+                        "direction": "ltr timeBtnRight",
+                        "customRangeLabel": "自定义",
+                        "separator": "~",
+                        "applyLabel": "确认",
+                        "cancelLabel": "删除",
+                        "format": "YYYY-MM-DD HH:mm:ss"
+                    },
+
+                });
+                $('.daterangepicker-biglarge').on('apply.daterangepicker', function (ev, picker) {
+                    $this = $(this);
+                    $this.next().val(picker.startDate.format('YYYY-MM-DD HH:mm:ss'));
+                    $this.next().next().val(picker.endDate.format('YYYY-MM-DD HH:mm:ss'));
+                    $this.val(picker.startDate.format('YYYY-MM-DD HH:mm:ss') + ' ~ ' + picker.endDate.format('YYYY-MM-DD HH:mm:ss'));
+                });
+                $('.daterangepicker-biglarge').on('cancel.daterangepicker', function (ev, picker) {
+                    $(this).val('');
+                    $(this).next().val('');
+                    $(this).next().next().val('');
+                });
+
+                $("#btnCancel").click(function () {
+                    gotoList();
+                });
+
+                $("#formSave").delegate(".seller_SelShopCss", "click", function () {
+                    // 选择商户
+                    opShop = $(this);
+                    selectShop();
+                });
+
+                $("#btnSave").click(function () {
+                    addCouponExchangeRule();
+                });
+
+                $(".requirednum").on('input', function () {
+                    var val = $(this).val();
+                    var regx = /^[1-9]\d*$/;
+                    var isnum = regx.test(val);
+                    if (!isnum) {
+                        $(this).val('');
+                    }
+                })
+
+            };
+
+            var selectShop = function () {
+
+                seller_shopIdList = opShop.find(".has-Business-Select-Num").data("sids") || [];
+                unselected_shopIdList = [];
+                $.each($(".seller_SelShopCss"), function (index, item) {
+                    if (!$(item).is(opShop)) {
+                        unselected_shopIdList = unselected_shopIdList.concat($(item).find(".has-Business-Select-Num").data("sids") || []);
+                    }
+                })
+                unselected_shopIdList = $.unique(unselected_shopIdList);
+
+
+                App.blockUI(opShop, false);
+                $.ajax({
+                    type: "Get",
+                    xhrFields: { withCredentials: true },
+                    url: "/Coupons/SelectShopView?mallID=" + Tools.GetParam("mallid"),
+                    success: function (res) {
+                        $("#seller_Content").html(res);
+                        App.unblockUI(opShop);
+                        //
+                        $('#seller_Modal').modal('show');
+                    },
+                    error: function (res) {
+                        App.showTips('加载数据失败!');
+                        App.unblockUI(opShop);
+                    }
+                });
+            };
+
+            var addShop = function (shops, sids) {
+                var select = opShop.find(".has-Business-Select-Num");
+                select.data("sobjs", shops).data("sids", sids);
+                if (shops != null && shops.length > 0) {
+                    var shopNames = shops.filter((currentValue, index) => index < 4).map((currentValue, index) => {
+                        return currentValue.ShopName;
+                    })
+                    var txt = shopNames.join("|");
+                    if (shops.length > 4) {
+                        txt += "等" + shops.length + "家商户";
+                    }
+                    select.html(txt);
+                } else {
+                    select.html("请选择商户");
+                }
+            };
+
+            var addCouponExchangeRule = function () {
+                var postData = $('#formSave').serializeObject();
+                if (!postData.RuleTitle) {
+                    App.showTips("请输入规则名称");
+                    return false;
+                }
+                if (!postData.BonusMagnification) {
+                    App.showTips("请输入积分倍率");
+                    return false;
+                } else {
+                    if (postData.BonusMagnification <= 1) {
+                        App.showTips("积分倍率必须大于1");
+                        return false;
+                    }
+                }
+                if (!postData.StartTime || !postData.EndTime) {
+                    App.showTips("请输入规则生效时间");
+                    return false;
+                }
+                postData.Shops = $("#Shops").data("sobjs");
+                if (!postData.Shops || postData.Shops == null || postData.Shops.length == 0) {
+                    App.showTips("请输入商户");
+                    return false;
+                }
+                if (!postData.AmountThreshold) {
+                    App.showTips("请输入门槛金额");
+                    return false;
+                }
+                if (!postData.AmountUpperLimit) {
+                    App.showTips("请输入上限金额");
+                    return false;
+                }
+                if (!postData.BonusUpperLimit) {
+                    App.showTips("请输入最大赠送积分");
+                    return false;
+                }
+                console.info(postData);
+                $.ajax({
+                    url: "/ChangShaIFSLotter/CreateBonusRule",
+                    type: "POST",
+                    data: postData,
+                    success: function (res) {
+                        if (res.Code == 1) {
+                            App.showTips('操作成功！');
+                            setTimeout(gotoList, 2000);
+                        } else {
+                            App.showTips(res.Meg);
+                        }
+                    },
+                    error: function (res) {
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            };
+
+            var gotoList = function () {
+                window.location.href = "/ChangShaIFSLotter/BonusRuleList?mallID=" + Tools.GetParam("mallid");
+            };
+
+            return {
+                InIt: inIt,
+                addShop: addShop
+
+            };
+        }();
+    </script>
+}

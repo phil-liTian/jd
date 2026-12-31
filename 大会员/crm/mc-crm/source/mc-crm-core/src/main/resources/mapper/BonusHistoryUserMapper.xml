@@ -1,0 +1,144 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jd.mallcoo.crm.repository.dao.BonusHistoryUserMapper">
+    <resultMap id="BaseResultMap" type="com.jd.mallcoo.crm.pojo.BonusHistoryUser">
+        <id property="id" column="id"/>
+        <result column="group_id" property="groupId"/>
+        <result column="bonus_pool_id" property="bonusPoolId"/>
+        <result column="project_id" property="projectId"/>
+        <result column="user_id" property="userId"/>
+        <result column="business_source_id" property="businessSourceId"/>
+        <result column="business_source_data" property="businessSourceData"/>
+        <result column="shop_id" property="shopId"/>
+        <result column="member_id" property="memberId"/>
+        <result column="bonus_id" property="bonusId"/>
+        <result column="card_no" property="cardNo"/>
+        <result column="mobile" property="mobile"/>
+        <result column="bonus_time" property="bonusTime"/>
+        <result column="refid" property="refid"/>
+        <result column="bonus_action" property="bonusAction"/>
+        <result column="action_name" property="actionName"/>
+        <result column="bonus" property="bonus"/>
+        <result column="useable_bonus" property="useableBonus"/>
+        <result column="real_bonus" property="realBonus"/>
+        <result column="is_return_bonus" property="isReturnBonus"/>
+        <result column="bhu_desc" property="bhuDesc"/>
+        <result column="other" property="other"/>
+        <result column="calculate_time" property="calculateTime"/>
+        <result column="audit_status" property="auditStatus"/>
+        <result column="auditor" property="auditor"/>
+        <result column="auditor_id" property="auditorId"/>
+        <result column="audit_time" property="auditTime"/>
+        <result column="audit_remark" property="auditRemark"/>
+        <result column="exceed_limit_reason" property="exceedLimitReason"/>
+        <result column="audit_index" property="auditIndex"/>
+        <result column="device_type" property="deviceType"/>
+        <result column="channel1" property="channel1"/>
+        <result column="channel2" property="channel2"/>
+        <result column="channel3" property="channel3"/>
+        <result column="expand" property="expand"/>
+        <result column="creater_id" property="createrId"/>
+        <result column="creater" property="creater"/>
+        <result column="create_time" property="createTime"/>
+        <result column="updater_id" property="updaterId"/>
+        <result column="updater" property="updater"/>
+        <result column="update_time" property="updateTime"/>
+        <result column="biz_status" property="bizStatus"/>
+        <result column="is_delete" property="isDelete"/>
+        <result column="member_pool_id" property="memberPoolId"/>
+    </resultMap>
+    <sql id="BASE_COLUMN_LIST">
+        id,group_id,bonus_pool_id,project_id,pj_name,user_id,business_source_id,business_source_data,shop_id,member_id,bonus_id,card_no,mobile,bonus_time,
+        refid,bonus_action,action_name,bonus,useable_bonus,real_bonus,is_return_bonus,bhu_desc,other,calculate_time,audit_status,auditor,auditor_id,
+        audit_time,audit_remark,exceed_limit_reason,audit_index,device_type,channel1,channel2,channel3,expand,bonus_activity_rule_info_list,return_bonus_history_user_id,
+        is_return_accomplish,creater_id,creater,create_time,updater_id,updater,update_time,biz_status,is_delete,member_pool_id
+    </sql>
+
+    <select id="getBonuserOrderUserBackrollList" resultMap="BaseResultMap">
+        select
+        <include refid="BASE_COLUMN_LIST"/>
+        from bonus_history_user
+        where id>#{lastExecId} and bonus_pool_id=#{bonusPoolId}
+        and bonus<![CDATA[<>0]]> and user_id=#{userId}
+        and member_id=#{memberId}
+        and biz_status=1
+        and ((id<![CDATA[<=#{importMaxId}]]> and audit_status=0) or (audit_index <![CDATA[<=#{maxAuditStatusIndex}]]>
+        and audit_status=1))
+        order by id asc
+        limit 1000
+    </select>
+
+    <select id="getBonuserOrderSaveTaskList" resultMap="BaseResultMap">
+        select
+        <include refid="BASE_COLUMN_LIST"/>
+        from bonus_history_user
+        where id>#{lastExecId}
+        and bonus_pool_id=#{bonusPoolId}
+        and bonus<![CDATA[<>0]]>
+        and biz_status=1
+        <if test="userId != null">
+            and user_id=#{userId}
+        </if>
+        <if test="memberId != null">
+            and member_id=#{memberId}
+        </if>
+        and ((bonus_action<![CDATA[<>1023]]>) or (bonus_action=1023 and other<![CDATA[<>'BonusOrderClear']]>))
+        order by id asc
+        limit 1000
+    </select>
+
+    <select id="getBonuserOrderAuditStatusSaveTaskList" resultMap="BaseResultMap">
+        select
+        <include refid="BASE_COLUMN_LIST"/>
+        from bonus_history_user
+        where id>#{bonusHistoryUserId}
+        and audit_index>#{maxAuditStatusIndex}
+        and bonus<![CDATA[<>0]]>
+        and audit_status=1
+        and biz_status=1
+        <if test="bonusPoolId != null">
+            and bonus_pool_id=#{bonusPoolId}
+        </if>
+        order by audit_index asc
+        limit 1000
+    </select>
+
+    <select id="selectMinBonusHistoryUser" resultMap="BaseResultMap">
+        select
+        <include refid="BASE_COLUMN_LIST"/>
+        from bonus_history_user
+        where member_pool_id=#{member_pool_id} and user_id=#{user_id} and biz_status=1 and discard_status=1
+        and (audit_status=0 or audit_status=1)
+        <if test="calculate_time != null">
+            and real_bonus>0
+            and calculate_time > #{calculate_time}
+            order by calculate_time desc limit 1
+        </if>
+        <if test="calculate_time == null">
+            order by calculate_time asc limit 1
+        </if>
+    </select>
+    <select id="selectBasicExportList" resultType="com.jd.mallcoo.crm.domain.PointCollectInfo">
+        SELECT project_id,
+               SUM(bonus) AS bonus
+        FROM bonus_history_user
+        WHERE bonus_pool_id = #{bonusPoolId}
+          AND bonus > 0
+          AND bonus_time <![CDATA[>=]]> #{beginTime}
+          AND bonus_time <![CDATA[<]]> #{endTime}
+<!--          and ((is_return_bonus=0) or (is_return_bonus=1 and return_bonus_history_user_id=0))-->
+          AND biz_status = 1
+        GROUP BY project_id
+    </select>
+    <insert id="insertReturnId" parameterType="com.jd.mallcoo.crm.pojo.BonusHistoryUser">
+        INSERT INTO `bonus_history_user`(`group_id`, `bonus_pool_id`, `project_id`, `pj_name`, `user_id`, `business_source_id`, `business_source_data`, `shop_id`, `member_id`, `bonus_id`, `card_no`, `mobile`, `bonus_time`, `refid`, `bonus_action`, `action_name`, `desired_bonus`, `bonus`, `useable_bonus`, `real_bonus`, `is_return_bonus`, `bhu_desc`, `other`, `calculate_time`, `audit_status`, `auditor`, `auditor_id`, `audit_time`, `audit_remark`, `exceed_limit_reason`, `audit_index`, `device_type`, `channel1`, `channel2`, `channel3`, `expand`, `return_bonus_history_user_id`, `is_return_accomplish`, `card_type_id`, `discard_status`, `discard_time`, `discard_remark`, `creater_id`, `creater`, `create_time`, `updater_id`, `updater`, `update_time`, `biz_status`, `is_delete`, `member_pool_id`,`bonus_activity_rule_info_list`)
+        VALUES(#{bonusHistoryUser.groupId},#{bonusHistoryUser.bonusPoolId},#{bonusHistoryUser.projectId},#{bonusHistoryUser.pjName},#{bonusHistoryUser.userId},#{bonusHistoryUser.businessSourceId},#{bonusHistoryUser.businessSourceData},#{bonusHistoryUser.shopId},#{bonusHistoryUser.memberId},#{bonusHistoryUser.bonusId},#{bonusHistoryUser.cardNo},#{bonusHistoryUser.mobile},#{bonusHistoryUser.bonusTime},#{bonusHistoryUser.refid},#{bonusHistoryUser.bonusAction},#{bonusHistoryUser.actionName},#{bonusHistoryUser.desiredBonus},#{bonusHistoryUser.bonus},#{bonusHistoryUser.useableBonus},#{bonusHistoryUser.realBonus},#{bonusHistoryUser.isReturnBonus},#{bonusHistoryUser.bhuDesc},#{bonusHistoryUser.other},#{bonusHistoryUser.calculateTime},#{bonusHistoryUser.auditStatus},#{bonusHistoryUser.auditor},#{bonusHistoryUser.auditorId},#{bonusHistoryUser.auditTime},#{bonusHistoryUser.auditRemark},#{bonusHistoryUser.exceedLimitReason},#{bonusHistoryUser.auditIndex},#{bonusHistoryUser.deviceType},#{bonusHistoryUser.channel1},#{bonusHistoryUser.channel2},#{bonusHistoryUser.channel3},#{bonusHistoryUser.expand},#{bonusHistoryUser.returnBonusHistoryUserId},#{bonusHistoryUser.isReturnAccomplish},#{bonusHistoryUser.cardTypeId},#{bonusHistoryUser.discardStatus},#{bonusHistoryUser.discardTime},#{bonusHistoryUser.discardRemark},#{bonusHistoryUser.createrId},#{bonusHistoryUser.creater},#{bonusHistoryUser.createTime},#{bonusHistoryUser.updaterId},#{bonusHistoryUser.updater},#{bonusHistoryUser.updateTime},#{bonusHistoryUser.bizStatus},#{bonusHistoryUser.isDelete},#{bonusHistoryUser.memberPoolId},#{myBonusActivityRuleInfoList})
+        <selectKey resultType="java.lang.Long" order="AFTER" keyProperty="bonusHistoryUser.id">
+            SELECT LAST_INSERT_ID() AS id
+        </selectKey>
+    </insert>
+
+    <select id="QueryMaxId" resultMap="BaseResultMap">
+        select IFNULL(max(id),0) as id from bonus_history_user
+    </select>
+</mapper>

@@ -1,0 +1,315 @@
+﻿@using Mc.Mall.GeneralEntity;
+@using Mc.Custom.MP.WebSite.Util;
+@{
+    ViewBag.Title = "活动参加信息";
+    //var HasPMS_ConfigEdit = CheckLoginUtil.IsHasPermission(PermissionList.QROpenMallCardEdit);
+}
+
+<div class="row @(ViewBag.IsSingelQR == true?"hide":"")">
+    <div class="col-md-12">
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>@ViewBag.Title
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formList" class="form-horizontal">
+                    <div class="form-body">
+                        <input id="mallID" name="mallID" type="hidden" value="@ViewBag.MallID" />
+                        <div class="form-group hide">
+                            <label class="control-label col-md-2">活动配置ID：</label>
+                            <div class="col-md-4">
+                                <input id="ConfigId" name="configId" type="text" placeholder="活动配置ID" class="form-control" value="@ViewBag.ConfigID">
+                            </div>
+                        </div>
+                        @*<div class="form-group">
+                                <label class="control-label col-md-2">手机号：</label>
+                                <div class="col-md-4">
+                                    <input id="Mobile" name="mobile" type="text" placeholder="手机号" class="form-control">
+                                </div>
+                            </div>*@
+
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">状态：</label>
+                            <div class="col-md-4">
+                                <select id="IsUse" class="form-control select2me" name="isUse">
+                                    <option value="" selected="selected">全部</option>
+                                    <option value="true">已使用</option>
+                                    <option value="false">未使用</option>
+                                </select>
+                            </div>
+                        </div>
+
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-2 col-md-9">
+                            <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>@ViewBag.Title</div>
+                <div class="actions">
+                    <a href="javascript:void(0);" class="btn green btn-sm" onclick="List.getList();"><i class="icon-refresh"></i>刷新</a>
+                    @if (ViewBag.IsSingelQR == false)
+                    {
+                        <a href="javascript:List.exportZip();" class="btn green btn-sm" data-target="modal"><i class="icon-download"></i>导出二维码文件</a>
+                    }
+                    <button id="btnRecordExport" class="btn green" type="button" data-loading-text="导出中..."><i class="icon-download"></i>导出记录</button>
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList" style="overflow: hidden !important">
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 二维码Modal -->
+<div class="modal fade" id="qrModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">×</span></button>
+                <h4 class="modal-title">活动二维码</h4>
+            </div>
+            <div class="modal-body form-horizontal">
+                <div class="row">
+                    <div class="col-md-12" style="text-align:center;">
+                        <div class="form-group" id="qr_modal_content">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts
+{
+    <script type="text/javascript">
+        var mallID = '@ViewBag.MallID';
+        //var uploadFileInit = ;
+        var List = function () {
+            var pageContent = $('#divList');
+
+            var getList = function (pageIndex) {
+                var postData = {
+                    pageIndex: pageIndex || 1,
+                    pageSize: 10,
+                    jsFunc: "List.getList",
+                    configId: $("#ConfigId").val() || "",
+                    //mobile: $("#Mobile").val(),
+                    isUse: $("#IsUse").val(),
+                    mallID: @ViewBag.MallID,
+                };
+
+                App.blockUI(pageContent, false);
+
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    async: false,
+                    url: "/QROpenMallCard/SendGiftRecordListView",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+
+                        if (res != null && res != "") {
+                            $("#divList").html(res);
+                        }
+                        fixedTableColumn();
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            };
+
+            var getQR = function (data) {
+                var qrdata = "@Mc.Custom.MP.WebSite.WebConfig.SiteDomain_CustomM" + mallID + "/HL/QRActivity?Type=0&QRData=" + data;
+                $('#qr_modal_content').html('<img src="QrCode?qr=' + encodeURIComponent(qrdata) + '"><textarea class="form-control" rows="3" readonly >' + qrdata + '</textarea>');
+                $('#qrModal').modal('show');
+            }
+
+            var form = $("#formList");
+            var handleForm = function () {
+
+                $('#Keyword').keypress(function (e) {
+                    if (e.which == 13) {
+                        getList();
+                    }
+                });
+
+                $("#btnSearch").click(function () {
+                    getList();
+                });
+
+                $('#btnRecordExport').click(function () {
+                    exportSalesTotal();
+                });
+            }
+            function importMallCard() {
+
+            }
+
+            function hideSysFuncModal() {
+                //$('#modal_custom_name').val('');
+                //$('#sysfunc_Modal').emptyCommonSysfunction();
+                $('#sysfuncModal').modal('hide');
+            }
+            function showSysFuncModal() {
+                $('#sysfuncModal').modal('show');
+                //$('#sysfunc_Modal').data('obj', obj);
+            }
+
+            function exportZip() {
+                var url = '@Url.Action("SendGiftRecordExportZip", "QROpenMallCard", new { mallid = ViewBag.MallID })';
+                url += "&isUse=" + $("#IsUse").val() + "&configId=" + $("#ConfigId").val();
+                location.href = url;
+            }
+
+            function exportSalesTotal() {
+                let buttonId = "btnRecordExport";
+                var rqData = "";
+                var formJson = $('#formList').serializeObject();
+                //if (!valid(formJson)) {
+                //    return false;
+                //}
+                //$('#btnShopExport').button('loading');
+                //$('#btnAreaExport').attr('disabled', 'disabled');
+                //$('#btnCouponShopExport').attr('disabled', 'disabled');
+                //$('#btnCouponAreaExport').attr('disabled', 'disabled');
+                btnLoading(buttonId);
+                $.each(formJson, function (i, v) {
+                    rqData += i + "=" + v + "&";
+                });
+                rqData += Math.random();
+
+                //ajax
+                $.ajax("/QROpenMallCard/SendGiftRecordExport?" + rqData, {
+                    method: "post",
+                    success: function (res) {
+                        if (res.code == "success") {
+                            createDownload(res);
+                        } else {
+                            App.showTips(res.message);
+                        }
+                    },
+                    error: function (res) {
+                        console.log(res);
+                        App.showTips("导出出错");
+                    },
+                    complete: function () {
+                        btnReset(buttonId);
+                    }
+                })
+            }
+
+            function createFile(str) {
+                var bytes = window.atob(str),
+                    n = bytes.length,
+                    u8arr = new Uint8Array(n);
+                while (n--) {
+                    u8arr[n] = bytes.charCodeAt(n);
+                }
+                return new Blob([u8arr], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+            }
+
+            function createDownload(res) {
+                var a = document.createElement("a");
+                a.href = window.URL.createObjectURL(createFile(res.data)); //下载路径指向这个文件对象
+                a.download = res.name;
+                document.body.appendChild(a);
+                a.click();    //指定页面自动下载文件
+            }
+            function btnLoading(id) {
+                $('.btnDiv>button').attr('disabled', 'disabled');
+                $('#' + id).button('loading');
+            }
+            function btnReset(id) {
+                $('.btnDiv>button').removeAttr('disabled');
+                $('#' + id).button('reset');
+            }
+
+            return {
+                init: function () {
+                    handleForm();
+                    getList();
+                },
+                getList: getList,
+                hideSysFuncModal: hideSysFuncModal,
+                showSysFuncModal: showSysFuncModal,
+                getQR: getQR,
+                exportZip: exportZip
+            };
+        }();
+
+        Window.appInit = function () {
+            List.init();
+            $('#modal_mallcardType').change(function () {
+                $('#modal_file').uploadifive('destroy');
+                uploadifive({ cardType: $('#modal_mallcardType').val() });
+            })
+            uploadifive({ cardType: $('#modal_mallcardType').val() });
+        };
+
+        function uploadifive(formData) {
+            $('#modal_file').uploadifive({
+                'auto': true,
+                'multi': false,
+                'buttonText': "选择Excel文件并导入",
+                'buttonClass': 'button-size',//自定义样式
+                'width': 135,
+                'height': 38,
+                //'queueID': ,
+                //'fileType':'*.xls',
+                'removeCompleted': true,
+                'formData': formData,
+                'uploadScript': '@Url.Action("Import", "QROpenMallCard",new { ViewBag.MallID })',
+                'onSelect': function () {
+                },
+                'onError': function () {
+                    if (arguments[3] != null) {
+                        window.alert('上传错误请重试，代码：' + arguments[3].info);
+                    }
+                },
+                'onUploadComplete': function (file, data) {
+                    if (data != null) {
+                        data = JSON.parse(data);
+                        if (data.IsSuccess) {
+                            if (data.err) {
+                                App.showTips("导入失败-" + data.err, 5000);
+                                var html = "";
+                                $(data.data).each(function () {
+                                    html += this + "<br />";
+                                })
+                                $('#modal_err').html(html);
+                            }
+                            else {
+
+                                App.showTips("导入成功", 3000, List.hideSysFuncModal());
+
+                            }
+                            List.getList();
+                        }
+                        else {
+                            App.showTips("导入失败-" + data.err, 5000);
+                        }
+                    }
+                }
+            });
+        }
+    </script>
+}

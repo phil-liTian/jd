@@ -1,0 +1,75 @@
+@using Mc.ClientUser.Entity;
+@using Mc.ClientUser.MP.WebSite.Util;
+@using Mc.ClientUser.Enum;
+@{
+    Layout = null;
+    var list = ViewBag.list as List<Mc.ClientUser.Entity.Receipt.ShopReceiptTemplate> ?? new List<Mc.ClientUser.Entity.Receipt.ShopReceiptTemplate>();
+    var mallID = ViewBag.MallID;
+    bool isHas = CheckLoginUtil.IsHasPermission(PermissionList.ReceiptTemplateList);
+    // i1 图片服务直链（去斜杠 + CDN 宽x高规格，与标准页同款公式）
+    Func<string, int, int, string> imgSrc = (photo, width, height) =>
+    {
+        if (string.IsNullOrEmpty(photo))
+        {
+            return "";
+        }
+        // 库内可带 sp_mall/（新规范）；展示前去掉再拼，避免 sp_mall/sp_mall
+        var bare = photo.StartsWith("sp_mall/", StringComparison.OrdinalIgnoreCase)
+            ? photo.Substring("sp_mall/".Length)
+            : photo;
+        var name = bare.Replace("/", "");
+        var idx = name.LastIndexOf('.');
+        return Mc.ClientUser.MP.WebSite.Util.CommonBLL.DynamicImagePath + "sp_mall/" + name.Substring(0, idx) + "_" + width + "x" + height + "_3_0_0" + name.Substring(idx);
+    };
+}
+<div class="tableinner fixed_table">
+    <table class="table table-bordered table-hover">
+        <thead>
+            <tr>
+                <th>店铺名称</th>
+                <th>商家编号</th>
+                <th>商户ID</th>
+                <th>是否商场小票</th>
+                <th>对内模板图</th>
+                <th>对客模板图</th>
+                <th>最后修改</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            @foreach (var sc in list)
+            {
+                <tr>
+                    <td class="esip-200" title="@sc.ShopName">@sc.ShopName</td>
+                    <td>@sc.ShopCode</td>
+                    <td>@sc.ShopID</td>
+                    <td>@(sc.IsMallReceipt ? "是" : "否")</td>
+                    <td>
+                        <img style="height:50px;cursor:pointer;" src="@imgSrc(sc.InnerTemplatePhoto, 100, 100)" onclick="List.previewImg('@sc.InnerTemplatePhoto')" />
+                    </td>
+                    <td>
+                        <img style="height:50px;cursor:pointer;" src="@imgSrc(sc.CustomerTemplatePhoto, 100, 100)" onclick="List.previewImg('@sc.CustomerTemplatePhoto')" />
+                    </td>
+                    <td>@sc.UpdateTime.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss") @(string.IsNullOrEmpty(sc.Updator) ? sc.Creator : sc.Updator)</td>
+                    <td>
+                        @if (isHas)
+                        {
+                            <button class="btn default btn-xs purple" onclick='List.addContent(this)'
+                                    data-id="@sc.ID" data-shopid="@sc.ShopID" data-shopname="@sc.ShopName" data-shopcode="@sc.ShopCode"
+                                    data-ismallreceipt="@(sc.IsMallReceipt ? 1 : 0)" data-innerphoto="@sc.InnerTemplatePhoto" data-innerremark="@sc.InnerRemark"
+                                    data-customerphoto="@sc.CustomerTemplatePhoto" data-customerremark="@sc.CustomerRemark">
+                                编 辑
+                            </button>
+                            <button class="btn default btn-xs black" onclick="List.delContent(@sc.ID)">删 除</button>
+                        }
+                    </td>
+                </tr>
+            }
+            @if (list.Count == 0)
+            {
+                <tr><td colspan="8">暂无数据....</td></tr>
+            }
+        </tbody>
+    </table>
+</div>
+@Html.Raw(ViewBag.pager)

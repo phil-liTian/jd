@@ -1,0 +1,87 @@
+﻿@using Mc.Content.Enum;
+@using Mc.Mall.Code;
+@{
+    Layout = null;
+
+    var HasPMS_SalesDataEdit = Mc.Content.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(Mc.Content.MP.WebSite.Util.PermissionList.SalesDataEdit);
+    var HasPMS_SalesDataApprove = Mc.Content.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(Mc.Content.MP.WebSite.Util.PermissionList.SalesDataApprove);
+}
+@model IEnumerable<Mc.Content.ViewModel.Sales.SalesDataModel>
+<div class="tableinner" style="overflow-x:auto;">
+    <table class="table table-striped table-bordered table-hover table-responsive">
+        <thead>
+            <tr>
+                <th style="text-align:center">ID</th>
+                <th style="text-align:center">商户名称</th>
+                <th style="text-align:center">楼层</th>
+                <th style="text-align:center">铺位号</th>
+                <th style="text-align:center">业态</th>
+                <th style="text-align:center">上报时间</th>
+                <th style="text-align:center">交易日期</th>
+                <th style="text-align:center">上报总金额（元）</th>
+                <th style="text-align:center">销售单总数（个）</th>
+                <th style="text-align:center">审核状态</th>
+                <th style="text-align:center">自动审核</th>
+                <th style="text-align:left">操作</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @if (Model == null || !Model.Any())
+            {
+                <tr>
+                    <td colspan="14" style="text-align: center;">暂无数据</td>
+                </tr>
+            }
+            else
+            {
+                var index = 0;
+                var groupItemList = Model.GroupBy(x => new { x.ShopID, x.IncomeDate.Date });
+                foreach (var item in groupItemList)
+                {
+                    index++;
+                    var findList = Model.ToList().FindAll(x => x.ShopID == item.Key.ShopID && x.IncomeDate.Date == item.Key.Date);
+                    var data = findList.FirstOrDefault();
+                    var ids = "";
+                    if(findList != null && findList.Count > 0)
+                    {
+                        var idsList = findList.Select(o => o.ID).ToList();
+                        ids = string.Join(',', idsList);
+                    }
+                    <tr>
+                        <td style="text-align:center">@index</td>
+                        <td style="text-align:center">@data.ShopName</td>
+                        <td style="text-align:center">@data.FloorName</td>
+                        <td style="text-align:center">@data.DoorNo</td>
+                        <td style="text-align:center">@data.CommercialTypeName</td>
+                        <td style="text-align:center">@data.CreateTime.ToString("yyyy-MM-dd HH:mm:ss")</td>
+                        <td style="text-align:center">@data.IncomeDate.ToString("yyyy-MM-dd")</td>
+                        <td style="text-align:center">@findList.Sum(o=>o.IncomeAmount).ToString("N")</td>
+                        <td style="text-align:center">@findList.Sum(o=>o.IncomeCount)</td>
+                        <td style="text-align:center">@(findList.Exists(x => x.ApproveStatus== ApproveStatus.Approving)?"待审核":"审核完成")</td>
+                        @{
+                            var autoApproved = "";
+                            if (data.AutoApproved == 1)
+                            {
+                                autoApproved = "否";
+                            }
+                            else if (data.AutoApproved == 2)
+                            {
+                                autoApproved = "是";
+                            }
+                        }
+                        <td style="text-align:center">@autoApproved</td>
+                        <td style="text-align:left">
+                            @if (HasPMS_SalesDataApprove && findList.Exists(x => x.ApproveStatus == ApproveStatus.Approving))
+                            {
+                                <a class="btn btn-default green" href="javascript:void(0);" onclick="SalesDataV2.searchData('@ids',@data.ShopID,1);">审核</a>
+                            }
+                            <a class="btn btn-default green" href="javascript:void(0);" onclick="SalesDataV2.searchData('@ids',@data.ShopID,0);">查看</a>
+                        </td>
+                    </tr>
+                }                
+            }
+        </tbody>
+    </table>
+</div>
+@Html.Raw(ViewBag.pager)

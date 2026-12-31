@@ -1,0 +1,21 @@
+﻿using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+
+namespace Mc.Custom.ClientApp.Service.ContractModel.Shop
+{
+    public class InitShopSyncRequest: BaseMallIdRequest
+    {
+       /// <summary>
+       /// 开始时间
+       /// </summary>
+        public DateTime StartTime { get; set; }
+
+        /// <summary>
+        ///结束时间
+        /// </summary>
+        public DateTime EndTime { get; set; }
+    }
+}

@@ -1,0 +1,144 @@
+const common = require('../../utils/common.js')
+const master = require('../../utils/app/master.js')
+const app = getApp()
+
+Page(
+  master.build({
+    data: {
+      windowHeight: app.globalData.windowHeight - app.globalData.statusBarHeight - 44,
+      isShow: 0,
+      errorText: '抱歉，服务器开小差了，请稍后再试！',
+      pointBonus: '',
+      homeUrl: getApp().globalData.domain + 'a/home/' + getApp().globalData.mallId,
+      pointUrl: getApp().globalData.domain + 'a/user/' + getApp().globalData.mallId + '/Point/List',
+      noCardGotoUrl: getApp().globalData.domain + 'a/user/' + getApp().globalData.mallId + '/Identity/MobileUser',
+      recommendData: {},
+      pageUrl: '',
+    },
+
+    getBonus: function() {
+      var self = this
+      var postData = {
+        MallID: getApp().globalData.mallId,
+        FN: decodeURIComponent(self.getFN('FN') || common.getQueryString(self.data.pageUrl, 'd')),
+        CustomType: common.getQueryString(self.data.pageUrl, 'ct') || '',
+      }
+      common.invokeAPI(getApp().globalData.domain + 'api/custom/point/GetBonus', postData, {
+        successCallback: function(res) {
+          if (typeof res.d.CallBack != 'undefined' && res.d.CallBack != '') {
+            common.goRoutePage(res.d.CallBack)
+            return
+          }
+          self.setData({
+            isShow: 1,
+            pointBonus: res.d.Bonus,
+          })
+        },
+        errorCallback: function(res) {
+          if (res.m == 320) {
+            common.goAuthPage(self.data.pageUrl)
+            return false
+          }
+          if (res.m == 403) {
+            self.setData({
+              isShow: 3,
+            })
+            return
+          }
+
+          var errText = self.data.errorText
+          if (res.e != '') {
+            errText = res.e
+          }
+          self.setData({
+            isShow: 2,
+            errorText: errText,
+          })
+        },
+      })
+    },
+    getUserMemberBehavior: function () {
+      var self = this
+      var postData = {
+        MallID: getApp().globalData.mallId,
+      }
+      common.invokeAPI(getApp().globalData.domain + 'api/user/user/MemberBehavior', postData, {
+        successCallback: function (res) {
+          if (res.d != null && !common.isNullOrEmpty(res.d.Url)) {
+            self.setData({
+              noCardGotoUrl: res.d.Url + '?redirectUrl=' + encodeURIComponent(self.data.pageUrl),
+            })
+          }
+        }
+      })
+    },
+
+    getFN: function(name) {
+      var self = this
+      var url = self.data.pageUrl
+
+      var val = ''
+      if (url.indexOf('?') > -1) {
+        val = url.substring(url.indexOf('?') + 1)
+      }
+      if (common.isNullOrEmpty(val)) {
+        return null
+      }
+
+      name = name || ''
+      name = name.toLowerCase()
+      var array = val.split('&')
+      for (var i = 0; i < array.length; i++) {
+        var temp = array[i].split('=')
+        if (temp[0].toLowerCase() === name) {
+          if (temp.length == 2) {
+            return temp[1]
+          } else if (temp.length > 2) {
+            return array[i].substr(temp[0].length + 1)
+          } else {
+            return null
+          }
+        }
+      }
+      return null
+    },
+    //获取商场推荐位
+    getrecommend: function() {
+      var self = this
+      common.invokeAPI(
+        getApp().globalData.domain + 'api/content/Recommend/GetRecommend',
+        { MallID: getApp().globalData.mallId, ModuleID: 6, RefID: '', SubModuleID: 61 },
+        {
+          successCallback: function(res) {
+            if (res != null && res.d != null) {
+              var imgUrl = common.formatImgUrl(res.d.Photo)
+              res.d.Photo = imgUrl
+              if (!common.isNullOrEmpty(res.d.ResUrl)) {
+                var dataHref = res.d.ResUrl.replace('{PPRID}', '')
+                res.d.ResUrl = dataHref
+              } else {
+                res.d.ResUrl = ''
+              }
+              self.setData({
+                recommendData: res.d,
+              })
+            }
+          },
+        }
+      )
+    },
+    onLoad: function(options) {
+      if (options) {
+        var pUrl = decodeURIComponent(options.pageUrl)
+        this.setData({
+          pageUrl: pUrl,
+          noCardGotoUrl: getApp().globalData.domain + 'a/user/' + getApp().globalData.mallId + '/Identity/MobileUser?callbackUrl=' + encodeURIComponent(pUrl),
+        })
+      }
+      this.getrecommend()
+      this.getBonus()
+      this.getUserMemberBehavior()
+    },
+    onShow: function() {},
+  })
+)

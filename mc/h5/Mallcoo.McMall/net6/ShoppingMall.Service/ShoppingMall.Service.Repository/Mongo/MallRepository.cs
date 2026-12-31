@@ -1,0 +1,30 @@
+﻿using ShoppingMall.Repository.Mongo;
+
+namespace ShoppingMall.ClientApp.Repository.Mongo
+{
+    /// <summary>
+    /// 商场
+    /// </summary>
+    public class MallRepository
+    {
+        private _MallRepository _repository;
+
+        /// <summary>
+        /// 构造函数
+        /// </summary>
+        public MallRepository() {
+            _repository = new _MallRepository();
+        }
+
+        /// <summary>
+        /// 根据商场Id获取商场实体
+        /// </summary>
+        /// <param name="mallId"></param>
+        /// <returns></returns>
+        public Mall.Entity.Mall Get(long mallId) {
+            return _repository.Get(x => x.ID == mallId);
+        }
+
+        public class _MallRepository : MallBaseRepository_Mongo<Mall.Entity.Mall, long> { }
+    }
+}

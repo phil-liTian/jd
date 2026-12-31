@@ -1,0 +1,67 @@
+package com.jd.mallcoo.common.apidto.hangfire.entity;
+
+/**
+ * @author gelian
+ * @date 2022/7/12
+ */
+public class BatchEnqueueInfoIn {
+    private String suffix;
+
+    private String data;
+
+    private boolean isSeqMsg;
+
+    private String uniqueID;
+
+    private long sequenceID;
+
+    private long mallID;
+
+    public String getSuffix() {
+        return this.suffix;
+    }
+
+    public void setSuffix(String suffix) {
+        this.suffix = suffix;
+    }
+
+    public String getData() {
+        return this.data;
+    }
+
+    public void setData(String data) {
+        this.data = data;
+    }
+
+    public boolean getIsSeqMsg() {
+        return this.isSeqMsg;
+    }
+
+    public void setIsSeqMsg(boolean seqMsg) {
+        this.isSeqMsg = seqMsg;
+    }
+
+    public String getUniqueID() {
+        return this.uniqueID;
+    }
+
+    public void setUniqueID(String uniqueID) {
+        this.uniqueID = uniqueID;
+    }
+
+    public long getSequenceID() {
+        return this.sequenceID;
+    }
+
+    public void setSequenceID(long sequenceID) {
+        this.sequenceID = sequenceID;
+    }
+
+    public long getMallID() {
+        return this.mallID;
+    }
+
+    public void setMallID(long mallID) {
+        this.mallID = mallID;
+    }
+}

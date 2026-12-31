@@ -1,0 +1,350 @@
+{% extends "base/layout.njk" %}
+{% block title %}邀请记录列表{% endblock %}
+
+{% block css %}{% endblock %}
+
+{% block content %}
+<!-- 引入列表视图模板 -->
+{% include "InviteActivity/RecordListView.njk" %}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>查询
+                </div>
+                <div class="tools">
+                    <a class="collapse" href="javascript:;"></a>
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-4 control-label">邀请活动名称：</label>
+                                    <div class="col-md-8">
+                                        <input type="hidden" id="IID" value="" />
+                                        <input id="Name" name="Name" type="text" placeholder="邀请活动名称" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-4 control-label">邀请人id：</label>
+                                    <div class="col-md-8">
+                                        <input id="InviteUID" name="InviteUID" type="number" placeholder="请输入用户ID" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-4 control-label">邀请人手机号：</label>
+                                    <div class="col-md-6">
+                                        <input id="InviteMobile" name="InviteMobile" type="text" placeholder="请输入会员手机号" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-4 control-label">奖励发放状态：</label>
+                                    <div class="col-md-8">
+                                        <select id="RewardStatus" name="RewardStatus" class="form-control" data-placeholder="请选择">
+                                            <option value="">全部</option>
+                                            <option value="2">发放成功</option>
+                                            <option value="3">部分成功</option>
+                                            <option value="-2">发放失败</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-4 control-label">邀请成功时间：</label>
+                                    <div class="col-md-8">
+                                        <input type="text" class="form-control daterangepicker-biglarge" readonly>
+                                        <input id="StartDate" name="startDate" type="hidden" size="16" value="" readonly class="form-control" placeholder="开始时间">
+                                        <input id="EndDate" name="endDate" type="hidden" size="16" readonly value="" class="form-control" placeholder="结束时间">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-4 control-label">邀请方式：</label>
+                                    <div class="col-md-6">
+                                        <select id="InviteType" name="InviteType" class="form-control" data-placeholder="请选择">
+                                            <option value="">全部</option>
+                                            <option value="4">邀请关注企微</option>
+                                            <option value="0">邀请注册拉新</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-actions fluid">
+                                <div class="col-md-offset-1 col-md-11">
+                                    <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-reorder"></i>邀请记录列表
+                </div>
+                <div class="actions" id="action-buttons-container">
+                    <script type="text/template" id="action-buttons-template">
+                        {% raw %}
+                        <a href="javascript:void(0);" class="btn green btn-sm" id="btn-export"><i class="icon-download"></i>导出</a>
+                        <a href="javascript:void(0);" class="btn green btn-sm" id="btn-refresh"><i class="icon-refresh"></i>刷新</a>
+                        {% endraw %}
+                    </script>
+                </div>
+            </div>
+            <div class="portlet-body" id="divList">
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+    <script type="text/javascript">
+        var RecordList = (function() {
+            var getting = false;
+
+            // 格式化奖励信息
+            function formatRewardInfo(record) {
+                var rewards = [];
+                if (record.IsRewardBonus) rewards.push('积分');
+                if (record.IsRewardGame) rewards.push('抽奖机会');
+                if (record.IsRewardCoupon) rewards.push('券');
+                if (record.IsRewardTuan) rewards.push('团购');
+                if (record.IsRewardManZeng) rewards.push('满赠');
+                return rewards.length > 0 ? rewards.join('+') : '-';
+            }
+
+            // 渲染列表
+            function renderList(data) {
+                var template = document.getElementById('b-template').innerHTML;
+
+                // 处理数据
+                var processedData = (data.dataList || []).map(function(record) {
+                    return {
+                        ActivityName: record.ActivityName || '',
+                        InviteTimeStr: record.InviteTimeStr || '',
+                        InviteUID: record.InviteUID || '',
+                        InviteMobile: record.InviteMobile || '',
+                        BeInviteUID: record.BeInviteUID || '',
+                        BeInviteMobile: record.BeInviteMobile || '',
+                        RewardInfo: formatRewardInfo(record),
+                        InviteType: record.InviteType || 0,
+                        RewardStatus: record.RewardStatus || 0,
+                        RewardStatusStr: record.RewardStatusStr || '-',
+                        DetailUrl: `${Menu.sitePath}/InviteActivity/Reward?rid=${record.ID || ''}&mallId=${record.MallID || ''}&groupID=${Menu.groupID()}`
+                    };
+                });
+
+                var html = nunjucks.renderString(template, {
+                    dataList: processedData
+                });
+                $('#divList').html(html);
+
+                // 绑定刷新和导出按钮事件
+                bindOperationEvents();
+
+                // 渲染分页
+                if (data.pager) {
+                    $("#pager").mcPager({
+                        pageIndex: data.pager.pageIndex || 1,
+                        pageSize: data.pager.pageSize || 10,
+                        totalPageCount: data.pager.totalCount || 0,
+                        className: "pagination",
+                        ajaxProviderFormat: "RecordList.getList({0})"
+                    });
+                }
+            }
+
+            // 绑定操作事件
+            function bindOperationEvents() {
+                // 刷新按钮
+                $('#btn-refresh').on('click', function() {
+                    getRecordList();
+                });
+
+                // 导出按钮
+                $('#btn-export').on('click', function() {
+                    exportRecordList();
+                });
+            }
+
+            // 获取邀请记录列表
+            var getRecordList = function(pageIndex) {
+                if (getting) return;
+                getting = true;
+
+                var pageContent = $('#divList');
+                App.blockUI(pageContent, false);
+
+                var postData = {
+                    mallId: Menu.mallID,
+                    iid: $("#IID").val(),
+                    name: $("#Name").val(),
+                    iuid: $("#InviteUID").val(),
+                    imobile: $("#InviteMobile").val(),
+                    status: $("#RewardStatus").val(),
+                    startDate: $("#StartDate").val(),
+                    endDate: $("#EndDate").val(),
+                    inviteType: $("#InviteType").val(),
+                    jsFunc: "RecordList.getList",
+                    pageIndex: (pageIndex == null) ? 1 : pageIndex,
+                    pageSize: App.PageSize
+                };
+
+                $.ajax({
+                    type: 'POST',
+                    contentType: 'application/json',
+                    url: '/api/invite/InviteActivity/RecordListView',
+                    data: JSON.stringify(postData),
+                    success: function(res) {
+                        App.unblockUI(pageContent);
+                        getting = false;
+
+                        if (res && res.m === 1 && res.d) {
+                            var data = res.d;
+                            renderList({
+                                dataList: data.data || [],
+                                pager: {
+                                    pageIndex: data.pageIndex || 1,
+                                    pageSize: data.pageSize || 10,
+                                    totalCount: data.totalCount || 0
+                                }
+                            });
+                        } else {
+                            $('#divList').html('<div style="text-align:center;padding:20px;">暂无数据</div>');
+                            App.showTips(res.e || '加载数据失败');
+                        }
+                    },
+                    error: function(res) {
+                        App.unblockUI(pageContent);
+                        getting = false;
+                        $('#divList').html('<div style="text-align:center;padding:20px;">请求失败</div>');
+                    }
+                });
+            };
+
+            var getList = function(pageIndex) {
+                getRecordList(pageIndex);
+            };
+
+            // 导出记录
+            var exportRecordList = function() {
+                // 构建查询参数
+                var params = {
+                    mallId: parseInt(Menu.mallID),
+                    iid: $("#IID").val() || '',
+                    name: $("#Name").val() || '',
+                    iuid: $("#InviteUID").val() || '',
+                    imobile: $("#InviteMobile").val() || '',
+                    status: $("#RewardStatus").val() || '',
+                };
+
+                // 将参数转换为URL查询字符串
+                var queryString = Object.keys(params).map(function(key) {
+                    return encodeURIComponent(key) + '=' + encodeURIComponent(params[key]);
+                }).join('&');
+
+                App.showTips("正在导出，请稍候...", 1500);
+
+                // 使用GET方式跳转
+                let url = '/api/invite/InviteActivity/ExportRecordList?' + queryString;
+                location.href = url;
+            };
+
+            return {
+                init: function() {
+                    // 绑定查询按钮事件
+                    $('#btnSearch').on('click', function() {
+                        getRecordList(1);
+                    });
+
+                    // 渲染操作按钮
+                    renderActionButtons();
+
+                    // 初始化日期选择器
+                    initDatePicker();
+
+                    // 加载数据
+                    getRecordList();
+                },
+                getRecordList: getRecordList,
+                getList: getList,
+                exportRecordList: exportRecordList
+            };
+
+            // 渲染操作按钮
+            function renderActionButtons() {
+                var container = document.getElementById('action-buttons-container');
+                var template = document.getElementById('action-buttons-template').innerHTML;
+                var data = {};
+                container.innerHTML = nunjucks.renderString(template, data);
+            }
+
+            // 初始化日期选择器
+            function initDatePicker() {
+                $('.daterangepicker-biglarge').daterangepicker({
+                    "timePicker": true,
+                    "singleDatePicker": true,
+                    "timePicker24Hour": true,
+                    "timePickerSeconds": true,
+                    "autoUpdateInput": false,
+                    "locale": {
+                        "applyLabel": "确认",
+                        "cancelLabel": "删除",
+                        "format": "YYYY-MM-DD HH:mm:ss"
+                    },
+                });
+
+                $('.daterangepicker-biglarge').on('apply.daterangepicker', function (ev, picker) {
+                    $("#StartDate").val(picker.startDate.format('YYYY-MM-DD HH:mm:ss'));
+                    $("#EndDate").val(picker.endDate.format('YYYY-MM-DD HH:mm:ss'));
+                    // 如果是单个日期选择器，显示选择的日期
+                    if ($(this).hasClass('daterangepicker-single')) {
+                        $(this).val(picker.startDate.format('YYYY-MM-DD HH:mm:ss'));
+                    } else {
+                        $(this).val(picker.startDate.format('YYYY-MM-DD HH:mm:ss') + ' - ' + picker.endDate.format('YYYY-MM-DD HH:mm:ss'));
+                    }
+                });
+
+                $('.daterangepicker-biglarge').on('cancel.daterangepicker', function (ev, picker) {
+                    $(this).val('');
+                    $("#StartDate").val('');
+                    $("#EndDate").val('');
+                });
+            }
+        })();
+
+        // 全局函数，供分页组件调用
+        List = RecordList;
+
+        Window.appInit = function() {
+            RecordList.init();
+        };
+    </script>
+{% endblock %}

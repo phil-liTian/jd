@@ -1,0 +1,278 @@
+﻿@using Mc.CatCoupon.MP.WebSite.Core;
+@using Mc.CatCoupon.Entity;
+@using Mc.CatCoupon.Enum;
+@using Mc.CatCoupon.ContractModel;
+@using Mc.Coupon.API.ContractModel.DTO.V1.QueryCVR;
+@using Mc.Coupon.API.ContractModel.DTO.V1.QueryCoupon;
+@using System.Web;
+@{
+    Layout = null;
+    List<CatPutInCouponManage> catPutList = ViewBag.CatPutList ?? new List<CatPutInCouponManage>();
+    List<GetCouponRuleList_Out>  putList = ViewBag.PutList ?? new List<GetCouponRuleList_Out>();
+    List<CatSendCoupon> list = ViewBag.List ?? new List<CatSendCoupon>();
+    List<CVRByMallIDAndIDs> ruleList = ViewBag.RuleList ?? new List<CVRByMallIDAndIDs>();
+    //新增
+    var isEdit = CheckLoginUtil.IsHasPermission(PermissionList.cv_CatSendVoucherEdit);
+    //操作记录
+    var cv_OperationRecord = CheckLoginUtil.IsHasPermission(PermissionList.cv_OperationRecord);
+
+    List<MemberCardModel> memberCardList = ViewBag.MemberCardList ?? new List<MemberCardModel>();
+
+}
+<style>
+    .tooltip-inner {
+        white-space: normal;
+        word-break: break-all;
+    }
+
+    .cvr-tooltip {
+        display: inline-block;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        overflow: hidden;
+    }
+
+    .cvr-title {
+        width: 120px;
+    }
+
+    .cvr-content {
+        width: 150px;
+    }
+</style>
+<table id="table_PageData" class="table table-hover">
+    <thead>
+        <tr>
+            <th style="text-align:left">编号</th>
+            <th style="text-align:left">券编号</th>
+            <th style="text-align:left">券名称</th>
+            <th style="text-align:left">有效期</th>
+            <th style="text-align:left">发券方</th>
+            <th style="text-align:left">发券方名称</th>
+            <th style="text-align:left">属性</th>
+            <th style="text-align:left">投放量</th>
+            <th style="text-align:left">剩余量</th>
+            <th style="text-align:left">每人最多领取</th>
+            <th style="text-align:left">每人每天最多领取</th>
+            <th style="text-align:left">每日最多发放</th>
+            <th style="text-align:left">券领取限制</th>
+
+            @if (cv_OperationRecord)
+            {
+                <th style="text-align:left">操作</th>
+            }
+        </tr>
+    </thead>
+    <tbody>
+        @{
+            if (list.Count > 0)
+            {
+                foreach (var item in list)
+                {
+                    var storeOverCount = 0;
+                    var storeCount = 0;
+                    var ePMaxGet = 0;
+                    var ePedMaxGet = 0;
+                    var edMaxSend = 0;
+                    var totalOverCount = 0;//当前券剩余
+
+                    var findEntity = putList.Find(x => x.PutInID == item.PICMID);
+                    if (findEntity != null)
+                    {
+                        storeCount = findEntity.PutInStoreCount;
+                        storeOverCount = findEntity.StoreOverGount;
+                        ePMaxGet = findEntity.EPMaxGet;
+                        edMaxSend = findEntity.EDMaxGet;
+                        ePedMaxGet = findEntity.EPEDMaxGet;
+                    }
+
+                    var catSendEn = catPutList.Find(x => x.PICMID == item.PICMID);
+                    if (catSendEn != null)
+                    {
+                        storeOverCount = catSendEn.StoreOverCount;
+                    }
+
+                    #region 有效期
+                    var strrule = string.Empty;
+                    var ruleEn = ruleList.Find(x => x.CVRID == item.CardVoucherRuleID);
+                    if (ruleEn != null)
+                    {
+                        totalOverCount = ruleEn.StoreOverCount;
+                        strrule = ruleEn.ExpDate;
+                    }
+                    #endregion
+
+                    #region 商场账号名称
+
+                    var mallUserOrShopName = string.Empty;
+                    if (item.Verification == Mc.CatCoupon.Enum.VerificationType.MallVerification && item.JoinMallUserIDList != null && item.JoinMallUserIDList.Count > 0)
+                    {
+                        var nameList = item.JoinMallUserIDList.Select(o => o.UName).ToList();
+                        mallUserOrShopName = string.Join("、", nameList);
+                    }
+                    else if (item.Verification == Mc.CatCoupon.Enum.VerificationType.ShopVerification && item.JoinShop != null)
+                    {
+                        mallUserOrShopName = item.JoinShop.Name;
+                    }
+
+                    #endregion
+
+                <tr>
+                    <td style="text-align:left">@item.ID</td>
+                    <td style="text-align:left">@item.CardVoucherRuleNO</td>
+                    <td style="text-align:left">@System.Net.WebUtility.HtmlDecode(item.CardVoucherRuleName)</td>
+                    <td style="text-align:left">@strrule</td>
+                    <td style="text-align:left">@(item.Verification == VerificationType.ShopVerification ? "商户" : "商场")</td>
+                    <td style="text-align:left">
+                        @{
+                            var obj = Newtonsoft.Json.JsonConvert.SerializeObject(new { data = item.JoinMallUserIDList });
+                            var idList = item.JoinMallUserIDList.Select(o => o.ID).ToList();
+                            var idStr = string.Join(",", idList);
+                        }
+                        @if (item.Verification == VerificationType.ShopVerification)
+                        {
+                            // if (isEdit)
+                            // {
+                            //     var shopObj = Newtonsoft.Json.JsonConvert.SerializeObject(new { id = item.JoinShop?.ID ?? 0, name = item.JoinShop?.Name ?? "" });
+                            //     <a class="btn btn-xs" style="margin-top: -9px;" data-toggle="modal" data-target="#divShopEdit" onclick="List.UpdateShop(@item.ID,@shopObj)"><i class="icon-edit icon-white"></i></a>
+                            //     <span class="cvr-tooltip cvr-content" data-toggle="tooltip" data-placement="bottom" title="" data-original-title="@mallUserOrShopName">@mallUserOrShopName</span>
+                            // }
+                            // else
+                            // {
+                            //     <span class="cvr-tooltip cvr-content" data-toggle="tooltip" data-placement="bottom" title="" data-original-title="@mallUserOrShopName">@mallUserOrShopName</span>
+                            // }
+                        <span class="cvr-tooltip cvr-content" data-toggle="tooltip" data-placement="bottom" title="" data-original-title="@mallUserOrShopName">@mallUserOrShopName</span>
+                        }
+                        else
+                        {
+                            if (isEdit)
+                            {
+                                <a class="btn btn-xs" style="margin-top: -9px;" data-toggle="modal" data-target="#divMallUser" onclick="List.UpdateMallUser(@item.ID,@obj,'@idStr')"><i class="icon-edit icon-white"></i></a>
+                                <span class="cvr-tooltip cvr-content" data-toggle="tooltip" data-placement="bottom" title="" data-original-title="@mallUserOrShopName">@mallUserOrShopName</span>
+                            }
+                            else
+                            {
+                                <span class="cvr-tooltip cvr-content" data-toggle="tooltip" data-placement="bottom" title="" data-original-title="@mallUserOrShopName">@mallUserOrShopName</span>
+                            }
+                        }
+                    </td>
+                    <td style="text-align:left">@(item.Verification == VerificationType.ShopVerification ? item.AttributeType.Description() : "")</td>
+                    <td style="text-align:left">@storeCount</td>
+                    <td style="text-align:left">
+                        @if (isEdit)
+                        {
+                            <a class="btn btn-xs gree" data-toggle="modal" data-target="#divEditeReward" onclick="List.ModifyOverCount(@item.ID,@storeOverCount,'@item.CardVoucherRuleNO','@HttpUtility.HtmlEncode(item.CardVoucherRuleName)',@storeCount,@totalOverCount)"><i class="icon-edit icon-white"></i>@storeOverCount</a>
+                        }
+                        else
+                        {
+                            @storeOverCount
+                        }
+
+                    </td>
+                    <td style="text-align:left">
+                        @if (isEdit)
+                        {
+                            <a class="btn btn-xs gree" data-toggle="modal" data-target="#divEPEditeReward" onclick="List.ChangeEPNum(@item.ID,@ePMaxGet,'@item.CardVoucherRuleNO','@HttpUtility.HtmlEncode(item.CardVoucherRuleName)',@storeCount,@storeOverCount)"><i class="icon-edit icon-white"></i>@ePMaxGet</a>
+                        }
+                        else
+                        {
+                            @ePMaxGet
+                        }
+                    </td>
+                    <td style="text-align:left">
+                        @if (isEdit)
+                        {
+                            <a class="btn btn-xs gree" data-toggle="modal" data-target="#divEPedEditeReward" onclick="List.ChangeEPedNum(@item.ID,@ePedMaxGet,'@item.CardVoucherRuleNO','@HttpUtility.HtmlEncode(item.CardVoucherRuleName)',@ePMaxGet)"><i class="icon-edit icon-white"></i>@((ePedMaxGet == 0) ? "不限制" : ePedMaxGet.ToString())</a>
+                        }
+                        else
+                        {
+                            @((ePedMaxGet == 0) ? "不限制" : ePedMaxGet.ToString())
+                        }
+
+                    </td>
+                    <td style="text-align:left">
+                        @if (isEdit)
+                        {
+                            <a class="btn btn-xs gree" data-toggle="modal" data-target="#divEdMaxSendEditeReward" onclick="List.ChangeEdMaxSendNum(@item.ID,@edMaxSend,'@item.CardVoucherRuleNO','@HttpUtility.HtmlEncode(item.CardVoucherRuleName)',@storeCount,@storeOverCount)"><i class="icon-edit icon-white"></i>@((edMaxSend == 0) ? "不限制" : edMaxSend.ToString())</a>
+                        }
+                        else
+                        {
+                            @((edMaxSend == 0) ? "不限制" : edMaxSend.ToString())
+                        }
+                    </td>
+
+
+                    @{
+                        string limitWarnStr = "";
+                        string receiveLimitMemberCardIds = "";
+                        int receiveLimitType = 1;
+
+                        if (item.IsOpenCouponReceiveLimit == true && item.CouponReceiveLimit != null)
+                        {
+                            receiveLimitType = (int)item.CouponReceiveLimit.LimitType;
+                            if (item.CouponReceiveLimit.MermberCardLevelIds != null && item.CouponReceiveLimit.MermberCardLevelIds.Count > 0)
+                            {
+                                receiveLimitMemberCardIds = string.Join(",", item.CouponReceiveLimit.MermberCardLevelIds);
+                            }
+                            if (item.CouponReceiveLimit.LimitType == CouponReceiveLimitType.Member)
+                            {
+
+                                limitWarnStr = item.CouponReceiveLimit.LimitType.Description();
+                            }
+                            else
+                            {
+                                foreach (var memberCard in memberCardList)
+                                {
+                                    if (item.CouponReceiveLimit.MermberCardLevelIds.Contains(memberCard.Id))
+                                    {
+                                        limitWarnStr += memberCard.Name + "、";
+                                    }
+                                }
+
+                                if (!string.IsNullOrEmpty(limitWarnStr) && limitWarnStr.Length > 1)
+                                {
+                                    limitWarnStr = "限" + limitWarnStr.Remove(limitWarnStr.Length - 1, 1) + "领取";
+                                }
+                            }
+                        }
+                        var receiveLimitDisplay = string.IsNullOrEmpty(limitWarnStr) ? "不限制" : limitWarnStr;
+                }
+                    <td style="text-align:left">
+                        @if (isEdit)
+                        {
+                            <a class="btn btn-xs gree" data-toggle="modal" data-target="#divCouponReceiveLimitEdit" onclick="List.ModifyCouponReceiveLimit(@item.ID,@(item.IsOpenCouponReceiveLimit.ToString().ToLower()),@receiveLimitType,'@receiveLimitMemberCardIds')"><i class="icon-edit icon-white"></i>@receiveLimitDisplay</a>
+                        }
+                        else
+                        {
+                            @receiveLimitDisplay
+                        }
+                    </td>
+                    
+
+                    @if (cv_OperationRecord)
+                    {
+                        <td style="text-align:left">
+                            <a href="@Url.Action("OpRecordList", "CatCoupon" , new { mallID=item.MallID,catSendID =item.ID,groupID =1 })" class="btn default btn-xs purple "><i class="icon-edit"></i>操作记录</a>
+                        </td>
+                    }
+                </tr>
+                }
+            }
+            else
+            {
+                <tr>
+                    <td colspan="999" style="text-align: center;">暂无数据</td>
+                </tr>
+            }
+        }
+    </tbody>
+</table>
+
+@Html.Raw(ViewBag.pager)
+
+<script>
+    $('.cvr-tooltip').tooltip();
+</script>
+
+
+

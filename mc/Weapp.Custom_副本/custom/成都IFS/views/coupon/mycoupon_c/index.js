@@ -1,0 +1,585 @@
+const master = require('../../../utils/app/master.js')
+const common = require('../../../utils/common.js')
+const CUtil = require('../utils/CUtil.js')
+const app = getApp()
+Page(
+  master.build({
+    /**
+     * 页面的初始数据
+     */
+    data: {
+      cuponTabsData: [
+        {
+          name: '可用券',
+          state: 1,
+        },
+        {
+          name: '历史券',
+          state: 3,
+        },
+      ],
+      currentTab: '0',
+      cuponTypeList: [
+        {
+          name: 'ALL',
+          val: 0,
+        },
+        {
+          name: '代金券',
+          val: 1,
+        },
+        {
+          name: '折扣券',
+          val: 2,
+        },
+        {
+          name: '兑换券',
+          val: 3,
+        },
+        {
+          name: '优惠券',
+          val: 4,
+        },
+        {
+          name: '停车券',
+          val: 5,
+        },
+        {
+          name: '入场券',
+          val: 7,
+        },
+      ],
+      currentTypeItem: {
+        name: 'ALL',
+        val: 0,
+      },
+      checkTypeItem: {},
+      showTypePicker: true,
+
+      // cuponTypes: ['ALL', '代金券', '折扣券', '兑换券', '优惠券', '停车券', '入场券'],
+      // index: 0,
+      // currentType: ['ALL'],
+      // checkType: [],
+
+      cuponbagList: [], //可用券
+      cuponbagListHis: [], //历史券
+
+      //每页显示的数量
+      pageSize: 10,
+      //最小ID
+      minID: 0,
+      //是否有数据
+      isData: false,
+      //是否结束加载数据
+      isOver: false,
+      //券类型 0：代表全部
+      type: 0,
+      //券状态 1：代表可用券 3：代表历史券
+      UseState: 1,
+      //已加载数据数量
+      LoadDataCount: 0,
+      //是否已调用过初始化方法
+      isInit: false,
+      //即将过期的券是否有数据
+      isAboutToExpireCoupon: false,
+
+      isScroll: false,
+      isDataTemp: false,
+      isShowX: false,
+      isShow: false,
+      isShowD: false,
+
+      // 状态栏+导航栏高度
+      topHeight: app.globalData.statusBarHeight + 44,
+
+      //埋点信息
+      _st_data: {
+        _cp: 'wsk_coupon/',
+        _signid: 0,
+        _tit: '',
+      },
+    },
+
+    /**
+     * 生命周期函数--监听页面加载
+     */
+    onLoad: function (options) {
+      this.setData({
+        mallId: getApp().globalData.mallId,
+        href: `${CUtil.mDomain}/${getApp().globalData.mallId}/MyCoupon/Details?couponID=`,
+        isIphoneX: getApp().globalData.isIphoneX || false,
+      })
+      this.data.isInit = true
+      this.data.checkTypeItem = this.data.cuponTypeList[0]
+
+      this.Controllers()
+
+      this.setData({
+        code: options.code,
+      })
+    },
+    //阻止滚动的空函数
+    preventTouchMove () {},
+    changeData () {
+      this.setData({
+        currentTab: '0',
+        //最小ID
+        minID: 0,
+        //是否有数据
+        isData: false,
+        //是否结束加载数据
+        isOver: false,
+        isScroll: false,
+        isDataTemp: false,
+        cuponbagList: [], //可用券
+        cuponbagListHis: [], //历史券
+        //已加载数据数量
+        LoadDataCount: 0,
+        //从详情页返回，修改了记录
+        isReturn: true,
+      })
+    },
+    onShow: function () {
+      if (this.data.isReturn) {
+        this.data.isReturn = false
+        this.Controllers()
+      }
+    },
+    /**
+     * 页面相关事件处理函数--监听用户下拉动作
+     */
+    onPullDownRefresh: function () {
+      this._pullRefresh()
+    },
+    /**
+     * 页面上拉触底事件的处理函数
+     */
+    onReachBottom () {
+      this.loadMore()
+    },
+    _pullRefresh () {
+      wx.stopPullDownRefresh()
+      this.setData({
+        //currentTab: '0',
+        cuponbagList: [], //可用券
+        cuponbagListHis: [], //历史券
+        //最小ID
+        minID: 0,
+        //是否有数据
+        isData: false,
+        //是否结束加载数据
+        isOver: false,
+        //券类型 0：代表全部
+        // type: 0,
+        // //券状态 1：代表可用券 3：代表历史券
+        // UseState: 1,
+        // //已加载数据数量
+        // LoadDataCount: 0,
+        // checkTypeItem: this.data.cuponTypeList[0],
+        // currentTypeItem: {
+        //   name: 'ALL',
+        //   val: 0
+        // }
+      })
+      this.data.isInit = true
+      this.Controllers()
+      //this.GetAboutToExpireCoupon();
+    },
+    //获取即将到期的券
+    GetAboutToExpireCoupon () {
+      let postData = {},
+        that = this,
+        index = that.data
+      postData.MinID = index.minID
+      postData.PageSize = 999
+      postData.MallID = index.mallId
+      common.invokeAPI(`${CUtil.apiDomain}/mycoupon/GetAboutToExpireCoupon`, postData, {
+        successCallback: function (res) {
+          if (res.d != null) {
+            index.isDataTemp = true
+            let list = res.d
+            list.forEach(item => {
+              item.icon = CUtil.GetCouponTypeIcon(item.Type, item.PlatformType)
+              item.TypeDesc = CUtil.GetCouponTypeName(item.Type)
+              item.toExpire = true
+              let defaultLogoName = item.Type == 5 ? 'logo2' : 'logo',
+                defImg = `${that.domain_res}/mobile/css/1.0.0/images/wx-mini/quan/${defaultLogoName}.png`
+
+              //商户logo处理
+              item.LogoList = that.GetLogo(item, defImg)
+              //券列表右侧描述
+              let descObj = CUtil.GetRightDesc(item)
+              item.isSupportMulti = descObj.isSupportMulti
+              item.isShowRight = descObj.isShowRight
+              item.text = descObj.text
+              item.unit = descObj.unit
+            })
+            console.log(list)
+
+            //加载数据
+            that.setData({
+              cuponbagList: list,
+              isData: true,
+            })
+          }
+          index.minID = 0
+          that.GetNotAboutToExpireCoupon()
+        },
+        errorCallback: function (res) {
+          console.log(res)
+        },
+      })
+    },
+    //获取非即将到期的券
+    GetNotAboutToExpireCoupon: function () {
+      let that = this,
+        index = that.data,
+        $mid = index.mallId
+      //判断是否还需要继续加载数据
+      if (index.isOver) {
+        return
+      }
+      index.isOver = true
+      let postData = {}
+      postData.MinID = index.minID
+      postData.PageSize = index.pageSize
+      postData.MallID = $mid
+      common.invokeAPI(`${CUtil.apiDomain}/mycoupon/GetNotAboutToExpireCoupon`, postData, {
+        successCallback: function (res) {
+          if (res.d == null) {
+            let opt = {
+              isOver: true,
+            }
+            if (index.LoadDataCount == 0) {
+              (opt.isData = index.isDataTemp), (opt.hasNoData = !index.isDataTemp)
+            }
+            that.setData(opt)
+            return
+          }
+          let len = res.d.length,
+            list = res.d,
+            minid = 0
+          //设置已加载数据的数量
+          index.LoadDataCount += len
+          list.forEach(item => {
+            item.icon = CUtil.GetCouponTypeIcon(item.Type, item.PlatformType)
+            item.TypeDesc = CUtil.GetCouponTypeName(item.Type)
+            let defaultLogoName = item.Type == 5 ? 'logo2' : 'logo',
+              defImg = `${that.domain_res}/mobile/css/1.0.0/images/wx-mini/quan/${defaultLogoName}.png`
+
+            //商户logo处理
+            item.LogoList = that.GetLogo(item, defImg)
+            //券列表右侧描述
+            let descObj = CUtil.GetRightDesc(item)
+            item.isSupportMulti = descObj.isSupportMulti
+            item.isShowRight = descObj.isShowRight
+            item.text = descObj.text
+            item.unit = descObj.unit
+            //取得最小ID
+            minid = minid == 0 ? item.CouponID : item.CouponID < minid ? item.CouponID : minid
+          })
+          console.log('---------------------', index.cuponbagList.concat(list))
+          //加载数据 //是否结束下拉加载数据
+          that.setData({
+            hasNoData: false,
+            isData: true,
+            cuponbagList: index.cuponbagList.concat(list),
+            isOver: len < index.pageSize,
+            minID: minid,
+          })
+        },
+      })
+    },
+    //获取历史券
+    GetHistoryCoupon: function () {
+      let that = this,
+        index = that.data,
+        $mid = index.mallId
+      //判断是否还需要继续加载数据
+      if (index.isOver) {
+        return
+      }
+      index.isOver = true
+      var postData = {}
+      postData.MinID = index.minID
+      postData.PageSize = index.pageSize
+
+      if (index.type > 0) {
+        postData.CouponTypeList = [index.type]
+      }
+      postData.MallID = $mid
+      common.invokeAPI(`${CUtil.apiDomain}/mycoupon/GetHistoryCoupon`, postData, {
+        successCallback: function (res) {
+          if (res.d == null) {
+            let opt = {
+              isOver: true,
+            }
+            if (index.LoadDataCount == 0) {
+              (opt.isData = index.isDataTemp), (opt.hasNoData = !index.isDataTemp)
+            }
+            that.setData(opt)
+            return
+          }
+          index.isData = true
+          let len = res.d.length,
+            list = res.d,
+            minid = 0
+          //设置已加载数据的数量
+          index.LoadDataCount += len
+          list.forEach(item => {
+            item.icon = CUtil.GetCouponTypeIcon(item.Type, item.PlatformType)
+            item.TypeDesc = CUtil.GetCouponTypeName(item.Type)
+            let defaultLogoName = item.Type == 5 ? 'logo2' : 'logo',
+              defImg = `${that.domain_res}/mobile/css/1.0.0/images/wx-mini/quan/${defaultLogoName}.png`
+
+            //商户logo处理
+            item.LogoList = that.GetLogo(item, defImg)
+
+            //取得最小ID
+            minid = minid == 0 ? item.CouponID : item.CouponID < minid ? item.CouponID : minid
+          })
+          //加载数据 //是否结束下拉加载数据
+          that.setData({
+            hasNoData: false,
+            isData: true,
+            cuponbagListHis: index.cuponbagListHis.concat(list),
+            isOver: len < index.pageSize,
+            minID: minid,
+          })
+        },
+      })
+    },
+    //获取分类下的券
+    GetCouponByType: function () {
+      let that = this,
+        index = that.data,
+        $mid = index.mallId
+      //判断是否还需要继续加载数据
+      if (index.isOver) {
+        return
+      }
+      index.isOver = true
+      var postData = {}
+      postData.MinID = index.minID
+      postData.PageSize = index.pageSize
+      postData.CouponTypeList = [index.type]
+      postData.SearchType = index.UseState
+      postData.MallID = $mid
+      common.invokeAPI(`${CUtil.apiDomain}/mycoupon/GetCouponByType`, postData, {
+        successCallback: function (res) {
+          if (res.d == null) {
+            let opt = {
+              isOver: true,
+            }
+            if (index.LoadDataCount == 0) {
+              (opt.isData = index.isDataTemp), (opt.hasNoData = !index.isDataTemp)
+            }
+            that.setData(opt)
+            return
+          }
+          index.isData = true
+          let len = res.d.length,
+            list = res.d,
+            minid = 0
+          //设置已加载数据的数量
+          index.LoadDataCount += len
+          list.forEach((item, list_i) => {
+            list[list_i].icon = CUtil.GetCouponTypeIcon(item.Type, item.PlatformType)
+            list[list_i].TypeDesc = CUtil.GetCouponTypeName(item.Type)
+            let defaultLogoName = item.Type == 5 ? 'logo2' : 'logo',
+              defImg = `${that.domain_res}/mobile/css/1.0.0/images/wx-mini/quan/${defaultLogoName}.png`
+            //商户logo处理
+            list[list_i].LogoList = that.GetLogo(item, defImg)
+            //券列表右侧描述
+            let descObj = CUtil.GetRightDesc(item)
+            list[list_i].isSupportMulti = descObj.isSupportMulti
+            list[list_i].isShowRight = descObj.isShowRight
+            list[list_i].text = descObj.text
+            list[list_i].unit = descObj.unit
+
+            //取得最小ID
+            minid = minid == 0 ? item.CouponID : item.CouponID < minid ? item.CouponID : minid
+          })
+
+          //加载数据 //是否结束下拉加载数据
+          that.setData({
+            hasNoData: false,
+            isData: true,
+            cuponbagList: index.UseState == 1 ? index.cuponbagList.concat(list) : [],
+            cuponbagListHis: index.UseState == 3 ? index.cuponbagListHis.concat(list) : [],
+            isOver: len < index.pageSize,
+            minID: minid,
+          })
+        },
+      })
+    },
+    hidePick (e) {
+      this.changetype(false)
+    },
+    //tab切换
+    checkedTypenav: function (e) {
+      if (this.data.currentTab != e.currentTarget.dataset.index) {
+        this.setData({
+          currentTab: e.currentTarget.dataset.index,
+        })
+        console.log(e.currentTarget.dataset.state)
+        this.GetState(e.currentTarget.dataset.state)
+      }
+    },
+    changetypeT (e) {
+      this.changetype(true)
+    },
+    /**
+     * 选择券类型
+     */
+    changetype (isShow) {
+      // this.setData({
+      //   showTypePicker: !this.data.showTypePicker
+      // })
+      const that = this
+      if (isShow) {
+        that.setData({
+          showTypePicker: false,
+          isShowX: isShow,
+          isShowD: false,
+        })
+        setTimeout(function () {
+          that.setData({
+            isShow: isShow,
+          })
+        }, 100)
+      } else {
+        that.setData({
+          isShowX: isShow,
+          isShowD: true,
+        })
+        setTimeout(function () {
+          that.setData({
+            showTypePicker: true,
+            isShowD: false,
+            isShow: isShow,
+          })
+        }, 250)
+      }
+    },
+
+    /**
+     * 滑动获取当前券
+     */
+    bindChange (e) {
+      const val = e.detail.value
+      this.setData({
+        //checkType: this.data.cuponTypes[val[0]],
+        checkTypeItem: this.data.cuponTypeList[val[0]],
+      })
+    },
+
+    /**
+     * 取消
+     */
+    cancelfuc () {
+      // this.setData({
+      //   showTypePicker: !this.data.showTypePicker
+      // })
+      this.changetype(false)
+    },
+
+    /**
+     * 确定
+     */
+    submitfuc () {
+      if (this.data.isScroll) {
+        return
+      }
+      this.setData({
+        showTypePicker: !this.data.showTypePicker,
+        //currentType: this.data.checkType,
+        currentTypeItem: this.data.checkTypeItem,
+      })
+      this.GetType(this.data.currentTypeItem.val)
+    },
+    loadMore () {
+      let that = this,
+        index = that.data
+      if (index.currentTypeItem.name == 'ALL' && index.currentTab == 0) {
+        if (!index.isInit) {
+          return
+        }
+        that.GetNotAboutToExpireCoupon()
+      } else if (index.currentTypeItem.name != 'ALL' && index.currentTab == 0) {
+        that.GetCouponByType()
+      } else if (index.currentTab == 1) {
+        that.GetHistoryCoupon()
+      }
+    },
+    //通过券类型查询的数据
+    GetType: function (type) {
+      let that = this,
+        index = that.data
+      index.type = type
+      that.Controllers()
+    },
+    //通过券状态查询数据
+    GetState: function (state) {
+      let that = this,
+        index = that.data
+      index.UseState = state
+      that.Controllers()
+    },
+    //路由
+    Controllers: function () {
+      let that = this,
+        index = that.data
+      index.minID = 0
+      index.LoadDataCount = 0
+
+      that.setData({
+        isOver: false,
+        isData: false,
+        isDataTemp: false,
+        hasNoData: false,
+        cuponbagList: [],
+        cuponbagListHis: [],
+      })
+      if (index.type == 0 && index.UseState == 1) {
+        that.GetAboutToExpireCoupon()
+      } else if (index.type == 0 && index.UseState == 3) {
+        that.GetHistoryCoupon()
+      } else {
+        that.GetCouponByType()
+      }
+    },
+    start (e) {
+      this.setData({
+        isScroll: true,
+      })
+    },
+    end (e) {
+      this.setData({
+        isScroll: false,
+      })
+    },
+    GetLogo: function (item, defImg) {
+      let w = 72, h = w, LogoList = []
+      item.JoinShopList = item.JoinShopList || []
+      if (item.Type != 5) {
+        if (item.Verification == 2 || (item.Verification == 3 && (item.JoinShopList == undefined || item.JoinShopList == null || item.JoinShopList.length > 1))) {
+          let imgUrl =  defImg || item.MallLogo
+          LogoList[0] = {
+            url: common.formatImgUrl(imgUrl, w, h, 1, 100, '_raw'),
+            isDefaultPics: true ,// !item.MallLogo,
+          }
+        } else {
+          let imgUrl = (item.JoinShopList.length > 0 && item.JoinShopList[0].Logo) || defImg
+          LogoList[0] = {
+            url: common.formatImgUrl(imgUrl, w, h, 1, 100, '_raw'),
+            isDefaultPics: !(item.JoinShopList.length > 0 && item.JoinShopList[0].Logo),
+          }
+        }
+      } else {
+        LogoList[0] = { url: defImg, isDefaultPics: true }
+      }
+      return LogoList
+    },
+  })
+)

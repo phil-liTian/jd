@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+
+<mapper namespace="com.example.demo.mapper.ResultMapMapper">
+
+    <!--
+        ===== 一对一：<association> =====
+
+        resultMap 中用 <association> 映射嵌套对象。
+        column 前缀 r_ 用于区分两张表的同名字段（如两张表都有 id）。
+        javaType 告诉 MyBatis 嵌套对象的类型。
+        LEFT JOIN 保证没有简历的员工也能查出来（resume 字段为 null）。
+    -->
+    <resultMap id="EmployeeWithResumeMap" type="com.example.demo.entity.EmployeeWithResume">
+        <id     column="id"         property="id"/>
+        <result column="name"       property="name"/>
+        <result column="department" property="department"/>
+        <result column="position"   property="position"/>
+
+        <!--
+            <association>：映射「一对一」嵌套对象。
+            property  = Java 字段名（EmployeeWithResume.resume）
+            javaType  = 嵌套对象的类型
+            当所有 column 均为 null 时，MyBatis 会将 resume 设为 null 而不是空对象。
+        -->
+        <association property="resume" javaType="com.example.demo.entity.Resume">
+            <id     column="r_id"          property="id"/>
+            <result column="r_employee_id" property="employeeId"/>
+            <result column="r_education"   property="education"/>
+            <result column="r_school"      property="school"/>
+            <result column="r_summary"     property="summary"/>
+        </association>
+    </resultMap>
+
+    <select id="findAllWithResume" resultMap="EmployeeWithResumeMap">
+        SELECT
+            e.id,
+            e.name,
+            e.department,
+            e.position,
+            r.id          AS r_id,
+            r.employee_id AS r_employee_id,
+            r.education   AS r_education,
+            r.school      AS r_school,
+            r.summary     AS r_summary
+        FROM employee e
+        LEFT JOIN resume r ON r.employee_id = e.id
+<!--        ORDER BY e.id-->
+    </select>
+
+    <select id="findWithResumeById" resultMap="EmployeeWithResumeMap">
+        SELECT
+            e.id,
+            e.name,
+            e.department,
+            e.position,
+            r.id          AS r_id,
+            r.employee_id AS r_employee_id,
+            r.education   AS r_education,
+            r.school      AS r_school,
+            r.summary     AS r_summary
+        FROM employee e
+        LEFT JOIN resume r ON r.employee_id = e.id
+        WHERE e.id = #{id}
+    </select>
+
+    <!--
+        ===== 一对多：<collection> =====
+
+        resultMap 中用 <collection> 映射嵌套集合。
+        LEFT JOIN 会产生多行（每个项目一行），MyBatis 依据 <id> 自动合并同一员工的多行。
+        ofType 指定集合元素的类型（区别于 javaType）。
+    -->
+    <resultMap id="EmployeeWithProjectsMap" type="com.example.demo.entity.EmployeeWithProjects">
+        <id     column="id"         property="id"/>
+        <result column="name"       property="name"/>
+        <result column="department" property="department"/>
+        <result column="position"   property="position"/>
+
+        <!--
+            <collection>：映射「一对多」嵌套集合。
+            property = Java 字段名（EmployeeWithProjects.projects）
+            ofType   = 集合元素类型（List<EmployeeProject> 中的 EmployeeProject）
+            MyBatis 通过 <id> 列（p_id）识别不同的项目行，相同员工 id 的多行会合并到同一 projects 列表。
+        -->
+        <collection property="projects" ofType="com.example.demo.entity.EmployeeProject">
+            <id     column="p_id"          property="id"/>
+            <result column="p_employee_id" property="employeeId"/>
+            <result column="p_name"        property="name"/>
+            <result column="p_role"        property="role"/>
+            <result column="p_start_year"  property="startYear"/>
+            <result column="p_end_year"    property="endYear"/>
+        </collection>
+    </resultMap>
+
+    <select id="findAllWithProjects" resultMap="EmployeeWithProjectsMap">
+        SELECT
+            e.id,
+            e.name,
+            e.department,
+            e.position,
+            p.id          AS p_id,
+            p.employee_id AS p_employee_id,
+            p.name        AS p_name,
+            p.role        AS p_role,
+            p.start_year  AS p_start_year,
+            p.end_year    AS p_end_year
+        FROM employee e
+        LEFT JOIN employee_project p ON p.employee_id = e.id
+        ORDER BY e.id, p.id
+    </select>
+
+    <select id="findWithProjectsById" resultMap="EmployeeWithProjectsMap">
+        SELECT
+            e.id,
+            e.name,
+            e.department,
+            e.position,
+            p.id          AS p_id,
+            p.employee_id AS p_employee_id,
+            p.name        AS p_name,
+            p.role        AS p_role,
+            p.start_year  AS p_start_year,
+            p.end_year    AS p_end_year
+        FROM employee e
+        LEFT JOIN employee_project p ON p.employee_id = e.id
+        WHERE e.id = #{id}
+        ORDER BY p.id
+    </select>
+
+</mapper>

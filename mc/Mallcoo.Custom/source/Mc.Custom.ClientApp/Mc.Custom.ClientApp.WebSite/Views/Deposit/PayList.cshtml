@@ -1,0 +1,241 @@
+﻿
+@{
+    ViewBag.Title = "充值记录";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+
+@section styles{
+    <link rel="stylesheet" href="@StyleUrl("~/assets/Deposit/css/index.css?v=1")" />
+
+}
+
+<div class="rechargePage">
+    <ul id="pay_list">
+
+    </ul>
+    <div class="loadnew" id="loadmsg" style="display:none">以上为全部</div>
+
+    <!--无数据-->
+    <div class="nodatas" style="display:none">
+        <img src="../../assets/yl/images/nodata.png" width="100%" />
+        <p class="tip font14">暂无数据</p>
+    </div>
+</div>
+
+
+
+
+
+<script type="text/x-handlebars-template" id="payList">
+    {{?it!=null}}
+    {{ for(var i in it){ }}
+    {{var data = it[i];}}
+
+    {{ var title = "";}}
+    {{ var refunded = "return1";}}
+    {{ var returnT = " 已退款";}}
+    {{ var returnS = "display:none";}}
+    {{ var money = "add";}}
+    {{ var moneyT = "" ;}}
+    {{ var moneyS = "";}}
+    {{ var waitpayS = "display:none";}}
+    {{ var time = data.CreateTime;}}
+    {{ var endTime = "";}}
+    {{ var detailUrl = ""; }}
+    {{ if(data.PayType == 2){ detailUrl = $SiteDomain_PayCenter + $mid + "/pay/payorder?id=" + data.PayOrderID; }  }}
+
+
+
+
+    {{ if(data.Status == 1){ }}
+
+    {{ if(data.PayType == 2){ title = "已充值（现金）"; } else {  title = "已充值（礼品卡）"; } }}
+    {{  moneyT = "+" + data.PayMoney + "元" ;}}
+    {{ time = data.PayTime;}}
+
+    {{ } else if(data.Status == 2){ }}
+
+    {{ title = "已支付待充值"; }}
+    {{ money = "fail" ;}}
+    {{  moneyT = "+" + data.PayMoney + "元" ;}}
+    {{ time = data.PayTime;}}
+
+
+    {{  } else if(data.Status == 3){ }}
+
+    {{ title = "待支付"; }}
+    {{ waitpayS = "" ;}}
+    {{ moneyS = "display:none";}}
+    {{ endTime = data.PayEndTime;}}
+
+
+
+
+    {{  } else if(data.Status == 11){ }}
+
+    {{ title = "充值失败 "; }}
+    {{ refunded = "return1";}}
+    {{ returnT = " 已退款";}}
+    {{ returnS = "";}}
+    {{ money = "cut";}}
+    {{ moneyT = "-" + data.PayMoney + "元" ;}}
+    {{ time = data.UpdateTime;}}
+
+    {{ if(data.PayType == 1){ title = "充值失败（礼品卡）"; returnS = "display:none"; moneyS = "display:none"; time = data.UpdateTime;} }}
+
+
+
+    {{  } else if(data.Status == 12){ }}
+
+    {{ title = "充值失败 "; }}
+
+
+    {{ refunded = "return2";}}
+    {{ returnT = " 退款中";}}
+    {{ returnS = "";}}
+    {{ money = "fail";}}
+    {{ moneyT = "-" + data.PayMoney + "元" ;}}
+    {{ time = data.UpdateTime;}}
+    {{ if(data.PayType == 1){ title = "充值失败（礼品卡）"; returnS = "display:none"; moneyS = "display:none"; time = data.UpdateTime;} }}
+
+
+    {{  } else if(data.Status == 13){ }}
+
+    {{ title = "充值失败 "; }}
+
+    {{ refunded = "return2";}}
+    {{ returnT = " 退款失败";}}
+    {{ returnS = "";}}
+    {{ money = "fail";}}
+    {{ moneyT = "-" + data.PayMoney + "元" ;}}
+    {{ time = data.UpdateTime;}}
+    {{ if(data.PayType == 1){ title = "充值失败（礼品卡）"; returnS = "display:none"; moneyS = "display:none"; time = data.UpdateTime;} }}
+
+
+    {{  } else if(data.Status == -1){ }}
+
+    {{ title = "支付失败"; }}
+    {{ moneyS = "display:none";}}
+
+    {{  } else if(data.Status == 0){ }}
+
+    {{ title = "已取消"; }}
+    {{ moneyS = "display:none";}}
+
+    {{ } }}
+
+
+    <li class="dis_flex" data-endtime="{{=endTime}}" data-href="{{=detailUrl}}">
+        <div class="left">
+            <!-- 已退款 return1 退款中 return2-->
+            <h4 class="tit dis_flex"><span class="ellipsis" style="margin-right:5px;">{{=title}}</span><b class="{{=refunded}}" style="{{=returnS}}">{{=returnT}}</b></h4>
+            <span class="time">{{=time}}</span>
+        </div>
+        <!-- 待支付 -->
+        <div class="waitpay" style="{{=waitpayS}}">
+            <span>去支付</span>
+            <p>剩余支付时间 <em id="h"></em>:<em id="m"></em>:<em id="s"></em></p>
+        </div>
+        <!-- 加 add 减 cut 加减失败 fail-->
+        <div class="money {{=money}}" style="{{=moneyS}}">{{=moneyT}}</div>
+    </li>
+
+
+    {{}}}
+    {{?}}
+
+</script>
+
+@section scripts{
+<script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+
+    <script>
+        var pageIndex = 1, pageSize = 2000;
+        var over = false; //所有数据
+        var loading = false; //加载状态
+        var page = {
+            init: function () {
+                var _this = this;
+                _this.getPayList();
+                _this.countdown();
+            },
+            getPayList: function () {
+
+                var _this = this;
+                var postData = {
+                    MallID: $mid,
+                    UID: util.getCookie("_uid"),
+                    PageIndex: pageIndex,
+                    PageSize: pageSize,
+                }
+                invokeAPI($SiteDomain_Custom_API + 'Deposit/GetPayList', postData, {
+                    successCallback: function (res) {
+                        if (res.d) {
+                            $(".nodatas").hide();
+                            $('#loadmsg').hide();
+
+                            var html = doT.template($('#payList').html())(res.d);
+                            if (util.isNullOrEmpty(html)) {
+                                $(".nodatas").show();
+                            } else {
+                                $('#pay_list').html(html);
+                                $('#loadmsg').show();
+                            }
+                        } else {
+                            $(".nodatas").show();
+                        }
+
+                    }, errorCallback: function () {
+                        $(".nodatas").show();
+                    }
+                });
+            },
+            countdown: function () {
+                var _this = this;
+                $("#pay_list .dis_flex").each(function (i, ele) {
+                    var end = $(this).data("endtime");
+                    if (util.isNullOrEmpty(end)) {
+                        return;
+                    }
+                    var now = +new Date();
+                    var endTime = +new Date(end.replace(/-/g, "/"));
+                    var leftTime = parseInt((endTime - now) / 1000);
+                    if (leftTime < 0) {
+                        $(this).find('.waitpay').remove();
+                        $(this).find('.ellipsis').html("已取消");
+                        return;
+                    }
+                    var s = leftTime % 60;
+                    var m = parseInt(leftTime / 60 % 60);
+                    var h = parseInt(leftTime / 3600 % 24);
+                    $(this).find('#h').html(h);
+                    $(this).find('#m').html(m);
+                    $(this).find('#s').html(s);
+                    $(this).find(".waitpay").show();
+                })
+                setTimeout(function () {
+                    _this.countdown();
+                }, 1000);
+            },
+            goPayPage: function (PayOrderID) {
+                app.gotoPage($SiteDomain_PayCenter + $mid + "/pay/payorder?id=" + PayOrderID);
+            },
+        }
+        app.onReady(function () {
+
+            var userid = util.getCookie("_uid");
+            if (util.isNullOrEmpty(userid)) {//判断是否登录，增加开卡来源
+                var regparam = "_ops_id=20003&_ops_data=" + encodeURIComponent("定制储值卡") + "&";
+                let loginUrl = $SiteDomain_UserCenter_WebSite + $mid + '/login/?' + regparam + 'redirectUrl=' + encodeURIComponent(window.location.href);
+                app.gotoPage(loginUrl);
+            } else {
+                page.init();
+
+            }
+        })
+        app.onAction(function () {
+
+        })
+
+    </script>
+}

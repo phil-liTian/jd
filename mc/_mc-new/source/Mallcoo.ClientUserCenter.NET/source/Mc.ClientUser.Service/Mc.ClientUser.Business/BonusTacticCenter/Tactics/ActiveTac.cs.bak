@@ -1,0 +1,271 @@
+﻿
+using Mc.ClientUser.Entity;
+using Mc.ClientUser.Service.ContractModel;
+using Mc.ClientUser.ThirdPartAgent;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using Mc.Mall.Code;
+using Mc.ClientUser.Repository;
+using Mc.ClientUser.Code;
+using Mc.ClientUser.Enum;
+using MongoDB.Repository;
+using Mc.ClientUser.ThirdPartAgent.Model;
+
+namespace Mc.ClientUser.Business.BonusTacticCenter.Tactics
+{
+    /// <summary>
+    /// 活跃积分
+    /// </summary>
+    public class ActiveTac : BonusTacticSuper
+    {
+        #region 仓储
+        private GroupBonusHistoryUserRepo groupbonushistoryuserrep
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<GroupBonusHistoryUserRepo>();
+            }
+        }
+        private BonusHistoryUserRepo bonushistoryuserrep
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<BonusHistoryUserRepo>();
+            }
+        }
+
+        private ActiveBonusRuleRepo activeBonusRuleRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<ActiveBonusRuleRepo>();
+            }
+        }
+
+        private ActiveBonusRuleHistoryRepo activeBonusRuleHistoryRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<ActiveBonusRuleHistoryRepo>();
+            }
+        }
+
+        private MallCardRepo mallCardRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<MallCardRepo>();
+            }
+        }
+        private ProjectConfigRepo projectConfigRepo
+        {
+            get
+            {
+                return RepositoryContainer.Resolve<ProjectConfigRepo>();
+            }
+        }
+
+        #endregion
+
+        public override async Task<BonusPostResponse> Handling(long mallID, long shopID, long userID, Enum.BonusAction bac, string refid, string r, double? bonus, double? cost, string tradeSerialNo, DateTime? BonusTime, long creatorID, string Creator, bool isOnlyCkeck = false, string shopCode = "", string deviceID = "", int channelID = 0, string channelName = ""
+            , string remark1 = ""
+            , string remark2 = ""
+            , string remark3 = ""
+            , string remark4 = ""
+            , string other = ""
+            , string appchannelID = ""
+            , string appchannelName = ""
+            ,Mc.ClientUser.Enum.PayType paytype = 0, int BusinessSourceID = 0,
+            string BusinessSourceData = ""
+            )
+        {
+            BonusPostResponse res = new BonusPostResponse();
+            double getbonus = 0;
+            ActiveBonusRule activebonusrule = null;
+            var userContext = await ThirdPartContext.GetUserHelper(mallID);
+            var mallCard = await userContext.GetMallCard(mallID, userID: userID);
+            //var mallCard = await mallCardRepo.GetAsync(x => x.MallID == mallID && x.UID == userID && x.Status == Mall.Enum.Status.Normal && x.IsBindUser == true, readPreference: MongoDB.Driver.ReadPreference.PrimaryPreferred);
+            if (mallCard == null || mallCard.CardTypeID == null)//找不到用户的会员卡
+            {
+                res.Code = CodeEnum.MallCardIsNull.GetValue();
+                res.Message = CodeEnum.MallCardIsNull.GetDesc();
+                return res;
+            }
+            if (bonus.HasValue == false || bonus.Value <= 0)
+            {
+                DateTime now = DateTime.Now;
+
+                var activebonusrulelist = await activeBonusRuleRepo.GetListAsync(t => t.MallID == mallID && t.Status == Mall.Enum.Status.Normal && t.BonusAction == bac && t.ExpTimeStart < now && t.ExpTimeEnd > now, sortExp: t => t.Weight, sortType: MongoDB.Repository.SortType.Descending);
+                if (activebonusrulelist != null && activebonusrulelist.Count > 0)
+                {
+                    activebonusrule = activebonusrulelist.OrderByDescending(t => t.Weight).ThenByDescending(t => t.CreateTime).FirstOrDefault();
+                }
+
+                if (activebonusrule != null)
+                {
+                    if (bac == BonusAction.NewUser)
+                    {
+                        getbonus = activebonusrule.Bonus;
+                    }
+                    else
+                    {
+                        var memberCardMBonusRule = activebonusrule.MemberCardMBonusRuleList != null ? activebonusrule.MemberCardMBonusRuleList.Where(t => t.MemberCardConfigID == mallCard.CardTypeID.Value).FirstOrDefault() : null;
+                        if (memberCardMBonusRule != null)
+                        {
+                            getbonus = activebonusrule.Bonus * memberCardMBonusRule.Multiple;
+                        }
+                        else
+                        {
+                            getbonus = activebonusrule.Bonus;
+                        }
+                    }
+
+                }
+                else
+                {
+                    res.Code = BonusCodeEnum.NoBobusTactic.GetValue();
+                    res.Message = BonusCodeEnum.NoBobusTactic.GetDesc();
+                    return res;
+                }
+            }
+            else
+            {
+                getbonus = bonus.Value;
+            }
+
+            var projectconfig = await projectConfigRepo.GetAsync(t => t.IDList.Contains(mallID));
+
+            if (projectconfig != null && projectconfig.IsGroupMember)
+            {
+                var boushistory1 = await groupbonushistoryuserrep.GetAsync(t => t.ProjectType == projectconfig.ID && t.UserID == userID && t.BonusAction == bac && t.RefID == refid);
+                if (boushistory1 != null)
+                {
+                    res.Code = CodeEnum.RepeatSubmit.GetValue();
+                    res.Message = CodeEnum.RepeatSubmit.GetDesc();
+                    return res;
+                }
+            }
+            else
+            {
+                //判断操作是否重复提交
+                var boushistory = await bonushistoryuserrep.GetAsync(t => t.MallID == mallID && t.UserID == userID && t.BonusAction == bac && t.RefID == refid);
+                if (boushistory != null)
+                {
+                    res.Code = CodeEnum.RepeatSubmit.GetValue();
+                    res.Message = CodeEnum.RepeatSubmit.GetDesc();
+                    return res;
+                }
+
+            }
+
+
+            //判断积分上限
+            var historylimit = await BasicTac.BonusHistoryLimitCheck(mallID, userID, bac, getbonus, BonusTime.Value);
+            if (!historylimit)
+            {
+                res.Code = BonusCodeEnum.AboveLimit.GetValue();
+                res.Message = BonusCodeEnum.AboveLimit.GetDesc();
+                return res;
+            }
+
+            var desc = !string.IsNullOrEmpty(r) ? r : bac.GetDesc();
+            //更改积分
+            var userhelper = await ThirdPartContext.GetUserHelper(mallID);
+            BonusUpdateDModel result = new BonusUpdateDModel();
+            var model = new BonusHistoryUser();
+            model.MallID = mallID;
+
+            model.UserID = userID;
+            model.RefID = refid;
+            model.BonusAction = bac;
+            model.ActionName = bac.GetDesc();
+            model.Bonus = getbonus;
+
+            model.RealBonus = getbonus;
+            model.Desc = desc;
+            model.BonusTime = BonusTime.HasValue ? BonusTime.Value : DateTime.Now;
+            model.UpdateTime = DateTime.Now;
+            model.CreatorID = creatorID;
+            model.Creator = Creator;
+            model.UpdatorID = creatorID;
+            model.Updator = Creator;
+            model.CalculateTime = BonusTime.HasValue ? BonusTime.Value : model.UpdateTime;
+            model.AppchannelID = appchannelID;
+            model.AppchannelName = appchannelName;
+
+            model.Remark1 = remark1;
+            model.Remark2 = remark2;
+            model.Remark3 = remark3;
+            model.Remark4 = remark4;
+            model.Other = other;
+            model.BusinessSourceID = BusinessSourceID;
+            model.BusinessSourceData = BusinessSourceData;
+
+            if (getbonus > 0 && (userhelper.IsThirdCRM() || await userhelper.CRMType(mallID) == 3))
+            {
+                await EventBounsTaskManager.AddEventBusTask(model);
+            }
+            else
+            {
+                result = await userhelper.UpdateBonus(mallID, userID, getbonus, "", bac, desc, refid, other: other);
+
+                if (result.DStatus == 1)
+                {
+                    //会员积分历史
+                    model.UsableBonus = result.MallCard.Bonus;
+                    model.MallCardID = result.MallCard.ID;
+                    model.CardNo = result.MallCard.CardNo;
+                    model.OpenCardNo = result.MallCard.RefID;
+                    model.Mobile = result.MallCard.Mobile;
+
+                    await bonushistoryuserrep.InsertAsync(model);
+                    //记录集团能商场积分记录
+                    if (projectconfig != null)
+                    {
+                        var groupbonushistoryuser = new GroupBonusHistoryUser()
+                        {
+                            ProjectType = projectconfig.ID,
+                            BonusAction = model.BonusAction,
+                            BonusChannel = model.BonusChannel,
+                            BonusChannelName = model.BonusChannelName,
+                            BonusTime = model.BonusTime,
+                            RefID = model.RefID,
+                            UserID = model.UserID,
+                        };
+                        await groupbonushistoryuserrep.InsertAsync(groupbonushistoryuser);
+                    }
+                    res.Data.GetBonus = getbonus;
+                    res.Data.Bonus = result.MallCard.Bonus;
+                    res.Data.TotalBonus = result.MallCard.TotalBonus;
+
+                    //积分上限历史
+                    await BasicTac.UpdateBonusHistoryLimit(mallID, userID, bac, getbonus, BonusTime.Value);
+
+                    if (activebonusrule != null)
+                    {
+                        // 活跃积分规则匹配log
+                        ActiveBonusRuleHistory activeBonusRuleHistory = new ActiveBonusRuleHistory()
+                        {
+                            MallID = mallID,
+                            UserID = userID,
+                            RefID = refid,
+                            Bonus = activebonusrule.Bonus,
+                            ActiveBonusRuleID = activebonusrule.ID,
+                            RuleName = activebonusrule.RuleName
+                        };
+                        await activeBonusRuleHistoryRepo.InsertAsync(activeBonusRuleHistory);
+                    }
+                }
+            }
+
+
+            res.Code = result.DStatus;
+            res.Message = result.Message;
+
+            return res;
+        }
+    }
+}

@@ -1,0 +1,394 @@
+;(function (global) {
+  _isAppNative = function () {
+    return _type == 1 || _type == 2
+  }
+
+  _isWeixin = function () {
+    return _type == 5
+  }
+
+  function AppNative() {
+    this.isAppNative = _isAppNative
+    this.isWeixin = _isWeixin
+  }
+
+  //页面跳转
+  AppNative.prototype.gotoPage = function (url) {
+    url = url.replace(/\s+/g, '')
+
+    if (_isAppNative() && global.MallcooJavaScriptInterface && global.MallcooJavaScriptInterface.openPage) {
+      MallcooJavaScriptInterface.openPage(url)
+    } else {
+      window.location.href = url
+    }
+  }
+
+  //后退
+  AppNative.prototype.backPage = function () {
+    if (_isAppNative() && global.MallcooJavaScriptInterface && global.MallcooJavaScriptInterface.pageExit) {
+      try {
+        MallcooJavaScriptInterface.pageExit()
+      } catch (ex) {
+        alert(ex)
+      }
+    } else {
+      ui_ctrl.showLoading('页面跳转中...')
+      if (document.referrer == '') {
+        window.location.href = $HomeUrl
+        return
+      }
+      history.go(-1)
+    }
+  }
+
+  //#endregion
+
+  //#region 支付
+
+  //支付
+  AppNative.prototype.pay = {
+    //微信支付
+    weixinpay: function (payurl, redirecturl) {
+      if (_isAppNative()) {
+        //window.location.href = "mallcooapp://pay/weixinpay?payurl=" + payurl + "&redirecturl=" + redirecturl;
+        try {
+          MallcooJavaScriptInterface.onWeixinPay(payurl, redirecturl)
+        } catch (ex) {
+          alert(ex)
+        }
+      } else {
+        alert('暂不支持')
+      }
+    },
+    //支付宝支付
+    alipay: function (payurl, redirecturl) {
+      if (_isAppNative()) {
+        //window.location.href = "mallcooapp://pay/alipay?payurl=" + payurl + "&redirecturl=" + redirecturl;
+        try {
+          MallcooJavaScriptInterface.onAliPay(payurl, redirecturl)
+        } catch (ex) {
+          alert(ex)
+        }
+      } else {
+        alert('暂不支持')
+      }
+    },
+  }
+
+  //#endregion
+
+  //#region 设备接口
+
+  //设备接口
+  AppNative.prototype.device = {
+    //注册摇一摇事件
+    shake: function (readycallbackName, shakecallbackName) {
+      if (_isAppNative()) {
+        try {
+          //window.location.href = "mallcooapp://device/shake?readycallback=" + readycallback + "&shakecallback=" + shakecallback;
+          MallcooJavaScriptInterface.deviceShake(readycallbackName, shakecallbackName)
+        } catch (ex) {
+          alert(ex)
+        }
+      } else {
+        alert('暂不支持')
+      }
+    },
+    //停止摇一摇
+    stopshake: function () {
+      if (_isAppNative()) {
+        try {
+          //window.location.href = "mallcooapp://device/stopshake";
+          MallcooJavaScriptInterface.stopShake()
+        } catch (ex) {
+          alert(ex)
+        }
+      } else {
+        alert('暂不支持')
+      }
+    },
+    //重启摇一摇
+    restartshake: function () {
+      if (_isAppNative()) {
+        try {
+          //window.location.href = "mallcooapp://device/restartshake";
+          MallcooJavaScriptInterface.restartShake()
+        } catch (ex) {
+          alert(ex)
+        }
+      } else {
+        alert('暂不支持')
+      }
+    },
+
+    //打电话
+    phoneCall: function (number) {
+      if (_isAppNative()) {
+        try {
+          //window.location.href = "mallcooapp://device/call?number=" + number;
+          MallcooJavaScriptInterface.callPhone(number + '')
+        } catch (ex) {
+          alert(ex)
+        }
+      }
+    },
+
+    //二维码扫描
+    qrScan: function (qrCallbackName) {
+      if (_isAppNative()) {
+        try {
+          MallcooJavaScriptInterface.onQrScan('扫二维码', qrCallbackName)
+        } catch (ex) {
+          alert(ex)
+        }
+      } else {
+        alert('暂不支持')
+      }
+    },
+    //拍照
+    opendCamera: function (callbackName) {
+      if (_isAppNative() && global.MallcooJavaScriptInterface && global.MallcooJavaScriptInterface.opendCamera) {
+        try {
+          MallcooJavaScriptInterface.opendCamera(callbackName)
+        } catch (ex) {
+          alert(ex)
+        }
+      }
+    },
+  }
+
+  //#endregion
+
+  //#region 切换商场
+
+  /*切换商场
+   *@ @ mid 商场MID
+   */
+  AppNative.prototype.resetMallId = function (mid) {
+    if (_isAppNative()) {
+      try {
+        MallcooJavaScriptInterface.resetMallId(mid)
+      } catch (ex) {
+        alert(ex)
+      }
+    } else {
+      alert('暂不支持')
+    }
+  }
+
+  //#endregion
+
+  //#region 返回首页
+
+  /*
+   *@ goBackHome 返回首页
+   */
+  AppNative.prototype.goBackHome = function (mid) {
+    mid = mid || null
+    if (_isAppNative()) {
+      try {
+        MallcooJavaScriptInterface.goBackHome(mid)
+      } catch (ex) {
+        alert(ex)
+      }
+    } else {
+      window.location.href = $HomeUrl
+    }
+  }
+
+  //#endregion
+
+  //#region Header与app对接
+
+  //AppNative.prototype.initHeader = {
+  //    right: function (title, isLine, btnTxt1, btnImg1, callBack1, btnTxt2, btnImg2, callBack2, titleBtnCallback) {
+  //        title = title || "";
+  //        isLine = isLine || "";
+  //        btnTxt1 = btnTxt1 || "";
+  //        btnImg1 = btnImg1 || "";
+  //        callBack1 = callBack1 || "";
+  //        btnTxt2 = btnTxt2 || "";
+  //        btnImg2 = btnImg2 || "";
+  //        callBack2 = callBack2 || "";
+  //        titleBtnCallback = titleBtnCallback || "";
+  //        if (_isAppNative()) {
+  //            window.location.href = "mallcooApp://webview/initHeader?title=" + encodeURIComponent(title)
+  //                                    + "&haveLine=" + encodeURIComponent(isLine)
+  //                + "&rightBtnTxt=" + encodeURIComponent(btnTxt1) + "&rightBtnImg=" + encodeURIComponent(btnImg1) + "&rightBtnCallback=" + callBack1
+  //              + "&rightBtn2Txt=" + encodeURIComponent(btnTxt2) + "&rightBtn2Img=" + encodeURIComponent(btnImg2) + "&rightBtn2Callback=" + callBack2
+  //            + "&titleBtnCallback=" + titleBtnCallback;
+  //        }
+  //    }
+  //}
+
+  AppNative.prototype.header = {
+    /*
+     * 传入参数
+     *@ txt 文字内容
+     *@ callbackName 点击之后调用的js方法
+     */
+    rightText: function (txt, callbackName) {
+      if (_isAppNative()) {
+        MallcooJavaScriptInterface.onHeaderRightText(txt, callbackName)
+      }
+    },
+
+    /*
+     * 传入参数
+     *@ rightStr 文字内容
+     *@  图标地址
+     *@ onHeaderRightTextWithImgResultJavaScript 点击之后调用的js方法
+     *@ imgLocation 0,左边 1,右边
+     */
+    rightTextWithImg: function (txt, url, callbackName, imgLocation) {
+      if (_isAppNative()) {
+        MallcooJavaScriptInterface.onHeaderRightTextWithImg(txt, url, callbackName, imgLocation)
+      }
+    },
+    /*
+     * 传入参数
+     *@  图标地址
+     *@ onHeaderRightImageResultJavaScript 点击之后调用的js方法
+     */
+    onHeaderRightImage: function (imgUrl, callback) {
+      if (_isAppNative() && MallcooJavaScriptInterface && MallcooJavaScriptInterface.onHeaderRightImage) {
+        MallcooJavaScriptInterface.onHeaderRightImage(imgUrl, callback)
+      }
+    },
+    /*
+     * 传入参数
+     *@ leftStr 文字内容
+     *@ onHeaderLeftTextResultJavaScript 点击之后调用的js方法
+     * htmlStr例（良食局首页）：<big><big><font color="#DF380F">天津</font></big></big><font color="#ffffff">良食局</font>
+     */
+    onHeaderLeftText: function (htmlStr, callback) {
+      if (_isAppNative() && MallcooJavaScriptInterface && MallcooJavaScriptInterface.onHeaderLeftText) {
+        MallcooJavaScriptInterface.onHeaderLeftText(htmlStr, callback)
+      }
+    },
+  }
+
+  //#endregiongo
+
+  //#region 搜索页面
+
+  /*
+   *@ openSearchPage 打开搜索页面
+   *传入参数
+   *@ option {url(搜索页面地址),hintstring(搜索框hint占位内容),rightstring(右边文字按钮内容),rightimgstring(右边图标按钮链接),suggestjavascript(suggest调用的js方法),searchjavascript(搜索调用的js方法)}(具体参照下面写法)
+   *返回参数
+   *@ suggestStr suggest内容
+   *@ searchStr 搜索内容
+   */
+  AppNative.prototype.openSearchPage = function (option) {
+    option.url = option.url || ''
+    option.hintstring = option.hintstring || ''
+    option.rightstring = option.rightstring || ''
+    option.rightimgstring = option.rightimgstring || ''
+    option.suggestjavascript = option.suggestjavascript || ''
+    option.searchjavascript = option.searchjavascript || ''
+
+    if (_isAppNative()) {
+      //{\"url\":\"",\"hintstring\":\"写点什么吧\",\"rightstring\":\"搜索\",\"rightimgstring\":\"\",\"suggestjavascript\":\"suggestjavascript\",\"searchjavascript\":\"searchjavascript\"};
+      try {
+        MallcooJavaScriptInterface.openSearchPage(option)
+      } catch (ex) {
+        alert(ex)
+      }
+    }
+  }
+
+  //#endregion
+
+  //#region user
+
+  //登录设置token
+  AppNative.prototype.onUserLogin = function (userToken) {
+    if (_isAppNative() && global.MallcooJavaScriptInterface && global.MallcooJavaScriptInterface.onUserLogin) {
+      try {
+        MallcooJavaScriptInterface.onUserLogin(userToken)
+      } catch (ex) {
+        alert(ex)
+      }
+    }
+  }
+
+  //登出
+  AppNative.prototype.onUserLogout = function () {
+    if (_isAppNative() && global.MallcooJavaScriptInterface && global.MallcooJavaScriptInterface.onUserLogout) {
+      try {
+        MallcooJavaScriptInterface.onUserLogout()
+      } catch (ex) {
+        alert(ex)
+      }
+    }
+  }
+
+  //#endregion
+
+  //#region 分享
+  /*
+   * 传入参数
+   *@ sr 新浪分享内容
+   *@ wr 微信分享内容
+   *@ wu 微信转发链接
+   *@ au QQ分享内容
+   *@ imgUrl 分享的图片链接地址
+   *@ title 微信分享标题
+   *@ callbackName 分享成功后调用的js方法名称
+   */
+  AppNative.prototype.webview = {
+    //分享（sr:新浪微博转发内容,wr:微信转发内容,wu|微信转发链接,au|app下载地址）
+    share: function (sr, wr, wu, au, imgUrl, title, callbackName) {
+      imgUrl = imgUrl || ''
+      sr = sr || ''
+      wr = wr || ''
+      wu = wu || ''
+      au = au || ''
+      title = title || ''
+      if (_isAppNative()) {
+        //window.location.href = "mallcooapp://webview/share?sr=" + encodeURIComponent(sr)
+        //    + "&wr=" + encodeURIComponent(wr)
+        //    + "&wu=" + encodeURIComponent(wu)
+        //    + "&au=" + encodeURIComponent(au)
+        //    + "&imgUrl=" + encodeURIComponent(imgUrl)
+        //;
+        try {
+          MallcooJavaScriptInterface.webviewShare(sr, wr, wu, au, imgUrl, title, callbackName)
+        } catch (ex) {
+          alert(ex)
+        }
+      } else {
+        // 分享弹出框
+        $.Zebra_Dialog($('#sharebox').html(), { buttons: false })
+        $('.sharebox').show()
+        $('.showbox_mask').hide()
+        $('#commShowBox').hide()
+      }
+    },
+  }
+
+  //#endregion
+
+  //#region 首页搜索头部
+
+  //传入参数
+  //@ searchJsonString {url(搜索页面地址),hintstring(搜索框hint占位内容),rightstring(右边文字按钮内容),rightimgstring(右边图标按钮链接),suggestjavascript(suggest调用的js方法),searchjavascript(搜索调用的js方法),rightstringjavascript（右边文字js方法）}(注意是json格式的字符串)
+  //"{\"url\":\"\",\"hintstring\":\"写点什么吧\",\"rightstring\":\"搜索\",\"rightimgstring\":\"\",\"suggestjavascript\":\"suggestjavascript\",\"rightstringjavascript\":\"rightstringjavascript\",\"searchjavascript\":\"searchjavascript\"}"
+  //返回参数
+  //suggestStr suggest内容
+  //searchStr 搜索内容
+  AppNative.prototype.createSearchHeader = function (initSearchContent) {
+    if (_isAppNative() && global.MallcooJavaScriptInterface && global.MallcooJavaScriptInterface.createSearchHeader) {
+      try {
+        MallcooJavaScriptInterface.createSearchHeader(JSON.stringify(initSearchContent))
+      } catch (ex) {
+        alert(ex)
+      }
+    }
+  }
+
+  //#endregion
+
+  global.appNative = new AppNative()
+})(window)

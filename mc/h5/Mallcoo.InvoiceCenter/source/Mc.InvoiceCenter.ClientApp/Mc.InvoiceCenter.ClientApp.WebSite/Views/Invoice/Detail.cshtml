@@ -1,0 +1,448 @@
+﻿
+@{ ViewBag.Title = "电子发票详情";
+    ViewBag.BodyClass = "bodyClass";
+    Layout = "~/Views/Shared/_Layout.cshtml"; }
+
+@section styles{
+    <link rel="stylesheet" href="@StyleUrl("~/assets/css/electronic_invoices.min.css")">
+    <style>
+        .Z_D-tpl-1 {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%,-50%);
+            -webkit-transform: translate(-50%,-50%);
+            z-index: 10000;
+        }
+
+            .Z_D-tpl-1 .ei-sendpop {
+                background: #fff;
+                border-radius: 5px;
+                width: 295px;
+            }
+
+            .Z_D-tpl-1 .eipop-close-btn {
+                margin-top: 50px;
+                text-align: center;
+            }
+
+                .Z_D-tpl-1 .eipop-close-btn .Sicon-close {
+                    font-size: 40px;
+                }
+
+                    .Z_D-tpl-1 .eipop-close-btn .Sicon-close:before {
+                        color: #fff;
+                    }
+
+            .Z_D-tpl-1 .title {
+                font-size: 18px;
+                color: #333;
+                text-align: center;
+            }
+
+            .Z_D-tpl-1 .ei-email-input {
+                margin-top: 31px;
+                border-radius: 21px;
+            }
+
+            .Z_D-tpl-1 .s_btn_lg {
+                border-radius: 21px;
+            }
+    </style>
+}
+
+
+
+<div class="wrap ei-pb-50" id="bodyinfo" style="display:none">
+    <div class="ei-item-menu">
+        <div class="ei-item bg-light border-lighten-222">
+            <div class="ei-item-inner dis_flex">
+                <p class="box_flex cor_f_1">开票金额</p>
+                <span class="fc_default" id="InvoiceAmount"></span>
+            </div>
+        </div>
+        <div class="ei-item bg-light border-lighten-222">
+            <div class="ei-item-inner dis_flex" id="itemToggle">
+                <p class="cor_f_1 box_flex">开票详情</p>
+                <span class="ei-arrow cor-66" style="display:none">展开</span>
+            </div>
+            <ul class="ei-item-toggle border-lighten-222" id="list"></ul>
+        </div>
+    </div>
+
+    <div class="ei-item bg-light mart10">
+        <div class="dis_flex ei-item-inner">
+            <p class="cor_f_1 box_flex">开票状态</p>
+            <span class="fc_default" id="status"></span>
+        </div>
+    </div>
+
+    <div class="ei-item bg-light mart10" id="info">
+
+    </div>
+
+    <div class="ei-item-menu mart10">
+        <div class="ei-item bg-light border-lighten-222" id="wxstatus">
+            <div class="dis_flex ei-item-inner">
+                <i class="ei-item-pic ei-item-pic--wx1"></i>
+                <p class="cor_f_1 box_flex">微信卡包</p>
+                <span id="weixinstatus"></span>
+            </div>
+        </div>
+        <div class="ei-item bg-light border-lighten-222" id="estatus">
+            <div class="dis_flex ei-item-inner">
+                <i class="ei-item-pic ei-item-pic--email"></i>
+                <p class="cor_f_1 box_flex">邮箱</p>
+                <span id="emailstatus"></span>
+            </div>
+        </div>
+    </div>
+    <div class="fixed_double_btns">
+        <a class="fc_default" href="javascript:;" id="pdfurl">查看发票</a>
+        <a class="bg_default" href="javascript:;" id="sendemail">重发发票</a>
+    </div>
+</div>
+
+<!-- 非微信环境弹窗 -->
+<div class="Z_D-tpl-1" style="display: none;">
+    <div class="ei-sendpop ei-pop-1">
+        <div class="title">重发发票</div>
+        <div class="ei-email-input">
+            <i class="ei-item-pic ei-item-pic--email"></i>
+            <input class="js-email-input" id="emailaddress" type="text" placeholder="输入接收邮箱地址">
+        </div>
+        <button type="button" id="sendemaildo" class="s_btn_lg bg_default font14 mart10 disabled js-sendEmailBtn">发送至我的邮箱</button>
+    </div>
+    <div class="eipop-close-btn"><i id="emailclose" class="Sicon-close"></i></div>
+</div>
+<div class="mask" style="display: none;"></div>
+
+
+<div class="wrap" id="none_list" style="display:none">
+    <div class="ei-record-container">
+        <div class="ei-record-nodata">
+            <div class="tipnodata"></div>
+            <p class="cor-66">没有电子发票开票记录哦</p>
+        </div>
+    </div>
+</div>
+
+<script type="text/x-dot-template" id="invoiceList">
+
+    {{?it != null}}
+
+    <li>
+        <div class="dis_flex cor_f_1">
+            <p class="box_flex ellipsis">开票业务</p>
+            <span>{{=it.BusinessType_S}}</span>
+        </div>
+    </li>
+    <li>
+        {{if(it.OrderNum == 1){}}
+
+        {{} else if(it.OrderNum > 1){ }}
+
+        <div class="dis_flex cor_f_1">
+            <p class="box_flex ellipsis">合并开票订单数</p>
+            <span>{{=it.OrderNum}}笔订单</span>
+        </div>
+
+        {{}}}
+
+    </li>
+
+    <li>
+
+        {{if(it.ProjectList.length == 1){}}
+        {{var data = it.ProjectList[0];}}
+
+
+        <div class="dis_flex cor_f_1">
+            <p class="box_flex ellipsis">开票项目</p>
+            <span>{{=data.spmc}}</span>
+        </div>
+        {{} else if(it.ProjectList.length > 1){ }}
+
+        <div class="dis_flex cor_f_1">
+            <p class="box_flex ellipsis">开票项目</p>
+            <span></span>
+        </div>
+        <ul>
+
+            {{for(i=0;i<it.ProjectList.length;i++){}}
+            {{var datal = it.ProjectList[i];}}
+
+            <li>
+                <div class="dis_flex">
+                    <p class="box_flex ellipsis">{{=datal.spmc}} x{{=datal.sl}}</p>
+                    <span>¥{{=datal.je}}</span>
+                </div>
+            </li>
+
+            {{}}}
+
+        </ul>
+        {{}}}
+    </li>
+
+    {{?}}
+</script>
+
+<script type="text/x-dot-template" id="infoList">
+
+    {{?it != null}}
+    {{var stylenone = "display:none";}}
+    {{?(it.InvoiceStatus == 3 )}}
+    {{stylenone = "";}}
+    {{?}}
+    <div class="dis_flex ei-item-inner" style="{{=stylenone}}">
+        <p class="cor_f_1 box_flex">开票时间</p>
+        <span>{{=dateInit(it.InvoiceTime)}}</span>
+    </div>
+    <ul class="ei-item-cp border-lighten-222">
+        <li class="ei-time-item">
+            <span class="cor_f_1">付款方</span>
+            <p>{{=it.BuyerTaxName}}</p>
+        </li>
+        <li class="ei-time-item">
+            <span class="cor_f_1">收款方</span>
+            <p>{{=it.SalesTaxName}}</p>
+        </li>
+    </ul>
+
+
+
+    {{?}}
+</script>
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script>
+        var page = {
+            event: function () {
+                $('#itemToggle').click(function () {
+
+                    var $parent = $(this).closest('.ei-item');
+                    var $arrow = $(this).find('.ei-arrow');
+
+                    if ($arrow.css("display") === 'none') {
+                        return;
+                    }
+                    $parent.toggleClass('is-open');
+                    if ($parent.hasClass('is-open')) {
+                        $arrow.html('收起');
+                    } else {
+                        $arrow.html('展开');
+                    }
+                });
+
+                $('#pdfurl').click(function () {
+                    var ua = navigator.userAgent.toLowerCase();
+                    //if (ua.match(/MicroMessenger/i) == "micromessenger") {
+                    //    alert('微信暂不支持下载!')
+                    //    return;
+                    //}
+
+                    var pdfUrl = $(this).attr("data-val");
+                    if (/(iPhone|iPad|iPod|iOS)/i.test(ua)) {
+                        window.location.href = decodeURIComponent(pdfUrl);
+                    }
+                    else
+                    {
+                        var fileurl = $SiteDomain + $mid + "/Common/PdfStream?" + 'pdf=' + pdfUrl;
+                        var url = encodeURIComponent(fileurl);
+                        var pageLink = $SiteDomain + 'assets/js/pdfJs/web/viewer.html?file=' + url;
+                        window.location.href = pageLink;
+                    }
+                });
+
+                $("#emailclose").click(function () {
+                    $(".Z_D-tpl-1").hide();
+                    $(".mask").hide();
+                });
+
+                $("#sendemail").click(function () {
+                    $(".Z_D-tpl-1").show();
+                    $(".mask").show();
+                });
+
+                $(document).on('input propertychange', '.js-email-input', function () {
+                    var val = $(this).val();
+                    var reg = new RegExp(@("/^(\\w-*\\.*)+@(\\w-?)+(\\.\\w{2,})+$/"));
+                    if (reg.test(val)) {
+                        $('.js-sendEmailBtn').removeClass('disabled');
+                    } else {
+                        $('.js-sendEmailBtn').addClass('disabled');
+                    }
+                });
+
+                $("#sendemaildo").click(function () {
+                    page.doSendEmail();
+                });
+
+            },
+            getDetail: function () {
+                var _this = this;
+
+                var postData = {
+                    MallID: $mid,
+                    InvoiceOrderNo: '@ViewBag.OrderNo',
+                    UID: util.getCookie("_uid")
+                }
+                $("#bodyinfo").hide();
+                $("#none_list").show();
+
+                invokeAPI($SiteDomain_API + "InvoiceOrder/QueryInvoiceOrder", postData, {
+                    successCallback: function (res) {
+                        if (res.d != null) {
+                            var data = res.d;
+                            if (data.InvoiceStatus == 2 || data.InvoiceStatus == 3 || data.InvoiceStatus == -3) {
+                                $("#none_list").hide();
+                                $("#bodyinfo").show();
+                            }
+                            if (data.Email) {
+                                $("#emailaddress").val(data.Email);
+                                $("#sendemaildo").removeClass("disabled");
+                            }
+                            var ia = "￥" + data.InvoiceAmount_S;
+                            $('#InvoiceAmount').text(ia);
+
+                            if (data.ProjectList != null) {
+                                var invoice_list = doT.template($('#invoiceList').html());
+                                var invoice_str = invoice_list(data);
+                                $('#list').append(invoice_str);
+
+                                $('#status').text(data.InvoiceStatus_S);
+                                var calssn = 'ei-status0';
+                                switch (data.InvoiceStatus) {
+                                    case 1:
+                                        calssn = "fc_default";
+                                        break;
+                                    case 2:
+                                        calssn = "ei-status1";
+                                        break;
+                                    case 3:
+                                        calssn = "ei-status2";
+                                        $('#status').text('已开票');
+                                        break;
+                                }
+                                $('#status').attr('class', calssn);
+                                $('#wxstatus').show();
+                                switch (data.WxCardStatus) {
+                                    case 0:
+                                    case -1:
+                                        $('#wxstatus').hide();
+                                        break;
+                                    case 1:
+                                        $('#weixinstatus').text('待放入微信卡包');
+                                        break;
+                                    case 2:
+                                        $('#weixinstatus').text('已放入微信卡包');
+                                        break;
+                                    default:
+                                        $('#weixinstatus').text('放入微信卡包失败');
+                                        break;
+                                }
+
+                                $('#estatus').show();
+                                switch (data.EmailStatus) {
+                                    case 0:
+                                    case -1:
+                                        $('#estatus').hide();
+                                        break;
+                                    case 1:
+                                        $('#emailstatus').text('待发送');
+                                        break;
+                                    case 2:
+                                        $('#emailstatus').text('已发送至邮箱');
+                                        break;
+                                    default:
+                                        $('#emailstatus').text('发送至邮箱失败');
+                                        break;
+                                }
+
+                                if (data.InvoiceStatus == -3) {
+                                    $('#wxstatus').hide();
+                                   $('#estatus').hide();
+                                }
+                                if (data.InvoiceStatus == 3 && data.InvoiceUrl) {
+                                    $('#pdfurl').show();
+                                    $('#pdfurl').attr('data-val', data.InvoiceUrl);
+                                } else {
+                                    $('#pdfurl').hide();
+                                }
+
+                                var infolist = doT.template($('#infoList').html());
+                                var infostr = infolist(data);
+                                $('#info').append(infostr);
+
+                                $('#itemToggle').find('span').show();
+                               // if (data.OrderNum == 1) {
+                                   // $('#itemToggle').click();
+                                  //  $('#itemToggle').find('span').hide();
+                               // }
+                            }
+                        }
+                        else {
+                            $("#bodyinfo").hide();
+
+                            $("#none_list").show();
+                        }
+                    },
+                    errorCallback: function (res) {
+                        $("#bodyinfo").hide();
+
+                        $("#none_list").show();
+                    }
+                }, 1);
+            },
+            doSendEmail: function () {
+                var postData = {
+                    MallID: $mid,
+                    InvoiceOrderNo: '@ViewBag.OrderNo',
+                    UID: util.getCookie("_uid"),
+                    Email: $("#emailaddress").val()
+                };
+                if (util.isNullOrEmpty(postData.Email)) {
+                    lib.showError("邮箱地址必填");
+                    return;
+                }
+                var reg = new RegExp(@("/^(\\w-*\\.*)+@(\\w-?)+(\\.\\w{2,})+$/"));
+                if (!reg.test(postData.Email)) {
+                    lib.showError("邮箱格式有误");
+                    return;
+                }
+                console.info(postData);
+                invokeAPI($SiteDomain_API + "InvoiceEmail/SendEmail", postData, {
+                    successCallback: function (res) {
+                        lib.showError(res.e);
+                        setTimeout(function () {
+                            $(".Z_D-tpl-1").hide();
+                            $(".mask").hide();
+                        }, 1000);
+                    },
+                    errorCallback: function (res) {
+                        lib.showError(res.e);
+                    }
+                }, 1);
+            }
+
+        }
+
+
+        var dateInit = function (date) {
+            return date.replace(/-/g, ".").split(" ")[0];
+        }
+        app.onAction(function () {
+            page.event();
+        })
+
+        app.onReady(function () {
+            page.getDetail();
+        })
+
+
+    </script>
+
+
+}

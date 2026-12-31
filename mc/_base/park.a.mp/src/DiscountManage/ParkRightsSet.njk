@@ -1,0 +1,206 @@
+{% extends "base/layout.njk" %}
+{% block title %}项目权益配置{% endblock %}
+
+{% block css %}
+    <style>
+        .form-group {
+            margin-bottom: 35px;
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+<div class="row" id="a-container">
+    <script type="text/template" id="a-template">
+        {% raw %}
+        <div class="col-md-12">
+            <div class="portlet box green">
+                <div class="portlet-title">
+                    <div class="caption"><i class="icon-user"></i>项目权益配置</div>
+                </div>
+                <div class="portlet-body form">
+                    <!-- BEGIN FORM-->
+                    <form id="formPark" class="form-horizontal" action="#">
+                        <input id="mallID" name="MallID" type="hidden" value="{{ mallID }}" />
+                        <input id="id" name="ID" type="hidden" value="{{ item.ID }}" />
+                        <div class="form-body">
+                            <fieldset>
+                                <legend>主动缴费可用权益配置</legend>
+                                <div class="row" id="divBaseInfo">
+                                    <div class="col-md-9">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"></label>
+                                            <div class="col-md-6">
+                                                <p>用户在主动缴费中可使用的项目权益配置</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-9">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">
+                                                权益绑定：
+                                            </label>
+                                            <div class="col-md-9">
+                                                <div id="IsRightsUsedOnlyByMember-switch" class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                    <input name="IsRightsUsedOnlyByMember" id="IsRightsUsedOnlyByMember" type="checkbox" class="toggle" {% if item.IsRightsUsedOnlyByMember %}checked{% endif %} />
+                                                </div>
+                                                <p></p>
+                                                <p>开启后以上权益只有在用户为当前登录账号已绑定车辆进行缴费时，才能使用</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </fieldset>
+                            <fieldset>
+                                <legend>无感停车权益配置</legend>
+                                <div class="row" id="divNoSecInfo">
+                                    <div class="col-md-9">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"></label>
+                                            <div class="col-md-6">
+                                                <p>用户在无感停车中可使用的项目权益配置</p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="row">
+                                    <div class="col-md-9">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">
+                                                C端权益配置说明：
+                                            </label>
+                                            <div class="col-md-9 radio-inline" style="padding-left: 6px;">
+                                                <div class="col-md-6">
+                                                    <textarea maxlength="100" id="DeduContent" name="DeduContent" class="form-control" rows="8">{% if item.DeduContent %}{{ item.DeduContent }}{% else %}您开车出场至收费亭时，将依次自动使用以上开启的权益抵扣您停车费用{% endif %}</textarea>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </fieldset>
+                        </div>
+
+                        <div class="form-actions fluid">
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="col-md-offset-3 col-md-9">
+                                        <button id="btnSave" class="btn green" type="button">保存</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+
+                    </form>
+                    <!-- END FORM-->
+                </div>
+            </div>
+        </div>
+        {% endraw %}
+    </script>
+</div>
+{% endblock %}
+
+{% block scripts %}
+    <script type="text/javascript">
+        var mallID = Tools.GetParam('mallID') || "";
+        var parkID = Tools.GetParam('ParkID') || "";
+
+        function loadData(callback) {
+            var data = {
+                title: '项目权益配置',
+                mallID: mallID,
+                parkID: parkID,
+                item: {
+                    ID: "",
+                    IsRightsUsedOnlyByMember: false,
+                    DeduContent: ""
+                }
+            };
+
+            var pageContent = $('.form');
+            App.blockUI(pageContent, false);
+
+            $.ajax({
+                type: "POST",
+                data: {
+                    mallID: mallID,
+                    parkID: parkID,
+                },
+                url: mpGlobalUtils.createRequestPath("/DiscountManage/ParkRightsSet"),
+                success: function (res) {
+                    App.unblockUI(pageContent);
+                    if (res && res.m === 1) {
+                        if (res.d.Model) {
+                            data.item = res.d.Model;
+                        }
+                    }
+                    mpGlobalUtils.renderNjkTemplate({
+                        containerId: 'a-container',
+                        templateId: 'a-template',
+                        data: data
+                    });
+                    callback();
+                },
+                error: function (res) {
+                    App.unblockUI(pageContent);
+                    mpGlobalUtils.renderNjkTemplate({
+                        containerId: 'a-container',
+                        templateId: 'a-template',
+                        data: data
+                    });
+                    callback();
+                }
+            });
+        }
+
+        function initSaveLogic() {
+            var form = $('#formPark');
+
+            $("#btnSave").click(function () {
+                var pageContent = $('.form');
+                App.blockUI(pageContent, false);
+                // 表单数据
+                var formData = form.serializeObject();
+                formData.IsRightsUsedOnlyByMember = formData.IsRightsUsedOnlyByMember == "on";
+
+                var array_standard = [];
+                var array_nosec = [];
+                formData.Standard = array_standard;
+                formData.Nosec = array_nosec;
+                var postData = {
+                    formData: JSON.stringify(formData)
+                };
+
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    url: mpGlobalUtils.createRequestPath("/DiscountManage/SaveRights"),
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res != null && res != "") {
+                            App.showTips(res.m === 1 ? "保存成功！" : res.e, 1500, function () {
+                                location.reload();
+                            });
+                        }
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('保存失败，请重试!');
+                    }
+                });
+            });
+        }
+
+        window.appInit = function () {
+            loadData(function () {
+                mpGlobalUtils.loadPluginStyle(['switch']);
+                // 页面加载完成后初始化保存逻辑
+                initSaveLogic();
+            });
+        }
+    </script>
+{% endblock %}

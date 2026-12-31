@@ -1,0 +1,103 @@
+// 支付弹框顶部拖动条：在视图层（WXS）处理拖拽，避免逐帧 setData 卡顿。
+// 不改 Mall/components/mc-poppay/mc-poppay.js，关闭动作通过 callMethod 复用其 closepal。
+
+var CLOSE_DISTANCE = 80 // px：松手时下滑超过该距离直接关闭
+var FLICK_DISTANCE = 20 // px：快速下滑时所需的最小距离
+var FLICK_SPEED = 0.5 // px/ms：快速下滑的速度阈值
+
+var startY = 0
+var startTime = 0
+var offset = 0
+var dragging = false
+
+var getPanel = function (ins) {
+  return ins ? ins.selectComponent('.poppay_panel') : null
+}
+
+// 拖拽中始终带上 bottom，避免 setStyle 覆盖模板里的 style="bottom:{{_bottom}}"
+var applyOffset = function (panel, value, transition) {
+  if (!panel) {
+    return
+  }
+  panel.setStyle({
+    bottom: '0px',
+    transform: 'translateY(' + value + 'px)',
+    transition: transition
+  })
+}
+
+var touchStart = function (e, ins) {
+  var touch = e.touches[0]
+  if (!touch) {
+    return
+  }
+  dragging = true
+  offset = 0
+  startY = touch.clientY
+  startTime = getDate().getTime()
+  applyOffset(getPanel(ins), 0, 'none')
+}
+
+var touchMove = function (e, ins) {
+  var touch = e.touches[0]
+  if (!dragging || !touch) {
+    return
+  }
+  offset = touch.clientY - startY
+  if (offset < 0) {
+    offset = 0 // 只允许向下拖
+  }
+  applyOffset(getPanel(ins), offset, 'none')
+}
+
+var touchEnd = function (e, ins) {
+  if (!dragging) {
+    return
+  }
+  dragging = false
+  var duration = getDate().getTime() - startTime
+  if (duration < 1) {
+    duration = 1
+  }
+  var shouldClose = offset >= CLOSE_DISTANCE || (offset >= FLICK_DISTANCE && offset / duration >= FLICK_SPEED)
+  var panel = getPanel(ins)
+  offset = 0
+  if (shouldClose) {
+    // 关闭后 _isShow 变化会触发 resetSheet，清掉这里留下的内联 transform
+    ins.callMethod('closepal')
+    return
+  }
+  applyOffset(panel, 0, 'transform 0.25s ease')
+}
+
+var touchCancel = function (e, ins) {
+  if (!dragging) {
+    return
+  }
+  dragging = false
+  offset = 0
+  applyOffset(getPanel(ins), 0, 'transform 0.25s ease')
+}
+
+// 监听组件 _isShow：弹框开合时复位拖拽产生的内联样式
+var resetSheet = function (newValue, oldValue, ins) {
+  var panel = getPanel(ins)
+  dragging = false
+  offset = 0
+  if (!panel) {
+    return
+  }
+  panel.setStyle({
+    bottom: newValue ? '0px' : '-100%',
+    transform: 'none',
+    transition: 'bottom 0.5s ease'
+  })
+}
+
+module.exports = {
+  touchStart: touchStart,
+  touchMove: touchMove,
+  touchEnd: touchEnd,
+  touchCancel: touchCancel,
+  resetSheet: resetSheet
+}

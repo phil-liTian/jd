@@ -1,0 +1,4 @@
+export default {
+  title: '订单列表',
+  permission: ['Shop_Order_Manage'],
+}

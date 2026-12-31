@@ -1,0 +1,39 @@
+<template>
+  <div class="auth-container">
+    <!-- 容器 -->
+    <div class="auth">
+      <img src="/@sources_i1/sp_mall/6em1j7ac-bdde-48e6-adff-0d11404b0723.png" alt="" width="272px" />
+      <p>您暂无访问权限</p>
+    </div>
+  </div>
+</template>
+
+<script>
+export default {
+  data () {
+    return {}
+  },
+  created (opts) {
+    console.log(opts)
+  },
+  methods: {},
+}
+</script>
+
+<style lang="scss" scoped>
+.auth-container {
+  min-height: calc(100vh);
+  background: #fff;
+  font-size: 16px;
+  margin: 10px;
+
+  .auth {
+    padding: 30px 0;
+    text-align: center;
+
+    p {
+      margin: 30px 0;
+    }
+  }
+}
+</style>

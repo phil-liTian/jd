@@ -1,0 +1,129 @@
+<mc-head backdelta="1" title="来宾楼参观预约"></mc-head>
+
+<view class="page" style="padding-top: {{navigationBarHeight}}px;">
+  <!-- 加载状态 -->
+  <view wx:if="{{loading}}" class="loading-wrap">
+    <text class="loading-text">加载中...</text>
+  </view>
+
+  <!-- 有订单时：标题胶囊 + 订单列表 -->
+  <view wx:elif="{{list.length > 0}}">
+    <!-- 「我的预约」标题胶囊 -->
+    <view class="section-wrap">
+      <text class="section-text">我的预约</text>
+    </view>
+
+    <!-- 订单列表 -->
+    <view class="order-list">
+    <view wx:for="{{list}}" wx:key="id" class="order-card">
+      <!-- 卡片背景图 -->
+      <image class="card-bg" src="{{item.cardBg}}" mode="widthFix" />
+      <view class="card-content">
+        <!-- 头部：门票类型 + 取消预约 -->
+        <view class="card-head">
+          <text class="card-text card-type {{item.textLight ? 'card-text-light' : ''}}">门票类型：{{item.ticketName}}</text>
+          <text wx:if="{{item.canPay}}" class="pay-btn" data-item="{{item}}" bindtap="onGoPay">去支付</text>
+          <text wx:if="{{item.canCancel}}" class="card-cancel-btn" data-type="cancel" data-item="{{item}}" bindtap="onShowPopup">取消预约</text>
+        </view>
+        <!-- 预约时间 -->
+        <text class="card-text card-time {{item.textLight ? 'card-text-light' : ''}}">预约时间：{{item.reserveDate}} {{item.timeSlotText}}</text>
+        <!-- 预约人数 -->
+        <text class="card-text card-count {{item.textLight ? 'card-text-light' : ''}}">预约人数：{{item.personCount}}人</text>
+        <!-- 分隔线 -->
+        <view class="card-divider"></view>
+        <!-- 底部：预约编号 + 二维码入口 -->
+        <view class="card-foot">
+          <text class="card-text card-no {{item.textLight ? 'card-text-light' : ''}}">预约编号：{{item.orderNo}}</text>
+          <view
+            class="qrcode-entry {{item.canShowQrCode ? '' : 'qrcode-entry-disabled'}}"
+            data-type="detail"
+            data-item="{{item}}"
+            bindtap="onShowPopup"
+          >
+            <image class="qrcode-icon" src="https://i1.mallcoo.cn/sp_mall/88d4036e-334f-48e2-a3fc-99507bfe30b8.png" mode="aspectFit" />
+          </view>
+        </view>
+      </view>
+      <!-- 状态角标 -->
+      <image wx:if="{{item.statusStamp}}" class="status-stamp" src="{{item.statusStamp}}" mode="aspectFit" />
+    </view>
+  </view>
+  </view>
+
+  <!-- 空态 -->
+  <view wx:else class="empty-wrap">
+    <text class="empty-text">暂无预约记录</text>
+  </view>
+
+  <!-- 二维码弹框（按设计稿还原：全屏遮罩 + 关闭按钮右上外侧 + 卡片内容） -->
+  <view
+    class="modal-mask"
+    wx:if="{{showPopup && panelType === 'detail' && currentItem}}"
+    catchtap="onClosePopup"
+    catchtouchmove="onModalStopProp"
+  >
+    <image class="mask-bg" src="https://i1.mallcoo.cn/sp_mall/80d604da-20f8-4c86-a200-fda2869cadac.png" mode="aspectFill" />
+    <view class="modal-wrapper" catchtap="onModalStopProp">
+      <image class="modal-close" src="https://i1.mallcoo.cn/sp_mall/89db0eb7-f601-4b62-bc36-9b0ca28d8112.png" mode="aspectFit" catchtap="onClosePopup" />
+      <view class="modal-content">
+        <image class="modal-bg" src="https://i1.mallcoo.cn/sp_mall/8fd10c5f-978b-4f9b-9d50-53dc18ae8734.png" mode="aspectFill" />
+        <view class="info-block">
+          <text class="modal-title">来宾楼预约</text>
+          <view class="modal-divider"></view>
+          <text class="desc-item">门票类型：{{currentItem.ticketName}}</text>
+          <text class="desc-item">预约时间：{{currentItem.reserveDate}} {{currentItem.timeSlotText}}</text>
+          <text class="desc-item">预约人数：{{currentItem.personCount}}人</text>
+          <!-- 二维码轮播：按核销码个数左右滑动，已核销置灰并盖章 -->
+          <view class="barcode-swiper-wrap">
+            <swiper
+              class="barcode-swiper"
+              bindchange="onBarcodeChange"
+            >
+              <swiper-item wx:for="{{barcodeList}}" wx:key="uniqueCode">
+                <view class="barcode-item">
+                  <image
+                    class="barcode-img {{item.isVerified ? 'barcode-img-verified' : ''}}"
+                    src="{{item.barcodeUrl}}"
+                    mode="aspectFit"
+                  />
+                  <image wx:if="{{item.isVerified}}" class="verified-stamp" src="https://i1-t.mallcoo.cn/sp_mall/8bc1z2f9-c311-446e-887e-8327ce6cd33c.png" mode="aspectFit" />
+                </view>
+              </swiper-item>
+            </swiper>
+            <view class="barcode-indicators" wx:if="{{barcodeList.length > 1}}">
+              <view class="barcode-indicator {{currentBarcode === index ? 'barcode-indicator-active' : 'barcode-indicator-normal'}}" wx:for="{{barcodeList}}" wx:key="index"></view>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+  </view>
+
+  <!-- 取消确认 弹框 -->
+  <mc-popup title="" panel-class="panel-class" bottom="center" isShow="{{showPopup && panelType === 'cancel'}}">
+    <!-- 取消确认弹框（设计稿：469×278 背景图面板 + 图文按钮） -->
+    <view class="cancel-content" wx:if="{{panelType === 'cancel' && currentItem}}">
+      <image class="cancel-modal-bg" src="https://i1.mallcoo.cn/sp_mall/8fd70316-a657-4ebb-80a0-ce4f1d338771.png" mode="aspectFill" />
+      <view class="cancel-container">
+        <view class="cancel-text-group">
+          <text class="cancel-text">是否取消您预约的{{currentItem.reserveDateText}}</text>
+          <text class="cancel-text">入场时间为{{currentItem.timeSlotText}}的来宾楼</text>
+          <text class="cancel-text">{{currentItem.ticketName}}参观？</text>
+        </view>
+        <view class="cancel-btn-group">
+          <view class="cancel-btn {{canceling ? 'btn-inactive' : ''}}" catchtap="onClosePopup">
+            <image class="cancel-btn-bg" src="https://i1.mallcoo.cn/sp_mall/84d807dd-08f3-4f0b-befb-b181d7f76a3c.png" mode="aspectFill" />
+            <text class="cancel-btn-text">否</text>
+          </view>
+          <view class="cancel-btn" catchtap="onConfirmCancel">
+            <image class="cancel-btn-bg" src="https://i1.mallcoo.cn/sp_mall/89d703d8-43d5-40c3-adcc-3a9ba2c9cf81.png" mode="aspectFill" />
+            <text class="cancel-btn-text">是</text>
+          </view>
+        </view>
+      </view>
+    </view>
+  </mc-popup>
+
+  <!-- 支付组件 -->
+  <mc-poppay isShow="{{isShowPay}}" bind:closeCB="onPayClose" bind:paySuccessEvent="onPaySuccess" bind:payFailEvent="onPayFail" id="popPay"></mc-poppay>
+</view>

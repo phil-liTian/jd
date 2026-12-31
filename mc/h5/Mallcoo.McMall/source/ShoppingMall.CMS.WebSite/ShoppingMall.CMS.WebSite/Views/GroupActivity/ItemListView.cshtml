@@ -1,0 +1,165 @@
+﻿@using ShoppingMall.CMS.BusinessModel;
+@using ShoppingMall.Entity;
+@using ShoppingMall.Enum;
+@{
+    Layout = null;
+    var list = ViewBag.ItemModels as List<GroupItemsDetailModel>;
+    var readOnly = ViewBag.ReadOnly == null ? false : (bool)ViewBag.ReadOnly;
+    var groupCount = ViewBag.groupCount;
+    var gaType = ViewBag.gaType;
+    var isParentDisCount = ViewBag.isParentDisCount == null ? false : (bool)ViewBag.isParentDisCount;
+
+}
+<table id="table_items" class="table table-striped table-bordered table-hover text-nowrap">
+    <thead>
+        <tr>
+            @*<th style="text-align: center"><input type="checkbox" onclick="checkboxAll(this)" id="chk_allCheck" /></th>*@
+            <th style="text-align: center">商品图片</th>
+            <th style="text-align: center">商品编码</th>
+            <th style="text-align: center">商户名</th>
+            <th style="text-align: center">商品名称</th>
+            <th style="text-align: center">规格名称</th>
+            <th style="text-align: center">库存</th>
+            <th style="text-align: center">拼团库存
+            <a href="javascript:void(0);" id="groupStockReset" >重置</a>
+            </th>
+            <th style="text-align: center">销售价(元)</th>
+            <th style="text-align: center">权重</th>
+            @if (gaType == GAType.GeneralGroup)
+            {
+                <th style="text-align: center;width:250px;" colspan="3">拼团价(元)</th>
+                <th style="text-align: center; width:250px; @(isParentDisCount? "" : "display:none;")" colspan="3">团长价(元)</th>
+            }
+            else
+            {
+                for (int i = 1; i <= groupCount; i++)
+                {
+                    <th style="text-align: center;width:250px;" colspan="3">第@(i)阶梯拼团价(元)</th>
+                    <th style="text-align: center;width:250px; @(isParentDisCount? "" : "display:none;")" colspan="3">第@(i)阶梯团长价(元)</th>
+                }
+            }
+            <th style="text-align: center; display:@(readOnly?"none":"")">操作</th>
+        </tr>
+    </thead>
+
+    <tbody>
+        @if (list != null)
+        {
+            foreach (var item in list)
+            {
+                var groupPrice = item.GroupLadderItems.Where(x => x.GLItemType == GLItemType.GroupPrice).OrderByDescending(o => o.GroupPrice).ToList();
+                var ladderPrice = item.GroupLadderItems.Where(x => x.GLItemType == GLItemType.LearderPrice).OrderByDescending(o => o.GroupPrice).ToList();
+                <tr data-specid="@item.SpecID">
+                    <td style="vertical-align: middle; text-align: center;display:none;">
+                        <input type="checkbox" name="chk_CheckProduct"
+                               data-shopname="@item.ShopName" data-productid="@item.ProductID" data-productcode="@item.ProductCode" data-productname="@HttpUtility.JavaScriptStringEncode(item.ProductName)" data-specid="@item.SpecID"
+                               data-marketprice="@item.MarketPrice" data-propertyvalueids="@item.PropertyValueIds" data-propertyvaluenames="@item.PropertyValueNames" data-photofullurl="@item.PhotoFullUrl" data-photourl="@item.PhotoUrl"
+                               data-rank="@item.Rank" data-storecount="@item.StoreCount" data-groupstock="@item.GroupStock" data-id="@item.ID" value="@item.PropertyValueIds" 
+                               data-putinid="@item.PutInId" data-putinitemid="@item.PutInItemId"
+                               />
+                    </td>
+                    <td style="vertical-align: middle; text-align: center;">
+                        <img style="width:80px;" src="@item.PhotoFullUrl" alt="" />
+                    </td>
+                    <td style="vertical-align:middle;">@item.ProductCode</td>
+                    <td style="vertical-align:middle;">
+                        @item.ShopName
+
+                    @if (item.ShopStatus == Mallcoo.Lib.Enum.Status.Deleted)
+                    {
+                        <span style="color:red;">(已禁用)</span>
+                    }
+                </td>
+                <td style="vertical-align:middle;">@item.ProductName</td>
+                <td style="vertical-align:middle;">@item.PropertyValueNames</td>
+                <td style="vertical-align:middle;">
+                    <span class="item-stock">@item.StoreCount</span>
+                </td>
+                <td style="vertical-align:middle;">
+                    @if (!readOnly)
+                    {
+                        <a class="item-groupstock" href="javascript:void(0);" onclick="Edit.changeGroupStock(this)">@item.GroupStock</a>
+                    }
+                    else
+                    {
+                        @item.GroupStock
+                    }
+                </td>
+                <td style="vertical-align:middle;" name="marketPrice">@item.MarketPrice</td>
+                <td style="vertical-align:middle;">
+                    @if (!readOnly)
+                    {
+                        <input type="number" name="item-rank" value="@item.Rank" onchange="Edit.changeRankInModal(this)" step="1" min="0" max="999999" maxlength="6" class="form-control inline" style="width:80px !important;">
+                    }
+                    else
+                    {
+                        @item.Rank
+                    }
+                </td>
+                @if (gaType == GAType.GeneralGroup)
+                {
+                    <td style="vertical-align:middle;" colspan="3" data-id="@groupPrice[0].ID" name="Group">
+                        <label class="control-label inline">拼团价</label>
+                        <input type="number" name="groupPrice" value="@groupPrice[0].GroupPrice" @(readOnly ? "disabled" : "") step="0.01" min="0.01" max="999999" maxlength="6" class="form-control input-medium inline" style="width:100px !important;">
+                        <label class="control-label inline">元 需支付</label>
+                        <input type="number" name="price" value="@groupPrice[0].Price" @(readOnly ? "disabled" : "") step="0.01" min="0.01" max="999999" maxlength="6" class="form-control input-medium inline" style="width:100px !important;">
+                        <label class="control-label inline">元+</label>
+                        <input type="number" name="point" value="@groupPrice[0].Points" @(readOnly ? "disabled" : "") readonly step="0.01" min="0.01" max="999999" maxlength="6" class="form-control input-medium inline" style="width:100px !important;">
+                        <label class="control-label inline">积分</label>
+                    </td>
+                    if (isParentDisCount)
+                    {
+                        <td style="vertical-align:middle;" colspan="3" data-id="@ladderPrice[0].ID" name="LadderGroup">
+                            <label class="control-label inline">团长价</label>
+                            <input type="number" name="groupPrice" value="@ladderPrice[0].GroupPrice" @(readOnly ? "disabled" : "") step="0.01" min="0.01" max="999999" maxlength="6" class="form-control input-medium inline" style="width:100px !important;">
+                            <label class="control-label inline">元 需支付</label>
+                            <input type="number" name="price" value="@ladderPrice[0].Price" @(readOnly ? "disabled" : "") step="0.01" min="0.01" max="999999" maxlength="6" class="form-control input-medium inline" style="width:100px !important;">
+                            <label class="control-label inline">元+</label>
+                            <input type="number" name="point" value="@ladderPrice[0].Points" @(readOnly ? "disabled" : "") readonly step="0.01" min="0.01" max="999999" maxlength="6" class="form-control input-medium inline" style="width:100px !important;">
+                            <label class="control-label inline">积分</label>
+                        </td>
+                    }
+                }
+                else
+                {
+                    for (int i = 1; i <= groupPrice.Count; i++)
+                    {
+                        <td style="vertical-align:middle;" colspan="3" data-id="@groupPrice[i-1].ID" name="Group">
+                            <label class="control-label inline">拼团价</label>
+                            <input type="number" name="groupPrice" value="@groupPrice[i-1].GroupPrice" @(readOnly ? "disabled" : "") step="0.01" min="0.01" max="999999" maxlength="6" class="form-control input-medium inline" style="width:100px !important;">
+                            <label class="control-label inline">元 需支付</label>
+                            <input type="number" name="price" value="@groupPrice[i-1].Price" @(readOnly ? "disabled" : "") step="0.01" min="0.01" max="999999" maxlength="6" class="form-control input-medium inline" style="width:100px !important;">
+                            <label class="control-label inline">元+</label>
+                            <input type="number" name="point" value="@groupPrice[i-1].Points" @(readOnly ? "disabled" : "") readonly step="0.01" min="0.01" max="999999" maxlength="6" class="form-control input-medium inline" style="width:100px !important;">
+                            <label class="control-label inline">积分</label>
+                        </td>
+                        if (isParentDisCount)
+                        {
+                            <td style="vertical-align:middle;" colspan="3" data-id="@ladderPrice[i-1].ID" name="LadderGroup">
+                                <label class="control-label inline">团长价</label>
+                                <input type="number" name="groupPrice" value="@ladderPrice[i - 1].GroupPrice" @(readOnly ? "disabled" : "") step="0.01" min="0.01" max="999999" maxlength="6" class="form-control input-medium inline" style="width:100px !important;">
+                                <label class="control-label inline">元 需支付</label>
+                                <input type="number" name="price" value="@ladderPrice[i - 1].Price" @(readOnly ? "disabled" : "") s step="0.01" min="0.01" max="999999" maxlength="6" class="form-control input-medium inline" style="width:100px !important;">
+                                <label class="control-label inline">元+</label>
+                                <input type="number" name="point" value="@ladderPrice[i - 1].Points" @(readOnly ? "disabled" : "") readonly step="0.01" min="0.01" max="999999" maxlength="6" class="form-control input-medium inline" style="width:100px !important;">
+                                <label class="control-label inline">积分</label>
+                            </td>
+                        }
+                    }
+                }
+                <td style="vertical-align:middle; display:@(readOnly?"none":"")">
+                    <a id="btnDel" onclick="Edit.beginDelGroupItem(this)" class="btn default btn-xs red"><i class="icon-trash"></i>删除</a>
+                </td>
+            </tr>
+        }
+    }
+        @if (list == null || list.Count == 0)
+        {
+            <tr>
+                <td colspan="99" style="text-align: center;">暂无数据</td>
+            </tr>
+        }
+    </tbody>
+</table>
+@*分页*@
+@Html.Raw(ViewBag.pager)

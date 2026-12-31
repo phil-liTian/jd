@@ -1,0 +1,471 @@
+﻿@{
+    ViewBag.Title = "编辑收货地址";
+
+}
+
+@section styles{
+    <link href="~/assets/css/mobiscrollpk" rel="stylesheet" type="text/css" />
+}
+
+<div class="wrap wrap-bg">
+    @*<header class="hd_nav">
+            <a href="#" class="icon-backarrow"></a>
+            <h3 class="tit">编辑收货地址</h3>
+        </header>*@
+    @Html.Partial("Header", "编辑收货地址")
+    <div class="all-scroll">
+        <div class="editgoods">
+            <div class="invoice display_box">
+                <label>收货人</label>
+                <div class="txtBox box_flex">
+                    <input required placeholder="请输入收货人姓名" class="txt_com fr" id="txtUserName">
+                </div>
+            </div>
+            <div class="invoice display_box">
+                <label>手机号</label>
+                <div class="txtBox box_flex">
+                    <input required placeholder="请输入手机号" class="txt_com fr" id="txtMobile">
+                </div>
+            </div>
+            <div class="invoice display_box">
+                <label>邮编</label>
+                <div class="txtBox box_flex">
+                    <input required placeholder="请输入邮编" class="txt_com fr" id="txtZipCode">
+                </div>
+            </div>
+            <div class="invoice display_box">
+                <label>所在地区</label>
+                <div class="con" id="txtProvinceRow">
+                    <span id="txtProvince" style="margin-right:0" class="con-inpu">省份</span>
+                    <i class="icon-arrow-r"></i>
+                    <ul class="none" id="province"></ul>
+                </div>
+                @*<div class="txtBox box_flex">
+                        <input required placeholder="请选择所在省份" class="txt_com fr" id="txtProvince">
+                    </div>*@
+            </div>
+            <div class="invoice display_box">
+                <label></label>
+                <div class="con" id="txtCityRow">
+                    <span id="txtCity" style="margin-right:0" class="con-inpu">市区</span>
+                    <i class="icon-arrow-r"></i>
+                    <ul class="none" id="city"></ul>
+                </div>
+            </div>
+            <div class="invoice display_box">
+                <label></label>
+                <div class="con" id="txtCountyRow">
+                    <span id="txtCounty" style="margin-right:0" class="con-inpu">地区</span>
+                    <i class="icon-arrow-r"></i>
+                    <ul class="none" id="county"></ul>
+                </div>
+            </div>
+            <div class="invoice editAddr">
+                <textarea name="" rows="10" placeholder="详细地址" class="txtarea" id="txtAddress"></textarea>
+            </div>
+            <div class="DefAddrBox taR" id="ckbIsFCon"><div class="ckbShop cur" id="ckbIsF"><i class="icon-check"></i></div>设置为默认地址</div>
+            <div class="allbtn"><a href="javascript:void(0);" id="btnSave">确定</a></div>
+        </div>
+    </div>
+</div>
+
+@section scripts{
+
+    <script>
+        var addrId = @(ViewBag.ID);
+        var province;
+        var city;
+        var county;
+
+        var regionData = {};
+
+        app.onReady(function () {
+            //保存
+            $("#btnSave").tapLive(function () {
+                var data = {
+                    id: addrId,
+                    userName:$("#txtUserName").val().trim(),
+                    mobile:$("#txtMobile").val().trim(),
+                    zipcode:$("#txtZipCode").val().trim(),
+                    provinceId:$("#txtProvince").attr("data-val")||0,
+                    cityId: $("#txtCity").attr("data-val")||0,
+                    countyId: $("#txtCounty").attr("data-val")||0,
+                    address:$("#txtAddress").val().trim(),
+                    isFrequent: $("#ckbIsF").hasClass("cur")
+                };
+
+                if (util.isNullOrEmpty(data.userName)) {
+                    dialog("请填写收货人");
+                    return;
+                }
+
+                if (!util.isMobile(data.mobile)) {
+                    dialog("请填写手机号");
+                    return;
+                }
+
+                //省份
+                if (!util.isNum(data.provinceId)) {
+                    dialog("请选择省份");
+                    return;
+                }
+
+                //市区
+                if (!util.isNum(data.cityId)) {
+                    dialog("请选择市区");
+                    return;
+                }
+
+                //地区
+                if (!util.isNum(data.countyId)) {
+                    dialog("请选择地区");
+                    return;
+                }
+
+                if (util.isNullOrEmpty(data.address)) {
+                    dialog("请填写地址");
+                    return;
+                }
+
+                if (util.isNullOrEmpty(data.zipcode)) {
+                    dialog("请填写邮编");
+                    return;
+                }
+
+                postAddress(data);
+
+            });
+
+            //默认按钮
+            $("#ckbIsFCon").tapLive(function(){
+                $("#ckbIsF").hasClass("cur") ? $("#ckbIsF").removeClass("cur") :$("#ckbIsF").addClass("cur");
+            });
+
+            $("#txtProvinceRow").tapLive(function () {
+                if (province) {
+                    setTimeout(function () {
+                        province.mobiscroll('show');
+                    }, 50);
+                }
+            });
+            $("#txtCityRow").tapLive(function () {
+                if (city) {
+                    setTimeout(function () {
+                        city.mobiscroll('show');
+                    }, 50);
+                }
+            });
+            $("#txtCountyRow").tapLive(function () {
+                if (county) {
+                    setTimeout(function () {
+                        county.mobiscroll('show');
+                    }, 50);
+                }
+            });
+
+            //修改
+            if (addrId != 0) {
+
+                $(".wrap .tit").html("编辑收货地址");
+
+                invokeAPIAsync("/MMall/User/GetAddress", {
+                    addrId: addrId
+                }, true
+                , function (res) {
+                    if (res.m == 1) {
+
+                        var addr = res.d.addr;
+                        var provId = addr.provinceId;
+                        var cityId = addr.cityId;
+                        var countyId = addr.countyId;
+
+                        var countyList = res.d.countys;
+                        var countys = regionData[cityId + "_countys"] = {};
+                        for (var i = 0; i < countyList.length; i++) {
+                            countys[countyList[i].id] = countyList[i].name;
+                        }
+
+                        var cityList = res.d.citys;
+                        var citys = regionData[provId + "_citys"] = {};
+                        for (var i = 0; i < cityList.length; i++) {
+                            citys[cityList[i].id] = cityList[i].name;
+                        }
+
+                        var provList = res.d.provs;
+                        var provs = regionData["_provs"] = {};
+
+                        for (var i = 0; i < provList.length; i++) {
+                            provs[provList[i].id] = provList[i].name;
+                        }
+
+                        initProv(provId);
+                        initCity(provId, cityId);
+                        initCounty(cityId, countyId);
+
+                        $("#txtMobile").val(addr.mobile);
+                        $("#txtUserName").val(addr.un);
+                        $("#txtAddress").val(addr.addr);
+                        $("#txtZipCode").val(addr.zc);
+                        if(addr.isF){
+                            $("#ckbIsF").addClass("cur");
+                        }
+                    }
+                    else {
+                        dialog(res.e);
+                    }
+                });
+            }
+            else {
+                $(".wrap .tit").html("新增收货地址");
+                initProv();
+            }
+        });
+
+        //提交地址信息
+        function postAddress(data) {
+            invokeAPIAsync("/User/UserAddressEdit", data, false,"post"
+                , function (res) {
+                    if (res.m == 1) {
+                        var back = function () {
+                            app.backPage();
+                        };
+                        if (addrId > 0) {
+                            dialog("修改成功", back);
+                        }
+                        else {
+                            dialog("保存成功", back);
+                        }
+                    }
+                    else {
+                        dialog(res.e);
+                    }
+                });
+        }
+
+        function initProv(pid) {
+            initProvData(function () {
+
+                var htmlStr = '';
+                var provList = regionData["_provs"];
+
+                for (var i in provList) {
+                    htmlStr += '<li data-val="' + i + '">' + provList[i] + '</li>';
+                }
+                $("#province").html(htmlStr);
+
+                province = $("#province").mobiscroll().list({
+                    mode: "scroller",
+                    display: "bottom",
+                    lang: "zh",
+                    placeholder: "省份",
+                    inputClass: "con-inpu",
+                    showInput: false,
+                    onSelect: function (id) {
+                        var prov = $("#txtProvince").attr("data-val");
+                        $("#txtProvince").attr("data-val", id);
+                        $("#txtProvince").html(regionData["_provs"][id]);
+
+                        if (id != prov) {
+                            initCity(id);
+                        }
+
+                    }
+                });
+
+
+                if (pid) {
+
+                    $("#txtProvince").attr("data-val", pid);
+                    $("#txtProvince").html(provList[pid]);
+
+                    province.mobiscroll("setVal", pid);
+                }
+
+            });
+
+
+        }
+
+        function initCity(pid, cityId) {
+
+            $("#txtCity").attr("data-val", "");
+            $("#txtCity").html("市区");
+
+            if (pid) {
+                initCityData(pid, function () {
+
+                    var htmlStr = '';
+                    var citys = regionData[pid + "_citys"];
+                    for (var i in citys) {
+                        htmlStr += '<li data-val="' + i + '">' + citys[i] + '</li>';
+                    }
+                    $("#city").html(htmlStr);
+
+                    city = $("#city").mobiscroll().list({
+                        mode: "scroller",
+                        display: "bottom",
+                        lang: "zh",
+                        placeholder: "省份",
+                        inputClass: "con-inpu",
+                        showInput: false,
+                        onSelect: function (id) {
+                            var cityVal = $("#txtCity").attr("data-val");
+
+                            var provId = $("#txtProvince").attr("data-val");
+                            $("#txtCity").attr("data-val", id);
+                            $("#txtCity").html(regionData[provId + "_citys"][id]);
+                            if (provId != id) {
+                                initCounty(id);
+                            }
+                        }
+                    });
+
+                    if (cityId) {
+
+                        $("#txtCity").attr("data-val", cityId);
+                        $("#txtCity").html(citys[cityId]);
+
+                        city.mobiscroll("setVal", cityId);
+                    }
+                    initCounty()
+
+                });
+            }
+            else {
+
+                $("#city").empty();
+                city = null;
+            }
+
+
+        }
+
+        function initCounty(cityId, countyId) {
+
+            $("#txtCounty").attr("data-val", "");
+            $("#txtCounty").html("地区");
+
+            if (cityId) {
+
+                initCountyData(cityId, function () {
+
+                    var htmlStr = '';
+                    var countys = regionData[cityId + "_countys"];
+                    for (var i in countys) {
+                        htmlStr += '<li data-val="' + i + '">' + countys[i] + '</li>';
+                    }
+                    $("#county").html(htmlStr);
+
+                    county = $("#county").mobiscroll().list({
+                        mode: "scroller",
+                        display: "bottom",
+                        lang: "zh",
+                        placeholder: "省份",
+                        inputClass: "con-inpu",
+                        showInput: false,
+                        onSelect: function (id) {
+
+                            var cityId = $("#txtCity").attr("data-val");
+                            $("#txtCounty").attr("data-val", id);
+                            $("#txtCounty").html(regionData[cityId + "_countys"][id]);
+                        }
+                    });
+
+                    if (countyId) {
+                        county.mobiscroll("setVal", countyId);
+
+                        $("#txtCounty").attr("data-val", countyId);
+                        $("#txtCounty").html(countys[countyId]);
+                    }
+
+                });
+            }
+            else {
+
+                $("#county").empty();
+                county = null;
+            }
+        }
+
+        //初始化省份数据
+        function initProvData(callback) {
+            if (!regionData["_provs"]) {
+
+                invokeAPIAsync("/user/GetRegionList", { getProvince:true  }, false,"get"
+                    , function (res) {
+                        if (res.m == 1) {
+
+                            var provList = res.d;
+                            var provs = regionData["_provs"] = {};
+
+                            for (var i = 0; i < provList.length; i++) {
+                                provs[provList[i].ID] = provList[i].Name;
+                            }
+                            callback();
+                        }
+                        else {
+                            dialog(res.e);
+                        }
+
+                    });
+            }
+            else {
+                callback();
+            }
+        }
+
+        //初始化市区数据
+        function initCityData(provId, callback) {
+            if (!regionData[provId + "_citys"]) {
+                invokeAPIAsync("/user/GetRegionList", { provinceId: provId }, false,"get"
+                    , function (res) {
+                        if (res.m == 1) {
+
+                            var cityList = res.d;
+                            var citys = regionData[provId + "_citys"] = {};
+                            for (var i = 0; i < cityList.length; i++) {
+                                citys[cityList[i].ID] = cityList[i].Name;
+                            }
+
+                            callback();
+                        }
+                        else {
+                            dialog(res.e);
+                        }
+
+                    });
+            }
+            else {
+                callback();
+            }
+        }
+
+        //初始化地区数据
+        function initCountyData(cityId, callback) {
+            if (!regionData[cityId + "_countys"]) {
+                invokeAPIAsync("/user/GetRegionList", { cityId: cityId }, false,"get"
+                    , function (res) {
+
+                        if (res.m == 1) {
+
+                            var countyList = res.d;
+                            var countys = regionData[cityId + "_countys"] = {};
+                            for (var i = 0; i < countyList.length; i++) {
+                                countys[countyList[i].ID] = countyList[i].Name;
+                            }
+
+                            callback();
+                        }
+                        else {
+                            dialog(res.e);
+                        }
+
+                    });
+            }
+            else {
+                callback();
+            }
+        }
+
+    </script>
+}

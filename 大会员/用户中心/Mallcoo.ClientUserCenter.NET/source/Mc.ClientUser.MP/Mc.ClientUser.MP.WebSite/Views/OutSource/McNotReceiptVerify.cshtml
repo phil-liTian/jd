@@ -1,0 +1,163 @@
+﻿@using Mc.ClientUser.MP.Business.DataDict;
+@using Mc.ClientUser.Entity;
+@using Mc.ClientUser.Entity.OutSourcing;
+@using Mc.Mall.Enum;
+@using Mc.ClientUser.Enum;
+@using Newtonsoft.Json;
+@{
+    var posTicketBonus = ViewBag.PosTicketBonus == null ? new PosTicketBonus() : ViewBag.PosTicketBonus as PosTicketBonus;
+    var mRSRTask = ViewBag.MallReceiptSampleReVerifyTask == null ? new MallReceiptSampleReVerifyTask() : ViewBag.MallReceiptSampleReVerifyTask as MallReceiptSampleReVerifyTask;
+    //行动类型(0:初审；1:复审；2:抽样复审)
+    long actionType = ViewBag.ActionType ?? 0;
+
+    long verifyCount = ViewBag.VerifyCount ?? 0;
+    long isReVerify = ViewBag.IsReVerify ?? 0;
+    ViewBag.Title = "拍照积分等待审核";
+}
+
+@section css
+{
+    <link href="~/assets/css/McPosTicketBonusEdit.css" rel="stylesheet" />
+}
+
+<div class="filecontent taC">
+    <div class="row" style="display:inline-block;width:589px;margin-left:5px;">
+        <div class="col-md-12">
+            <!--标题-->
+            <div class="sticket_tit">
+                <div class="box_flex">
+                    <div class="sysname"><img src="http://i1.mallcoo.cn/sp_mall//69ech24f-c463-4ea1-a167-614f30498af7.png" />小票审核系统</div>
+
+                    @if (actionType == 0)
+                    {
+                        <div class="lastnum">
+                            今日已审核：<span class="f-blue">@verifyCount</span>单
+                        </div>
+                    }
+
+                    @*<div class="lastnum">还有 <span class="f-blue">5</span> 单待审核</div>*@
+                </div>
+                <div class="sname">
+                    <img src="http://i1.mallcoo.cn/sp_mall//64efh32e-0958-4234-864c-cf0a532d625f.png" />@(ViewBag.currentuser)<button type="button" id="btnReturnVerify" onclick="window.opener=null;window.open(' ', '_self');window.close();" class="btn green">退出审核</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    <!--无数据时-->
+    <div class="nodata">
+        <img src="http://i1.mallcoo.cn/sp_mall//6ce3ncac-c64f-4edc-a2ab-095737332e29.png">
+        <p class="tip">暂时没有需要您审核的小票哦~~</p>
+        <button class="refreshbtn" onclick="window.location.reload();">刷新</button>
+        <div class="counttime" id="timer"></div>
+    </div>
+</div>
+<!-- 提示信息 -->
+<div id="divTipsForm" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div id="divMsgd" class="modal-body">
+                有新的拍照积分需要审核
+            </div>
+            <div class="modal-footer">
+                <button type="button" id="btnReturnVerify" onclick="window.parent.opener=null;window.parent.open(' ', '_self'); window.parent.close();" class="btn green">退出审核</button>
+                @*<a href="window.opener = null;window.open('', '_self');window.close();" class="btn green">退出审核</a>*@
+                @if (actionType == 2)
+                {
+                    <a href="@(ViewBag.GoUrl)" class="btn green">去审核</a>
+                }
+                else
+                {
+                    <a href="@(ViewBag.GoUrl)" class="btn green">去审核</a>
+                }
+
+            </div>
+        </div>
+    </div>
+</div>
+<!-- 提示信息 -->
+
+@section scripts
+{
+    @* <script src="https://unpkg.com/@Html.Raw("@")wcjiang/notify/dist/notify.min.js"></script> *@
+    <script src="/assets/unpkg/notify.min.js"></script>
+    <script type="text/javascript">
+        var posTicketBonusID =@(posTicketBonus.ID);
+        var mRSRTaskID =@(mRSRTask.ID);
+
+        var maxtime = 30;
+       var myInterVal= setInterval("CountDown()", 1000);
+        var CountDown = function () {
+            if (maxtime > 0) {
+                seconds = Math.floor(maxtime % 60);
+                msg = seconds+" S后自动刷新";
+                $("#timer").html(msg);
+                --maxtime;
+            } else {
+                //clearInterval(myInterVal);
+                window.location.reload();
+            }
+        }
+
+        /////////////////handle Title////////////////////
+        var handleFn = {
+            obj: null,//notify对象
+            init: function (config) {
+                let notify = new Notify({
+                    effect: 'flash',
+                    interval: config.interval,//闪烁的间隔时间
+                    openurl: config.url || "",
+                    notification: {
+                        title: 'Notification!', // 通知的title
+                        icon: '', // Set notification icon, The default is Favicon
+                        body: 'You have a new message!', // 通知的内容
+                    },
+                    message: '有消息拉！',
+                    updateFavicon: {
+                        // 通知的字体颜色
+                        textColor: config.textColor || '#fff',
+                        // 通知图标按钮的颜色
+                        backgroundColor: config.bgColor || 'red',
+                    },
+                })
+                this.obj = notify;//通知对象
+                return this.obj
+            },
+            close: function () {
+                this.obj.setFavicon('0').clearTimer();
+            },
+            addTimer: function (data) {
+
+                this.obj
+                    .setFavicon(data.num)
+                    .setTitle(data.title)
+                    .addTimer();
+            }
+        }
+
+        //初始化
+        handleFn.init({
+            interval: 100,
+        })
+        /////////////////handle Title End/////////////////////
+
+        Window.appInit = function () {
+            if ((posTicketBonusID != undefined && posTicketBonusID > 0) || (mRSRTaskID != undefined && mRSRTaskID>0)) {
+
+                handleFn.addTimer({ num: 1, title: '您有新的工单待处理' });
+
+                $("#divTipsForm").modal("show");
+                clearInterval(myInterVal);
+            }
+
+            //绑定modal hide触发事件
+            $("#divTipsForm").on('hide.bs.modal', function () {
+                myInterVal= setInterval("CountDown()", 1000);
+            });
+        }
+    </script>
+
+}

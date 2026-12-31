@@ -1,0 +1,149 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jd.mallcoo.crm.repository.dao.ConsBonusHistoryMapper">
+    <resultMap id="BaseResultMap" type="com.jd.mallcoo.crm.pojo.ConsBonusHistory">
+        <id property="id" column="id"/>
+        <result property="groupId" column="group_id"/>
+        <result property="bonusPoolId" column="bonus_pool_id"/>
+        <result property="projectId" column="project_id"/>
+        <result property="userId" column="user_id"/>
+        <result property="mobile" column="mobile"/>
+        <result property="businessSourceId" column="business_source_id"/>
+        <result property="businessSourceData" column="business_source_data"/>
+        <result property="shopId" column="shop_id"/>
+        <result property="shopName" column="shop_name"/>
+        <result property="shopCode" column="shop_code"/>
+        <result property="memberId" column="member_id"/>
+        <result property="cardNo" column="card_no"/>
+        <result property="bonusId" column="bonus_id"/>
+        <result property="commericalTypeId" column="commerical_type_id"/>
+        <result property="commericalTypeName" column="commerical_type_name"/>
+        <result property="amount" column="amount"/>
+        <result property="realAmount" column="real_amount"/>
+        <result property="returnAmount" column="return_amount"/>
+        <result property="returnBonus" column="return_bonus"/>
+        <result property="returnLock" column="return_lock"/>
+        <result property="consRefundType" column="cons_refund_type"/>
+        <result property="isJoinReturn" column="is_join_return"/>
+        <result property="currentReturnId" column="current_return_id"/>
+        <result property="scale" column="scale"/>
+        <result property="tradeId" column="trade_id"/>
+        <result property="tradeNo" column="trade_no"/>
+        <result property="tradeSerialNo" column="trade_serial_no"/>
+        <result property="deviceId" column="device_id"/>
+        <result property="tradeTime" column="trade_time"/>
+        <result property="consBonusOrigin" column="cons_bonus_origin"/>
+        <result property="bonus" column="bonus"/>
+        <result property="realBonus" column="real_bonus"/>
+        <result property="cbgRemark" column="cbg_remark"/>
+        <result property="other" column="other"/>
+        <result property="bonusCalculateDetail" column="bonus_calculate_detail"/>
+        <result property="auditStatus" column="audit_status"/>
+        <result property="cardTypeId" column="card_type_id"/>
+    </resultMap>
+    <resultMap id="ConsBonusHistoryUserDayCountEntityMap" type="com.jd.mallcoo.crm.domain.ConsBonusHistoryUserDayCountEntity">
+
+        <result property="dayDate" column="day_date"/>
+        <result property="amountTotal" column="amount_total"/>
+    </resultMap>
+    <sql id="BASE_COLUMN_LIST">
+        id,group_id,bonus_pool_id,project_id,user_id,mobile,business_source_id,business_source_data,shop_id,shop_name,shop_code,member_id,card_no,
+        bonus_id,commerical_type_id,commerical_type_name,amount,real_amount,return_amount,return_bonus,return_lock,cons_refund_type,is_join_return,
+        current_return_id,scale,trade_id,trade_no,trade_serial_no,device_id,trade_time,cons_bonus_origin,bonus,real_bonus,cbg_remark,other,
+        bonus_calculate_detail,audit_status,card_type_id,creater_id,creater,create_time,updater_id,updater,update_time,biz_status,is_delete
+    </sql>
+    <select id="selectOnByTradeId" resultMap="BaseResultMap">
+        select
+        <include refid="BASE_COLUMN_LIST"/>
+        from cons_bonus_history
+        where group_id = #{groupId}
+        and trade_id = #{refId}
+        and biz_status = 1
+        limit 1
+    </select>
+
+    <select id="getConsBonusHistoryUserDayCount" resultMap="ConsBonusHistoryUserDayCountEntityMap">
+        select * from
+        (
+        SELECT CAST(DATE(trade_time) as char) as day_date,
+        SUM(real_amount) as amount_total
+        FROM cons_bonus_history
+        where user_id=#{userId} and member_pool_id=#{memberPoolId} and biz_status=1 and audit_status in (0,1) and discard_status=1
+        and trade_time <![CDATA[>=]]> #{startTime} and trade_time<![CDATA[<=]]> #{endTime}
+        <if test="(shopIds != null and shopIds.size() > 0) and (projectIds!=null and projectIds.size() > 0)">
+            and
+            (
+                shop_id in
+                <foreach collection="shopIds" item="shopId" open="(" close=")" separator=",">
+                    #{shopId}
+                </foreach>
+                or
+                project_id in
+                <foreach collection="projectIds" item="projectId" open="(" close=")" separator=",">
+                    #{projectId}
+                </foreach>
+            )
+        </if>
+        <if test="(shopIds == null or shopIds.size() == 0) and (projectIds!=null and projectIds.size() > 0)">
+            and project_id in
+            <foreach collection="projectIds" item="projectId" open="(" close=")" separator=",">
+                #{projectId}
+            </foreach>
+        </if>
+        <if test="(shopIds != null and shopIds.size() > 0) and (projectIds ==null or projectIds.size() == 0)">
+            and shop_id in
+            <foreach collection="shopIds" item="shopId" open="(" close=")" separator=",">
+                #{shopId}
+            </foreach>
+        </if>
+        <if test="(notShopIds != null and notShopIds.size() > 0)">
+            and shop_id not in
+            <foreach collection="notShopIds" item="shopId" open="(" close=")" separator=",">
+                #{shopId}
+            </foreach>
+        </if>
+        <if test="(notProjectIds != null and notProjectIds.size() > 0)">
+            and project_id not in
+            <foreach collection="notProjectIds" item="projectId" open="(" close=")" separator=",">
+                #{projectId}
+            </foreach>
+        </if>
+        GROUP BY day_date ORDER BY amount_total desc, day_date asc
+        ) t limit 1
+
+
+        <if test="shopIds != null and shopIds.size() > 0">
+            and
+            <foreach collection="shopIds" item="shopId" open="(" close=")" separator="or">
+                JSON_CONTAINS(shop_list,#{shopId})
+            </foreach>
+        </if>
+
+    </select>
+    <select id="selectOneByTradeIds" resultMap="BaseResultMap">
+        select
+        <include refid="BASE_COLUMN_LIST"/>
+        from cons_bonus_history
+        where trade_id in
+        <foreach collection="tradeIds" item="tradeId" open="(" close=")" separator=",">
+            #{tradeId}
+        </foreach>
+        and audit_status in (0,1)
+        and biz_status = 1
+        order by create_time desc
+        limit 1
+    </select>
+    <update id="updateByTradeId">
+        update cons_bonus_history
+        set bonus        = #{bonus},
+            real_bonus   = #{bonus},
+            updater_id   = #{updaterId},
+            updater      = #{updater},
+            update_time  = #{updateTime},
+            audit_status = #{auditStatus}
+        where project_id = #{projectId}
+          and user_id = #{userId}
+          and trade_id = #{tradeId}
+          and biz_status = 1
+    </update>
+</mapper>

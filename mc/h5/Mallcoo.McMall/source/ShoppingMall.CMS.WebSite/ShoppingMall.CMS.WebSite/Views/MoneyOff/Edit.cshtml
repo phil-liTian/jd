@@ -1,0 +1,1382 @@
+﻿@using ShoppingMall.CMS.BusinessModel;
+@using ShoppingMall.Entity;
+@using Newtonsoft.Json;
+@model MoneyOffGetListModel
+@{
+    ViewBag.Title = "满减/满折";
+    ViewBag.ParentMenuName = "营销活动";
+
+    var IsEdit = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.SeckillEdit);
+
+    var readOnly = (bool)ViewBag.ReadOnly;
+
+    var beginTime = Model.BeginTime.ToString("yyyy-MM-dd HH:mm:ss");
+    var endTime = Model.EndTime.ToString("yyyy-MM-dd HH:mm:ss");
+}
+@Html.Partial("BreadCrumb")
+
+@section styles{
+    <link href="~/assets/css/select2/select2.css" rel="stylesheet" />
+}
+
+<style>
+    /*模态框遮罩层会把模态框盖住，特加此样式*/
+    .modal-backdrop {
+        z-index: 0 !important;
+    }
+
+    .seller_SelShopCss, .configShopBudget {
+        color: blue;
+        cursor: pointer;
+        margin-left: 10px;
+    }
+
+    .subItemTitle {
+        background-color: gainsboro;
+        padding-top: 6px;
+    }
+
+    .selectProductDiv {
+        display: flex;
+    }
+
+        .selectProductDiv .selectDiv {
+            width: 100px;
+            border: 1px solid #439eeb;
+            padding: 5px 10px;
+            text-align: center;
+            cursor: pointer;
+            color: #439eeb;
+        }
+
+        .selectProductDiv .showDiv {
+            margin-left: 20px;
+            line-height: 30px;
+            color: blue;
+        }
+
+    .select-table-head {
+        display: flex;
+        border: 1px solid #ddd;
+    }
+
+        .select-table-head div {
+            padding: 8px;
+            font-weight: 600;
+        }
+
+            .select-table-head div:not(:first-child) {
+                border-left: 1px solid #ddd;
+            }
+
+
+    .select-table-tr {
+        min-height: 50px;
+        display: flex;
+        border-left: 1px solid #ddd;
+        border-right: 1px solid #ddd;
+        border-bottom: 1px solid #ddd;
+    }
+
+        .select-table-tr div {
+            padding: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+            .select-table-tr div:not(:first-child) {
+                border-left: 1px solid #ddd;
+            }
+
+    .budgetDiv, .shopBudgetDiv {
+        display: none;
+    }
+</style>
+
+<form id="form1" action="" class="form-horizontal customizeStyle">
+    <input id="ID" name="ID" type="hidden" value="@Model.ID" />
+    <input id="MallID" name="MallID" type="hidden" value="@ViewBag.MallID" />
+    <input id="ItemModels" type="hidden" value="" />
+    <div class="portlet green box">
+        <div class="portlet-body">
+            <div class="portlet">
+                <div class="portlet">
+                    <div class="portlet-title">
+                        <div class="caption">活动设置</div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="portlet-body form">
+
+                @if (Model.ID > 0)
+                {
+                    bool isAllShop = false;
+                    <div class="form-group">
+                        <label class="col-md-2 control-label"><span class="required">*</span>满减类型：</label>
+                        <div class="col-md-6">
+                            <div class="radio-list">
+                                <label class="radio-inline">
+                                    <input type="radio" @(readOnly ? "disabled" : "") @(Model.MoneyOffType == ShoppingMall.Enum.MoneyOffType.FullMoney ? "checked" : "") name="TypeOfActive" onclick="Edit.changeTypeofActive(1)" value="1">
+                                    满额立减
+                                </label>
+                                <label class="radio-inline">
+                                    <input type="radio" @(readOnly ? "disabled" : "") @(Model.MoneyOffType == ShoppingMall.Enum.MoneyOffType.FullQuantity ? "checked" : "") name="TypeOfActive" onclick="Edit.changeTypeofActive(2)" value="2">
+                                    满件立减
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="col-md-2 control-label"><span class="required">*</span>活动名称：</label>
+                        <div class="col-md-6">
+                            <input id="ActiveName" name="ActiveName" @(readOnly ? "disabled" : "") type="text" value=@Model.Name class="form-control" maxlength="20" placeholder="请输入活动名称，限20个字" autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="col-md-2 control-label"><span class="required">*</span>活动有效期：</label>
+                        <div class="col-md-3">
+                            <div class="input-group date form_datetime">
+                                <input id="StartTime" name="StartTime" @(readOnly ? "disabled" : "") value="" type="text" size="16" readonly="" class="form-control" placeholder="开始时间" autocomplete="off" data-date-format="yyyy-mm-dd hh:ii:00">
+                                <span class="input-group-btn">
+                                    <button type="button" class="btn default date-reset" onclick="Edit.clearStartTime()"><i class="fa fa-times"></i></button>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="input-group date form_datetime">
+                                <input id="EndTime" name="EndTime" @(readOnly ? "disabled" : "") value="" type="text" size="16" readonly="" class="form-control" placeholder="结束时间" autocomplete="off" data-date-format="yyyy-mm-dd hh:ii:00">
+                                <span class="input-group-btn">
+                                    <button type="button" class="btn default date-reset" onclick="Edit.clearEndTime()"><i class="fa fa-times"></i></button>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="col-md-2 control-label">活动预算：</label>
+                        <div class="col-md-6">
+                            <input type="checkbox" disabled id="OpenBudget" @(readOnly ? "disabled" : "") @(Model.OpenBudget ? "checked" : "") name="OpenBudget" class="make-switch" data-on="success" data-off="warning" />
+                        </div>
+                    </div>
+                    <div class="form-group budgetDiv" style="display:@(Model.OpenBudget?"block":"none")">
+                        <label class="col-md-2 control-label"><span class="required">*</span>活动总预算（元）：</label>
+                        <div class="col-md-6" style="display: flex;">
+                            <input id="TotalBudget" style="width:50%;" value="@(Model.TotalBudget*1.0/100)" onchange="Edit.cheBudget(this)" name="TotalBudget" oninput="Edit.checkDecimal(this)" type="text" min="0" class="form-control" maxlength="20" placeholder="活动总预算" autocomplete="off">
+                            <input id="RemainBudget" style="width:50%;" value="@((Model.RemainBudget+Model.ShopRemainBudget)*1.0/100)" name="RemainBudget" type="text" hidden>
+                            <input id="optRemainBudget" style="width:50%;" value="@(Model.RemainBudget*1.0/100)" name="optRemainBudget" type="text" hidden>
+                            <span style="display: flex; align-items: center; ">
+                                &nbsp; &nbsp; 剩余可用预算（元）：<span id="totalRemainBudget">
+                                    0
+                                </span>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="form-group budgetDiv" style="display:@(Model.OpenBudget?"block":"none")">
+                        <label class="col-md-2 control-label"><span class="required">*</span>活动预算说明：</label>
+                        <div class="col-md-6">
+                            <textarea id="BudgetDesc" @(readOnly ? "disabled" : "") rows="5" name="BudgetDesc" type="text" class="form-control" placeholder="请填写活动预算说明，譬如：满减活动预算有限，先到先得。预算使用完毕后，将不再参与优惠。" autocomplete="off">@Model.BudgetDesc </textarea>
+                        </div>
+                    </div>
+
+                    if (Model.MoneyOffDiscountList != null)
+                    {
+                        for (int i = 0; i < Model.MoneyOffDiscountList.Count(); i++)
+                        {
+                            var item = Model.MoneyOffDiscountList[i];
+                            if (item.JoinMode == ShoppingMall.Enum.MoneyOffJoinMode.Shop && item.JoinType == ShoppingMall.Enum.MoneyOffJoinType.AllShop)
+                            {
+                                isAllShop = true;
+                            }
+                            <div itemIndex=@i name=@("Item_" + i)>
+
+                                <div class="form-group">
+                                    <label class="col-md-2 control-label"><span class="required">*</span>参与方式：</label>
+                                    <div class="col-md-5">
+                                        <select class="form-control" name="@("JoinMode_"+i)" id="joinMode_@i" onchange="Edit.selectMode(@i)">
+                                            <option value="1" @(item.JoinMode == ShoppingMall.Enum.MoneyOffJoinMode.Shop ? "selected" : "")>按商户</option>
+                                            <option value="2" @(item.JoinMode == ShoppingMall.Enum.MoneyOffJoinMode.Product ? "selected" : "")>按商品</option>
+                                        </select>
+                                    </div>
+                                    @if (i > 0)
+                                    {
+                                        <div class='col-md-2'><a onclick='Edit.deleteGroup(this)'>删除该组优惠</a></div>
+                                    }
+                                </div>
+
+                                <div class="form-group @("shopDiv_"+i)" style="display:@(item.JoinMode==ShoppingMall.Enum.MoneyOffJoinMode.Shop?"":"none")">
+                                    <label class="col-md-2 control-label"><span class="required">*</span>参与商户：</label>
+                                    <div class="col-md-5">
+                                        <div class="radio-list">
+                                            <label class="radio-inline">
+                                                <input type="radio" @(readOnly|| Model.MoneyOffDiscountList.Count() > 1 && i > 0 ? "disabled" : "") @(item.JoinType == ShoppingMall.Enum.MoneyOffJoinType.AllShop ? "checked" : "") name=@("JoinShop_" + i) value="1" onclick="Edit.changeJoinShop(this)">
+                                                全部
+                                            </label>
+                                            <label class="radio-inline">
+                                                <input type="radio" @(readOnly ? "disabled" : "") @(item.JoinType == ShoppingMall.Enum.MoneyOffJoinType.PartShop ? "checked" : "") name=@("JoinShop_" + i) value="2" onclick="Edit.changeJoinShop(this)">
+                                                按业态/商户选择
+                                                <input hidden class="@("selectShop_"+i)" value="@(item.JoinType == ShoppingMall.Enum.MoneyOffJoinType.PartShop? JsonConvert.SerializeObject(item.Items.Select(x=>x.ShopId).ToList()):"")" />
+                                            </label>
+                                            <span class="seller_SelShopCss" type="button" id=@("seller_DivModal_" + i) style=@(item.JoinType==ShoppingMall.Enum.MoneyOffJoinType.AllShop ? "display:none;" : "")>
+                                                <span id=@("seller_Choose_" + i) onclick="Edit.sellerChoose(this)">已选择<span class=@("has-Business-Select-Num_" + i)>@(item.Items != null&& item.JoinType == ShoppingMall.Enum.MoneyOffJoinType.PartShop ? item.Items.Count() : 0)</span>家商户,点击修改></span>
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="form-group shopBudgetDiv @("seller_budget_"+i)" style="display:@(Model.OpenBudget&& item.JoinMode==ShoppingMall.Enum.MoneyOffJoinMode.Shop && item.JoinType == ShoppingMall.Enum.MoneyOffJoinType.PartShop ?"block":"none")">
+                                    <label class="col-md-2 control-label"></label>
+                                    <div class="col-md-9">
+                                        <div class="configShopBudget">
+                                            <span id="@("seller_budget_"+i)" onclick="Edit.setBudget(@i)">
+                                                配置单商户预算（当前商户预算：
+                                                <span class="@("has-budget-set-Num_"+i)">
+                                                    @if (item.MoneyOffBudgetList == null)
+                                                    {
+                                                        @:0
+                                                    }
+                                                    else
+                                                    {
+                                                        @(item.MoneyOffBudgetList.Sum(x => x.TotalBudget)*1.0/100);
+                                                    }
+                                                </span>元）
+                                            </span>
+                                            <input hidden id="@("edit_shop_budget_"+i)" value="@(item.MoneyOffBudgetList!=null?JsonConvert.SerializeObject(item.MoneyOffBudgetList):"")" />
+                                            <input id="UniqueCode_@i" name="UniqueCode_@i" value="@(item.UniqueCode)" hidden />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="form-group @("productDiv_"+i)" style="display:@(item.JoinMode==ShoppingMall.Enum.MoneyOffJoinMode.Product?"":"none")">
+                                    <label class="col-md-2 control-label"></label>
+                                    <div class="col-md-9">
+                                        <div class="selectProductDiv">
+                                            <div class="selectDiv" onclick="Edit.openModal(@i)">
+                                                +选择商品
+                                            </div>
+                                            <div class="showDiv">
+                                                已选<span id="@("selectProductNum_"+i)">
+                                                    @(item.JoinMode==ShoppingMall.Enum.MoneyOffJoinMode.Product?item.Items.Count:0)
+
+                                                </span>款商品
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="form-group  @("productDiv_"+i)" style="display:@(item.JoinMode==ShoppingMall.Enum.MoneyOffJoinMode.Product?"":"none")">
+                                    <label class="col-md-2 control-label"></label>
+                                    <div class="col-md-9">
+                                        @{
+                                            var list = item.JoinMode == ShoppingMall.Enum.MoneyOffJoinMode.Product ? item.Items.Take(5).ToList() : new List<MoneyOffDiscountItemModel>();
+                                        }
+                                        <div class="product_List" id="selectedProduct-div_@i" style="display: @(list.Count>0?"":"none");">
+                                            <div id="table_head_0" class="select-table-head">
+                                                <div style="text-align: center;width:100px;">商品图片</div>
+                                                <div style="text-align: center;width:85px;">商品编码</div>
+                                                <div style="text-align: center;width:210px;">商户名</div>
+                                                <div style="text-align: center;width:260px;">商品名称</div>
+                                                <div style="text-align: center;width:95px;">规格名称</div>
+                                                <div style="text-align: center;width:80px;">库存</div>
+                                                <div style="text-align: center;width:100px;">销售价(元)</div>
+                                                <div style="text-align: center; width:80px;">操作</div>
+                                            </div>
+
+                                            <div id="selectedProduct_@i" style="max-height: 300px; overflow-y: auto;">
+                                                @foreach (var p in list)
+                                                {
+                                                    <div class="select-table-tr">
+                                                        <div style="text-align: center;width:100px;"
+                                                             data-index="@list.IndexOf(p)"
+                                                             data-photoFullUrl="@p.PhotoFullUrl" data-productCode="@p.ProductCode" data-shopName="@p.ShopName"
+                                                             data-productName="@p.ProductName" data-propertyValueNames="@p.PropertyValueNames" data-storeCount="@p.StoreCount" data-sumPrice="@p.SumPrice"
+                                                             data-propertyValueIds="@p.PropertyValueIds" data-productId="@p.ProductId" data-shopid="@p.ShopId">
+                                                            <img style="width:30px;height:30px;" src="@p.PhotoFullUrl" alt="" />
+                                                        </div>
+                                                        <div style="text-align: center;width:85px;"> @p.ProductCode</div>
+                                                        <div style="text-align: center;width:210px;">@p.ShopName</div>
+                                                        <div style="text-align: center;width:260px;">
+                                                            <span style="word-wrap: break-word; width: 100%;">
+                                                                @p.ProductName
+                                                            </span>
+                                                        </div>
+                                                        <div style="text-align: center;width:95px;">@p.PropertyValueNames</div>
+                                                        <div style="text-align: center;width:80px;">@p.StoreCount</div>
+                                                        <div style="text-align: center;width:100px;">@p.SumPrice</div>
+                                                        <div style="text-align: center; width:80px;">
+                                                            <a href="javascript:;" class="btn default btn-xs red" data-id="@p.PropertyValueIds" data-index="@i" onclick="Edit.delSelectProduct(this,'@p.PropertyValueIds')">删除</a>
+                                                        </div>
+                                                    </div>
+                                                }
+                                            </div>
+                                            @if (item.JoinMode == ShoppingMall.Enum.MoneyOffJoinMode.Product || item.JoinType == ShoppingMall.Enum.MoneyOffJoinType.PartShop)
+                                            {
+                                                <input id="table-data-@i" value="@(JsonConvert.SerializeObject(item.Items))" hidden />
+                                            }
+
+
+                                            <div class="select-product-page_@i"></div>
+                                        </div>
+                                    </div>
+                                </div>
+
+
+                                <div class="form-group">
+                                    <label class="col-md-2 control-label"><span class="required">*</span>优惠规则：</label>
+                                    <div class="col-md-6">
+                                        <div class="radio-list">
+                                            <label class="radio-inline">
+                                                <input type="radio" @(readOnly ? "disabled" : "") @(item.DiscountRuleType == ShoppingMall.Enum.DiscountRuleType.DiscountAmount ? "checked" : "") name=@("DiscountRuleType_" + i) onclick="Edit.changeDiscountRuleType(this)" value="1">
+                                                阶梯满减
+                                            </label>
+                                            <label class="radio-inline">
+                                                <input type="radio" @(readOnly ? "disabled" : "") @(item.DiscountRuleType == ShoppingMall.Enum.DiscountRuleType.DiscountRate ? "checked" : "") name=@("DiscountRuleType_" + i) onclick="Edit.changeDiscountRuleType(this)" value="2">
+                                                循环满减
+                                            </label>
+                                        </div>
+                                        <label id=@("lab_"+i) style="font-size:13px;">提醒：每级优惠不叠加，如：满足二级优惠条件后则不再享有一级优惠。最多支持五级优惠。</label>
+                                    </div>
+                                </div>
+
+                                @if (item.DiscountRuleList != null)
+                                {
+                                    for (int j = 0; j < item.DiscountRuleList.Count(); j++)
+                                    {
+                                        var subItem = item.DiscountRuleList[j];
+
+                                        <div index=@j id=@("SubItem_" + i + "_" + j)>
+                                            <div class="form-group">
+                                                <label class="col-md-2 control-label"></label>
+                                                <div class="col-md-6 subItemTitle">
+                                                    <label name=@("SubTitle_" + i)>
+                                                        @(j == 0 ? "一级优惠" :
+                                    j == 1 ? "二级优惠" :
+                                    j == 2 ? "三级优惠" :
+                                    j == 3 ? "四级优惠" : "五级优惠")
+                                                    </label>
+                                                    <a style=@(readOnly || j == 0 ? "display:none;" : "float:right;") onclick="Edit.deleteSub(this)">删除</a>
+                                                </div>
+                                            </div>
+                                            <div class="form-group">
+                                                <label class="col-md-2 control-label"></label>
+                                                <div class="col-md-6">
+                                                    <label class="col-md-3">优惠门槛：</label>
+                                                    <div class="col-md-6">
+                                                        <label style="float: left;">@(item.DiscountRuleType == ShoppingMall.Enum.DiscountRuleType.DiscountRate ? "每" : "")满</label>
+                                                        <input style="width: 60%;float: left;margin-left:10px;" oninput="Edit.checkConcessionDoorValue(this)" type="text" min="0" @(readOnly ? "disabled" : "") id=@("SubItem_" + i + "_" + j + "_ConcessionDoor") name=@("SubItem_" + i + "_" + j + "_ConcessionDoor") value=@(Model.MoneyOffType == ShoppingMall.Enum.MoneyOffType.FullQuantity?(int)subItem.SatisfyAmount:subItem.SatisfyAmount ) placeholder=@(Model.MoneyOffType == ShoppingMall.Enum.MoneyOffType.FullMoney ? "请输入金额" : "请输入件数") class="form-control cRequired cNumber" maxlength="10">
+                                                        <label style="float: left;margin-left:10px;">@(Model.MoneyOffType == ShoppingMall.Enum.MoneyOffType.FullMoney ? "元" : "件")</label>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="form-group">
+                                                <label class="col-md-2 control-label"></label>
+                                                <div class="col-md-6">
+                                                    <label class="col-md-3">优惠内容：</label>
+                                                    <div class="col-md-6">
+                                                        <div class="radio-list">
+                                                            <label class="radio-inline">
+                                                                <input type="radio" @(readOnly ? "disabled" : "") @(subItem.DiscountType == ShoppingMall.Enum.DiscountType.DiscountAmount ? "checked" : "") name=@("SubItem_" + i + "_" + j + "_ConcessionContent") value="1" onclick="Edit.showConcessionContent(this)">
+                                                                订单优惠
+                                                            </label>
+                                                            <label class="radio-inline" style=@(item.DiscountRuleType == ShoppingMall.Enum.DiscountRuleType.DiscountRate ? "display:none;" : "")>
+                                                                <input type="radio" @(readOnly ? "disabled" : "") @(subItem.DiscountType == ShoppingMall.Enum.DiscountType.DiscountRate ? "checked" : "") name=@("SubItem_" + i + "_" + j + "_ConcessionContent") value="2" onclick="Edit.showConcessionContent(this)">
+                                                                订单打折
+                                                            </label>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="form-group" id=@("SubItem_" + i + "_" + j + "_ConcessionAmount") style=@(subItem.DiscountType == ShoppingMall.Enum.DiscountType.DiscountAmount ? "" : "display:none;")>
+                                                <label class="col-md-2 control-label"></label>
+                                                <div class="col-md-6">
+                                                    <label class="col-md-3"></label>
+                                                    <div class="col-md-6">
+                                                        <input @(readOnly ? "disabled" : "") oninput="Edit.checkConcessionAmount(this)" name=@("SubItem_" + i + "_" + j + "_ConcessionAmount") value=@subItem.Discount style="width: 60%;float: left;" class="form-control" type="text" min="0" placeholder="请输入金额" />
+                                                        <label style="margin-left:10px;line-height: 36px;">元</label>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="form-group" id=@("SubItem_" + i + "_" + j + "_Discount") style=@(subItem.DiscountType == ShoppingMall.Enum.DiscountType.DiscountRate ? "" : "display:none;")>
+                                                <label class="col-md-2 control-label"></label>
+                                                <div class="col-md-6">
+                                                    <label class="col-md-3"></label>
+                                                    <div class="col-md-6">
+                                                        <input @(readOnly ? "disabled" : "") oninput="Edit.checkConcessionAmount(this)" name=@("SubItem_" + i + "_" + j + "_Discount") value=@(subItem.Discount * 10) style="width: 60%;float: left;" class="form-control" type="text" min="0" max="9.9" placeholder="请输入折扣" />
+                                                        <label style="margin-left:10px;line-height: 36px;">折</label>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                            <div class="form-group" id=@("SubItem_" + i + "_" + j + "_DiscountTip") style="display:none;">
+                                                <label class="col-md-2 control-label"></label>
+                                                <div class="col-md-6">
+                                                    <label style="margin-left:10px;line-height: 36px;">请输入正确的折扣，如5，8.5等，减免折扣请勿超过9.9折</label>
+                                                </div>
+                                            </div>
+                                            <div class="form-group" id=@("SubItem_" + i + "_" + j + "_LimitAmountTips") style=@(item.DiscountRuleType == ShoppingMall.Enum.DiscountRuleType.DiscountRate ? "" : "display:none;")>
+                                                <label class="col-md-2 control-label"></label>
+                                                <div class="col-md-6">
+                                                    <label class='col-md-3'></label>
+                                                    <div class='col-md-6'>单笔订单最高可优惠</div>
+                                                </div>
+                                            </div>
+                                            <div class='form-group' id=@("SubItem_" + i + "_" + j + "_LimitAmount") style=@(item.DiscountRuleType == ShoppingMall.Enum.DiscountRuleType.DiscountRate ? "" : "display:none;")>
+                                                <label class='col-md-2 control-label'></label>
+                                                <div class='col-md-6'>
+                                                    <label class='col-md-3'></label>
+                                                    <div class='col-md-6'>
+                                                        <input @(readOnly ? "disabled" : "") name=@("SubItem_" + i + "_" + j + "_LimitAmount") oninput="Edit.checkConcessionAmount(this)" value="@subItem.LimitAmount" style='width: 60%;float: left;' class='form-control' type='text' min='0' placeholder='单笔最高可优惠' />
+                                                        <label style='margin-left:10px;line-height: 36px;'>元</label>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                }
+
+                                <div class="form-group" id=@("AddSomeConcession_" + i) style=@(readOnly ? "display:none;" : "")>
+                                    <label class="col-md-2 control-label"></label>
+                                    <div class="col-md-6">
+                                        <a class="col-md-6" id=@("AddSomeConcessionBtn_" + i) onclick="Edit.addSomeConcession(this)">添加二级优惠</a>
+                                    </div>
+                                </div>
+
+                                <div class="form-group">
+                                    <label class="col-md-2 control-label"></label>
+                                    <div class="col-md-6" style="border-top:5px dashed #000;">
+                                    </div>
+                                </div>
+                            </div>
+                        }
+
+                        <div class="form-group" id="addItem" style=@(isAllShop ? "display:none;" : "")>
+                            <label class="col-md-2 control-label"></label>
+                            <div class="col-md-6">
+                                <a class="col-md-6" onclick="Edit.addItem()">添加更多优惠</a>
+                            </div>
+                        </div>
+                    }
+                }
+                else
+                {
+                    <div class="form-group">
+                        <label class="col-md-2 control-label"><span class="required">*</span>满减类型：</label>
+                        <div class="col-md-6">
+                            <div class="radio-list">
+                                <label class="radio-inline">
+                                    <input type="radio" checked name="TypeOfActive" onclick="Edit.changeTypeofActive(1)" value="1">
+                                    满额立减
+                                </label>
+                                <label class="radio-inline">
+                                    <input type="radio" name="TypeOfActive" onclick="Edit.changeTypeofActive(2)" value="2">
+                                    满件立减
+                                </label>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="col-md-2 control-label"><span class="required">*</span>活动名称：</label>
+                        <div class="col-md-6">
+                            <input id="ActiveName" name="ActiveName" type="text" class="form-control" maxlength="20" placeholder="请输入活动名称，限20个字" autocomplete="off">
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="col-md-2 control-label"><span class="required">*</span>活动有效期：</label>
+                        <div class="col-md-3">
+                            <div class="input-group date form_datetime">
+                                <input id="StartTime" name="StartTime" type="text" size="16" readonly="" class="form-control" placeholder="开始时间" autocomplete="off" data-date-format="yyyy-mm-dd hh:ii:00">
+                                <span class="input-group-btn">
+                                    <button type="button" class="btn default date-reset" onclick="Edit.clearStartTime()"><i class="fa fa-times"></i></button>
+                                </span>
+                            </div>
+                        </div>
+                        <div class="col-md-3">
+                            <div class="input-group date form_datetime">
+                                <input id="EndTime" name="EndTime" type="text" size="16" readonly="" class="form-control" placeholder="结束时间" autocomplete="off" data-date-format="yyyy-mm-dd hh:ii:00">
+                                <span class="input-group-btn">
+                                    <button type="button" class="btn default date-reset" onclick="Edit.clearEndTime()"><i class="fa fa-times"></i></button>
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="col-md-2 control-label">活动预算：</label>
+                        <div class="col-md-6">
+                            <input type="checkbox" id="OpenBudget" name="OpenBudget" class="make-switch" data-on="success" data-off="warning" />
+                        </div>
+                    </div>
+
+                    <div class="form-group budgetDiv">
+                        <label class="col-md-2 control-label"><span class="required">*</span>活动总预算（元）：</label>
+                        <div class="col-md-6" style="display: flex;">
+                            <input id="TotalBudget" style="width:50%;" onchange="Edit.cheBudget(this)" name="TotalBudget" oninput="Edit.checkDecimal(this)" type="text" min="0" class="form-control" maxlength="20" placeholder="活动总预算" autocomplete="off">
+                            <input id="RemainBudget" style="width:50%;" value="0" name="RemainBudget" type="text" hidden>
+                            <input id="optRemainBudget" style="width:50%;" value="0" name="optRemainBudget" type="text" hidden>
+
+                            <span style="display: flex; align-items: center; ">
+                                &nbsp; &nbsp; 剩余可用预算（元）：<span id="totalRemainBudget">
+                                    0
+                                </span>
+                            </span>
+                        </div>
+                    </div>
+                    <div class="form-group budgetDiv">
+                        <label class="col-md-2 control-label"><span class="required">*</span>活动预算说明：</label>
+                        <div class="col-md-6">
+                            <textarea id="BudgetDesc" rows="5" name="BudgetDesc" type="text" class="form-control" placeholder="请填写活动预算说明，譬如：满减活动预算有限，先到先得。预算使用完毕后，将不再参与优惠。" autocomplete="off"></textarea>
+                        </div>
+                    </div>
+                    <div itemIndex="0" name="Item_0">
+                        <div class="form-group">
+                            <label class="col-md-2 control-label"><span class="required">*</span>参与方式：</label>
+                            <div class="col-md-3">
+                                <select class="form-control" name="JoinMode_0" id="joinMode_0" onchange="Edit.selectMode(0)">
+                                    <option value="1" selected>按商户</option>
+                                    <option value="2">按商品</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="form-group shopDiv_0">
+                            <label class="col-md-2 control-label"><span class="required">*</span>参与商户：</label>
+                            <div class="col-md-5">
+                                <div class="radio-list">
+                                    <label class="radio-inline">
+                                        <input type="radio" checked name="JoinShop_0" onclick="Edit.changeJoinShop(this)" value="1">
+                                        全部
+                                    </label>
+                                    <label class="radio-inline">
+                                        <input type="radio" name="JoinShop_0" onclick="Edit.changeJoinShop(this)" value="2">
+                                        按业态/商户选择
+                                    </label>
+                                    <span class="seller_SelShopCss" type="button" id="seller_DivModal_0" style="display:none;">
+                                        <span id="seller_Choose_0" onclick="Edit.sellerChoose(this)">已选择<span class="has-Business-Select-Num_0">0</span>家商户,点击修改></span>
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group shopBudgetDiv seller_budget_0">
+                            <label class="col-md-2 control-label"></label>
+                            <div class="col-md-9">
+                                <div class="configShopBudget">
+                                    <span id="seller_budget_0" onclick="Edit.setBudget(0)">配置单商户预算（当前商户预算：<span class="has-budget-set-Num_0">0</span>元）</span>
+                                    <input id="UniqueCode_0" name="UniqueCode_0" value="" hidden />
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group productDiv_0">
+                            <label class="col-md-2 control-label"></label>
+                            <div class="col-md-9">
+                                <div class="selectProductDiv">
+                                    <div class="selectDiv" onclick="Edit.openModal(0)">
+                                        +选择商品
+                                    </div>
+                                    <div class="showDiv">已选<span id="selectProductNum_0">0</span>款商品</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-group productDiv_0">
+                            <label class="col-md-2 control-label"></label>
+                            <div class="col-md-9">
+                                <div class="product_List" id="selectedProduct-div_0" style="display: none;">
+                                    <div id="table_head_0" class="select-table-head">
+                                        <div style="text-align: center;width:100px;">商品图片</div>
+                                        <div style="text-align: center;width:85px;">商品编码</div>
+                                        <div style="text-align: center;width:210px;">商户名</div>
+                                        <div style="text-align: center;width:260px;">商品名称</div>
+                                        <div style="text-align: center;width:95px;">规格名称</div>
+                                        <div style="text-align: center;width:80px;">库存</div>
+                                        <div style="text-align: center;width:100px;">销售价(元)</div>
+                                        <div style="text-align: center; width:80px;">操作</div>
+                                    </div>
+                                    <div id="selectedProduct_0" style="max-height: 300px; overflow-y: auto;">
+
+                                    </div>
+                                    <div class="select-product-page_0"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label class="col-md-2 control-label"><span class="required">*</span>优惠规则：</label>
+                            <div class="col-md-6">
+                                <div class="radio-list">
+                                    <label class="radio-inline">
+                                        <input type="radio" checked name="DiscountRuleType_0" onclick="Edit.changeDiscountRuleType(this)" value="1">
+                                        阶梯满减
+                                    </label>
+                                    <label class="radio-inline">
+                                        <input type="radio" name="DiscountRuleType_0" onclick="Edit.changeDiscountRuleType(this)" value="2">
+                                        循环满减
+                                    </label>
+                                </div>
+                                <label style="font-size:13px;">提醒：每级优惠不叠加，如：满足二级优惠条件后则不再享有一级优惠。最多支持五级优惠。</label>
+                            </div>
+                        </div>
+
+                        <div index="0" id="SubItem_0_0">
+                            <div class="form-group">
+                                <label class="col-md-2 control-label"></label>
+                                <div class="col-md-6 subItemTitle" style="background-color:gainsboro;">
+                                    <label>一级优惠</label>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="col-md-2 control-label"></label>
+                                <div class="col-md-6">
+                                    <label class="col-md-3">优惠门槛：</label>
+                                    <div class="col-md-6">
+                                        <label style="float: left;">满</label>
+                                        <input style="width: 60%;float: left;margin-left:10px;" type="text" min="0" oninput="Edit.checkConcessionDoorValue(this)" id="SubItem_0_0_ConcessionDoor" name="SubItem_0_0_ConcessionDoor" placeholder="请输入金额" class="form-control cRequired cNumber" value="" maxlength="30">
+                                        <label style="float: left;margin-left:10px;">元</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label class="col-md-2 control-label"></label>
+                                <div class="col-md-6">
+                                    <label class="col-md-3">优惠内容：</label>
+                                    <div class="col-md-6">
+                                        <div class="radio-list">
+                                            <label class="radio-inline">
+                                                <input type="radio" checked name="SubItem_0_0_ConcessionContent" value="1" onclick="Edit.showConcessionContent(this)">
+                                                订单优惠
+                                            </label>
+                                            <label class="radio-inline">
+                                                <input type="radio" name="SubItem_0_0_ConcessionContent" value="2" onclick="Edit.showConcessionContent(this)">
+                                                订单打折
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-group" id="SubItem_0_0_ConcessionAmount">
+                                <label class="col-md-2 control-label"></label>
+                                <div class="col-md-6">
+                                    <label class="col-md-3"></label>
+                                    <div class="col-md-6">
+                                        <input name="SubItem_0_0_ConcessionAmount" oninput="Edit.checkConcessionAmount(this)" style="width: 60%;float: left;" class="form-control" type="text" min="0" placeholder="请输入金额" />
+                                        <label style="margin-left:10px;line-height: 36px;">元</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-group" id="SubItem_0_0_Discount" style="display:none;">
+                                <label class="col-md-2 control-label"></label>
+                                <div class="col-md-6">
+                                    <label class="col-md-3"></label>
+                                    <div class="col-md-6">
+                                        <input name="SubItem_0_0_Discount" oninput="Edit.checkConcessionAmount(this)" style="width: 60%;float: left;" class="form-control" type="text" min="0" max="9.9" placeholder="请输入折扣" />
+                                        <label style="margin-left:10px;line-height: 36px;">折</label>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-group" id="SubItem_0_0_DiscountTip" style="display:none;">
+                                <label class="col-md-2 control-label"></label>
+                                <div class="col-md-6">
+                                    <label style="margin-left:10px;line-height: 36px;">请输入正确的折扣，如5，8.5等，减免折扣请勿超过9.9折</label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-group" id="SubItem_0_0_LimitAmountTips" style="display:none;">
+                            <label class="col-md-2 control-label"></label>
+                            <div class="col-md-6">
+                                <label class='col-md-3'></label>
+                                <div class='col-md-6'>单笔订单最高可优惠</div>
+                            </div>
+                        </div>
+                        <div class='form-group' id='SubItem_0_0_LimitAmount' style="display:none;">
+                            <label class='col-md-2 control-label'></label>
+                            <div class='col-md-6'>
+                                <label class='col-md-3'></label>
+                                <div class='col-md-6'>
+                                    <input name='SubItem_0_0_LimitAmount' oninput="Edit.checkConcessionAmount(this)" style='width: 60%;float: left;' class='form-control' type='text' min='0' placeholder='单笔最高可优惠' />
+                                    <label style='margin-left:10px;line-height: 36px;'>元</label>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-group" id="AddSomeConcession_0">
+                            <label class="col-md-2 control-label"></label>
+                            <div class="col-md-6">
+                                <a class="col-md-6" id="AddSomeConcessionBtn_0" onclick="Edit.addSomeConcession(this)">添加二级优惠</a>
+                            </div>
+                        </div>
+
+                        <div class="form-group" id="SplitLine_0" style="display:none;">
+                            <label class="col-md-2 control-label"></label>
+                            <div class="col-md-6" style="border-top:5px dashed #000;">
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group" id="addItem" style="display:none;" )>
+                        <label class="col-md-2 control-label"></label>
+                        <div class="col-md-6">
+                            <a class="col-md-6" onclick="Edit.addItem()">添加更多优惠</a>
+                        </div>
+                    </div>
+                }
+
+
+
+            </div>
+
+        </div>
+
+
+        <div style="background-color: #f5f5f5; border-top: 1px solid #e5e5e5; padding: 20px 10px;">
+            <div class="row">
+                <div class="col-md-6">
+                    <div class="col-md-6">
+                        <div class="col-md-offset-7 col-md-9">
+                            @if (IsEdit && !readOnly)
+                            {
+                                <input type="button" id="btnSave" onclick="return Edit.doEdit()" class="btn light green" value="保存" />
+                            }
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</form>
+
+<div id="seller_Modal" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialogShop">
+        <div class="modal-content" id="seller_Content">
+        </div>
+    </div>
+</div>
+
+@*--- start 动态增加的html----*@
+
+<div id="SubItemTemplate" style="display:none;">
+    <div index='Index' id='SubItem_ItemIndex_SubIndex'>
+        <div class='form-group'>
+            <label class='col-md-2 control-label'></label>
+            <div class='col-md-6 subItemTitle'>
+                <label name='SubTitle_ItemIndex'>#级优惠</label>
+                <a style='float:right;' onclick='Edit.deleteSub(this)'>删除</a>
+            </div>
+        </div>
+        <div class='form-group'>
+            <label class='col-md-2 control-label'></label>
+            <div class='col-md-6'>
+                <label class='col-md-3'>优惠门槛：</label>
+                <div class='col-md-6'>
+                    <label style='float: left;'>满</label>
+                    <input style='width: 60%;float: left;margin-left:10px;' oninput="Edit.checkConcessionDoorValue(this)" type='text' min='0' id='SubItem_ItemIndex_SubIndex_ConcessionDoor' name='SubItem_ItemIndex_SubIndex_ConcessionDoor' placeholder='请输入金额' class='form-control cRequired cNumber' value='' maxlength='30'>
+                    <label style='float: left;margin-left:10px;'>元</label>
+                </div>
+            </div>
+        </div>
+        <div class='form-group'>
+            <label class='col-md-2 control-label'></label>
+            <div class='col-md-6'>
+                <label class='col-md-3'>优惠内容：</label>
+                <div class='col-md-6'>
+                    <div class='radio-list'>
+                        <label class='radio-inline'>
+                            <input type='radio' checked name='SubItem_ItemIndex_SubIndex_ConcessionContent' value='1' onclick='Edit.showConcessionContent(this)'>
+                            订单优惠
+                        </label>
+                        <label class='radio-inline'>
+                            <input type='radio' name='SubItem_ItemIndex_SubIndex_ConcessionContent' value='2' onclick='Edit.showConcessionContent(this)'>
+                            订单打折
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class='form-group' id='SubItem_ItemIndex_SubIndex_ConcessionAmount'>
+            <label class='col-md-2 control-label'></label>
+            <div class='col-md-6'>
+                <label class='col-md-3'></label>
+                <div class='col-md-6'>
+                    <input name='SubItem_ItemIndex_SubIndex_ConcessionAmount' oninput="Edit.checkConcessionAmount(this)" style='width: 60%;float: left;' class='form-control' type='text' min='0' placeholder='请输入金额' />
+                    <label style='margin-left:10px;line-height: 36px;'>元</label>
+                </div>
+            </div>
+        </div>
+        <div class='form-group' id='SubItem_ItemIndex_SubIndex_Discount' style='display:none;'>
+            <label class='col-md-2 control-label'></label>
+            <div class='col-md-6'>
+                <label class='col-md-3'></label>
+                <div class='col-md-6'>
+                    <input name='SubItem_ItemIndex_SubIndex_Discount' oninput="Edit.checkConcessionAmount(this)" style='width: 60%;float: left;' class='form-control' type='text' min='0' max='9.9' placeholder='请输入折扣' />
+                    <label style='margin-left:10px;line-height: 36px;'>折</label>
+                </div>
+            </div>
+        </div>
+        <div class='form-group' id='SubItem_ItemIndex_SubIndex_DiscountTip' style='display:none;'>
+            <label class='col-md-2 control-label'></label>
+            <div class='col-md-6'>
+                <label style='margin-left:10px;line-height: 36px;'>请输入正确的折扣，如5，8.5等，减免折扣请勿超过9.9折</label>
+            </div>
+        </div>
+        <div class="form-group" id="SubItem_ItemIndex_SubIndex_LimitAmountTips" style="display:none;">
+            <label class="col-md-2 control-label"></label>
+            <div class="col-md-6">
+                <label class='col-md-3'></label>
+                <div class='col-md-6'>单笔订单最高可优惠</div>
+            </div>
+        </div>
+        <div class='form-group' id='SubItem_ItemIndex_SubIndex_LimitAmount' style="display:none;">
+            <label class='col-md-2 control-label'></label>
+            <div class='col-md-6'>
+                <label class='col-md-3'></label>
+                <div class='col-md-6'>
+                    <input name='SubItem_ItemIndex_SubIndex_LimitAmount' oninput="Edit.checkConcessionAmount(this)" style='width: 60%;float: left;' class='form-control' type='text' min='0' placeholder='单笔最高可优惠' />
+                    <label style='margin-left:10px;line-height: 36px;'>元</label>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<div id="SubItemTemplateForQuantity" style="display:none;">
+    <div index='Index' id='SubItem_ItemIndex_SubIndex'>
+        <div class='form-group'>
+            <label class='col-md-2 control-label'></label>
+            <div class='col-md-6 subItemTitle'>
+                <label name='SubTitle_ItemIndex'>#级优惠</label>
+                <a style='float:right;' onclick='Edit.deleteSub(this)'>删除</a>
+            </div>
+        </div>
+        <div class='form-group'>
+            <label class='col-md-2 control-label'></label>
+            <div class='col-md-6'>
+                <label class='col-md-3'>优惠门槛：</label>
+                <div class='col-md-6'>
+                    <label style='float: left;'>满</label>
+                    <input style='width: 60%;float: left;margin-left:10px;' oninput="Edit.checkConcessionDoorValue(this)" type='text' min='0' id='SubItem_ItemIndex_SubIndex_ConcessionDoor' name='SubItem_ItemIndex_SubIndex_ConcessionDoor' placeholder='请输入金额' class='form-control cRequired cNumber' value='' maxlength='30'>
+                    <label style='float: left;margin-left:10px;'>件</label>
+                </div>
+            </div>
+        </div>
+        <div class='form-group'>
+            <label class='col-md-2 control-label'></label>
+            <div class='col-md-6'>
+                <label class='col-md-3'>优惠内容：</label>
+                <div class='col-md-6'>
+                    <div class='radio-list'>
+                        <label class='radio-inline'>
+                            <input type='radio' checked name='SubItem_ItemIndex_SubIndex_ConcessionContent' value='1' onclick='Edit.showConcessionContent(this)'>
+                            订单优惠
+                        </label>
+                        <label class='radio-inline'>
+                            <input type='radio' name='SubItem_ItemIndex_SubIndex_ConcessionContent' value='2' onclick='Edit.showConcessionContent(this)'>
+                            订单打折
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class='form-group' id='SubItem_ItemIndex_SubIndex_ConcessionAmount'>
+            <label class='col-md-2 control-label'></label>
+            <div class='col-md-6'>
+                <label class='col-md-3'></label>
+                <div class='col-md-6'>
+                    <input name='SubItem_ItemIndex_SubIndex_ConcessionAmount' oninput="Edit.checkConcessionAmount(this)" style='width: 60%;float: left;' class='form-control' type='text' min='0' placeholder='请输入金额' />
+                    <label style='margin-left:10px;line-height: 36px;'>元</label>
+                </div>
+            </div>
+        </div>
+        <div class='form-group' id='SubItem_ItemIndex_SubIndex_Discount' style='display:none;'>
+            <label class='col-md-2 control-label'></label>
+            <div class='col-md-6'>
+                <label class='col-md-3'></label>
+                <div class='col-md-6'>
+                    <input name='SubItem_ItemIndex_SubIndex_Discount' oninput="Edit.checkConcessionAmount(this)" style='width: 60%;float: left;' class='form-control' type='text' min='0' max='9.9' placeholder='请输入折扣' />
+                    <label style='margin-left:10px;line-height: 36px;'>折</label>
+                </div>
+            </div>
+        </div>
+        <div class='form-group' id='SubItem_ItemIndex_SubIndex_DiscountTip' style='display:none;'>
+            <label class='col-md-2 control-label'></label>
+            <div class='col-md-6'>
+                <label style='margin-left:10px;line-height: 36px;'>请输入正确的折扣，如5，8.5等，减免折扣请勿超过9.9折</label>
+            </div>
+        </div>
+        <div class="form-group" id="SubItem_ItemIndex_SubIndex_LimitAmountTips" style="display:none;">
+            <label class="col-md-2 control-label"></label>
+            <div class="col-md-6">
+                <label class='col-md-3'></label>
+                <div class='col-md-6'>单笔订单最高可优惠</div>
+            </div>
+        </div>
+        <div class='form-group' id='SubItem_ItemIndex_SubIndex_LimitAmount' style="display:none;">
+            <label class='col-md-2 control-label'></label>
+            <div class='col-md-6'>
+                <label class='col-md-3'></label>
+                <div class='col-md-6'>
+                    <input name='SubItem_ItemIndex_SubIndex_LimitAmount' oninput="Edit.checkConcessionAmount(this)" style='width: 60%;float: left;' class='form-control' type='text' min='0' placeholder='单笔最高可优惠' />
+                    <label style='margin-left:10px;line-height: 36px;'>元</label>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+@*--- end 动态增加的html----*@
+
+@* ------start 用于动态增加html------- *@
+<div id="ItemTemplate" style="display:none;">
+    <div itemIndex='¥' name='Item_¥'>
+        <div class="form-group">
+            <label class="col-md-2 control-label"><span class="required">*</span>参与方式：</label>
+            <div class="col-md-3">
+                <select class="form-control" name="JoinMode_¥" id="joinMode_¥" onchange="Edit.selectMode(¥)">
+                    <option value="1" selected>按商户</option>
+                    <option value="2">按商品</option>
+                </select>
+            </div>
+
+            <div class='col-md-offset-1 col-md-2'><a onclick='Edit.deleteGroup(this)'>删除该组优惠</a></div>
+        </div>
+        <div class='form-group shopDiv_¥'>
+            <label class='col-md-2 control-label'><span class='required'>*</span>参与商户：</label>
+            <div class='col-md-5'>
+                <div class="radio-list">
+                    <label class="radio-inline">
+                        <input type="radio" checked name="JoinShop_¥" onclick="Edit.changeJoinShop(this)" value="1" disabled>
+                        全部
+                    </label>
+                    <label class="radio-inline">
+                        <input type="radio" name="JoinShop_¥" onclick="Edit.changeJoinShop(this)" value="2">
+                        按业态/商户选择
+                    </label>
+                    <span class="seller_SelShopCss" type="button" id="seller_DivModal_¥" style="display:none;">
+                        <span id="seller_Choose_¥" onclick="Edit.sellerChoose(this)">已选择<span class="has-Business-Select-Num_¥">0</span>家商户,点击修改></span>
+                    </span>
+                </div>
+
+            </div>
+        </div>
+        <div class="form-group shopBudgetDiv seller_budget_¥">
+            <label class="col-md-2 control-label"></label>
+            <div class="col-md-9">
+                <div class="configShopBudget">
+                    <span id="seller_budget_¥" onclick="Edit.setBudget(¥)">配置单商户预算（当前商户预算：<span class="has-budget-set-Num_¥">0</span>元）</span>
+                    <input id="UniqueCode_¥" name="UniqueCode_¥" value="" hidden />
+                </div>
+            </div>
+        </div>
+        <div class="form-group productDiv_¥">
+            <label class="col-md-2 control-label"></label>
+            <div class="col-md-9">
+                <div class="selectProductDiv">
+                    <div class="selectDiv" onclick="Edit.openModal(¥)">
+                        +选择商品
+                    </div>
+                    <div class="showDiv">已选<span id="selectProductNum_¥">0</span>款商品</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-group productDiv_¥">
+            <div class="form-group productDiv_¥">
+                <label class="col-md-2 control-label"></label>
+                <div class="col-md-9">
+                    <div class="product_List" id="selectedProduct-div_¥" style="display: none;">
+                        <div id="table_head_¥" class="select-table-head">
+                            <div style="text-align: center;width:100px;">商品图片</div>
+                            <div style="text-align: center;width:85px;">商品编码</div>
+                            <div style="text-align: center;width:210px;">商户名</div>
+                            <div style="text-align: center;width:260px;">商品名称</div>
+                            <div style="text-align: center;width:95px;">规格名称</div>
+                            <div style="text-align: center;width:80px;">库存</div>
+                            <div style="text-align: center;width:100px;">销售价(元)</div>
+                            <div style="text-align: center; width:80px;">操作</div>
+                        </div>
+                        <div id="selectedProduct_¥" style="max-height: 300px; overflow-y: auto;">
+
+                        </div>
+                        <div class="select-product-page_¥"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class='form-group'>
+            <label class='col-md-2 control-label'><span class='required'>*</span>优惠规则：</label>
+            <div class='col-md-6'>
+                <div class='radio-list'>
+                    <label class='radio-inline'>
+                        <input type='radio' checked name='DiscountRuleType_¥' onclick='Edit.changeDiscountRuleType(this)' value='1'>
+                        阶梯满减
+                    </label>
+                    <label class='radio-inline'>
+                        <input type='radio' name='DiscountRuleType_¥' onclick='Edit.changeDiscountRuleType(this)' value='2'>
+                        循环满减
+                    </label>
+                </div>
+                <label style='font-size: 13px;'>提醒：每级优惠不叠加，如：满足二级优惠条件后则不再享有一级优惠。最多支持五级优惠。</label>
+            </div>
+        </div>
+        <div index='0' id='SubItem_¥_0'>
+            <div class='form-group'>
+                <label class='col-md-2 control-label'></label>
+                <div class='col-md-6 subItemTitle'>
+                    <label>一级优惠</label>
+                </div>
+            </div>
+            <div class='form-group'>
+                <label class='col-md-2 control-label'></label>
+                <div class='col-md-6'>
+                    <label class='col-md-3'>优惠门槛：</label>
+                    <div class='col-md-6'>
+                        <label style='float: left;'>满</label>
+                        <input style='width: 60%;float: left;margin-left:10px;' oninput="Edit.checkConcessionDoorValue(this)" type='text' min='0' id='SubItem_¥_0_ConcessionDoor' name='SubItem_¥_0_ConcessionDoor' placeholder='请输入金额' class='form-control cRequired cNumber' value='' maxlength='30'>
+                        <label style='float: left;margin-left:10px;'>元</label>
+                    </div>
+                </div>
+            </div>
+            <div class='form-group'>
+                <label class='col-md-2 control-label'></label>
+                <div class='col-md-6'>
+                    <label class='col-md-3'>优惠内容：</label>
+                    <div class='col-md-6'>
+                        <div class='radio-list'>
+                            <label class='radio-inline'>
+                                <input type='radio' checked name='SubItem_¥_0_ConcessionContent' value='1' onclick='Edit.showConcessionContent(this)'>
+                                订单优惠
+                            </label>
+                            <label class='radio-inline'>
+                                <input type='radio' name='SubItem_¥_0_ConcessionContent' value='2' onclick='Edit.showConcessionContent(this)'>
+                                订单打折
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class='form-group' id='SubItem_¥_0_ConcessionAmount'>
+                <label class='col-md-2 control-label'></label>
+                <div class='col-md-6'>
+                    <label class='col-md-3'></label>
+                    <div class='col-md-6'>
+                        <input name='SubItem_¥_0_ConcessionAmount' oninput="Edit.checkConcessionAmount(this)" style='width: 60%;float: left;' class='form-control' type='text' min='0' placeholder='请输入金额' />
+                        <label style='margin-left:10px;line-height: 36px;'>元</label>
+                    </div>
+                </div>
+            </div>
+            <div class='form-group' id='SubItem_¥_0_Discount' style='display:none;'>
+                <label class='col-md-2 control-label'></label>
+                <div class='col-md-6'>
+                    <label class='col-md-3'></label>
+                    <div class='col-md-6'>
+                        <input name='SubItem_¥_0_Discount' oninput="Edit.checkConcessionAmount(this)" style='width: 60%;float: left;' class='form-control' type='text' min='0' max='9.9' placeholder='请输入折扣' />
+                        <label style='margin-left:10px;line-height: 36px;'>折</label>
+                    </div>
+                </div>
+            </div>
+            <div class='form-group' id='SubItem_¥_0_DiscountTip' style='display:none;'>
+                <label class='col-md-2 control-label'></label>
+                <div class='col-md-6'>
+                    <label style='margin-left:10px;line-height: 36px;'>请输入正确的折扣，如5，8.5等，减免折扣请勿超过9.9折</label>
+                </div>
+            </div>
+            <div class="form-group" id="SubItem_¥_0_LimitAmountTips" style="display:none;">
+                <label class="col-md-2 control-label"></label>
+                <div class="col-md-6">
+                    <label class='col-md-3'></label>
+                    <div class='col-md-6'>单笔订单最高可优惠</div>
+                </div>
+            </div>
+            <div class='form-group' id='SubItem_¥_0_LimitAmount' style="display:none;">
+                <label class='col-md-2 control-label'></label>
+                <div class='col-md-6'>
+                    <label class='col-md-3'></label>
+                    <div class='col-md-6'>
+                        <input name='SubItem_¥_0_LimitAmount' oninput="Edit.checkConcessionAmount(this)" style='width: 60%;float: left;' class='form-control' type='text' min='0' placeholder='单笔最高可优惠' />
+                        <label style='margin-left:10px;line-height: 36px;'>元</label>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+        <div class='form-group' id='AddSomeConcession_¥'>
+            <label class='col-md-2 control-label'></label>
+            <div class='col-md-6'>
+                <a class='col-md-6' id='AddSomeConcessionBtn_¥' onclick='Edit.addSomeConcession(this)'>添加二级优惠</a>
+            </div>
+        </div>
+        <div class='form-group' id='SplitLine_¥'>
+            <label class='col-md-2 control-label'></label>
+            <div class='col-md-6' style='border-top:5px dashed #000;'>
+            </div>
+        </div>
+    </div>
+</div>
+<div id="ItemTemplateForQuantity" style="display:none;">
+    <div itemIndex='¥' name='Item_¥'>
+        <div class="form-group">
+            <label class="col-md-2 control-label"><span class="required">*</span>参与方式：</label>
+            <div class="col-md-3">
+                <select class="form-control" name="JoinMode_¥" id="joinMode_¥" onchange="Edit.selectMode(¥)">
+                    <option value="1" selected>按商户</option>
+                    <option value="2">按商品</option>
+                </select>
+            </div>
+            <div class='col-md-offset-1 col-md-2'><a onclick='Edit.deleteGroup(this)'>删除该组优惠</a></div>
+        </div>
+        <div class='form-group shopDiv_¥'>
+            <label class='col-md-2 control-label'><span class='required'>*</span>参与商户：</label>
+            <div class='col-md-5'>
+                <div class="radio-list">
+                    <label class="radio-inline">
+                        <input type="radio" checked name="JoinShop_¥" onclick="Edit.changeJoinShop(this)" value="1" disabled>
+                        全部
+                    </label>
+                    <label class="radio-inline">
+                        <input type="radio" name="JoinShop_¥" onclick="Edit.changeJoinShop(this)" value="2">
+                        按业态/商户选择
+                    </label>
+                    <span class="seller_SelShopCss" type="button" id="seller_DivModal_¥" style="display:none;">
+                        <span id="seller_Choose_¥" onclick="Edit.sellerChoose(this)">已选择<span class="has-Business-Select-Num_¥">0</span>家商户,点击修改></span>
+                    </span>
+                </div>
+            </div>
+
+        </div>
+
+        <div class="form-group shopBudgetDiv seller_budget_¥">
+            <label class="col-md-2 control-label"></label>
+            <div class="col-md-9">
+                <div class="configShopBudget">
+                    <span id="seller_budget_¥" onclick="Edit.setBudget(¥)">配置单商户预算（当前商户预算：<span class="has-budget-set-Num_¥">0</span>元）</span>
+                    <input id="UniqueCode_¥" name="UniqueCode_¥" value="" hidden />
+                </div>
+            </div>
+        </div>
+
+        <div class="form-group productDiv_¥">
+            <label class="col-md-2 control-label"></label>
+            <div class="col-md-9">
+                <div class="selectProductDiv">
+                    <div class="selectDiv" onclick="Edit.openModal(¥)">
+                        +选择商品
+                    </div>
+                    <div class="showDiv">已选<span id="selectProductNum_¥">0</span>款商品</div>
+                </div>
+            </div>
+        </div>
+
+        <div class="form-group productDiv_¥">
+            <label class="col-md-2 control-label"></label>
+            <div class="col-md-9">
+                <div class="product_List" id="selectedProduct-div_¥" style="display: none;">
+                    <div id="table_head_¥" class="select-table-head">
+                        <div style="text-align: center;width:100px;">商品图片</div>
+                        <div style="text-align: center;width:85px;">商品编码</div>
+                        <div style="text-align: center;width:210px;">商户名</div>
+                        <div style="text-align: center;width:260px;">商品名称</div>
+                        <div style="text-align: center;width:95px;">规格名称</div>
+                        <div style="text-align: center;width:80px;">库存</div>
+                        <div style="text-align: center;width:100px;">销售价(元)</div>
+                        <div style="text-align: center; width:80px;">操作</div>
+                    </div>
+                    <div id="selectedProduct_¥" style="max-height: 300px; overflow-y: auto;">
+
+                    </div>
+                    <div class="select-product-page_¥"></div>
+                </div>
+            </div>
+        </div>
+        <div class='form-group'>
+            <label class='col-md-2 control-label'><span class='required'>*</span>优惠规则：</label>
+            <div class='col-md-6'>
+                <div class='radio-list'>
+                    <label class='radio-inline'>
+                        <input type='radio' checked name='DiscountRuleType_¥' onclick='Edit.changeDiscountRuleType(this)' value='1'>
+                        阶梯满减
+                    </label>
+                    <label class='radio-inline'>
+                        <input type='radio' name='DiscountRuleType_¥' onclick='Edit.changeDiscountRuleType(this)' value='2'>
+                        循环满减
+                    </label>
+                </div>
+                <label style='font-size: 13px;'>提醒：每级优惠不叠加，如：满足二级优惠条件后则不再享有一级优惠。最多支持五级优惠。</label>
+            </div>
+        </div>
+        <div index='0' id='SubItem_¥_0'>
+            <div class='form-group'>
+                <label class='col-md-2 control-label'></label>
+                <div class='col-md-6 subItemTitle'>
+                    <label>一级优惠</label>
+                </div>
+            </div>
+            <div class='form-group'>
+                <label class='col-md-2 control-label'></label>
+                <div class='col-md-6'>
+                    <label class='col-md-3'>优惠门槛：</label>
+                    <div class='col-md-6'>
+                        <label style='float: left;'>满</label>
+                        <input style='width: 60%;float: left;margin-left:10px;' oninput="Edit.checkConcessionDoorValue(this)" type='text' min='0' id='SubItem_¥_0_ConcessionDoor' name='SubItem_¥_0_ConcessionDoor' placeholder='请输入金额' class='form-control cRequired cNumber' value='' maxlength='30'>
+                        <label style='float: left;margin-left:10px;'>件</label>
+                    </div>
+                </div>
+            </div>
+            <div class='form-group'>
+                <label class='col-md-2 control-label'></label>
+                <div class='col-md-6'>
+                    <label class='col-md-3'>优惠内容：</label>
+                    <div class='col-md-6'>
+                        <div class='radio-list'>
+                            <label class='radio-inline'>
+                                <input type='radio' checked name='SubItem_¥_0_ConcessionContent' value='1' onclick='Edit.showConcessionContent(this)'>
+                                订单优惠
+                            </label>
+                            <label class='radio-inline'>
+                                <input type='radio' name='SubItem_¥_0_ConcessionContent' value='2' onclick='Edit.showConcessionContent(this)'>
+                                订单打折
+                            </label>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class='form-group' id='SubItem_¥_0_ConcessionAmount'>
+                <label class='col-md-2 control-label'></label>
+                <div class='col-md-6'>
+                    <label class='col-md-3'></label>
+                    <div class='col-md-6'>
+                        <input name='SubItem_¥_0_ConcessionAmount' oninput="Edit.checkConcessionAmount(this)" style='width: 60%;float: left;' class='form-control' type='text' min='0' placeholder='请输入金额' />
+                        <label style='margin-left:10px;line-height: 36px;'>元</label>
+                    </div>
+                </div>
+            </div>
+            <div class='form-group' id='SubItem_¥_0_Discount' style='display:none;'>
+                <label class='col-md-2 control-label'></label>
+                <div class='col-md-6'>
+                    <label class='col-md-3'></label>
+                    <div class='col-md-6'>
+                        <input name='SubItem_¥_0_Discount' oninput="Edit.checkConcessionAmount(this)" style='width: 60%;float: left;' class='form-control' type='text' min='0' max='9.9' placeholder='请输入折扣' />
+                        <label style='margin-left:10px;line-height: 36px;'>折</label>
+                    </div>
+                </div>
+            </div>
+            <div class='form-group' id='SubItem_¥_0_DiscountTip' style='display:none;'>
+                <label class='col-md-2 control-label'></label>
+                <div class='col-md-6'>
+                    <label style='margin-left:10px;line-height: 36px;'>请输入正确的折扣，如5，8.5等，减免折扣请勿超过9.9折</label>
+                </div>
+            </div>
+            <div class="form-group" id="SubItem_¥_0_LimitAmountTips" style="display:none;">
+                <label class="col-md-2 control-label"></label>
+                <div class="col-md-6">
+                    <label class='col-md-3'></label>
+                    <div class='col-md-6'>单笔订单最高可优惠</div>
+                </div>
+            </div>
+            <div class='form-group' id='SubItem_¥_0_LimitAmount' style="display:none;">
+                <label class='col-md-2 control-label'></label>
+                <div class='col-md-6'>
+                    <label class='col-md-3'></label>
+                    <div class='col-md-6'>
+                        <input name='SubItem_¥_0_LimitAmount' oninput="Edit.checkConcessionAmount(this)" style='width: 60%;float: left;' class='form-control' type="text" min='0' placeholder='单笔最高可优惠' />
+                        <label style='margin-left:10px;line-height: 36px;'>元</label>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+        <div class='form-group' id='AddSomeConcession_¥'>
+            <label class='col-md-2 control-label'></label>
+            <div class='col-md-6'>
+                <a class='col-md-6' id='AddSomeConcessionBtn_¥' onclick='Edit.addSomeConcession(this)'>添加二级优惠</a>
+            </div>
+        </div>
+        <div class='form-group' id='SplitLine_¥'>
+            <label class='col-md-2 control-label'></label>
+            <div class='col-md-6' style='border-top:5px dashed #000;'>
+            </div>
+        </div>
+    </div>
+</div>
+@*---------end用于动态增加的html--------*@
+
+@* 配置单商户预算 *@
+<div id="shop_budget_Modal" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialogShop" style="width: 50%; margin: 30px auto !important; margin-top: 10% !important;">
+        <div class="modal-content" style="height:auto;">
+            <div class="modal-header" style=" text-align: center;">
+                <h4 class="modal-title">配置单商户预算上限</h4>
+                <div style="margin-top: 20px; margin-bottom: 20px; color: #21a1ff;">
+                    (当前总预算上限：<span id="totalBudgetModel">0</span>元，剩余可用预算：<span id="reaminBudgetModel">0</span>元，
+                    可支配预算：<span id="optBudgetModel">0</span>元)
+                </div>
+            </div>
+            <div class="modal-body" style="max-height: 450px !important; overflow: hidden; overflow-y: scroll;">
+                <input id="moneyOff_index" value="" style="display:none;" />
+                <form id="seller_budget_Content" action="" class="form-horizontal customizeStyle">
+                </form>
+            </div>
+            <div class="modal-footer">
+                @if (!readOnly)
+                {
+                    <button id="btnSaveNote" onclick="Edit.confirmBudget()" class="btn blue" type="button">保存</button>
+                }
+                <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts{
+    <script type="text/template" id="tableTrData">
+        <div class="select-table-tr">
+            <div style="text-align: center;width:100px;" data-photoFullUrl="$img" data-productCode="$productCode" data-shopName="$shopName"
+                 data-productName="$productName" data-propertyValueNames="$propertyValueNames" data-storeCount="$storeCount" data-sumPrice="$sumPrice"
+                 data-propertyValueIds="$propertyValueIds" data-productId="$productId" data-shopid="$shopId">
+                <img style="width:30px;height:30px;" src="$img" alt="" />
+            </div>
+            <div style="text-align: center;width:85px;"> $productCode</div>
+            <div style="text-align: center;width:210px;">$shopName</div>
+            <div style="text-align: center;width:260px;">$productName</div>
+            <div style="text-align: center;width:95px;">$propertyValueNames</div>
+            <div style="text-align: center;width:80px;">$storeCount</div>
+            <div style="text-align: center;width:100px;">$sumPrice</div>
+            <div style="text-align: center; width:80px;">
+                <a href="javascript:;" class="btn default btn-xs red" data-id="$propertyValueIds" data-index="$index" onclick="Edit.delSelectProduct(this,'$propertyValueIds')">删除</a>
+            </div>
+        </div>
+    </script>
+
+    @* 单商户预算配置 *@
+    <script type="text/template" id="shop_budget_item">
+        <div class="row shop_budget_item" style=" margin-bottom: 20px;">
+            <div class="form-group">
+                <label class="col-md-2 control-label" style="text-align: right;" id="shop_name_¥"></label>
+                <div class="col-md-9" style=" display: flex; ">
+                    <input name="shopId_¥" type="text" class="form-control" value="¥" autocomplete="off" style="display:none;">
+                    <input id="shop_¥" name="shopBudget_¥" oninput="Edit.checkDecimal(this)" type="text" class="form-control" onchange="Edit.changeBudget(¥)" autocomplete="off"> &nbsp;&nbsp;
+                    <div style="display: flex; justify-content: center; align-items: center;"> 元</div>
+                </div>
+                <div class="col-md-2">
+                </div>
+                <div class="col-md-9" style="text-align: center; color: #888; margin-top: 10px;">
+                    <span id="budget_¥_remain">当前未配置预算，按活动总预算计算</span>
+                </div>
+            </div>
+        </div>
+    </script>
+    <script src="~/assets/scripts/select2/select2.min.js"></script>
+    <script src="~/assets/scripts/productv2/select-sku.js"></script>
+    <script src="~/assets/scripts/moneyoff/edit.js?v=1.6"></script>
+    <script type="text/javascript">
+        var objStr = '@Html.Raw(Json.Encode(Model))';
+        $(document).ready(function () {
+            _readOnly = ('@readOnly' == "True");
+            Edit.init(objStr);
+            select_Sku.init('@ViewBag.MallID', true);
+            if (@Model.ID > 0) {
+                $("#StartTime").val("@beginTime");
+                $("#EndTime").val("@endTime");
+            }
+        });
+
+
+    </script>
+}

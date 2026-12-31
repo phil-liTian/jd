@@ -1,0 +1,155 @@
+{% extends "base/layout.njk" %}
+
+{% block title %}导入支付数据{% endblock %}
+
+{% block css %}{% endblock %}
+
+{% block content %}
+<div id="a-container">
+    <script type="text/template" id="a-template">
+        {% raw %}
+        <div class="row">
+            <div class="col-md-12">
+                <div class="topbreadcrumb clearfix">
+                    <div class="sub">导入支付数据</div>
+                    <input id="hidmallID" type="hidden" value="{{ mallID }}" />
+                </div>
+            </div>
+        </div>
+
+        <div class="row">
+            <div class="col-md-12">
+                <div class="portlet box green">
+                    <div class="portlet-title">
+                        <div class="caption"><i class="icon-reorder"></i>任务列表</div>
+                        <div class="actions">
+                            <a class="btn green" data-toggle="modal" id="batchProcess" role="button" style="margin-left: 30px">
+                                <i class="icon-img-down"></i>新建导入任务
+                            </a>
+                            <a class="btn green btn-sm" id="refresh"><i class="icon-refresh"></i>刷新</a>
+                        </div>
+                    </div>
+                    <div class="portlet-body">
+                        <div class="table-responsive" id="divList"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal fade" id="myModal">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <button type="button" class="close" data-dismiss="modal"><span aria-hidden="true">&times;</span><span class="sr-only">Close</span></button>
+                        <h4 class="modal-title">创建导入任务</h4>
+                        <input type="hidden" id="hidIds"/>
+                    </div>
+                    <div class="modal-body">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-4">应用：<span class="required">*</span></label>
+                                    <div class="col-md-6">
+                                        <select id="appid" name="AppId" class="form-control select2me required" placeholder="应用编号">
+                                            {% if appList and appList.length > 0 %}
+                                                {% for item in appList %}
+                                                <option value="{{ item.ID }}">[{{ item.ID }}]|{{ item.Name }}</option>
+                                                {% endfor %}
+                                            {% endif %}
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="col-md-4 control-label">CMS应用：<span class="required">*</span></label>
+                                    <div class="col-md-6">
+                                        <select class="form-control select2me required" id="payTarget" data-placeholder="应用系统">
+                                            {% if appPayTargetList and appPayTargetList.length > 0 %}
+                                                {% for dict in appPayTargetList %}
+                                                <option value="{{ dict.Key }}">{{ dict.Value }}</option>
+                                                {% endfor %}
+                                            {% endif %}
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-success" id="btnCreateTask">创建任务</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div id="divTipsForm" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+            <div class="modal-dialog">
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                        <h4 class="modal-title">提示</h4>
+                    </div>
+                    <div id="divMsg" class="modal-body"></div>
+                </div>
+            </div>
+        </div>
+        {% endraw %}
+    </script>
+</div>
+
+{% include "ImportPayData/ListView.njk" %}
+{% endblock %}
+
+{% block scripts %}
+    <script type="text/javascript">
+        function loadData(callback) {
+            var mallID = Tools.GetParam('mallID');
+
+            var PayTargetMap = {"1": "电影", "2": "会员卡", "3": "团购", "4": "特卖", "5": "停车费", "7": "预付卡", "8": "拍卖押金", "9": "拍卖尾款", "1000": "电商平台支付", "2000": "纯静态页面的分享"};
+        var appPayTargetList = Object.keys(PayTargetMap).map(function(k) { return { Key: k, Value: PayTargetMap[k] }; });
+
+        var data = {
+                mallID: mallID,
+                appList: [],
+                appPayTargetList: appPayTargetList
+            };
+
+            $.ajax({
+                type: "POST",
+                data: { mallID: mallID },
+                url: mpGlobalUtils.createRequestPath("/ImportPayData/List"),
+                success: function (res) {
+                    if (res && res.m === 1) {
+                        data.appList = res.d.AppList || [];
+                    }
+                    mpGlobalUtils.renderNjkTemplate({
+                        containerId: 'a-container',
+                        templateId: 'a-template',
+                        data: data
+                    });
+                    callback();
+                },
+                error: function () {
+                    mpGlobalUtils.renderNjkTemplate({
+                        containerId: 'a-container',
+                        templateId: 'a-template',
+                        data: data
+                    });
+                    callback();
+                }
+            });
+        }
+
+        window.appInit = function () {
+            loadData(function () {
+                Tools.CreateJs('/assets/scripts/importpaydata/list.js', function () {
+                    mpGlobalUtils.loadPluginStyle(['select2']);
+                    List.init();
+                });
+            });
+        };
+    </script>
+{% endblock %}

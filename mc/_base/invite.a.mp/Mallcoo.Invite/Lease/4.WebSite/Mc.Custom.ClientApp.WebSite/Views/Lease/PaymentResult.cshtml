@@ -1,0 +1,118 @@
+﻿@{
+    ViewBag.Title = "支付结果";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+@section styles
+{
+    <link href="@StyleUrl("~/assets/Lease/css/rentservice.css?v=1.2")" rel="stylesheet" type="text/css" />
+}
+<div class="wrap">
+
+    <div class="wrap_t">
+
+    </div>
+
+    <!-- 推荐位 -->
+    <div class="s-okRecommand" id="div_okRecommand" style="margin-top:10px; display:none;">
+        <img id="img_okRecommand" src="" width="100%" />
+    </div>
+
+</div>
+<script type="text/x-dot-template" id="domTem">
+    {{if(it.Status==3||it.Status==4||it.Status==5){}}
+    <div class="rent_reserve taC">
+        <i class="rfailicon"></i>
+        <div class="f_tipcolor rstate">支付失败</div>
+        <div class="rbtns">
+            <button class="hlg_btn" onclick="basicPage.goIndexPage()">返回首页</button><button class="slg_btn" onclick="basicPage.goOrdersPage()">查看订单</button>
+        </div>
+    </div>
+    {{}else{}}
+    <div class="rent_reserve taC">
+        <i class="rsucicon"></i>
+        <div class="f-greentip rstate">支付成功</div>
+        <div class="rbtns">
+            <button class="hlg_btn" onclick="basicPage.goIndexPage()">返回首页</button><button class="slg_btn" onclick="basicPage.goOrdersPage()">查看订单</button>
+        </div>
+    </div>
+    {{}}}
+
+</script>
+@section scripts{
+    <script src="@(BasicWebConfig.SiteDomain_Res)libs/zepto/1.1.6/zepto.min.js"></script>
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script>
+        var basicPage = {
+            init: function () {
+                $("#goOrderPage").click(function () {
+                    app.gotoPage($SiteDomain + $mid + "/Lease/LeaseOrdersList");
+                })
+                this.getLeaseOrderDetail();
+            },
+            getLeaseOrderDetail: function () {
+                var postData = {
+                    MallID: $mid,//商场ID
+                    OrderNo: util.getQueryString("orderNo")
+                }
+                invokeAPI($SiteDomain_API + "Lease/LeaseResult", postData, {
+                    successCallback: function (res) {
+                        var result = res.d;
+                        var dot = doT.template($('#domTem').html());
+                        str = dot(result);
+                        console.log(result);
+                        $(".wrap_t").html(str);
+                    },
+                    errorCallback: function (err) {
+                        ui_ctrl.showError(err.e || "网络出现异常,请重试");
+                    }
+                }, 1)
+            },
+            abc: function (s) {
+                return document.querySelector(s)
+            },
+            goIndexPage: function () {
+                app.gotoPage($SiteDomain + $mid + "/Lease/Index");
+            },
+            goOrdersPage: function () {
+                app.gotoPage($SiteDomain + $mid + "/Lease/LeaseOrdersList");
+            }
+        };
+        //弹框
+        app.onReady(function () {
+            var userid = util.getCookie("_uid");
+            if (util.isNullOrEmpty(userid)) {//判断是否登录，增加开卡来源
+                var regparam = "_ops_id=24&_ops_data=" + encodeURIComponent("物品租借") + "&";
+                let loginUrl = $SiteDomain_UserCenter_WebSite + $mid + '/login/?' + regparam + 'redirectUrl=' + encodeURIComponent(window.location.href);
+                app.gotoPage(loginUrl);
+            } else {
+                basicPage.init();
+                recommand.okReco();
+            }
+
+        });
+
+        var recommand = {
+            okReco: function (pprId) {
+                var postData = {
+                    MallID: $mid,
+                    ModuleID: 10,    //物品租借
+                    SubModuleID: 101 //订单结果
+                };
+                invokeAPI($ContentServiceUrl + "Recommend/GetRecommend", postData, {
+                    successCallback: function (res) {
+                        if (res.d != null && !util.isNullOrEmpty(res.d.Photo)) {
+                            var imgUrl = util.formatImgUrl(res.d.Photo, 750, 240, 3);
+                            $("#img_okRecommand").attr("src", imgUrl);
+                            if (!util.isNullOrEmpty(res.d.ResUrl)) {
+                                var dataHref = res.d.ResUrl.replace("{PPRID}", pprId);
+                                $("#div_okRecommand").attr("data-href", dataHref);
+                            }
+                            $("#div_okRecommand").show();
+                        }
+                    }
+                });
+            }
+        }
+    </script>
+}
+

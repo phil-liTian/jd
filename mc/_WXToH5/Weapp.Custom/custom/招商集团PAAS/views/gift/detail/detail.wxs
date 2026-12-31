@@ -1,0 +1,91 @@
+// detail.wxs — 底部价格展示辅助
+// 注：WXS 为受限 JS 子集——不支持正则字面量、不支持 ===/!==、不支持 String()/Number() 构造器
+// 故用 ==/!= 与 '' + v 拼接做类型转换
+
+// 千分位格式化（与 utils numSeparateFormat 口径一致，仅整数部分加逗号）
+var numFormat = function (num) {
+  if (num == null) return ''
+  var str = '' + num
+  if (str == '') return ''
+  var sign = ''
+  if (str.charAt(0) == '-') {
+    sign = '-'
+    str = str.substring(1)
+  }
+  var parts = str.split('.')
+  var intPart = parts[0]
+  var decPart = parts.length > 1 ? '.' + parts[1] : ''
+  if (intPart.length < 4) return sign + intPart + decPart
+  var formatted = ''
+  var count = 0
+  for (var i = intPart.length - 1; i >= 0; i--) {
+    formatted = intPart.charAt(i) + formatted
+    count++
+    if (count % 3 == 0 && i != 0) {
+      formatted = ',' + formatted
+    }
+  }
+  return sign + formatted + decPart
+}
+
+// 值是否为空：null / undefined / 空串 / "0" / 0 均视为无值（0 元/0 积分=无价格）
+var isEmpty = function (v) {
+  if (v == null) return true
+  var s = '' + v
+  if (s == '') return true
+  if (s == '0') return true
+  return false
+}
+
+// 卡级名处理：去掉 "(付费会员)" 等括号后缀，与 dealName 口径一致；再去掉"卡"字样（如"金卡"→"金"）
+// 注：WXS 不支持正则字面量，故用 split/join 移除"卡"
+var cardName = function (name) {
+  if (name == null) return ''
+  var s = '' + name
+  if (s == '') return ''
+  var idx = s.indexOf('(')
+  if (idx > -1) {
+    s = s.substring(0, idx)
+  } else {
+    idx = s.indexOf('（')
+    if (idx > -1) s = s.substring(0, idx)
+  }
+  return s.split('卡').join('')
+}
+
+// 原价是否存在（第二行划线价是否可展示）
+// 全积分：原积分 b 存在；混合：原积分 b 或 原金额 PayMoney 存在
+var hasOriginal = function (b, payMoney, payType) {
+  if (payType == 1) {
+    return !isEmpty(b) || !isEmpty(payMoney)
+  }
+  return !isEmpty(b)
+}
+
+// 是否有优惠价：DiscountPrice 对象有值，原价存在，且与原价不等才算真正有优惠
+// （原价缺失时无法判定优惠，按无优惠处理，第二行走 MarketPrice）
+// discount: nowSelectDiscountData(DiscountPrice 对象)
+// b: 原积分(giftInfo.b) payMoney: 原金额(giftInfo.PayMoney) payType: 支付类型
+var hasDiscount = function (discount, b, payMoney, payType) {
+  if (discount == null) return false
+  if (!hasOriginal(b, payMoney, payType)) return false
+  var bonusOrg = '' + discount.BonusOrg
+  var priceOrg = '' + discount.PriceOrg
+  if (payType == 1) {
+    return bonusOrg != ('' + b) || priceOrg != ('' + payMoney)
+  }
+  return bonusOrg != ('' + b)
+}
+
+// 第二行是否展示原价划线：有优惠价 且 原价存在（无优惠时主价即原价，不重复划线）
+var showOrig = function (discount, b, payMoney, payType) {
+  return hasDiscount(discount, b, payMoney, payType) && hasOriginal(b, payMoney, payType)
+}
+
+module.exports = {
+  numFormat: numFormat,
+  cardName: cardName,
+  hasDiscount: hasDiscount,
+  hasOriginal: hasOriginal,
+  showOrig: showOrig,
+}

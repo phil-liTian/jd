@@ -1,0 +1,5 @@
+export { default as TitleTemp } from './TitleTemp'
+export { default as TextBoxTemp } from './TextBoxTemp'
+export { default as ImageTemp } from './ImageTemp'
+export { default as CatalogueTemp } from './CatalogueTemp'
+export { default as ChartTemp } from './ChartTemp'

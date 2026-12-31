@@ -1,0 +1,702 @@
+{% extends "layout.njk" %}
+
+{%- set title = "页面列表" -%}
+
+{% block css %}
+<style type="text/css">
+    .cursorhand {
+        cursor: pointer !important;
+    }
+
+    .qrcode {
+        width: 150px;
+        height: 150px;
+    }
+
+    .copyBtn {
+        margin-left: 8px;
+        color: #4186bb !important;
+        border: 1px solid #4186bb;
+        background-color: #fff !important;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>查询
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" class="form-horizontal">
+                    <div class="form-body">
+                        <input id="hidMallID" type="hidden" value="" />
+                        <input id="CodeIDs" name="CodeIDs" type="hidden" value="" />
+                        <input id="UcSiteDomain" name="UcSiteDomain" type="hidden" value="" />
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">关键字</label>
+                                    <div class="col-md-9">
+                                        <input type="text" class="form-control" id="txtKey" placeholder="ID/页面名称/小程序AppID" />
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">页面位置</label>
+                                    <div class="col-md-9">
+                                        <select id="selPageType" name="PageType" class="form-control" data-placeholder="请选择">
+                                            <option value="0">请选择</option>
+                                            <option value="1">首页</option>
+                                            <option value="2">个人中心</option>
+                                            <option value="5">电商</option>
+                                            <option value="6">付费会员</option>
+                                            <option value="4">自定义</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">绑定的应用</label>
+                                    <div class="col-md-9">
+                                        <select id="selPlatForm" name="PlatForm" class="form-control" data-placeholder="请选择">
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-1"></div>
+                            <div class="col-md-11">
+                                <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 获取页面数据 -->
+<!-- BEGIN Dot/Ejs-->
+<div id="divDots"></div>
+<div id="divEjs"></div>
+<div id="divEjsEx">
+    <div></div>
+    <div></div>
+    <div></div>
+</div>
+<!-- END Dot/Ejs-->
+<!-- 获取页面数据 结束-->
+
+<!-- 页面列表数据 开始 -->
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>页面列表</div>
+                <div id="btnNewPage"></div>
+                <div id="btnHistoryPage"></div>
+            </div>
+            <div class="portlet-body">
+                <div class="" id="divList">
+                </div>
+                <div id=pageContainer></div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- 页面列表数据 结束 -->
+
+<!-- 列表模板 -->
+<script type="text/template" id="PageListTemplate">
+{% raw %}
+<style type="text/css">
+    .showApplyToTitle {
+        white-space: normal;
+        width: 220px;
+        letter-spacing: 0;
+        overflow: hidden;
+        display: -webkit-box;
+        text-overflow: ellipsis;
+        -webkit-line-clamp: 3;
+        -webkit-box-orient: vertical;
+    }
+    #pageApplyToTb td {
+        vertical-align: middle;
+    }
+</style>
+<div class="fixed_table">
+    <table class="table table-striped table-bordered table-hover" id="pageApplyToTb">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>页面标题</th>
+                <th>页面位置</th>
+                <th class="tdTitle">绑定的应用</th>
+                <th>创建时间</th>
+                <th>最后修改时间</th>
+                <th>状态</th>
+                <th>备注</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% if data and data.length > 0 %}
+                {% for item in data %}
+                <tr>
+                    <td>{{ item.ID }}</td>
+                    <td>
+                        {{ item.PageSettingName }}
+                        {% if item.IsActive and item.PageType != 4 %}
+                            <span style='color:#0099FF;'>（当前配置)</span>
+                        {% endif %}
+                    </td>
+                    <td>{{ item.PageTypeName }}</td>
+                    <td title="{{ item.ApplyDataTitle }}">
+                        <div>{{ item.ApplyDataHtml | safe }}</div>
+                    </td>
+                    <td>{{ item.CreateTime }},{{ item.Creator }}</td>
+                    <td>{{ item.UpdateTime }},{{ item.Updator }}</td>
+                    <td>{{ item.PublishStatusStr }}</td>
+                    <td>
+                        <div class="showApplyToTitle">{{ item.PageDesc }}</div>
+                    </td>
+                    <td style="vertical-align: middle;">
+                        <a href="/a/mp/PageV2/PageEdit?id={{ item.ID }}&mallID={{ item.MallID }}&groupID=7&step=2" class="btn default btn-xs purple cursorhand"><i class="icon-edit"></i>编辑</a>
+                        {% if item.HasJsonDraft %}
+                            <a href="javascript:void(0)" onclick="PageList.showPageCopy({{ item.ID }},{{ item.IsPublishSuccess }},{{ item.IsContainsH5 }},{{ item.PageTypeInt }})" class="btn default btn-xs purple cursorhand">复制地址</a>
+                        {% endif %}
+                        <a href="javascript:void(0)" onclick="PageList.openPageSetting({{ item.ID }})" class="btn default btn-xs purple cursorhand">设置</a>
+                        <a href="javascript:void(0)" onclick="PageList.beginCopy({{ item.ID }})" class="btn default btn-xs purple cursorhand">复制</a>
+                        {% if item.CanPublish %}
+                            <a href="javascript:void(0)" onclick="PageList.publishClick({{ item.ID }})" class="btn default btn-xs purple cursorhand">发布</a>
+                        {% endif %}
+                        {% if item.CanDelete %}
+                            <a href="javascript:void(0)" onclick="PageList.delIndexPage({{ item.ID }},{{ item.MallID }})" class="btn default btn-xs purple cursorhand"><i class="el-icon-delete"></i>删除</a>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% endfor %}
+            {% else %}
+                <tr>
+                    <td colspan="15" style="text-align: center;">暂无数据</td>
+                </tr>
+            {% endif %}
+        </tbody>
+    </table>
+</div>
+{% endraw %}
+</script>
+<!-- 列表模板 结束 -->
+
+<!-- 页面设置 开始 -->
+<div id="ApplySetting" class="modal fade large" tabindex="-1" data-keyboard="false" role="dialog">
+    <div class="modal-dialog" style="width:1000px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">页面设置</h4>
+                <input type="hidden" id="hidApplyToPageID" value="0" />
+                <input type="hidden" id="hidApplyToGUID" value="" />
+            </div>
+            <div class="modal-body">
+                <div class="portlet-body form">
+                    <form role="form" class="form-horizontal">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">页面标题：</label>
+                                    <div class="col-md-5">
+                                        <input type="text" maxlength="10" id="txtPageSettingName" class="form-control" />
+                                        <span style="color:gray;float: right;margin-top:-27px;margin-right:-160px;">作为页面标题,最多10个字</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">备注：</label>
+                                    <div class="col-md-5">
+                                        <textarea class="form-control" maxlength="15" id="txtPageSettingDesc" rows="2"></textarea>
+                                        <span style="color:gray;float: right;margin-top:-55px;margin-right:-225px;">可备注页面使用相关信息,最多15个字</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">选择发布的页面：</label>
+                                    <div class="col-md-5">
+                                        <select id="selApplyToPlatForm" class="form-control">
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">需要绑定的应用：</label>
+                                    <div class="col-md-9">
+                                        <div class="checkbox-list" id="divBandingApply">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label"></label>
+                                    <div class="col-md-9" style="color:red;">
+                                        <span style="color:gray;">默认小程序的个人中心页面取H5端的个人中心页面配置的数据</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row" id="divcustomerShow" style="display:none;">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label"></label>
+                                    <div class="col-md-9" style="color:red;" id="tip_div">
+                                        自定义页面无需绑定应用
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+            <div class="modal-footer" style="text-align:left;">
+                <div class="col-md-12">
+                    <div class="col-md-3"></div>
+                    <div class="col-md-3">
+                        <button data-dismiss="modal" style="margin-left:-5px;" class="btn" type="button">取消</button>
+                    </div>
+                    <div class="col-md-3">
+                        <button id="btnPageSettingSure" style="margin-left:-5px;" class="btn green" type="button">保存</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- 页面设置 结束 -->
+
+<!-- 重复绑定提示 开始 -->
+<div id="divApplicationBingdingConfirm" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" id="btnClose_binding" aria-hidden="true"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div class="modal-body">
+                <p>请解除此应用与另一个页面的绑定关系后，再做绑定</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn default" id="btnClose_cancel">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- 重复绑定提示 结束 -->
+
+<!-- 复制页面地址 开始 -->
+<div id="divCopyPageUrl" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog" style="width:900px;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">复制页面地址</h4>
+                <input type="hidden" id="hidCopyUrlPageID" />
+            </div>
+            <div class="modal-body">
+                <div class="portlet-body form">
+                    <form role="form" class="form-horizontal">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group" style="text-align: center;">
+                                    <label class="control-label" style="margin-bottom:15px;">
+                                        <span style="display: inline;">小程序链接</span>
+                                        <select id="selAppletID" class="form-control" style="width:260px;display:inline;" data-placeholder="请选择">
+                                        </select>
+                                    </label>
+                                    <br />
+                                    <span id="sp_qrcode_tips" style="color: gray;">('扫一扫',暂不支持支付宝小程序)</span><br />
+                                    <img src="" id="imgAppletCode" class="qrcode" style="display:none;" />
+                                    <span id="sp_Applet_tips_div">当前页面未绑定小程序APPID</span>
+                                    <br /><br />
+                                    <input type="text" class="control-label" readonly style="width:390px;text-align:center;border-style:none;" id="lblAppletsUrl" /><br /><br />
+                                    <input type="button" class="btn copyBtn" value="复制地址" id="btnCopyAppletUrl" />
+                                </div>
+                            </div>
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <div class="form-group" style="text-align: center;">
+                                        <label class="control-label" style="margin-bottom:15px;">H5链接</label><br />
+                                        <img src="" class="qrcode" id="imgH5Code" /><br /><br />
+                                        <input type="text" class="control-label" readonly style="width:300px;text-align:center;border-style:none;" id="lblH5Url" /><br /><br />
+                                        <input type="button" class="btn copyBtn" value="复制地址" id="btnCopyH5Url" />
+                                        <div id="div_h5_tips_div">
+                                            <span id="sp_h5_tips_div">当前页面不支持</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- 复制页面地址 结束 -->
+
+<!-- 复制页面 开始-->
+<div id="divConfirm_Copy" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">复制配置</h4>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="formCopyConfirm" role="form" class="form-horizontal" novalidate="novalidate">
+                            <div class="form-body">
+                                <div class="row">
+                                    <div class="col-md-10">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-4" style="padding-right:0px;"><span class="required">*</span>配置名称：</label>
+                                            <div class="col-md-8">
+                                                <input type="hidden" id="OrginID" />
+                                                <input id="CopyPageSettingName" name="CopyPageSettingName" type="text" placeholder="10个字以内" class="form-control" value="" maxlength="10">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row" id="divCopyPagesForm" style="display:none;">
+                                    <div class="col-md-10">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-4" style="padding-right:0px;"><span class="required">*</span>复制到：</label>
+                                            <div class="col-md-8">
+                                                <div class="checkbox-list" id="divCopyToPagesForms" style="margin-left:20px;">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn default">取消</button>
+                <button type="button" data-dismiss="" class="btn green" id="btnCopyIndexPage" onclick="PageList.copyIndexPage()">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- 复制页面 结束-->
+
+<!-- 删除提示 开始-->
+<div id="divPageDelConfirm" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">删除</h4>
+            </div>
+            <div class="modal-body">
+                <p>确认要删除此配置吗？</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn green" id="btnConfirm_Delete">确定</button>
+                <button type="button" data-dismiss="modal" class="btn default">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- 删除提示 结束-->
+
+<!-- 发布提示 开始 -->
+<div id="divConfirm_Publish" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content" style="width:750px;">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">确认发布</h4>
+                <input type="hidden" value="0" id="hidPublishPageID" />
+                <input type="hidden" value="0" id="hidPublishPageType" />
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="formPubConfirm" role="form" class="form-horizontal" novalidate="novalidate">
+                            <div class="form-body">
+                                <div class="row">
+                                    <div class="col-md-11">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-offset-1">
+                                                确认将当前 <span id="spPublishPageName"></span>【<span style="color:red;" id="spPublishPageType"></span>】发布至以下这些应用么？
+                                            </label>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="col-md-3 control-label">需要发布的应用：</label>
+                                            <div class="col-md-9">
+                                                <div class="checkbox-list" id="divPublishBandingApply">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn default">取消</button>
+                <button type="button" data-dismiss="" class="btn green" id="btnPublishSure">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- 发布提示 结束 -->
+
+{% endblock %}
+
+{% block scripts %}
+<!-- dot -->
+<script type="text/javascript" src="//res.mallcoo.net/libs/dot/1.0.3/doT.min.js"></script>
+<!-- dot模板中使用到util.formatImgUrl -->
+<script type="text/javascript" src="//res.mallcoo.net/mobile/js/common/1.0.2/common.js"></script>
+<!-- page -->
+<script src="/a/mp/assets/scripts/pagev2/pagebuild.js" type="text/javascript"></script>
+<script src="/a/mp/assets/scripts/pagev2/pageres.js" type="text/javascript"></script>
+<script src="/a/mp/assets/scripts/pagev2/basepageItem.js" type="text/javascript"></script>
+<script src="/a/mp/assets/scripts/pagev2/fphoto.js" type="text/javascript"></script>
+<script src="/a/mp/assets/scripts/pagev2/navi.js" type="text/javascript"></script>
+<script src="/a/mp/assets/scripts/pagev2/Menu.js" type="text/javascript"></script>
+<script src="/a/mp/assets/scripts/pagev2/bottommenu.js" type="text/javascript"></script>
+<script src="/a/mp/assets/scripts/pagev2/article.js" type="text/javascript"></script>
+<script src="/a/mp/assets/scripts/pagev2/custom.js" type="text/javascript"></script>
+<script src="/a/mp/assets/scripts/pagev2/emptypageitem.js" type="text/javascript"></script>
+<script src="/a/mp/assets/scripts/pagev2/userinfo.js" type="text/javascript"></script>
+<script src="/a/mp/assets/scripts/pagev2/usercard.js" type="text/javascript"></script>
+<script src="/a/mp/assets/scripts/pagev2/usercardplus.js" type="text/javascript"></script>
+<script src="/a/mp/assets/scripts/goodphotov2/goodphoto.js" type="text/javascript"></script>
+<script src="/a/mp/assets/scripts/goodvideov2/goodvideo.js"></script>
+<script src="/a/mp/assets/scripts/goodbuttonsv2/goodbuttons.js" type="text/javascript"></script>
+<script src="/a/mp/assets/scripts/pagev2/flow.js" type="text/javascript"></script>
+
+<script type="text/javascript">
+
+        /**
+    * PageViewHelper（纯 JS 版本）
+    * ------------------------------------------------------------------
+    * 用来替代 Mc.Mall.MP.Business.PageBuildV2.PageViewHelper 在 cshtml 里
+    * 直接渲染出的几个变量：
+    *
+    *   原 C# 变量             -> 本文件等价 API
+    *   ------------------     ------------------------------------------
+    *   jsonCodeIDs            -> PageViewHelper.getPageItemCodeIDJson()
+    *   pageItemTmpls          -> PageViewHelper.getPageItemTemplates()
+    *   jsonUrls               -> PageViewHelper.getPageItemUrlsJson()
+    *   pageItemTmpls_Ejs      -> PageViewHelper.getPageItemTemplatesEjs()
+    *   jsonUrls_Ejs           -> PageViewHelper.getPageItemUrlsEjsJson()
+    *
+    * 数据来源与 JsonV2/PageItemDotPath.json、JsonV2/PageItemEjsPath.json
+    * 保持一致（手工拷贝；如后续 JSON 更新，记得同步本文件）。
+    *
+    * 兼容性：纯 ES5，不依赖 jQuery / 任何框架。
+    * ------------------------------------------------------------------
+    */
+    (function (global) {
+        'use strict';
+
+        /**
+        * Dot 模板列表（对应 PageItemDotPath.json）
+        * 字段说明：
+        *   codeID   - 前端 dot 模板 ID（如 dotFPhoto）
+        *   pageAsse - 组件类型枚举值
+        *   exKey    - 同一 pageAsse 下的子类型后缀（可空）
+        *   url      - 模板 html 路径
+        */
+        var DOT_LIST = [
+            { codeID: 'dotFPhoto',         pageAsse: 1,   exKey: null, url: '/a/mp/htmlV2/pageccode/FPhotoCCode.html' },
+            { codeID: 'dotMenu',           pageAsse: 2,   exKey: null, url: '/a/mp/htmlV2/pageccode/MenuCCode.html' },
+            { codeID: 'dotUcMenu',         pageAsse: 2,   exKey: '_2', url: '/a/mp/htmlV2/pageccode/UcMenuCCode.html' },
+            { codeID: 'dotNavi',           pageAsse: 5,   exKey: null, url: '/a/mp/htmlV2/pageccode/NaviCCode.html' },
+            { codeID: 'dotRow',            pageAsse: 9,   exKey: null, url: '/a/mp/htmlV2/pageccode/RowCCode.html' },
+            { codeID: 'dotBottomMenu',     pageAsse: 11,  exKey: null, url: '/a/mp/htmlV2/pageccode/BottomMenuCCode.html' },
+            { codeID: 'dotArticle',        pageAsse: 12,  exKey: null, url: '/a/mp/htmlV2/pageccode/ArticleCCode.html' },
+            { codeID: 'dotEmpty',          pageAsse: 14,  exKey: null, url: '/a/mp/htmlV2/pageccode/EmptyCCode.html' },
+            { codeID: 'dotFlow',           pageAsse: 15,  exKey: null, url: '/a/mp/htmlV2/pageccode/FlowCCode.html' },
+            { codeID: 'dotFlow',           pageAsse: 16,  exKey: null, url: '/a/mp/htmlV2/pageccode/FlowCCode.html' },
+            { codeID: 'dotFlow',           pageAsse: 17,  exKey: null, url: '/a/mp/htmlV2/pageccode/FlowCCode.html' },
+            { codeID: 'dotRow',            pageAsse: 18,  exKey: null, url: '/a/mp/htmlV2/pageccode/RowCCode.html' },
+            { codeID: 'dotFlow',           pageAsse: 19,  exKey: null, url: '/a/mp/htmlV2/pageccode/FlowCCode.html' },
+            { codeID: 'dotFlow',           pageAsse: 20,  exKey: null, url: '/a/mp/htmlV2/pageccode/FlowCCode.html' },
+            { codeID: 'dotFlow',           pageAsse: 21,  exKey: null, url: '/a/mp/htmlV2/pageccode/FlowCCode.html' },
+            { codeID: 'dotUserInfo',       pageAsse: 101, exKey: null, url: '/a/mp/htmlV2/pageccode/UserInfoCCode.html' },
+            { codeID: 'dotUserCard',       pageAsse: 102, exKey: null, url: '/a/mp/htmlV2/pageccode/UserCardCCode.html' },
+            { codeID: 'dotUserCardPlus',   pageAsse: 103, exKey: null, url: '/a/mp/htmlV2/pageccode/UserCardPlusCCode.html' },
+            { codeID: 'dotECommerce',      pageAsse: 108, exKey: null, url: '/a/mp/htmlV2/pageccode/ECommerceCCode.html' },
+            { codeID: 'dotTuanSeckil',     pageAsse: 109, exKey: null, url: '/a/mp/htmlV2/pageccode/TuanSeckilCode.html' },
+            { codeID: 'dotMerchant',       pageAsse: 110, exKey: null, url: '/a/mp/htmlV2/pageccode/MerchantCode.html' },
+            { codeID: 'dotSeckill',        pageAsse: 111, exKey: null, url: '/a/mp/htmlV2/pageccode/SeckillCode.html' },
+            { codeID: 'dotGeneralSeckill', pageAsse: 112, exKey: null, url: '/a/mp/htmlV2/pageccode/GeneralSeckillCode.html' },
+            { codeID: 'dotShopGoods',      pageAsse: 113, exKey: null, url: '/a/mp/htmlV2/pageccode/ShopGoodsCode.html' },
+            { codeID: 'dotBuoy',           pageAsse: 114, exKey: null, url: '/a/mp/htmlV2/pageccode/BuoyCCode.html' },
+            { codeID: 'dotAlipayMember',   pageAsse: 115, exKey: null, url: '/a/mp/htmlV2/pageccode/AlipayMemberCode.html' },
+            { codeID: 'dotVipMember',      pageAsse: 116, exKey: null, url: '/a/mp/htmlV2/pageccode/VipMemberCode.html' },
+            { codeID: 'dotVipBottomMenu',  pageAsse: 117, exKey: null, url: '/a/mp/htmlV2/pageccode/VipMemberCode.html' },
+            { codeID: 'dotVipMember',      pageAsse: 118, exKey: null, url: '/a/mp/htmlV2/pageccode/VipMemberCode.html' },
+            { codeID: 'dotWeChatAd',       pageAsse: 119, exKey: null, url: '/a/mp/htmlV2/pageccode/WeChatAdCode.html' },
+            { codeID: 'dotMedal',          pageAsse: 120, exKey: null, url: '/a/mp/htmlV2/pageccode/MedalCode.html' }
+        ];
+
+        /**
+        * Ejs 模板列表（对应 PageItemEjsPath.json）
+        */
+        var EJS_LIST = [
+            { codeID: 'ejsFPhoto',         pageAsse: 1,   exKey: null, url: '/a/mp/htmlV2/PageEjs/FPhotoEjs.html' },
+            { codeID: 'ejsMenu',           pageAsse: 2,   exKey: null, url: '/a/mp/htmlV2/PageEjs/MenuEjs.html' },
+            { codeID: 'ejsUcMenu',         pageAsse: 2,   exKey: '_2', url: '/a/mp/htmlV2/PageEjs/UcMenuEjs.html' },
+            { codeID: 'ejsNavi',           pageAsse: 5,   exKey: null, url: '/a/mp/htmlV2/PageEjs/NaviEjs.html' },
+            { codeID: 'ejsRow',            pageAsse: 9,   exKey: null, url: '/a/mp/htmlV2/PageEjs/RowEjs.html' },
+            { codeID: 'ejsBottomMenu',     pageAsse: 11,  exKey: null, url: '/a/mp/htmlV2/PageEjs/BottomMenuEjs.html' },
+            { codeID: 'ejsArticle',        pageAsse: 12,  exKey: null, url: '/a/mp/htmlV2/PageEjs/ArticleEjs.html' },
+            { codeID: 'ejsCustom',         pageAsse: 13,  exKey: null, url: '/a/mp/htmlV2/PageEjs/CustomEjs.html' },
+            { codeID: 'ejsEmpty',          pageAsse: 14,  exKey: null, url: '/a/mp/htmlV2/PageEjs/EmptyEjs.html' },
+            { codeID: 'ejsFlow',           pageAsse: 15,  exKey: null, url: '/a/mp/htmlV2/PageEjs/FlowEjs.html' },
+            { codeID: 'ejsFlow',           pageAsse: 16,  exKey: null, url: '/a/mp/htmlV2/PageEjs/FlowEjs.html' },
+            { codeID: 'ejsFlow',           pageAsse: 17,  exKey: null, url: '/a/mp/htmlV2/PageEjs/FlowEjs.html' },
+            { codeID: 'ejsRow',            pageAsse: 18,  exKey: null, url: '/a/mp/htmlV2/PageEjs/RowEjs.html' },
+            { codeID: 'ejsFlow',           pageAsse: 19,  exKey: null, url: '/a/mp/htmlV2/PageEjs/FlowEjs.html' },
+            { codeID: 'ejsFlow',           pageAsse: 20,  exKey: null, url: '/a/mp/htmlV2/PageEjs/FlowEjs.html' },
+            { codeID: 'ejsFlow',           pageAsse: 21,  exKey: null, url: '/a/mp/htmlV2/PageEjs/FlowEjs.html' },
+            { codeID: 'ejsUserInfo',       pageAsse: 101, exKey: null, url: '/a/mp/htmlV2/PageEjs/UserInfoEjs.html' },
+            { codeID: 'ejsUserCard',       pageAsse: 102, exKey: null, url: '/a/mp/htmlV2/PageEjs/UserCardEjs.html' },
+            { codeID: 'ejsUserCardPlus',   pageAsse: 103, exKey: null, url: '/a/mp/htmlV2/PageEjs/UserCardPlusEjs.html' },
+            { codeID: 'ejsECommerce',      pageAsse: 108, exKey: null, url: '/a/mp/htmlV2/PageEjs/ECommerceEjs.html' },
+            { codeID: 'ejsTuanSeckil',     pageAsse: 109, exKey: null, url: '/a/mp/htmlV2/PageEjs/TuanSeckilEjs.html' },
+            { codeID: 'ejsMerchant',       pageAsse: 110, exKey: null, url: '/a/mp/htmlV2/PageEjs/MerchantEjs.html' },
+            { codeID: 'ejsSeckill',        pageAsse: 111, exKey: null, url: '/a/mp/htmlV2/PageEjs/SeckillEjs.html' },
+            { codeID: 'ejsGeneralSeckill', pageAsse: 112, exKey: null, url: '/a/mp/htmlV2/PageEjs/GeneralSeckillEjs.html' },
+            { codeID: 'ejsShopGoods',      pageAsse: 113, exKey: null, url: '/a/mp/htmlV2/PageEjs/ShopGoodsEjs.html' },
+            { codeID: 'ejsBuoy',           pageAsse: 114, exKey: null, url: '/a/mp/htmlV2/PageEjs/BuoyEjs.html' },
+            { codeID: 'ejsAlipayMember',   pageAsse: 115, exKey: null, url: '/a/mp/htmlV2/PageEjs/AlipayMemberEjs.html' },
+            { codeID: 'ejsVipMember',      pageAsse: 116, exKey: null, url: '/a/mp/htmlV2/PageEjs/VipMemberEjs.html' },
+            { codeID: 'ejsVipBottomMenu',  pageAsse: 117, exKey: null, url: '/a/mp/htmlV2/PageEjs/VipBottomMenuEjs.html' },
+            { codeID: 'ejsVipInterests',   pageAsse: 118, exKey: null, url: '/a/mp/htmlV2/PageEjs/VipInterestsEjs.html' },
+            { codeID: 'ejsWeChatAd',       pageAsse: 119, exKey: null, url: '/a/mp/htmlV2/PageEjs/WeChatAdEjs.html' },
+            { codeID: 'ejsMedal',          pageAsse: 120, exKey: null, url: '/a/mp/htmlV2/PageEjs/MedalEjs.html' }
+        ];
+
+        // -------------------- 工具方法 --------------------
+
+        /**
+        * 把模板列表压成 { "<pageAsse><exKey>": codeID } 的对象
+        * 等价于 C# 端 GetPageItemCodeID()
+        */
+        function buildCodeIDMap(list) {
+            var map = {};
+            for (var i = 0; i < list.length; i++) {
+                var t = list[i];
+                var key = String(t.pageAsse) + (t.exKey == null ? '' : t.exKey);
+                map[key] = t.codeID;
+            }
+            return map;
+        }
+
+        /**
+        * 抽取 Url 列表
+        */
+        function extractUrls(list) {
+            var arr = [];
+            for (var i = 0; i < list.length; i++) {
+                arr.push(list[i].url);
+            }
+            return arr;
+        }
+
+        // -------------------- 对外 API --------------------
+
+        var PageViewHelper = {
+            // 原始模板列表（如果想直接遍历 div 占位用）
+            getPageItemTemplates: function () { return DOT_LIST.slice(); },
+            getPageItemTemplatesEjs: function () { return EJS_LIST.slice(); },
+
+            // 与 C# 端 Dictionary<string,string> 等价的对象
+            getPageItemCodeIDMap: function () { return buildCodeIDMap(DOT_LIST); },
+            getPageItemEjsIDMap:  function () { return buildCodeIDMap(EJS_LIST); },
+
+            // 序列化结果，等同于 cshtml 里的 jsonCodeIDs
+            getPageItemCodeIDJson: function () {
+                return JSON.stringify(buildCodeIDMap(DOT_LIST));
+            },
+            getPageItemEjsIDJson: function () {
+                return JSON.stringify(buildCodeIDMap(EJS_LIST));
+            },
+
+            // Url 数组，等同于 pageItemTmpls.Select(t => t.Url)
+            getPageItemUrls:    function () { return extractUrls(DOT_LIST); },
+            getPageItemUrlsEjs: function () { return extractUrls(EJS_LIST); },
+
+            // Url 数组的 JSON，等同于 jsonUrls / jsonUrls_Ejs
+            getPageItemUrlsJson:    function () { return JSON.stringify(extractUrls(DOT_LIST)); },
+            getPageItemUrlsEjsJson: function () { return JSON.stringify(extractUrls(EJS_LIST)); }
+        };
+
+        // -------------------- 暴露到全局 --------------------
+        global.PageViewHelper = PageViewHelper;
+
+        // 兼容 CommonJS / AMD（按需）
+        if (typeof module !== 'undefined' && module.exports) {
+            module.exports = PageViewHelper;
+        }
+    })(typeof window !== 'undefined' ? window : this);
+
+    var $SiteDomain_Res = "//res.mallcoo.net/";
+    {# var $DynamicImagePath = ""; #}
+    var _ImgKoubei = '';
+    var _ImgLoading = '';
+    var isAppIdSetting = "";
+
+    var mallID = Tools.GetParam('mallID');
+    if (mallID) {
+        document.getElementById('hidMallID').value = mallID;
+    }
+
+    // 动态渲染新建页面和历史记录按钮
+    var template_btnNew = '<a href="/a/mp/PageV2/PageEdit?ID=0&mallID=' + mallID + '&groupID=7&step=2" class="btn green"><i class="icon-plus"></i>新建页面</a>';
+    var template_btnHistory = '<a href="/a/mp/PageV2/PageLogList?mallID=' + mallID + '&groupID=7&step=2" target="_blank" style="float:right;margin-right:10px;" class="btn green">历史记录</a>';
+    $('#btnNewPage').html(template_btnNew+template_btnHistory);
+
+    window.appInit = function () {
+        Tools.CreateJs('/a/mp/assets/scripts/pagev2/pagelist.js', function () {
+            PageList.init();
+        });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,474 @@
+﻿@{
+    ViewBag.Title = "我的订单";
+}
+@section Styles{
+    @RenderStyle("~/assets/css/mall.css")
+    <style>
+        .pg_app .hd_nav {
+            display: block;
+        }
+    </style>
+}
+<script type="text/template" id="listview">
+    <%
+    for( var i=0;i< itemlist.length ; i++){
+    var orderhref = "";
+    if(itemlist[i].OrderStatus==1){
+    orderhref="@(Url.Action("Detail", "Order"))?orderTradeId="+itemlist[i].OrderTradeID;
+    }else{
+    orderhref="@(Url.Action("Detail", "Order"))?orderId="+itemlist[i].ID;
+    }
+    %>
+
+    <div class="myOeder">
+        @*分类显示每个商户下面的商品*@
+        <%
+        itemlist[i].ShopIDList.forEach(function(ShopID){
+        %>
+        <div class="shopNameBox display_box">
+            <a href="javascript:void(0);" class="name">
+                <i class="icon-shophouse"></i><span><%= itemlist[i].ShopOrderDetailDic[ShopID][0].ShopName %></span><i class="icon-arrow-r"></i>
+            </a>
+            <div class="f-red state"><%= itemlist[i].OrderStatusName %></div>
+        </div>
+        <%
+        itemlist[i].ShopOrderDetailDic[ShopID].forEach(function(orderDetail){
+        var src=util.formatImgUrl(orderDetail.Photo, 71*2, 65*2, 1);
+
+        var proNames = "";
+        if(!util.isNullOrEmpty(orderDetail.PropertyValueNames) && orderDetail.PropertyValueNames != "-1"){
+        var proNameArray = orderDetail.PropertyValueNames.split(",");
+        for(var k = 0; k < proNameArray.length; k++){
+        proNames += '"' + proNameArray[k] + '" ';
+        }
+        }
+        %>
+        <div class="p_Info display_box linkOrderDetail" data-href="<%=orderhref%>">
+            <!-- 商品图片 -->
+            <div class="p_img"><img src="<%=src %>" alt=""></div>
+            <!-- 描述信息 -->
+            <div class="p_dec">
+                <div class="p_titBox">
+                    <p class="p_title ">
+                        <%= orderDetail.ProductName %>
+                        <%
+                        if(!util.isNullOrEmpty(proNames)){
+                        %>
+                        <%= "(" + proNames + ")" %>
+                        <%}%>
+                    </p>
+                </div>
+                <div class="inter-itme">
+                    <%
+                    var price = util.numFormat(orderDetail.Price,2);
+                    var bonus = util.numFormat(orderDetail.Bonus,0);
+                    if(bonus > 0 && orderDetail.ExpensesType == 1){
+                    %>
+                    <p class="price p_price">兑换良票：<em><%= bonus %></em>良票×<%= orderDetail.Quantity %></p>
+                    <%}%>
+                    <p class="price1 p_price1">
+                        <%
+                        if(price > 0 && bonus > 0 && orderDetail.ExpensesType == 2){
+                        %>
+                        和
+                        <%
+                        }
+                        if(price > 0 && orderDetail.ExpensesType == 0){
+                        %>
+                        <em>￥<%= price %></em>×<%= orderDetail.Quantity %>
+                        <%}%>
+                    </p>
+                </div>
+            </div>
+        </div>
+        <%}) }) %>
+        @*<div class="show">显示其余<span>3</span>件商品</div>*@
+        <div class="com clearfixed">
+            <div class="inter-itme">
+                <%
+                var price = util.numFormat(itemlist[i].TotalPrice, 2);
+                var bonus = util.numFormat(itemlist[i].TotalPoints, 0);
+                var tftName = "";
+                if(itemlist[i].PostFee > 0 ){
+                if(memberPointPayType == itemlist[i].PayType){
+                tftName = "（含运费"+util.numFormat(itemlist[i].PostFeeToBonus,0)+"良票）";
+                }
+                else{
+                tftName = "（含运费￥"+util.numFormat(itemlist[i].PostFee,2)+"）";
+                }
+                }
+                if(bonus > 0 && memberPointPayType == itemlist[i].PayType){
+                %>
+                <p class="price">
+                    总价：<em><%= bonus %></em>良票
+                    <span class="freight_money"><%= tftName %></span>
+                </p>
+                <%
+                }
+                else{
+                %>
+                <p class="price1">
+                    总价：
+                    <%
+                    if(price > 0){
+                    %>
+                    <em>￥<%= price %></em>
+                    <%}%>
+                    <span class="freight_money"><%= tftName %></span>
+                </p>
+                <%}%>
+            </div>
+        </div>
+
+        <div class="btnsBox">
+            <%
+            //待付款
+            if(itemlist[i].OrderStatus==1){ %>
+            <button orderid="<%= itemlist[i].ID %>" paytype="<%= itemlist[i].PayType %>" class="btnPay f-red red_bd linkOrderDetail" data-href="<%=orderhref%>">去支付</button>
+            <button ordertradeid="<%= itemlist[i].OrderTradeID %>" class="btnCancel">取消订单</button>
+            <% } %>
+            <%
+            //已发货（查看物流、确认收货）（已发货或已完成）
+            if(itemlist[i].DeliverType != 1){
+            if(itemlist[i].OrderStatus==4 || itemlist[i].OrderStatus==8){
+            if(itemlist[i].OrderStatus==4){
+            %>
+            <button orderid="<%= itemlist[i].ID %>" class="confirmReceive f-red red_bd">确认收货</button>
+            <%
+            }
+            //该订单填写了物流单号和快递公司编码才会显示查看物流的按钮
+            if(itemlist[i].ExpressComCode != null && itemlist[i].ExpressComCode != "" && itemlist[i].ExpressNumber != null && itemlist[i].ExpressNumber != ""){
+            var urlExpressList = "@(Url.Action("Express", "ExpressList"))?orderId="+itemlist[i].ID;
+            %>
+            <button id="aShowExpressList" data-href="<%= urlExpressList %>" class="searchExpress">查看物流</button>
+            <% }}} %>
+            <%
+            //订单已支付且发货方式是自提且没有正在退款中
+            if(itemlist[i].OrderStatus==2 && itemlist[i].TransportFormType==0 && !itemlist[i].IsRefunding){
+            var urlGetCoupon = "@(Url.Action("GetCoupon", "Product"))?oid="+itemlist[i].ID;
+            %>
+            <button id="aGetCoupon" data-href="<%= urlGetCoupon %>" class="f-red red_bd">提货</button>
+            <% } %>
+            <%
+            //订单成功交易，未评价且没有正在进行退款
+            if(itemlist[i].OrderStatus==8 && itemlist[i].IsComment==0 && !itemlist[i].IsRefunding){
+            var urlCommentAdd = "@(Url.Action("CommentAdd", "Product"))?orderId="+itemlist[i].ID;
+            %>
+            <button id="aComment" data-href="<%= urlCommentAdd %>" class="f-red red_bd">评价</button>
+            <% } %>
+            <%
+            //退款
+            //订单成功交易或已支付
+            if(itemlist[i].OrderStatus==8 || itemlist[i].OrderStatus==2){
+            //当前可以提交退款申请的时候则显示申请退款按钮
+            if(!itemlist[i].IsRefunding)
+            {
+            //如果该商场配置了自提的商品在提货后不允许申请退款，则自提的已成功交易订单不显示申请退款按钮（但是自提的已支付订单还是正常显示申请退款按钮）
+            //除了满足基本的订单状态和退款申请状态外，还要满足商场配置的自提商品在提货后是否允许申请退款的条件
+            if(itemlist[i].DeliverType == 2 || (itemlist[i].DeliverType == 1 && (itemlist[i].IsAllowOfflineReturn || (!itemlist[i].IsAllowOfflineReturn && itemlist[i].OrderStatus==2))))
+            {
+            var urlApplyRefund = "@(Url.Action("ApplyRefund", "Order"))?orderId="+itemlist[i].ID;
+            %>
+            <button id="aApplyRefund" data-href="<%= urlApplyRefund %>">申请退款</button>
+            <%
+            }
+            }
+            //有退款记录则显示退款详情按钮
+            if(itemlist[i].ReturnOrderStatus != 0)
+            {
+            var urlApplyRefundDetail = "@(Url.Action("ApplyRefundDetail", "Order"))?orderId="+itemlist[i].ID;
+            %>
+            <button id="aApplyRefundDetail" data-href="<%= urlApplyRefundDetail %>">退款详情</button>
+            <%
+            }
+            }
+            %>
+        </div>
+    </div>
+    <%} %>
+</script>
+
+<div class="wrap">
+    @if (DataSource == Mc.Mall.Enum.DataSource.Android || DataSource == Mc.Mall.Enum.DataSource.IOS)
+    {
+        @Html.Partial("Header", "我的订单", new ViewDataDictionary() { { "SubHeaderName", "SubHeader_UserOrders" } });
+    }
+    else
+    {
+        <header class="hd_nav">
+            <a href="javascript:void(0)" id="aBack" class="icon-backarrow"></a>
+            <h3 class="tit">我的订单</h3>
+            <div class="pro-kinds horizontal">
+                <a href="javascript:void(0);" id="ALL" class="cur">全部</a>
+                <a href="javascript:void(0);" id="WaitPay">待付款</a>
+                <a href="javascript:void(0);" id="WaitSend">待发货</a>
+                <a href="javascript:void(0);" id="WaitReceive">待收货</a>
+                @*<a href="javascript:void(0);" id="Accomplished">已提货</a>*@
+                <a href="javascript:void(0);" id="WaitComment">待评价</a>
+                <a href="javascript:void(0);" id="Refund">退款</a>
+                <a href="javascript:void(0);" id="Complete">已完成</a>
+            </div>
+        </header>
+    }
+
+
+    <div class="all-scroll2 all-orderlistScroll">
+        <!--聊天按钮-->
+        @*<div class="chatonline" id="chatbtn">
+                <i class="icon-mesg2"></i>
+            </div>*@
+    </div>
+    <!-- 订单为空或没有更多数据 -->
+    <div class="nothings" style="display:none;">
+
+    </div>
+</div>
+
+@section scripts{
+    <script type="text/javascript">
+        //查询状态：(0:全部，1：待付款，2：待发货，3：待收货，4：已收货，5：待评价)
+        var orderType = 0;
+        var isLoading = false;
+        var currentType;
+
+        //积分兑换支付方式
+        var memberPointPayType = parseInt("@((int)Mallcoo.Lib.Enum.PayType.MemberPoint)");
+        //微信开放平台
+        var payTypeWeixinPay = parseInt("@((int)Mallcoo.Lib.Enum.PayType.WeixinPay)");
+        //支付宝wap支付
+        var payTypeAliPayWap = parseInt("@((int)Mallcoo.Lib.Enum.PayType.AliPayWap)");
+
+        var domain_api = "@(WebConfig.SiteDomain_ClientAppService)";
+        var pi = 1;
+        var ps = 20;
+        var pc = 1;
+        var isLoading = false;
+        function More(data, callback, type) {
+            isLoading = true;
+            invokeAPIAsync("/Order/GetList", data, true, "post"
+                , function (res) {
+                    if (res.m == 1) {
+                        callback(res.d);
+                    }
+                    else {
+                        dialog(res.e);
+                    }
+                }, null);
+        }
+        function Init() {
+            isLoading = true;
+            pi = 1;
+            pc = 1;
+            $(".all-scroll2").html("");
+            var data = {
+                orderType: orderType,
+                pi: pi,
+                ps: ps
+            };
+            More(data, callback, 0)
+        }
+
+        var callback = function (res) {
+            if (res.length > 0) {
+                pc += 2;
+            }
+            else {
+                pc = pi;
+            }
+            if (res.length > 0) {
+                $(".nothings").hide();
+                var html = new EJS({ text: $('#listview').html() }).render({ itemlist: res });
+                $(".all-scroll2").append(html);
+            } else {
+                $(".nothings").show();
+                if ($(".all-scroll2").html() == "") {
+                    $(".nothings").html("很遗憾，没有找到所查询的订单～");
+                } else {
+                    $(".nothings").html("已加载全部");
+                }
+                //在点击待付款、待发货、全部等不同列表时将当前页码和总页码初始化
+                pi = 1;
+                pc = 1;
+            }
+            isLoading = false;
+        };
+
+        function GetMore() {
+            if (isLoading) {
+                return;
+            }
+            pi++;
+            if (pi < pc) {
+                var data = {
+                    orderType: orderType,
+                    pi: pi,
+                    ps: ps
+                };
+                More(data, callback, 1);
+            }
+        }
+
+        //确认收货
+        function ConfirmReceive(orderId) {
+            $mcConfirm("确认已收货？", "提示", function () {
+                invokeAPIAsync("/Order/ConfirmReceive", {
+                    orderId: orderId
+                }, true, "post"
+                    , function (res) {
+                        isLoading = false;
+                        if (res.m == 1) {
+                            dialog("确认收货成功", function () {
+                                Init();
+                            });
+                        }
+                        else {
+                            dialog(res.e);
+                        }
+                    }, function (res) {
+                        dialog("连接出错，请退出后重试");
+                    });
+
+            }, "确认", function () {
+
+            }, "取消");
+        }
+
+        app.onReady(function () {
+
+            isLoading = false;
+            $(window).scroll(function () {
+                if ($(document).scrollTop() >= $(document).height() - $(window).height()) {
+                    GetMore();
+                }
+            });
+            currentType = $("#ALL");
+            currentType.addClass("cur");
+            Init();
+            //确认收货
+            $(".confirmReceive").tapLive(
+                function () {
+                    var orderid = $(this).attr("orderid")
+                    ConfirmReceive(orderid)
+                });
+
+            //取消订单
+            $(".btnCancel").tapLive(function () {
+                var orderTradeId = $(this).attr("ordertradeid");
+                $mcConfirm("确认取消订单？", "提示", function () {
+                    invokeAPIAsync("/Order/CancelOrder", {
+                        orderTradeId: orderTradeId
+                    }, true, "post"
+                        , function (res) {
+                            isLoading = false;
+                            if (res.m == 1) {
+                                dialog("取消成功", function () {
+                                    Init();
+                                });
+                            }
+                            else {
+                                dialog(res.e);
+                            }
+                        }, function (res) {
+                            dialog("连接出错，请退出后重试");
+                        });
+
+                }, "确认", function () {
+
+                }, "取消");
+            });
+
+            //全部
+            $("#ALL").tapLive(
+               function () {
+                   currentType.removeClass("cur");
+                   currentType = $("#ALL");
+                   currentType.addClass("cur");
+                   orderType = 0;
+                   Init();
+               });
+            //待付款
+            $("#WaitPay").tapLive(
+              function () {
+                  currentType.removeClass("cur");
+                  currentType = $("#WaitPay");
+                  currentType.addClass("cur");
+                  orderType = 1;
+                  Init();
+              });
+            //待发货
+            $("#WaitSend").tapLive(
+              function () {
+                  currentType.removeClass("cur");
+                  currentType = $("#WaitSend");
+                  currentType.addClass("cur");
+                  orderType = 2;
+                  Init();
+              });
+            //待收货
+            $("#WaitReceive").tapLive(
+             function () {
+                 currentType.removeClass("cur");
+                 currentType = $("#WaitReceive");
+                 currentType.addClass("cur");
+                 orderType = 3;
+                 Init();
+             });
+            ////已提货
+            //$("#Accomplished").tapLive(
+            // function () {
+            //     currentType.removeClass("cur");
+            //     currentType = $("#Accomplished");
+            //     currentType.addClass("cur");
+            //     orderType = 4;
+            //     Init();
+            // });
+            //待评价
+            $("#WaitComment").tapLive(
+             function () {
+                 currentType.removeClass("cur");
+                 currentType = $("#WaitComment");
+                 currentType.addClass("cur");
+                 orderType = 5;
+                 Init();
+             });
+            //退款
+            $("#Refund").tapLive(
+             function () {
+                 currentType.removeClass("cur");
+                 currentType = $("#Refund");
+                 currentType.addClass("cur");
+                 orderType = 6;
+                 Init();
+             });
+            //已完成
+            $("#Complete").tapLive(
+             function () {
+                 currentType.removeClass("cur");
+                 currentType = $("#Complete");
+                 currentType.addClass("cur");
+                 orderType = 7;
+                 Init();
+             });
+
+            $("#aBack").tapLive(function () {
+                //获取上一步操作的路径
+                var backURL = "@Request.UrlReferrer";
+                var urlHome = "@(Url.Action("Index","Home"))";
+                //若是没有上一页的地址，则当其是从支付宝或微信的支付页面过来的
+                if (backURL != "") {
+                    backURL = backURL.toLowerCase();
+                    if (backURL.indexOf("wxpay_v2") >= 0) {
+                        app.gotoPage(urlHome);
+                    }
+                    else {
+                        history.go(-1);
+                    }
+                } else {
+                    //直接跳转到首页
+                    app.gotoPage(urlHome);
+                }
+            })
+        })
+    </script>
+}
+

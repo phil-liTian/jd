@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Mock接口测试</title>
+    <script src="https://cdn.jsdelivr.net/npm/jquery@3.6.0/dist/jquery.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mockjs@1.1.0/dist/mock.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        .test-section { margin: 20px 0; padding: 20px; border: 1px solid #ddd; border-radius: 5px; }
+        .result { margin-top: 10px; padding: 10px; background-color: #f5f5f5; border-radius: 3px; }
+        .error { background-color: #f8d7da; color: #721c24; }
+        .success { background-color: #d4edda; color: #155724; }
+        button { padding: 10px 20px; margin: 5px; cursor: pointer; }
+        #divList { margin-top: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Mock接口测试页面</h1>
+        
+        <div class="test-section">
+            <h3>测试MallPromListView接口</h3>
+            <button onclick="testMockInterface()">测试Mock接口</button>
+            <button onclick="loadRealScript()">加载实际脚本</button>
+            <div id="testResult" class="result"></div>
+        </div>
+
+        <div class="test-section">
+            <h3>实际列表展示</h3>
+            <div id="divList"></div>
+        </div>
+    </div>
+
+    <script>
+        // 初始化Mock服务
+        function initMockService() {
+            console.log('初始化Mock服务...');
+            
+            // 模拟MallPromListView接口
+            Mock.mock(/\/a\/hui\/Promotion\/MallPromListView/, 'post', function(options) {
+                console.log('Mock接口被调用:', options);
+                
+                // 解析请求参数
+                let params = {};
+                if (options.body) {
+                    const urlParams = new URLSearchParams(options.body);
+                    for (let [key, value] of urlParams.entries()) {
+                        params[key] = value;
+                    }
+                }
+                
+                console.log('请求参数:', params);
+                
+                const pageIndex = parseInt(params.pageIndex || '1');
+                const pageSize = parseInt(params.pageSize || '10');
+                
+                // 生成mock数据
+                const data = Mock.mock({
+                    'list|10': [{
+                        'ID|+1': 1000 + (pageIndex - 1) * pageSize,
+                        'Name': '@ctitle(5, 20)',
+                        'CategoryName': '@ctitle(2, 6)',
+                        'SubCategoryName': '@ctitle(2, 6)',
+                        'NotShowInList|1': [true, false],
+                        'StartTime': '@datetime("yyyy-MM-dd HH:mm:ss")',
+                        'EndTime': '@datetime("yyyy-MM-dd HH:mm:ss")',
+                        'ShowStartTime': '@datetime("yyyy-MM-dd HH:mm:ss")',
+                        'ShowEndTime': '@datetime("yyyy-MM-dd HH:mm:ss")',
+                        'Rank|1-100': 50,
+                        'UpdateTime': '@datetime("yyyy-MM-dd HH:mm:ss")',
+                        'Creator': '@cname',
+                        'Updator': '@cname',
+                        'Status|1': [0, 1],
+                        'MallID|1-100': 1,
+                        'UsedForType|1': [1, 2]
+                    }],
+                    total: 98,
+                    pageIndex: pageIndex,
+                    pageSize: pageSize
+                });
+
+                return generateHTML(data);
+            });
+            
+            console.log('Mock服务初始化完成');
+        }
+
+        // 生成HTML表格
+        function generateHTML(data) {
+            let html = '<div class="tableinner fixed_table"><table class="table table-striped table-bordered table-hover"><thead><tr>' +
+                '<th>优惠ID</th><th>优惠名称</th><th>一级分类</th><th>二级分类</th><th>列表展示</th>' +
+                '<th>优惠阶段</th><th>排序权重</th><th>优惠时间</th><th>展示时间</th>' +
+                '<th>最后修改</th><th>状态</th><th>操作</th></tr></thead><tbody>';
+
+            if (data.list && data.list.length > 0) {
+                data.list.forEach(item => {
+                    const jieduan = getJieduan(item.StartTime, item.EndTime);
+                    const statusText = item.Status === 1 ? '启用' : '禁用';
+                    const statusClass = item.Status === 1 ? 'label-success' : 'label-danger';
+                    const listDisplay = item.NotShowInList ? '隐藏' : '展示';
+
+                    html += `<tr>
+                        <td>${item.ID}</td>
+                        <td>${item.Name}</td>
+                        <td>${item.CategoryName}</td>
+                        <td>${item.SubCategoryName}</td>
+                        <td>${listDisplay}</td>
+                        <td>${jieduan}</td>
+                        <td>${item.Rank}</td>
+                        <td>${item.StartTime}<br>${item.EndTime}</td>
+                        <td>${item.ShowStartTime || ''}<br>${item.ShowEndTime || ''}</td>
+                        <td>${item.UpdateTime}<br>${item.Updator || item.Creator}</td>
+                        <td><span class="label label-sm ${statusClass}">${statusText}</span></td>
+                        <td>
+                            <button class="btn btn-xs btn-primary">编辑</button>
+                            <button class="btn btn-xs btn-info">复制</button>
+                            <button class="btn btn-xs btn-warning">记录</button>
+                        </td>
+                    </tr>`;
+                });
+            } else {
+                html += '<tr><td colspan="12" style="text-align: center;">暂无数据</td></tr>';
+            }
+
+            html += '</tbody></table></div>';
+            html += generatePager(data.pageIndex, data.pageSize, data.total, 'testPagination');
+            return html;
+        }
+
+        // 获取阶段状态
+        function getJieduan(startTime, endTime) {
+            const now = new Date();
+            const start = new Date(startTime);
+            const end = new Date(endTime);
+            
+            if (start > now) {
+                return '即将开始';
+            } else if (end < now) {
+                return '已结束';
+            } else {
+                return '进行中';
+            }
+        }
+
+        // 生成分页
+        function generatePager(pageIndex, pageSize, total, jsFunc) {
+            const totalPages = Math.ceil(total / pageSize);
+            let html = '<div class="pagination-container"><ul class="pagination">';
+            
+            if (pageIndex > 1) {
+                html += `<li><a href="javascript:${jsFunc.replace('{0}', pageIndex - 1)}">上一页</a></li>`;
+            }
+            
+            for (let i = 1; i <= totalPages; i++) {
+                if (i === pageIndex) {
+                    html += `<li class="active"><span>${i}</span></li>`;
+                } else {
+                    html += `<li><a href="javascript:${jsFunc.replace('{0}', i)}">${i}</a></li>`;
+                }
+            }
+            
+            if (pageIndex < totalPages) {
+                html += `<li><a href="javascript:${jsFunc.replace('{0}', pageIndex + 1)}">下一页</a></li>`;
+            }
+            
+            html += '</ul></div>';
+            return html;
+        }
+
+        // 测试Mock接口
+        function testMockInterface() {
+            const resultDiv = document.getElementById('testResult');
+            resultDiv.innerHTML = '正在测试接口...';
+            
+            $.ajax({
+                type: "POST",
+                data: {
+                    pageIndex: 1,
+                    pageSize: 10,
+                    usedForType: 2,
+                    MallId: 1
+                },
+                url: "/a/hui/Promotion/MallPromListView?groupID=1",
+                success: function(res) {
+                    console.log('接口调用成功:', res);
+                    resultDiv.innerHTML = '<div class="success">接口调用成功！返回数据长度: ' + res.length + '</div>';
+                    resultDiv.innerHTML += '<pre style="margin-top: 10px; padding: 10px; background: #f8f9fa; border: 1px solid #e9ecef; border-radius: 3px; overflow: auto; max-height: 200px;">' + 
+                        res.substring(0, 500) + (res.length > 500 ? '...' : '') + '</pre>';
+                },
+                error: function(res) {
+                    console.error('接口调用失败:', res);
+                    resultDiv.innerHTML = '<div class="error">接口调用失败: ' + res.responseText + '</div>';
+                }
+            });
+        }
+
+        // 测试分页函数
+        function testPagination(page) {
+            console.log('测试分页:', page);
+            testMockInterface();
+        }
+
+        // 加载实际脚本
+        function loadRealScript() {
+            const script = document.createElement('script');
+            script.src = '/assets/scripts/promotion/mallpromlist.js';
+            script.onload = function() {
+                console.log('实际脚本加载完成');
+                document.getElementById('testResult').innerHTML = '<div class="success">实际脚本加载完成！</div>';
+            };
+            script.onerror = function() {
+                console.error('实际脚本加载失败');
+                document.getElementById('testResult').innerHTML = '<div class="error">实际脚本加载失败！</div>';
+            };
+            document.head.appendChild(script);
+        }
+
+        // 页面加载完成后初始化
+        document.addEventListener('DOMContentLoaded', function() {
+            initMockService();
+            console.log('测试页面加载完成');
+        });
+    </script>
+</body>
+</html>

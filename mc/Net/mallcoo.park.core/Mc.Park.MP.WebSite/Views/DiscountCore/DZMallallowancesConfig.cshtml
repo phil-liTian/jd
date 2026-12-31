@@ -1,0 +1,321 @@
+﻿@using Mc.Park.Entity;
+@using Mc.Park.MP.WebSite.Util;
+@using Mc.Park.DiscountService.ContractModel;
+@using Mc.Park.MP.WebSite;
+@using Newtonsoft.Json;
+@using Mc.ClientUser.Service.ContractModel;
+@{
+    ViewBag.Title = "商场补贴";
+    var itemModel = ViewBag.model as DZCommonRightSet;
+    MallAllowance RegisterAllowance = new MallAllowance();
+    MallAllowance MemberAllowance = new MallAllowance();
+    if (itemModel == null)
+    {
+        itemModel = new DZCommonRightSet();
+        itemModel.MallAllowanceSetO = new DZCommonRightSet.MallAllowanceSet()
+        {
+            IsLimitPlate = false
+        };
+    }
+    else
+    {
+        itemModel = ViewBag.model as DZCommonRightSet;
+        if (itemModel.MallAllowanceSetO == null)
+        {
+            itemModel.MallAllowanceSetO = new DZCommonRightSet.MallAllowanceSet()
+            {
+                IsLimitPlate = false
+            };
+        }
+        RegisterAllowance = itemModel.MallAllowanceSetO.MallAllowances.FirstOrDefault(x => x.MallAllowanceTarget == Mc.Park.Enum.MallAllowanceTarget.Register);
+        MemberAllowance = itemModel.MallAllowanceSetO.MallAllowances.FirstOrDefault(x => x.MallAllowanceTarget == Mc.Park.Enum.MallAllowanceTarget.Member);
+
+    }
+
+    
+    var parkDiscountSetting = ViewBag.parkDiscountSetting == null ? new List<GetDiscountSettingListModel>() : ViewBag.parkDiscountSetting as List<GetDiscountSettingListModel>;
+
+}
+@section css{
+    <style>
+        #formEdit .radio-inline > input {
+            width: 90px;
+            margin-right: 8px;
+            text-indent: 8px;
+        }
+
+        .mallallowances {
+            /*margin-top:-7px;*/
+        }
+
+            .mallallowances .allowances {
+                margin-bottom: 7px !important;
+            }
+
+        .marTop7 {
+            margin-top: -7px;
+        }
+
+        .marBtm0 {
+            margin-bottom: 0px !important;
+        }
+    </style>
+}
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-user"></i>@ViewBag.Title</div>
+            </div>
+            <div class="portlet-body form">
+                <!-- BEGIN FORM-->
+                <form id="formEdit" class="form-horizontal" action="#" novalidate="novalidate">
+                    <input id="mallID" name="MallID" type="hidden" value="@ViewBag.mallID" />
+                    <input id="parkID" name="ParkID" type="hidden" value="@ViewBag.parkID" />
+                    <input id="id" name="ID" type="hidden" value="@itemModel.ID" />
+                    <div class="form-body">
+                        <ul class="nav nav-tabs custom_nav">
+                            @{
+                                var url1 = string.Format("{0}ParkExtend/ParkFeeEdit?ids={1}&mallID={2}&groupID=6", WebConfig.SiteDomain_Current.EndsWith("/") ? WebConfig.SiteDomain_Current : WebConfig.SiteDomain_Current + "/", ViewBag.parkID, ViewBag.mallID);
+                            }
+                            <li><a href="@(url1)">权益配置</a></li>
+                            @foreach (var setItem in parkDiscountSetting)
+                            {
+                                var url = setItem.BackUrl.IndexOf("?") > -1 ? (setItem.BackUrl + "&ParkID=" + ViewBag.parkID + "&groupID=6") : (setItem.BackUrl + "?ParkID=" + ViewBag.parkID + "&groupID=6");
+                                if (url.ToUpper().Contains("/DiscountCore/DZMallallowancesConfig".ToUpper()))
+                                {
+                                    <li class="active"><a href="@(url)">@(setItem.DiscountName)</a></li>
+                                }
+                                else
+                                {
+                                    <li><a href="@(url)">@(setItem.DiscountName)</a></li>
+                                }
+                            }
+                        </ul>
+                        <div class="row">
+                            <div class="col-md-9">
+                                <label class="control-label col-md-3">商场补贴：<span class="required"></span></label>
+                                <div class="form-group col-md-9" style=" margin: 0; padding-left: 0; ">
+                                    <label class="control-label col-md-1" style="text-align: left; padding-left: 0; margin: 0;">智选：</label>
+                                    <div class="col-md-11">
+                                        <div class="col-md-12" style="padding-right: 0; padding-left: 0px;">
+                                            <div id="IsIntellegent-switch" class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                                <input name="IsIntellegent" id="IsIntellegent" type="checkbox" class="toggle" @(itemModel.MallAllowanceSetO.MallAllowanceIsIntellegent ? "checked" : "") />
+                                            </div>
+                                            <p class="tips">
+                                                当用户有需实付金额时，如用户有可用的商场补贴，在进入订单页时默认为用户选中商场补贴以使用
+                                            </p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-9">
+                                <label class="control-label col-md-3"><span class="required"></span></label>
+                                <div class="col-md-9 mallallowances">
+                                    @if (RegisterAllowance == null)
+                                    {
+                                        <div class="form-group allowances allowances-pl">
+                                            <label class="control-label">
+                                                <input type="checkbox" name="MallAllowanceTarget" value="Register"> 注册用户补贴
+                                            </label>
+                                            <div class="radio-list">
+                                                <div class="from-group">
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="RegisterMallAllowanceType" checked value="Cash"> 现金补贴
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="RegisterMallAllowanceAmount" name="MallAllowanceAmount" type="text" placeholder="" value="0">元
+                                                        <span for="RegisterMallAllowanceAmount" class="help-block"></span>
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="RegisterMallAllowanceType" value="Time">免费停车时长
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="RegisterMallAllowanceTime" name="MallAllowanceTime" type="text" placeholder="" value="0">分钟
+                                                        <span for="RegisterMallAllowanceTime" class="help-block"></span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="form-group allowances allowances-pl">
+                                            <label class="control-label">
+                                                <input type="checkbox" @(RegisterAllowance.MallAllowanceTarget == Mc.Park.Enum.MallAllowanceTarget.Register ? "checked" : "") name="MallAllowanceTarget" value="Register"> 注册用户补贴
+                                            </label>
+                                            <div class="radio-list">
+                                                <div class="from-group">
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="RegisterMallAllowanceType" value="Cash" @(RegisterAllowance.MallAllowanceType == Mc.Park.Enum.MallAllowanceType.Cash ? "checked" : "")> 现金补贴
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="RegisterMallAllowanceAmount" name="MallAllowanceAmount" type="text" placeholder="" value="@(RegisterAllowance.MallAllowanceAmount / 100.0)">元
+                                                        <span for="RegisterMallAllowanceAmount" class="help-block"></span>
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="RegisterMallAllowanceType" value="Time" @(RegisterAllowance.MallAllowanceType == Mc.Park.Enum.MallAllowanceType.Time ? "checked" : "")>免费停车时长
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="RegisterMallAllowanceTime" name="MallAllowanceTime" type="text" placeholder="" value="@(RegisterAllowance.MallAllowanceTime)">分钟
+                                                        <span for="RegisterMallAllowanceTime" class="help-block"></span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                    @if (MemberAllowance == null)
+                                    {
+                                        <div class="form-group allowances allowances-pl">
+                                            <label class="control-label">
+                                                <input type="checkbox" name="MallAllowanceTarget" value="Member"> 会员补贴
+                                            </label>
+                                            <div class="radio-list">
+                                                <div class="from-group">
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="MemberMallAllowanceType" checked value="Cash"> 现金补贴
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="MemberMallAllowanceAmount" name="MallAllowanceAmount" type="text" placeholder="" value="0">元
+                                                        <span for="MemberMallAllowanceAmount" class="help-block"></span>
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="MemberMallAllowanceType" value="Time">免费停车时长
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="MemberMallAllowanceTime" name="MallAllowanceTime" type="text" placeholder="" value="0">分钟
+                                                        <span for="MemberMallAllowanceTime" class="help-block"></span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                    else
+                                    {
+                                        <div class="form-group allowances allowances-pl">
+                                            <label class="control-label">
+                                                <input type="checkbox" @(MemberAllowance.MallAllowanceTarget == Mc.Park.Enum.MallAllowanceTarget.Member ? "checked" : "") name="MallAllowanceTarget" value="Member"> 会员补贴
+                                            </label>
+                                            <div class="radio-list">
+                                                <div class="from-group">
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="MemberMallAllowanceType" value="Cash" @(MemberAllowance.MallAllowanceType == Mc.Park.Enum.MallAllowanceType.Cash ? "checked" : "")> 现金补贴
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="MemberMallAllowanceAmount" name="MallAllowanceAmount" type="text" placeholder="" value="@(MemberAllowance.MallAllowanceAmount / 100.0)">元
+                                                        <span for="MemberMallAllowanceAmount" class="help-block"></span>
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="MemberMallAllowanceType" value="Time" @(MemberAllowance.MallAllowanceType == Mc.Park.Enum.MallAllowanceType.Time ? "checked" : "")>免费停车时长
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input id="MemberMallAllowanceTime" name="MallAllowanceTime" type="text" placeholder="" value="@(MemberAllowance.MallAllowanceTime)">分钟
+                                                        <span for="MemberMallAllowanceTime" class="help-block"></span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    }
+                                    <!-- 补贴频次 -->
+                                    <div class="row allowances-pl">
+                                        <div class="col-md-12 marTop7">
+                                            <div class="form-group">
+                                                <label class="control-label col-md-2" style="width:auto;padding-left:0;">补贴频次：</label>
+                                                <div class="col-md-10">
+                                                    <div class="radio-list">
+                                                        <label class="radio-inline">
+                                                            <input type="radio" @(itemModel.MallAllowanceSetO.MallAllowanceFrequency == 0 ? "checked" : "") name="MallAllowanceFrequency" value="0">
+                                                            首单
+                                                        </label>
+                                                        <label class="radio-inline">
+                                                            <input type="radio" @(itemModel.MallAllowanceSetO.MallAllowanceFrequency == 1 ? "checked" : "") name="MallAllowanceFrequency" value="1">
+                                                            每日一次
+                                                        </label>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <!-- 补贴频次 -->
+                                    <!-- 补贴周期 -->
+                                    <div class="row allowances-pl">
+                                        <div class="col-md-12 marTop7">
+                                            <div class="form-group marBtm0">
+                                                <label class="control-label col-md-2" style="width:auto;padding-left:0;">补贴周期：<span class="required"></span></label>
+                                                <div class="col-md-10">
+                                                    <div class="form-group marBtm0">
+                                                        <div class="col-md-3" style="width:250px;">
+                                                            <div class="input-group date form_datetime">
+                                                                <input id="MallAllowanceStart" name="MallAllowanceStart" type="text" size="16" readonly="" class="form-control" placeholder="开始时间" value="@(itemModel.MallAllowanceSetO.MallAllowanceStart.HasValue ? itemModel.MallAllowanceSetO.MallAllowanceStart.Value.ToString("yyyy-MM-dd") : "")" autocomplete="off">
+                                                                <span class="input-group-btn">
+                                                                    <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button> 0:00:00
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                        <div class="col-md-3" style="width:250px;">
+                                                            <div class="input-group date form_datetime">
+                                                                <input id="MallAllowanceEnd" name="MallAllowanceEnd" type="text" size="16" readonly="" class="form-control" placeholder="结束时间" value="@(itemModel.MallAllowanceSetO.MallAllowanceEnd.HasValue ? itemModel.MallAllowanceSetO.MallAllowanceEnd.Value.ToString("yyyy-MM-dd") : "")" autocomplete="off">
+                                                                <span class="input-group-btn">
+                                                                    <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button> 23:59:59
+                                                                </span>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <!-- 补贴周期 -->
+                                </div>
+                             </div>
+                        </div>
+                        <div class="row" style="margin:15px 0;">
+                            <div class="col-md-9" style="display: flex;align-items: center;">
+                                <label class="control-label col-md-3">车辆使用次数：</label>
+                                <div class="col-md-9  allowances-pl">
+                                    <div class="from-group radio-list">
+                                        <label class="radio-inline">
+                                            <input type="radio" name="IsLimitPlate" value="1" @(!itemModel.MallAllowanceSetO.IsLimitPlate ? "checked" : "")> 不限使用
+                                        </label>
+                                        <label class="radio-inline">
+                                            <input type="radio" name="IsLimitPlate" value="0" @(itemModel.MallAllowanceSetO.IsLimitPlate ? "checked" : "")> 每日最多使用
+                                        </label>
+                                        <label class="radio-inline">
+                                            <input id="LimitPlateCount" name="LimitPlateCount" type="text" placeholder="" value="@(itemModel.MallAllowanceSetO.LimitPlateCount)">次
+                                            <span for="LimitPlateCount" class="help-block"></span>
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="form-actions fluid">
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="col-md-offset-3 col-md-9">
+                                        <button id="btnSave" class="btn green" type="button">保存</button>
+                                        <button id="btnClear" class="btn default" type="reset">重置</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+                <!-- END FORM-->
+            </div>
+        </div>
+    </div>
+</div>
+@section scripts{
+    <script src="~/assets/datePicker/WdatePicker.js"></script>
+    <script>
+        Window.appInit = function () {
+            Tools.CreateJs("https://i0.mallcoo.net/public/cms/mp/plugins/bootstrap-switch/static/js/bootstrap-switch.min.js", function () { });
+            Tools.CreateJs(Menu.siteUrl + '/assets/scripts/discountcore/customizedmallallowance.js', function () {
+                Edit.init();
+            });
+        }
+    </script>
+}

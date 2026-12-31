@@ -1,0 +1,241 @@
+﻿
+@{
+    ViewBag.Title = "寻车找店";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+
+@section styles{
+    <link href="@StyleUrl("~/assets/WJWY/css/codenav.css?v=0.4")" rel="stylesheet" />
+}
+
+<div class="wrap">
+    <header class="hd_nav">
+        <a href="#" class="icon-back_previous" data-back=""></a>
+        <h3 class="tit">寻车找店</h3>
+    </header>
+    <div class="all-scroll">
+        <div class="car_navigation">
+            <div class="hd">
+                <div class="tit">当前位置</div>
+                <div class="con">
+                    <div class="bar"><label>名称</label><strong id="name"></strong></div>
+                    <div class="bar"><label>楼层</label><strong id="floor"></strong></div>
+                    <div class="bar"><label>位置</label><strong id="bizid"></strong></div>
+                </div>
+                <button class="recordbtn" id="savenav"><span><i></i>记录位置</span></button>
+            </div>
+            <div class="bd">
+                <div class="navtabs dis_flex">
+                    <div class="item" id="park" style="display:none">
+                        <i class="nicon1"></i>寻车
+                    </div>
+                    <div class="item" id="shop" style="display:none">
+                        <i class="nicon2"></i>找店
+                    </div>
+                    <div class="item" id="navgation" style="display:none">
+                        <i class="nicon3"></i>地图导航
+                    </div>
+                </div>
+                <div class="usebox">
+                    <div class="tit" id="destitle">使用说明</div>
+                    <div class="con">
+                        <p id="describe"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts{
+
+    <script>
+        var nav = {
+            cookiedate: 604800000 ,//86400000*7,
+            shopkey: '_nav_list_shop',
+            parkkey: '_nav_list_park',
+            bizdata: null,
+            init: function () {
+                var _that = this;
+                $('#savenav').click(function () {
+                    if(_that.bizdata == null){
+                        var url = $SiteDomain + $mid + "/WY/Result?success=2";
+                        app.gotoPage(url);
+                        return false;
+                    }
+                    if (_that.bizdata.bizType == 1) {//商户
+                        var list = util.getCookie(_that.shopkey);
+                        var data = [];
+                        if (list != null && list.length > 0) {
+                            var push = true;
+                            data = JSON.parse(list);
+
+                            $.each(data, function (index, value) {
+                                var biz = value;
+                                if (_that.bizdata.bizId == value.bizId) {
+                                    push = false;
+                                }
+                            });
+                            if(push){
+                                data.push(_that.bizdata);
+                            }
+                        } else {
+                            data = [_that.bizdata];
+                        }
+                        util.setCookie(_that.shopkey, JSON.stringify(data), _that.cookiedate, "", $CookieCommonDomain);//一天
+                        var pageurl = $SiteDomain + $mid + "/WY/Result?success=1&biztype=1&sx=" + _that.bizdata.dx + "&sy=" + _that.bizdata.dy + "&fid=" + _that.bizdata.floorId + "&sname=" + encodeURIComponent(_that.bizdata.name);
+                        app.gotoPage(pageurl);
+
+                    } else if (_that.bizdata.bizType == 2) {//车位
+                        var list = util.getCookie(_that.parkkey);
+                        var data = [];
+                        if (list != null && list.length > 0) {
+                            var push = true;
+                            data = JSON.parse(list);
+
+                            $.each(data, function (index, value) {
+                                var biz = value;
+                                if (_that.bizdata.bizId == value.bizId) {
+                                    push = false;
+                                }
+                            });
+                            if (push) {
+                                data.push(_that.bizdata);
+                            }
+                        } else {
+                            data = [_that.bizdata];
+                        }
+                        util.setCookie(_that.parkkey, JSON.stringify(data), _that.cookiedate, "", $CookieCommonDomain);//一天
+                        var pageurl = $SiteDomain + $mid + "/WY/Result?success=1&biztype=2&sx=" + _that.bizdata.dx + "&sy=" + _that.bizdata.dy + "&fid=" + _that.bizdata.floorId + "&sname=" + encodeURIComponent(_that.bizdata.name);
+                        app.gotoPage(pageurl);
+                    }
+                });
+
+                _that.getConfig();
+                _that.getBizMapLocation();
+
+                $('#park').click(function () {
+                    if (_that.bizdata != null) {
+
+                        var url = $SiteDomain + $mid + "/WY/List?biztype=2&sx=" + _that.bizdata.dx + "&sy=" + _that.bizdata.dy + "&fid=" + _that.bizdata.floorId + "&sname=" + encodeURIComponent(_that.bizdata.name);
+                        app.gotoPage(url);
+
+                    } else {
+
+                        var url = $SiteDomain + $mid + "/WY/List?biztype=2";
+                        app.gotoPage(url);
+                    }
+
+                });
+
+                $('#shop').click(function () {
+                    if (_that.bizdata != null) {
+
+                        var url = $SiteDomain + $mid + "/WY/List?biztype=1&sx=" + _that.bizdata.dx + "&sy=" + _that.bizdata.dy + "&fid=" + _that.bizdata.floorId + "&sname=" + encodeURIComponent(_that.bizdata.name);
+                        app.gotoPage(url);
+
+                    } else {
+                        var url = $SiteDomain + $mid + "/WY/List?biztype=1";
+                        app.gotoPage(url);
+                    }
+
+                });
+
+                $('#navgation').click(function () {
+                    if (_that.bizdata != null) {
+                        var navurl = $SiteDomain_MapWebSite + $mid + "/shop/P2?#p=p2&sx=" + _that.bizdata.dx + "&sy=" + _that.bizdata.dy + "&fid=" + _that.bizdata.floorId + "&sname=" + encodeURIComponent(_that.bizdata.name) + "&ex=&ey=&efid=&ename=";
+                        app.gotoPage(navurl);
+
+                    } else {
+                        var navurl = $SiteDomain_MapWebSite + $mid + "/shop/P2?#p=p2";
+                        app.gotoPage(navurl);
+                    }
+                });
+            },
+            getBizMapLocation: function () {
+                var _that = this;
+                var bizid = util.getQueryString('bizid');
+                var floorid = util.getQueryString('floorid');
+                var biztype = util.getQueryString('biztype');
+                var floorname = util.getQueryString('floorname');
+                var doorno = util.getQueryString('doorno');
+                if (util.isNullOrEmpty(bizid) || util.isNullOrEmpty(floorid) || util.isNullOrEmpty(biztype) || util.isNullOrEmpty(floorname)) {
+                    //lib.showError('无效二维码');
+                    $("#savenav").attr('disabled', true);
+                    return false;
+                }
+
+                var postData = {
+                    mallID: $mid,
+                    FloorID: floorid,
+                    BizType: biztype,
+                    BizID: bizid,
+                    FloorName: floorname,
+                    DoorNo: doorno
+                }
+                invokeAPI($SiteDomain_API + 'XCWY/GetBizMapLocation', postData, {
+                    successCallback: function (res) {
+                        if (res.d) {
+                            $('#floor').text(floorname);
+                            $('#name').text(res.d.name);
+                            $('#bizid').text(res.d.bizId);
+                            if (!util.isNullOrEmpty(res.d.doorNo)) {
+                                $('#bizid').text(res.d.doorNo);
+                            }
+                            _that.bizdata = res.d;
+
+                            if(biztype == 2){
+                                $('#name').text('车位');
+                                $('#bizid').text(res.d.name);
+                                if (res.d.floorId >= 0) {
+                                    var fn = res.d.floorId + 2;
+                                    var floorn = "停车楼" + fn + "F";
+                                    $('#floor').text(floorn);
+                                    _that.bizdata.floorName = floorn;
+                                }
+                            }
+                        }
+                    },
+                    errorCallback: function (err) {
+                        lib.showError(err.e);
+                    }
+                });
+            },
+            getConfig: function () {
+                var postData = {
+                    MallID: $mid,
+                }
+                invokeAPI($SiteDomain_API + 'XCWY/GetQRNavConfig', postData, {
+                    successCallback: function (res) {
+                        if (res.d) {
+                            if (res.d.IsShowNav) {
+                                $('#navgation').show();
+                            }
+                            if (res.d.IsShowShop) {
+                                $('#shop').show();
+                            }
+                            if (res.d.IsShowPark) {
+                                $('#park').show();
+                            }
+                            if (!util.isNullOrEmpty(res.d.DesTitle)) {
+                                $('#destitle').text(res.d.DesTitle);
+                            }
+                            if (!util.isNullOrEmpty(res.d.Describe)) {
+                                //var resultStr = res.d.Describe.replace(/[\n]/g, "<br>");//去掉回车换行
+                                //$('#describe').html(resultStr);
+                                $('#describe').html(res.d.Describe);
+
+                            }
+                        }
+                    },
+                    errorCallback: function (err) {
+                        lib.showError(err.e);
+                    }
+                });
+            }
+        }
+        app.onReady(function () {
+            nav.init();
+        });
+    </script>
+}

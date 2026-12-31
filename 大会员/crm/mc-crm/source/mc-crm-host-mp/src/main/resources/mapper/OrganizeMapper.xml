@@ -1,0 +1,165 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jd.mallcoo.crm.mp.repository.dao.OrganizeMapper">
+    <resultMap id="BaseResultMap" type="com.jd.mallcoo.crm.pojo.Organize">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="businessPoolType" column="business_pool_type"/>
+        <result property="isMultiProject" column="is_multi_project"/>
+        <result property="ogDesc" column="og_desc"/>
+        <result property="isEmpty" column="is_empty"/>
+        <result property="createrId" column="creater_id"/>
+        <result property="creater" column="creater"/>
+        <result property="createTime" column="create_time"/>
+        <result property="updaterId" column="updater_id"/>
+        <result property="updater" column="updater"/>
+        <result property="updateTime" column="update_time"/>
+        <result property="bizStatus" column="biz_status"/>
+        <result property="isDelete" column="is_delete"/>
+    </resultMap>
+    <resultMap id="SimpleListResultMap" type="com.jd.mallcoo.crm.mp.domain.OrganizeDataSimple">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="businessPoolType" column="business_pool_type"/>
+        <result property="ogDesc" column="og_desc"/>
+        <result property="projectIds" column="project_ids"/>
+        <result property="projectNames" column="project_names"/>
+    </resultMap>
+    <resultMap id="BaseOrganizeResultMap" type="com.jd.mallcoo.crm.mp.domain.OrganizeBase">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="businessPoolType" column="business_pool_type"/>
+    </resultMap>
+    <select id="selectById" resultMap="BaseResultMap">
+        select id,
+               name,
+               business_pool_type,
+               is_multi_project,
+               og_desc,
+               is_empty,
+               creater_id,
+               creater,
+               create_time,
+               updater_id,
+               updater,
+               update_time,
+               biz_status,
+               is_delete
+        from organize
+        where id = #{id}
+          and biz_status = 1
+    </select>
+    <select id="isExistByName" resultType="java.lang.Boolean">
+        select exists(select id
+                      from organize
+                      where name = #{name}
+                        and biz_status in (1, 2))
+    </select>
+    <select id="listSimpleOrganizes" parameterType="com.jd.mallcoo.crm.mp.domain.OrganizeSimplePageParam"
+            resultMap="SimpleListResultMap">
+        select * from
+        (select a.id,
+        a.name,
+        a.business_pool_type,
+        a.og_desc,
+        (select group_concat(b.id order by b.id desc) from project b where b.group_id = a.id and b.biz_status = 1) as
+        project_ids,
+        (select group_concat(b.pj_name order by b.id desc) from project b where b.group_id = a.id and b.biz_status
+        = 1) as project_names
+        from organize a
+        where 1=1
+        <if test="availableGroupIds != null">
+            <if test="availableGroupIds.size == 0">
+                and 1=0
+            </if>
+            <if test="availableGroupIds.size > 0">
+                and a.id in (
+                <foreach collection="availableGroupIds" item="groupId" separator=",">
+                    #{groupId}
+                </foreach>
+                )
+            </if>
+        </if>
+        <if test="bizStatus != null">
+            and a.biz_status = #{bizStatus}
+        </if>
+        <if test="isEmpty != 2">
+            and a.is_empty = #{isEmpty}
+        </if>
+        <if test="keyword != null and keyword != ''">
+            and (a.id = #{keyword} or a.name like "%"#{keyword}"%")
+        </if>
+        <if test="bizStatus == null">
+            and a.biz_status in (1, 2)
+        </if>
+        and a.is_multi_project = 1
+        ) as t
+        where 1=1
+        <if test="projectId != null">
+            and FIND_IN_SET(#{projectId},t.project_ids)
+        </if>
+        order by t.id desc
+        limit #{skipCount}, #{pageSize}
+    </select>
+    <select id="countSimpleOrganizes" parameterType="com.jd.mallcoo.crm.mp.domain.OrganizeSimplePageParam"
+            resultType="java.lang.Long">
+        select count(t.id) from
+        (select a.id,
+        a.name,
+        a.business_pool_type,
+        a.og_desc,
+        (select group_concat(b.id order by b.id desc) from project b where b.group_id = a.id and b.biz_status = 1) as
+        project_ids,
+        (select group_concat(b.pj_name order by b.pj_name desc) from project b where b.group_id = a.id and b.biz_status
+        = 1) as project_names
+        from organize a
+        where 1=1
+        <if test="availableGroupIds != null">
+            <if test="availableGroupIds.size == 0">
+                and 1=0
+            </if>
+            <if test="availableGroupIds.size > 0">
+                and a.id in (
+                <foreach collection="availableGroupIds" item="groupId" separator=",">
+                    #{groupId}
+                </foreach>
+                )
+            </if>
+        </if>
+        <if test="bizStatus != null">
+            and a.biz_status = #{bizStatus}
+        </if>
+        <if test="isEmpty != 2">
+            and a.is_empty = #{isEmpty}
+        </if>
+        <if test="keyword != null">
+            and (a.id = #{keyword} or a.name like "%"#{keyword}"%")
+        </if>
+        <if test="bizStatus == null">
+            and a.biz_status in (1, 2)
+        </if>
+        and a.is_multi_project = 1
+        ) as t
+        where 1=1
+        <if test="projectId != null">
+            and FIND_IN_SET(#{projectId},t.project_ids)
+        </if>
+    </select>
+    <select id="listAllOrganizes" resultMap="BaseOrganizeResultMap">
+        select id, name, business_pool_type
+        from organize
+        where biz_status = 1
+        <if test="groupIds != null">
+            <if test="groupIds.size == 0">
+                and 1=0
+            </if>
+            <if test="groupIds.size > 0">
+                and id in
+                <foreach collection="groupIds" item="id" open="(" separator="," close=")">
+                    #{id}
+                </foreach>
+            </if>
+        </if>
+        order by id desc
+    </select>
+</mapper>

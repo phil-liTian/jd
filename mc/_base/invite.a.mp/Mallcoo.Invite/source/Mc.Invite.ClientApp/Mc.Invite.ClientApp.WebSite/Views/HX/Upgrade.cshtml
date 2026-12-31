@@ -1,0 +1,150 @@
+﻿
+@{
+    ViewBag.Title = "会员升级";
+    this.Layout = "~/Views/Shared/_LayoutJQuery.cshtml";
+}
+@section styles{
+    <link rel="stylesheet" href="@StyleUrl("~/assets/css/smc_user.css")">
+    <link rel="stylesheet" type="text/css" href="@(BasicWebConfig.SiteDomain_Res)libs/mobiscroll/3.0/mobiscroll.custom-3.0.0-beta2.css">
+}
+
+<div class="wrap">
+    <header class="hd_nav">
+        <a href="javascript:void(0);" class="icon-back_previous" data-back></a>
+        <h3 class="tit font18">@ViewBag.Title</h3>
+    </header>
+    @if (!ViewBag.IsVip)
+    {
+        <div class="taC font16 mart10">
+            <p>您还未开通会员卡</p>
+        </div>
+    }
+    else if (ViewBag.AutoUpgrade)
+    {
+        <div class="taC font16 mart10">
+            <p>您已经是会员，会根据消费额自动升级。</p>
+        </div>
+    }
+    else
+    {
+        <div class="taC font16 mart10" style="display:none" id="noP">
+            <p>须消费2000元才可升级，加油哦~！</p>
+        </div>
+        <form>
+            <div class="all-scroll">
+                <div class="recordslist">
+                    <ul>
+                        <li><label>姓名</label><div class="fr"><input type="text" placeholder="请填入姓名" class="rinput font16" id="UserName" name="UserName" /></div></li>
+                        <li><label>身份证号</label><div class="fr"><input type="text" placeholder="请输入身份证号" class="rinput font16" id="IDNum" name="IDNum" /></div></li>
+                        <li><label>生日</label><div class="fr rlink" id="feeday"><input type="text" placeholder="请选择" class="rinput font16" id="Birthday" name="Birthday" /></div></li>
+                        <li><label>通讯地址</label><div class="fr" style="width:75%; text-align:right"><input type="text" placeholder="请输入详细通讯地址" class="rinput font16" id="Address" name="Address" /></div></li>
+                    </ul>
+                </div>
+                <button class="btn_send font16 disabled" onclick="return false">提交</button>
+            </div>
+        </form>
+    }
+    <!--日历控件-->
+    <div id="calendar"></div>
+</div>
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/mobiscroll/3.0/mobiscroll.custom-3.0.0-beta2.min.js"></script>
+    <script>
+        app.onReady(function () {
+            $('#feeday').click(function () {
+                $('#calendar').mobiscroll('show');
+                return false;
+            });
+            mobiscroll.date("#calendar", {
+                theme: 'ios',
+                mode: 'scroller', //日期选择模式
+                lang: "zh",
+                cancelText: "取消",
+                setText: '确定', //确认按钮名称
+                defaultValue: new Date(1985, 0, 1),
+                max: new Date(),
+                dateFormat: "yy-mm-dd",
+                wheelOrder: 'yyyymmdd',
+                onBeforeShow: function (inst) {//展示前的事件
+                },
+                onSet: function (value, inst) {//选择时事件（点击确定后），valueText 为选择的时间，
+                    $("#feeday input").val(value.valueText)
+                }
+            });
+
+            $(".btn_send").on("click", function () {
+                if ($(this).hasClass("disabled"))
+                    return;
+
+                var postData = $("form").serializeObject();
+                if (util.isNullOrEmpty(postData.UserName)) {
+                    lib.showError("请填写姓名");
+                    return;
+                }
+                if (util.isNullOrEmpty(postData.IDNum)) {
+                    lib.showError("请输入正确的身份证号");
+                    return;
+                }
+                if (util.isNullOrEmpty(postData.Birthday)) {
+                    lib.showError("请选择您的生日");
+                    return;
+                }
+                if (util.isNullOrEmpty(postData.Address)) {
+                    lib.showError("请填写通讯地址");
+                    return;
+                }
+
+
+                postData.MallID = $mid;
+                postData. BusinessSourceID=20000
+                postData.BusinessSourceData="定制会员升级"
+
+
+                invokeAPI($SiteDomain_API + "hx/VipUpgrade", postData, {
+                    successCallback: function (res) {
+                        ui_ctrl.mcAlert("<p class='taC'>恭喜你，升级会员成功！</p>", "提示", function () {
+                            app.gotoPage($SiteDomain_UserCenter_WebSite + $mid + "/center");
+                        }, "好的");
+                    },
+                    errorCallback: function (res) {
+                        if (res.m == 320) { app.gotoPage($login_url); return false; }
+                        lib.showError(res.e);
+                    },
+                    showLoadingFun: function () {
+                        lib.showLoading();
+                    },
+                    hideLoadingFun: function () {
+                        lib.hideLoading();
+                    }
+                }, 1);
+            })
+
+            var postData = { mallid: $mid }
+            invokeAPI($SiteDomain_API + "hx/VipUpgradeCheck", postData, {
+                successCallback: function (res) {
+                    if (res.d)
+                        $(".btn_send").removeClass("disabled");
+                    else {
+                        $("#noP").show();
+                        $("form").hide();
+                    }
+                },
+                errorCallback: function (res) {
+                    if (res.m == 320) { app.gotoPage($login_url); return false; }
+                    lib.showError(res.e);
+                },
+                showLoadingFun: function () {
+                    lib.showLoading();
+                },
+                hideLoadingFun: function () {
+                    lib.hideLoading();
+                }
+            }, 1);
+        })
+
+        app.onAction(function () {
+
+        })
+    </script>
+}

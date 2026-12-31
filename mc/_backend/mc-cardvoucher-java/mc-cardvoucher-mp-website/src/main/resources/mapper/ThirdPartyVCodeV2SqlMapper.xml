@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jd.mallcoo.cardvoucher.mp.repository.mapper.ThirdPartyVCodeV2SqlMapper">
+
+    <!--
+        公共 FROM + JOIN 片段：
+        coupon_ext.ThirdPartyVCode 为主表，
+        LEFT JOIN coupon_ext.CardVoucherInfo（券明细，提供 券名称/三方名）
+        LEFT JOIN coupon.CardVoucherRule（券模板，提供 券名称/三方名/三方券模板编号/三方券业务参数）
+        跨库 JOIN 同一 MySQL 实例（172.18.3.117:3306）下 Coupon 与 Coupon_Ext 库。
+    -->
+    <sql id="thirdPartyVCodeFromJoin">
+        FROM coupon_ext.ThirdPartyVCode v
+        LEFT JOIN coupon_ext.CardVoucherInfo cvi ON cvi.ID = v.CVIID
+        LEFT JOIN coupon.CardVoucherRule cvr ON cvr.ID = v.CVRID
+    </sql>
+
+    <!-- 公共 WHERE 条件片段（含对 CVI/CVR 关联字段的筛选） -->
+    <sql id="thirdPartyVCodeWhereConditions">
+        WHERE 1=1
+        <if test="req.cardVoucherRuleID != null and req.cardVoucherRuleID &gt; 0">AND v.CVRID = #{req.cardVoucherRuleID}</if>
+        <if test="req.ruleNo != null and req.ruleNo != ''">AND v.RuleNo = #{req.ruleNo}</if>
+        <if test="req.cardVoucherInfoID != null and req.cardVoucherInfoID &gt; 0">AND v.CVIID = #{req.cardVoucherInfoID}</if>
+        <if test="req.type != null and req.type &gt; 0">AND v.Type = #{req.type}</if>
+        <if test="req.vCode != null and req.vCode != ''">AND v.VCode = #{req.vCode}</if>
+        <if test="req.useState != null and req.useState &gt; 0">AND v.UseState = #{req.useState}</if>
+        <if test="req.state != null and req.state &gt; 0">AND v.State = #{req.state}</if>
+        <if test="req.batchNumber != null and req.batchNumber != ''">AND v.BatchNumber = #{req.batchNumber}</if>
+        <if test="req.importTimeBegin != null">AND v.ImportTime &gt;= #{req.importTimeBegin}</if>
+        <if test="req.importTimeEnd != null">AND v.ImportTime &lt;= #{req.importTimeEnd}</if>
+        <!-- 券名称：优先匹配券明细名，未命中再匹配模板名（OR 分组） -->
+        <if test="req.name != null and req.name != ''">
+            AND (cvi.Name LIKE CONCAT('%', #{req.name}, '%') OR cvr.Name LIKE CONCAT('%', #{req.name}, '%'))
+        </if>
+        <!-- 三方名：优先匹配券明细三方名，未命中再匹配模板三方名 -->
+        <if test="req.thirdPartyName != null and req.thirdPartyName != ''">
+            AND (cvi.ThirdPartyName LIKE CONCAT('%', #{req.thirdPartyName}, '%') OR cvr.TprName LIKE CONCAT('%', #{req.thirdPartyName}, '%'))
+        </if>
+        <!-- 三方券模板编号：精确匹配模板 TprNo -->
+        <if test="req.tprNo != null and req.tprNo != ''">AND cvr.TprNo = #{req.tprNo}</if>
+    </sql>
+
+    <!-- 查询字段列表（主表字段 + JOIN 补全的展示字段，别名对齐 ThirdPartyVCode 实体）
+         name/thirdPartyName 采用 COALESCE：券明细(CVI)优先、模板(CVR)兜底，
+         与旧前端 CVIList→CVRList 逐级补全的展示口径一致 -->
+    <sql id="thirdPartyVCodeColumns">
+        v.id,
+        v.BatchNumber as batchNumber,
+        v.CVRID as cardVoucherRuleID,
+        v.RuleNo as ruleNo,
+        v.CVIID as cardVoucherInfoID,
+        v.Type as type,
+        v.MallID as mallID,
+        v.VCode as vCode,
+        v.ImportTime as importTime,
+        v.ImportID as importID,
+        v.ImportName as importName,
+        v.UsageTime as usageTime,
+        v.UseState as useState,
+        v.State as state,
+        v.DeleteID as deleteID,
+        v.DeleteName as deleteName,
+        v.DeleteTime as deleteTime,
+        COALESCE(cvi.Name, cvr.Name) as name,
+        COALESCE(cvi.ThirdPartyName, cvr.TprName) as thirdPartyName,
+        cvr.TprNo as tprNo,
+        cvr.TprName as tprName,
+        cvr.TprCustomParam as tprCustomParam
+    </sql>
+
+    <!-- 分页计数 -->
+    <select id="countThirdPartyVCodeList" parameterType="map" resultType="long">
+        SELECT COUNT(*) FROM coupon_ext.ThirdPartyVCode v
+        LEFT JOIN coupon_ext.CardVoucherInfo cvi ON cvi.ID = v.CVIID
+        LEFT JOIN coupon.CardVoucherRule cvr ON cvr.ID = v.CVRID
+        <include refid="thirdPartyVCodeWhereConditions"/>
+    </select>
+
+    <!-- 分页查询 -->
+    <select id="selectThirdPartyVCodePageList" parameterType="map" resultType="com.jd.mallcoo.cardvoucher.entity.info.ThirdPartyVCode">
+        SELECT <include refid="thirdPartyVCodeColumns"/>
+        <include refid="thirdPartyVCodeFromJoin"/>
+        <include refid="thirdPartyVCodeWhereConditions"/>
+        ORDER BY v.ImportTime DESC, v.id DESC
+        LIMIT #{offset}, #{pageSize}
+    </select>
+
+</mapper>

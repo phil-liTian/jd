@@ -1,0 +1,224 @@
+﻿@using Mc.Mall.Code;
+@using Mc.Content.Enum;
+@using Mc.Content.Entity.Sales
+@{
+    ViewBag.Title = "日销售数据明细";
+    Layout = "~/Views/Shared/Layout2.cshtml";
+
+    var HasPMS_SalesDataList = Mc.Content.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(Mc.Content.MP.WebSite.Util.PermissionList.SalesDataList);
+    var ShopGroupList = ViewBag.ShopGroupList != null ? ViewBag.ShopGroupList as List<SalesShopGroup> : new List<SalesShopGroup>();
+    var unFinishedShopGroupList = ViewBag.unFinishedShopGroupList != null ? ViewBag.unFinishedShopGroupList as List<SalesShopGroup> : new List<SalesShopGroup>();
+
+    bool IsSalesShopGroup = ViewBag.IsSalesShopGroup!=null ? ViewBag.IsSalesShopGroup:false;
+    var unFinishedShopList = ViewBag.unFinishedShopList != null ? ViewBag.unFinishedShopList as List<string> : new List<string>();
+}  
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>本日未上报或未通过的商户
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div id="unFinishedShopList" style="padding-bottom:100px;">
+                    @if (IsSalesShopGroup)
+                    {
+                        if (unFinishedShopGroupList != null && unFinishedShopGroupList.Count > 0)
+                        {
+                            foreach (var item in unFinishedShopGroupList)
+                            {
+                                <div style="margin-top:5px"><span style="font-size:14px;font-weight:600">@item.Name </span>: @(string.Join("、", item.ShopNameLists.ToArray()))</div>
+                            }
+                        }
+                        else
+                        {
+                            <div>已全部上报</div>
+                        }
+                    }
+                    else
+                    {
+                        if (unFinishedShopList.Count > 0)
+                        {
+                            @(string.Join("、", unFinishedShopList.ToArray()));
+                        }
+                        else
+                        {
+                            <div>已全部上报</div>
+                        }
+
+                    }
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>已上报数据
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" class="form-horizontal">
+                    <input id="MallID" name="MallID" type="hidden" value="@ViewBag.mallID" />
+                    <input id="MallName" name="MallName" type="hidden" value="@ViewBag.mallName" />
+                    <input id="IncomeDate" name="IncomeDate" type="hidden" value="@ViewBag.IncomeDate" />
+                    <div class="form-body">
+                        <div class="row">
+                            @if (IsSalesShopGroup) {
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">商户组别：</label>
+                                    <div class="col-md-6">
+                                        <select id="ShopGroupID" name="ShopGroupID" class="form-control input-inline input-medium multiSelect select2me" data-placeholder="全部" autocomplete="off">
+                                            <option value="">请选择</option>
+                                            @if (ShopGroupList != null)
+                                            {
+                                                foreach (var shopGroup in ShopGroupList)
+                                                {
+                                                    <option value="@shopGroup.ID">@shopGroup.Name</option>
+                                                }
+                                            }
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                            }
+                            
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">商户名称：</label>
+                                    <div class="col-md-6">
+                                        <input type="hidden" id="ShopID" class="form-control select2">
+                                        <input type="hidden" id="ShopName" value="" />
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">上报状态：</label>
+                                    <div class="col-md-6">
+                                        <select id="ApproveStatus" name="ApproveStatus" class="form-control" data-placeholder="全部" autocomplete="off">
+                                            <option value="">全部</option>
+                                            <option value="0">待审核</option>
+                                            <option value="1">已审核</option>
+                                            <option value="2">已驳回</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-actions fluid">
+                            <div class="col-md-offset-1 col-md-9">
+                                <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="table-responsive" id="divList" style="overflow: hidden !important">
+
+        </div>
+    </div>
+</div>
+
+<!--图片弹窗-->
+<div class="modal fade showImgModal" id="showImgModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog">
+        <div class="fileupload" data-provides="fileupload">
+            <div class="svg_frame" id="svgFrame">
+                <div id="svgBox" class="svg_box"></div>
+            </div>
+            <div class="active-btn">
+                <span class="fa fa-minus"></span>
+                <span class="fa fa-plus"></span>
+                <span class="fa fa-repeat"></span>
+                <span class="fa fa-rotate-left"></span>
+                <span class="fa fa-chevron-left"></span>
+                <span class="fa fa-chevron-right"></span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="divApprove" aria-hidden="true" tabindex="-1" class="modal fade" style="display: none;" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 id="hxTitles" class="modal-title">审核数据</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="formEdit" role="form" class="form-horizontal">
+                            <input type="hidden" id="id" name="ID" value="0" />
+                            <div class="form-body">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">审核结果：</label>
+                                            <div class="col-md-9" id="radioApproveStatus">
+                                                <div class="radio-list">
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="ApproveStatus" value="1" checked="checked">通过
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="ApproveStatus" value="2">驳回
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div id="divReason" class="row" style="display:none;">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>驳回原因：</label>
+                                            <div class="col-md-9">
+                                                <textarea id="Reason" name="Reason" rows="8" cols="50"></textarea>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="help-inline text-muted" style="margin-left:30px;">备注：将审核该商户当日所有收银类别的上传数据</div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button data-dismiss="modal" class="btn default" type="button">取消</button>
+                <button id="btnSave" class="btn blue" type="button">确认</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts
+{
+    @*图片处理*@
+    <script src="//res-t.mallcoo.net/libs/hammer/1.0.3/hammer.min.js"></script>
+    <script src="//mpres-bms.cmsk1979.com/public/cms/mp/plugins/jquery-mousewheel/3.1.13/jquery.mousewheel.min.js"></script>
+    <link href="//mpres-bms.cmsk1979.com/public/cms/mp/plugins/imgSwitch/1.0/imgSwitch.css" rel="stylesheet" />
+    <script src="//mpres-bms.cmsk1979.com/public/cms/mp/plugins/imgSwitch/1.0/imgSwitch.js"></script>
+
+    <script type="text/javascript">
+        var imgUrlDomain = "@Mc.Content.MP.WebSite.Util.CommonBLL.DynamicImagePath";
+        Window.appInit = function () {
+            Tools.CreateJs(Menu.siteUrl + '/Areas/Sales/scripts/SalesDataDaily/DataList.js', function () {
+                SalesData.init();
+            });
+        }
+    </script>
+}

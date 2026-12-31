@@ -1,0 +1,429 @@
+{% extends "layout.njk" %}
+
+{% set title = "完善个人资料礼包" %}
+
+{% block scripts %}
+<script type="text/javascript">
+    var mallID = Tools.GetParam('mallID');
+    
+    
+    window.appInit = function () {
+        // 获取GiftPackageType从URL参数
+        var giftPackageType = 2;
+        
+        // 先加载接口数据
+        fetch('/api/mp/User/PerfectDataGiftPackage?mallID=' + mallID + '&giftPackageType=' + giftPackageType)
+            .then(res => res.json())
+            .then(data => {
+                if (data.m === 1 && data.d) {
+
+                    const StartDate = data.d.giftPackage.StartDate;
+                    const EndDate = data.d.giftPackage.EndDate;
+
+                    // 准备模板数据
+                    var templateData = {
+                        title: data.d.giftPackageType == 2 ? "完善个人资料礼包" : "新人礼包",
+                        mallID: data.d.mallID,
+                        giftPackageType: data.d.giftPackageType,
+                        giftPackage: {
+                            ...(data.d.giftPackage || {}),
+                            StartDate: StartDate.split(' ')[0],
+                            EndDate: EndDate.split(' ')[0],
+                            StartDateTime: StartDate.split(' ')[1],
+                            EndDateTime: EndDate.split(' ')[1]
+                        },
+                        promotion: data.d.promotion || {}
+                    };
+                    
+                    // 获取模板内容
+                    var template = $('#giftPackageEditTemplate').html();
+                    var result = nunjucks.renderString(template, templateData);
+                    
+                    // 将渲染结果插入到页面容器
+                    $('#giftPackageEditContainer').html(result);
+
+                    if (mallID) {
+                      document.getElementById('MallID').value = mallID;
+                    }
+                    
+                    // 动态引入 bootstrap-switch 插件（在模板渲染之后引入）
+                    Tools.CreateJs('https://i0.mallcoo.net/public/cms/mp/plugins/bootstrap-switch/static/js/bootstrap-switch.min.js', function() {
+                        initEditorAndComponents();
+                    });
+                } else {
+                    console.error('加载初始化数据失败:', data.e);
+                    initEditorAndComponents();
+                }
+            })
+            .catch(err => {
+                console.error('加载初始化数据失败:', err);
+                // 即使失败也继续初始化
+                initEditorAndComponents();
+            });
+    };
+
+    function initEditorAndComponents() {
+        // 加载编辑页面JS
+        Tools.CreateJs('/a/mp/assets/scripts/user/giftpackage.js', function () {
+            Edit.init();
+        });
+    }
+</script>
+{% endblock %}
+
+{% block content %}
+<!-- 模板内容（隐藏） -->
+<script type="text/template" id="giftPackageEditTemplate">
+{% raw %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>基础设置</div>
+                <div class="actions">
+
+                </div>
+            </div>
+            <div class="portlet-body">
+                <form id="giftPackageForm" class="form-horizontal" action="#">
+                    <div class="form-body">
+                        <input type="hidden" id="MallID" name="MallID" value="{{ mallID }}" />
+                        <input type="hidden" id="ID" name="ID" value="{{ giftPackage.ID }}" />
+                        <input type="hidden" id="PID" name="PID" value="{{ giftPackage.PID }}" />
+                        <input type="hidden" id="GiftPackageType" name="GiftPackageType" value="{{ giftPackageType }}" />
+                        <div class="row">
+                            <div class="col-md-9">
+                                <div class="form-group">
+                                    <label class="control-label col-md-2">
+                                        {% if giftPackageType == 2 %}
+                                            开启完善个人资料礼包：
+                                        {% else %}
+                                            开启新人礼包：
+                                        {% endif %}
+                                    </label>
+                                    <div class="col-md-3">
+                                        <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                            <input id="IsOpenPackage" name="IsOpenPackage" type="checkbox" class="toggle" {% if giftPackage.IsOpenPackage %}checked{% endif %} />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-9">
+                                <div class="form-group">
+                                    <label class="control-label col-md-2"><span class="required requiredV2">*</span>有效期：</label>
+                                    <div class="col-md-3" style="width:180px;">
+                                        <div class="input-group date form_datetime error-input-con">
+                                            <div style="vertical-align:top;display:table-cell">
+                                                <input id="StartDate" name="StartDate" type="text" size="16" readonly class="form-control" placeholder="开始时间" value='{% if giftPackage.ID and giftPackage.ID > 0 %}{{ giftPackage.StartDate }}{% endif %}'>
+                                            </div>
+                                            <div style="vertical-align:top;display:table-cell">
+                                                <span class="input-group-btn">
+                                                    <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-1" style="width:110px;padding-right:0px;"><input id="StartDate_HH" name="StartDate_HH" type="text" class="form-control inputmask" tabindex="104" data-inputmask="'alias': 'time'" value="{% if giftPackage.ID and giftPackage.ID > 0 %}{{ giftPackage.StartDateTime }}{% endif %}" /></div>
+                                    <label class="col-md-1" style="padding-top: 7px; margin-top: 0; margin-bottom: 0;width:30px;">至</label>
+                                    <div class="col-md-3" style="width:180px;">
+                                        <div class="input-group date form_datetime error-input-con">
+                                            <div style="vertical-align:top;display:table-cell">
+                                                <input id="EndDate" name="EndDate" type="text" size="16" readonly class="form-control" placeholder="结束时间" value='{% if giftPackage.ID and giftPackage.ID > 0 %}{{ giftPackage.EndDate }}{% endif %}'>
+                                            </div>
+                                            <div style="vertical-align:top;display:table-cell">
+                                                <span class="input-group-btn">
+                                                    <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="col-md-1" style="width:120px;"><input id="EndDate_HH" name="EndDate_HH" type="text" class="form-control inputmask" tabindex="104" data-inputmask="'alias': 'time'" value="{% if giftPackage.ID and giftPackage.ID > 0 %}{{ giftPackage.EndDateTime }}{% endif %}" /></div>
+                                    <div class="col-md-offset-2 col-md-9" style="margin-top:6px;">
+                                        <span style="color:#cccccc;">
+                                            {% if giftPackageType == 2 %}
+                                                在有效期内完善个人资料的用户，可以领取完善个人资料礼包
+                                            {% else %}
+                                                在有效期内开卡、开卡并绑定手机号的用户，可以领取新人礼包
+                                            {% endif %}
+                                        </span>
+                                    </div>
+                                </div>
+
+                            </div>
+                        </div>
+
+                        <div class="row" {% if giftPackageType != 1 %}style="display:none;"{% endif %}>
+                            <div class="col-md-9">
+                                <div class="form-group">
+                                    <label class="control-label col-md-2"><span class="required">*</span> 领取条件：</label>
+                                    <div class="col-md-9">
+                                        <div class="radio-list">
+                                            <label class="radio-inline" style="display:block;width:100px;">
+                                                <input type="radio" {% if giftPackage.GetCondition == 1 or giftPackage.GetCondition != 2 %}checked{% endif %} name="GetCondition" value="1">
+                                                开卡后可领
+                                            </label>
+                                            <span style="padding-left:5px;color:#cccccc;">在有效期内进行开卡的用户，可领取该礼包</span>
+                                            <label class="radio-inline" style="display:block;padding-left:0px;margin-left:0px;width:180px;">
+                                                <input type="radio" {% if giftPackage.GetCondition == 2 %}checked{% endif %} name="GetCondition" value="2">
+                                                开卡并验证手机号后可领
+                                            </label>
+                                            <span style="padding-left:5px;color:#cccccc;">在有效期内进行开卡并验证手机号的用户，可领取该礼包</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-9">
+                                <div class="form-group">
+                                    <label class="control-label col-md-2">领取有效期：</label>
+                                    <div class="col-md-9">
+                                        <span>符合以上领取条件后</span>
+                                        <input id="GetDays" name="GetDays" maxlength="4" style="width:60px;display:-webkit-inline-box;position:relative" class="form-control input-small input-inline" type="text" value="{% if giftPackage.GetDays and giftPackage.GetDays > 0 %}{{ giftPackage.GetDays }}{% endif %}">
+                                        <span style="position:absolute; left:275px; top:5px;">天内领取有效，超时将隐藏领取入口</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>礼品设置</div>
+                <div class="actions">
+
+                </div>
+            </div>
+            <div class="portlet-body">
+
+                <div class="form-body">
+                    <div class="row">
+                        <div class="col-md-9">
+                            <div class="form-group">
+                                <div class="col-md-9" style="padding-left:5%;">
+                                    <button class="btn green" type="button" id="btnSelect">选择</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row" id="divList">
+                        <div class="col-md-12">
+                            {% if promotion and promotion.ID %}
+                            <table class="table table-striped table-bordered table-hover" id="tblContent">
+                                <thead>
+                                    <tr>
+                                        <th>优惠名称</th>
+                                        <th>优惠时间</th>
+                                        <th>状态</th>
+                                        <th>领取限制</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr>
+                                        <td><input data-name='ID' type='hidden' value="{{ promotion.ID }}" /><span>{{ promotion.Name }}</span></td>
+                                        <td><span>{{ promotion.StartTime }}</span><br/><span>{{ promotion.EndTime }}</span></td>
+                                        <td>
+                                            {% if promotion.Status == 0 %}
+                                                <span class="label label-sm label-warning">{{ promotion.StatusDesc }}</span>
+                                            {% elif promotion.Status > 0 %}
+                                                <span class="label label-sm label-success">{{ promotion.StatusDesc }}</span>
+                                            {% else %}
+                                                <span class="label label-sm label-danger">{{ promotion.StatusDesc }}</span>
+                                            {% endif %}
+                                        </td>
+                                        <td>{% if promotion.MemberLimitInfo %}{{ promotion.MemberLimitInfo }}{% else %}--{% endif %}</td>
+                                        <td><a class='btn btn-xs default black' onclick='Edit.delContent(this)'><i class='icon-trash'></i>删除</a></td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            {% else %}
+                            <table class="table table-striped table-bordered table-hover" id="tblContent">
+                                <thead>
+                                    <tr>
+                                        <th>优惠名称</th>
+                                        <th>有效期</th>
+                                        <th>状态</th>
+                                        <th>会员限制</th>
+                                        <th>操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    <tr id="trEmptyData">
+                                        <td colspan="5" style="text-align: center;">暂无数据</td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-body form">
+                <div class="form-actions fluid">
+                    <div class="col-md-offset-2 col-md-9">
+                        <button class="btn green" type="button" id="btnSave"><i class="icon-pencil"></i>保存</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="promotiomModal" class="modal fade" role="dialog" aria-hidden="true" style="z-index:10">
+    <div class="modal-dialog modal-full">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">选择优惠</h4>
+
+            </div>
+            <div class="modal-body">
+                <form id="activityformInfo" action="#" class="horizontal-form">
+                    <div class="form-body" data-always-visible="1" data-rail-visible1="1">
+                        <div class="row">
+                            <div class="form-group col-md-12">
+                                <input type="text" id="keyword" placeholder="请输入优惠名称" class="form-control input-medium inline" />
+                                <button id="btnSearch" class="btn blue" type="button"><i class="icon-search"></i>搜索</button>
+                                <a data-href='/a/hui/promotion/PromotionEdit?mallID={{ mallID }}&groupID={{ mgroupID }}&__its=2' class="btn blue" style="float:right;margin-right:15px;"><i class="icon-plus"></i>新建优惠</a>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="portlet box">
+                                    <div class="portlet-body">
+                                        <div class="table-responsive" id="Promotionlist">
+                                        </div>
+                                        <div id='pageContainer'></div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn green" id="btnPost">确定</button>
+                <button type="button" data-dismiss="modal" class="btn default">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- BEGIN CONFIRM-->
+<div id="divValidateTips" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div id="divValidateMsg" class="modal-body">
+
+            </div>
+        </div>
+    </div>
+</div>
+<!-- END CONFIRM-->
+<!-- BEGIN CONFIRM-->
+<div id="divConfirm" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div id="divMsg" class="modal-body">
+
+            </div>
+        </div>
+    </div>
+</div>
+<!-- END CONFIRM-->
+{% endraw %}
+</script>
+
+<!-- 优惠列表Nunjucks模板 -->
+<script type="text/template" id="PromotionListTemplate">
+{% raw %}
+<table class="table table-striped table-bordered table-hover fixed_table">
+    <thead>
+        <tr>
+            <th></th>
+            <th>优惠名称</th>
+            <th>优惠时间</th>
+            <th>状态</th>
+            <th>领取限制</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for item in promotionList %}
+        <tr>
+            <td>
+                <input type="radio" name="radioItem" data-ID="{{ item.ID }}" data-Name="{{ item.Name }}"
+                       data-StartTime="{{ item.StartTime }}"
+                       data-EndTime="{{ item.EndTime }}"
+                       data-Status="{{ item.Status }}"
+                       data-StatusValue="{% if item.Status == 1 %}正常{% elif item.Status == 0 %}未发布{% else %}已删除{% endif %}"
+                       data-MemberLimit='{{ item.MemberLimit | dump }}' />
+            </td>
+            <td>{{ item.Name }}</td>
+            <td>
+                {{ item.StartTime }}<br/>
+                {{ item.EndTime }}
+            </td>
+            <td>
+                {% if item.Status == 1 %}
+                    <span class="label label-sm label-success">正常</span>
+                {% elif item.Status == 0 %}
+                    <span class="label label-sm label-warning">未发布</span>
+                {% else %}
+                    <span class="label label-sm label-danger">已删除</span>
+                {% endif %}
+            </td>
+            <td>
+                {% if item.MemberLimit and item.MemberLimit.IsGetLimit %}
+                    {% if item.MemberLimit.LimitType == 1 and item.MemberLimit.MallCardTypeName %}
+                        {{ item.MemberLimit.MallCardTypeName | replace('会员卡', '') }}
+                    {% else %}
+                        --
+                    {% endif %}
+                {% else %}
+                    --
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+        {% if not promotionList or promotionList.length == 0 %}
+        <tr>
+            <td colspan="5" style="text-align: center;">暂无数据</td>
+        </tr>
+        {% endif %}
+    </tbody>
+</table>
+{% endraw %}
+</script>
+
+<!-- 渲染容器 -->
+<div id="giftPackageEditContainer"></div>
+{% endblock %}

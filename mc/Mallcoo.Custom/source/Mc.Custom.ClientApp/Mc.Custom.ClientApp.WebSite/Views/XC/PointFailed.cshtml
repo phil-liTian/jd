@@ -1,0 +1,153 @@
+﻿
+@{
+    ViewBag.Title = "扫码积分";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+@section styles{
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)mobile/css/1.0.0/reset.css">
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)mobile/css/1.0.0/smcfont.css">
+    <link rel="stylesheet" href="@StyleUrl("~/assets/xc/css/xc_css.css")">
+<style>
+    .xtd-dz-container { margin-top:40px; }
+    .xtd-dz-container .swiper-container {margin: 0 24px !important;}
+    .xtd-dz-container .xtd-swiper-pagination2{position:relative;bottom:inherit;left:inherit;margin-top:12px;margin-bottom: 16px;}
+    .xtd-swiper-pagination2 .swiper-pagination-bullet{}
+    .xtd-swiper-pagination2 .swiper-pagination-bullet-active{width:16px;height:8px;border-radius:100px;background:#f5a064!important}
+    .noswiper,.noswiper .swiper-slide{margin:0 auto!important;}
+</style>
+
+}
+    <body class="bodyClass" ontouchstart>
+        <div class="wrap">
+            <header class="hd_nav">
+                <a data-back class="icon-back_previous"></a>
+                <h3 class="tit font18">@ViewBag.Title</h3>
+            </header>
+            <div class="pay-stat">
+
+            </div>
+
+            <div class="xtd-dz-container bg-light">
+                <div class="swiper-container" id="swiper-1">
+                    <div class="swiper-wrapper" id="photo_list">
+
+                    </div>
+                    <div class="swiper-pagination xtd-swiper-pagination2"></div>
+                </div>
+            </div>
+
+        </div>
+
+
+        <script type="text/x-dot-template" id="detail">
+            <i class="pay-stat-{{=it.d.Status==0?"Processing":"fail"}}"></i>
+            <p class="font16 pay-stat-tip mart20">{{=it.d.Status==0?"处理中":"积分失败"}}</p>
+            <p class="font14 f_color666 taC">{{=((it.e||"")==""?"":it.e)}}</p>
+        </script>
+
+        <script type="text/x-handlebars-template" id="photoList">
+            {{?it!=null}}
+            {{ for(var i in it){ }}
+            {{var data = it[i];}}
+            {{ var imgurl = util.formatImgUrl(data.Photo, 288 * 2, 110 * 2, 1, 100);}}
+            {{var pageurl = '';}}
+            {{  if (!util.isNullOrEmpty(data.Url)) {  pageurl = data.Url; } }}
+
+            <div class="swiper-slide" data-href="{{=pageurl}}">
+                <img src="{{=imgurl}}" alt="" width="100%">
+            </div>
+
+
+            {{}}}
+            {{?}}
+
+        </script>
+
+        @section scripts{
+            <script type="text/javascript"  src="@(BasicWebConfig.SiteDomain_Res)util/resize.js"></script>
+            <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/zepto/1.1.6/zepto.min.js"></script>
+            <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+            <script>
+                var page = {
+                    getDetail: function () {
+                        var postData = {
+                            MallID: $mid,//商场ID
+                            RID: util.getQueryString("RID")
+                        };
+                        if (typeof RID == 'undefined' || RID == "") {
+                            var s = util.getQueryString("s");
+                            var e = decodeURIComponent(util.getQueryString("e"));
+                            $('.pay-stat').append("<i class=\"pay-stat-" + (s == "-3" ? "Processing" : "fail") + "\" ></i > <p class=\"font16 pay-stat-tip mart20\">" + (s == "-3" ? "处理中" : "积分失败") + "</p> <p class=\"font14 f_color666 taC\">" + e + "</p>");
+                        }
+                        else {
+                            invokeAPI($SiteDomain_API + "Point/QueryTradeBonus", postData, {
+                                successCallback: function (res) {
+                                    var Data = res;
+
+                                    var str = '';
+                                    if (Data != null) {
+                                        var detail = doT.template($('#detail').html());
+                                        str = detail(Data);
+                                    }
+                                    $('.pay-stat').append(str);
+                                },
+                                errorCallback: function (err) {
+                                }
+                            });
+                        }
+                    },
+                    getFocusPhotos: function () {
+                        var postData = {
+                            MallID: $mid,
+                            Code: 'XCWY_Point_AD'
+                        }
+                        invokeAPI($SiteDomain_API + "YDYun/GetFocusPhotos", postData, {
+                            successCallback: function (res) {
+
+                                if (res.d != null && res.d.length > 0) {
+                                    //$('#cardNoteHref').show();
+                                    //var imgurl = util.formatImgUrl(res.d[0].Photo, 345 * 2, 120 * 2, 1, 100);
+                                    //if (!util.isNullOrEmpty(res.d[0].Url)) {
+                                    //    $('#cardNoteHref').attr('data-href', res.d[0].Url);
+                                    //}
+                                    //$('#cardNoteImage').attr('src', imgurl);
+
+                                    var photolist = doT.template($('#photoList').html());
+                                    var htmlstr = photolist(res.d);
+                                    $('#photo_list').html(htmlstr);
+
+
+                                    if ($("#swiper-1").find('.swiper-slide').length > 1) {
+                                        new Swiper("#swiper-1", {
+                                            loop: true,
+                                            autoplay: 3000,
+                                            //spaceBetween: '2.1%',
+                                            slidesPerView: 'auto',
+                                            autoplayDisableOnInteraction: false,
+                                            pagination: '.swiper-pagination'
+                                        })
+                                    } else {
+                                        $("#swiper-1").addClass("noswiper");
+                                    }
+
+
+                                }
+                            },
+                            errorCallback: function (err) {
+
+                            }
+                        });
+                    },
+                }
+
+                app.onReady(function () {
+                    page.getDetail();
+                    page.getFocusPhotos();
+
+                })
+
+            </script>
+        }
+    </body>
+
+

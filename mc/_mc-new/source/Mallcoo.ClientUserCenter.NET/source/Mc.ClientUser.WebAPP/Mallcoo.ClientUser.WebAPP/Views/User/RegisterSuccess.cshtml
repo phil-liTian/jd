@@ -1,0 +1,138 @@
+﻿@{
+    Layout = null;
+    var title = Request.GetValue("hn") != null ? Request.GetValue("hn") : "";
+    ViewBag.Title = title;
+}
+
+
+<div class="pay-stat registersuc">
+    <i class="pay-stat-suc"></i>
+    <p class="fc_default font18 tip" id="msg">@(title)</p>
+    <button class="viewbtn" id="backBtn">返回</button>
+    <button class="viewbtn" id="viewBtn">进入个人中心</button>
+</div>
+<p class="fixedtip font14" id="link_card_msg"></p>
+@*</div>*@
+@Html.Partial("NewcomerAward")
+
+
+<script type="text/javascript">
+    var n_SuccessPage = 5;
+    var t_SuccessPage;//页面5s倒计时
+    //开卡成功页的返回首页按钮
+    if (isGoSuccessPage == '0') {
+        $('#viewBtn').hide();
+    }
+
+    //注册成功后
+    var isHasUserGiftPackage = util.getLocalData('_IsHasUserGiftPackage_' + $mid + '_' + mobile) || 0;
+    //新人礼包2s钟调用一次
+    var t_UserGiftPackage = setInterval(function () {
+        if (isHasUserGiftPackage == 0) {
+            successPage.getUserGiftPackage();
+        }
+    }, 2000);
+
+    var successPage = {
+        getUserGiftPackage: function () {
+            var postData = { MallID: _mid, GiftPackageType: 1 };
+            invokeAPI($SiteDomain_API + "user/GetUserGiftPackage", postData, {
+                successCallback: function (res) {
+                    if (res.d.length > 0) {
+                        for (var i = 0; i < res.d.length; i++) {
+                            if (!res.d[i].IsGet) {
+                                clearInterval(t_SuccessPage)//页面5s倒计时
+                                clearInterval(t_UserGiftPackage);//新人礼包2s钟调用一次
+                                isHasUserGiftPackage = 1;
+                                util.setLocalData('_IsHasUserGiftPackage_' + $mid + '_' + mobile, isHasUserGiftPackage);
+                                var name = res.d[i].GiftPackageName;
+                                var url = $HomeUrl + "/promotion/detail?id=" + res.d[i].GiftPackageRefID + "&giftPackageID=" + res.d[i].GiftPackageID;
+                                $('#newerAward').text(name);
+                                $.Zebra_Dialog('', {
+                                    'source': { 'inline': $('.customer_pop3').html() },
+                                    'buttons': [{
+                                        caption: '立即领取', callback: function () {
+                                            location.href = url;
+                                            //app.gotoPage(url)
+                                        }
+                                    }],
+                                    'custom_class': 'customer_pop giftpop',
+                                    'show_close_button': true,
+                                });
+                            }
+                        }
+                    }
+                },
+                showLoadingFun: function () { }
+            })
+        },
+        //页面5s倒计时
+        timedCount: function () {
+            t_SuccessPage = setInterval(function () {
+                if (n_SuccessPage == 0) {
+                    clearInterval(t_SuccessPage);
+                    ui_ctrl.showLoading("页面跳转中...")
+                    var gotoUrl = $SiteDomain + $mid + '/ThirdCallBack/ThirdCallBackTips?callbackUrl=' + encodeURIComponent(backUrl);
+                    app.gotoPage(gotoUrl);
+                    return false;
+                }
+                $('#backBtn').html('返回(' + n_SuccessPage-- + ')');
+            }, 1000);
+        },
+        event: function () {
+
+        }
+    }
+    successPage.timedCount();
+
+    $(document).tapDelegate(".ZebraDialog_Close", function () {
+        successPage.timedCount();
+    })
+
+    //点击文档时，隐藏语言列表
+    $(document).click(function (ev) {
+        var $tar = $(ev.target);
+        //除了验证Vcode、立即核销、返回、进入个人中心 按钮，点击其他地方，都将隐藏Tip提示
+        if ($tar.is('.conbox') || $tar.is('.con') || $tar.is('.gifticon2') || $tar.is('#viewBtn') || $tar.is('#backBtn')) { return; }
+        successPage.timedCount();
+    });
+
+    //document.onclick = function (event) {
+    //    var obj = document.getElementsByClassName('con')[0]
+    //    var e = event || window.event;//兼容ie和非ie的event
+    //    var aim = e.srcelement || e.target; //兼容ie和非ie的事件源
+    //    //
+    //    if (e.srcelement) {
+    //        if (e.srcElement != obj) {
+    //            successpage.timedcount();
+    //        }
+    //    } else {
+    //        if (e.srcElement != obj) {
+    //            successpage.timedcount();
+    //        }
+    //    }
+    //}
+
+    //如果没有开卡提示语，则默认如下提示语
+    if (hasBonus > 0) {
+        rocSuccessTip += ' 开通成功后可获得' + hasBonus + '积分';
+    }
+    $('#msg').text(rocSuccessTip);
+    if ($IsFromALi) {
+        $('#link_card_msg').text('开卡成功后将为您自动绑定口碑联名卡');
+    }
+
+    //返回上一页
+    $(document).tapDelegate("#backBtn", function () {
+        var gotoUrl = $SiteDomain + $mid + '/ThirdCallBack/ThirdCallBackTips?callbackUrl=' + encodeURIComponent(backUrl);
+        app.gotoPage(gotoUrl);
+    });
+
+    //进入个人中心
+    $(document).tapDelegate("#viewBtn", function () {
+        clearInterval(t_SuccessPage); 
+		clearInterval(t_UserGiftPackage);//新人礼包2s钟调用一次
+		var centerUrl = '@(Url.RelativeAction("Center", "User", Request))';
+        app.gotoPage(centerUrl);
+    });
+</script>

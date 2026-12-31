@@ -1,0 +1,164 @@
+﻿@using Mc.Mall.Entity;
+@using Mc.Mall.Code;
+@using Mc.Mall.Enum;
+@using Mc.Promotion.MP.WebSite.Util;
+@{
+    Layout = null;
+    var sf = ViewBag.SortField;
+    var sd = ViewBag.SortDirection;
+
+    //Func<string, string> getSortClass = (field) =>
+    //{
+    //    return sortBy.Equals(field) ? string.Format("sorting_{0}", sortDirection) : "sorting";
+    //};
+    //获取字段类型
+    Func<MallCardFieldsType, string> getFieldType = (type) =>
+    {
+        if (Mc.Promotion.MP.Business.DataDict.SignFieldTypeDict.Keys.Contains(type))
+            return Mc.Promotion.MP.Business.DataDict.SignFieldTypeDict[type];
+        return "";
+        //string fieldType = "";
+        //switch (type)
+        //{
+        //    case MallCardFieldsType.Text:
+        //        fieldType = "填写类";
+        //        break;
+        //    case MallCardFieldsType.Checkbox:
+        //        fieldType = "多选类";
+        //        break;
+        //    case MallCardFieldsType.Datepicker:
+        //        fieldType = "年月日";
+        //        break;
+        //    case MallCardFieldsType.Dropdownbox:
+        //        fieldType = "单选类";
+        //        break;
+        //    case MallCardFieldsType.Linkeddropdownbox:
+        //        fieldType = "省市区";
+        //        break;
+        //    default:
+        //        break;
+        //}
+        //return fieldType;
+    };
+    //获取字数限制
+    Func<int, int, string> getLimitLength = (min, max) =>
+    {
+        string limitLength = "不限";
+        if (!(min == 0 && max == 0))
+        {
+            limitLength = string.Format("{0}至{1}之间", min, max);
+        }
+        return limitLength;
+    };
+
+    var list = ViewBag.PromotionSignFieldList as List<PromotionSignField>;
+    var basicList = ViewBag.basicEntityList as List<BasicDict>;
+    var HasPMS_Edit = Mc.Promotion.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(Mc.Promotion.MP.WebSite.Util.PermissionList.PromotionEdit);
+    //获取选项
+    Func<long, string, string> getFieldOptionStr = (refId, t) =>
+    {
+        var fieldStr = "";
+        if (basicList == null)
+        {
+            return fieldStr;
+        }
+        var itemList = basicList.Where(x => x.ParentID == refId);
+        if (t == "all")
+        {
+            var descList = itemList.Select(x => x.Name).ToList();
+            fieldStr = string.Join("<br/>", descList);
+        }
+        else
+        {
+            var descList = itemList.Select(x => x.Name).Take(5).ToList();
+            fieldStr = string.Join("，", descList);
+            if (itemList.Count() > 5)
+                fieldStr += "...";
+        }
+
+        return fieldStr;
+    };
+}
+
+<div class="tableinner fixed_table">
+    <table class="table table-striped table-bordered table-hover table-responsive">
+        <thead>
+            <tr>
+                <th style="text-align:left">字段ID</th>
+                <th style="text-align:left">字段名称</th>
+                <th style="text-align:left">字段类型</th>
+                @*<th style="text-align:left">字段来源</th>
+                <th style="text-align:left">图标</th>*@
+                <th style="text-align:left">选项</th>
+                <th style="text-align:left">输入提示</th>
+                <th style="text-align:left">字数限制</th>
+                <th style="text-align:left">默认排序权重</th>
+                <th style="text-align:left">是否默认勾选</th>
+                <th style="text-align:left">最后修改</th>
+                <th style="text-align:left">状态</th>
+                <th style="text-align:left">操作</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @if (list == null || !list.Any())
+            {
+                <tr>
+                    <td colspan="13" style="text-align: left;">暂无数据</td>
+                </tr>
+            }
+            else
+            {
+                foreach (var pl in list)
+                {
+                    string statusCss = CommonBLL.GetStatusCss((int)pl.Status);
+                    <tr>
+                        <td style="text-align:left">@pl.ID</td>
+                        <td style="text-align:left">@pl.Desc</td>
+                        <td style="text-align:left">@(getFieldType(pl.Type))</td>
+                        @*<td style="text-align:left">@(pl.FieldSource == 1 ? "预置" : "自定义")</td>
+                <td style="text-align:left;height:49px;">
+                @if (!string.IsNullOrEmpty(pl.Icon))
+                {
+                <img src="@Mc.Web.Util.ImageUtility.GetPhotoByUrl(pl.Icon, 300, 1, Mc.Web.Util.PhotoResizeTypeEnum.WidthBase)" />
+                }
+                </td>*@
+                        <td style="text-align:left">
+                            <a href="javascript:void(0)" class="tooltips" data-placement="bottom" data-original-title="@(getFieldOptionStr(pl.RefID, "all"))">
+                                @(getFieldOptionStr(pl.RefID, ""))
+                            </a>
+                        </td>
+                        <td style="text-align:left">@pl.PlaceHolder</td>
+                        <td style="text-align:left">@(getLimitLength(pl.MinLength, pl.MaxLength))</td>
+                        <td style="text-align:left">@pl.Rank</td>
+                        <td style="text-align:left">@(pl.IsChecked ? "是" : "否")</td>
+                        <td style="text-align:left">@pl.UpdateTime.ToString("yyyy-MM-dd HH:mm:ss")，@(string.IsNullOrEmpty(pl.Updator) ? pl.Creator : pl.Updator)</td>
+                        <td style="text-align:left">
+                            <div class="btn-group">
+                                <button type="button" class="btn btn-xs @statusCss dropdown-toggle" data-toggle="dropdown" data-hover="dropdown" data-delay="1000" data-close-others="true">
+                                    @(pl.Status.GetDesc())
+                                    <i class="icon-angle-down"></i>
+                                </button>
+                                <ul class="dropdown-menu pull-right" role="menu">
+                                    <li><a href="javascript:;" onclick="List.changeStatus(@pl.ID,1,'@(pl.Desc)')"><i class=" icon-ok"></i>@(Status.Normal.GetDesc())</a></li>
+                                    <li><a href="javascript:;" onclick="List.changeStatus(@pl.ID, 0,'@(pl.Desc)')"><i class=" icon-lock"></i>@(Status.Freezed.GetDesc())</a></li>
+                                </ul>
+                            </div>
+                        </td>
+                        <td style="text-align:left">
+                            @if (HasPMS_Edit)
+                            {
+                                <a href="javascript:void(0)" class="btn default btn-xs blue " onclick="List.edit(@pl.ID)"><i class="icon-edit"></i>编辑</a>
+                            }
+                            else
+                            {
+                                <span>空</span>
+                            }
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+@Html.Raw(ViewBag.pager)

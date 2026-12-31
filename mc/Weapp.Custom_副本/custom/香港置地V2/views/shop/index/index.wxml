@@ -1,0 +1,265 @@
+
+<import src="/template/global/global.wxml"/>
+<template is="globalTpl" data="{{globalTplData: globalTplData}}" />
+<import src="/template/layout/layout.wxml"/>
+<template is="globalLayout" data="{{layoutData:layoutData}}" />
+<mc-head wx:if="{{hiddenHispanel}}" title="商户列表" backdelta="1" homeurl="123"></mc-head>
+<mc-head wx:if="{{!hiddenHispanel}}" title="商户列表" backshow="{{!hiddenHispanel}}" bind:headBackEvent="showShopWrap"></mc-head>
+<view ontouchstart="" class="dz_shop_list" style="{{wrapStyle}}">
+  <view class="wrap shopwrap" hidden="{{hiddenShopWrap}}">
+    <scroll-view class="shop-scroll" scroll-y style="height:{{windowHeight}}px;" bindscrolltolower="loadMore">
+      <view id="topheadId" class="shop-tophead">
+        <view class="shop-toolbar">
+          <view class="shop-search" bindtap="showHispanel">
+            <view class="shop-search-icon"></view>
+            <view class="shop-search-placeholder">{{key || '搜索店铺'}}</view>
+          </view>
+          <view class="shop-filter" bindtap="toggleFilterMenu">
+            <view class="shop-filter-label">筛选</view>
+            <view class="shop-filter-icon"></view>
+          </view>
+        </view>
+
+        <!-- 沿用原有筛选数据与交互，按 Figma 展开为聚合筛选卡片。 -->
+        <view class="shop-filter-menu" wx:if="{{!hiddenFilterMenu}}">
+          <view class="shop-filter-section">
+            <view class="shop-filter-title">分类</view>
+            <view class="shop-filter-chips">
+              <view
+                wx:for="{{cateData}}"
+                wx:key="Code"
+                class="shop-filter-chip {{item.selected ? 'shop-filter-chip--active' : ''}}"
+                data-key="{{item.Code}}"
+                bindtap="selectedCateMenu">
+                {{item.Name}}
+              </view>
+            </view>
+          </view>
+
+          <view class="shop-filter-section" wx:if="{{firColData.length > 0}}">
+            <view class="shop-filter-title">区域</view>
+            <view class="shop-filter-chips">
+              <view
+                wx:for="{{firColData}}"
+                wx:key="ID"
+                class="shop-filter-chip {{item.selected ? 'shop-filter-chip--active' : ''}}"
+                data-key="{{item.ID}}"
+                data-name="{{item.Name}}"
+                bindtap="selectedFilterBlockMenu">
+                {{item.Name}}
+              </view>
+            </view>
+          </view>
+
+          <view class="shop-filter-section" wx:if="{{onlyFloorData.length > 0 || filterFloorData.length > 0}}">
+            <view class="shop-filter-title">楼层</view>
+            <view class="shop-filter-chips" wx:if="{{onlyFloorData.length > 0}}">
+              <view
+                wx:for="{{onlyFloorData}}"
+                wx:key="ID"
+                class="shop-filter-chip {{item.selected ? 'shop-filter-chip--active' : ''}}"
+                data-key="{{item.ID}}"
+                data-name="{{item.Name}}"
+                bindtap="selectedOnlyFloorMenu">
+                {{item.Name}}
+              </view>
+            </view>
+            <block wx:else>
+              <view class="shop-filter-chips">
+                <view
+                  wx:for="{{filterFloorData}}"
+                  wx:key="ID"
+                  wx:for-item="floorItem"
+                  class="shop-filter-chip {{floorItem.selected ? 'shop-filter-chip--active' : ''}}"
+                  data-key="{{floorItem.ID}}"
+                  data-name="{{floorItem.Name}}"
+                  bindtap="selectedFilterFloorMenu">
+                  {{floorItem.Name}}
+                </view>
+              </view>
+            </block>
+          </view>
+
+          <view class="shop-filter-section">
+            <view class="shop-filter-title">排序</view>
+            <view class="shop-filter-chips">
+              <view
+                wx:for="{{sortData}}"
+                wx:key="ShopSort"
+                class="shop-filter-chip {{item.selected ? 'shop-filter-chip--active' : ''}}"
+                data-key="{{item.ShopSort}}"
+                bindtap="selectedSortMenu">
+                {{item.Name}}
+              </view>
+            </view>
+          </view>
+
+          <view class="shop-filter-actions">
+            <view class="shop-filter-action shop-filter-reset" bindtap="resetShopFilters">重置</view>
+            <view class="shop-filter-action shop-filter-confirm" bindtap="confirmShopFilters">确认</view>
+          </view>
+        </view>
+      </view>
+
+      <view class="shop-card-list" wx:if="{{shopList.length > 0}}">
+        <view
+          class="shop-card"
+          wx:for="{{shopList}}"
+          wx:key="ID"
+          data-tap="gotoPage"
+          bindtap="tapProxy"
+          data-iconname="{{item.Name}}"
+          data-eventarg="ShopClickShop"
+          data-url="{{item.dataHref}}">
+          <view class="shop-card-cover">
+            <mc-image class="shop-card-image" src="{{item.logoURL}}" mode="aspectFill"></mc-image>
+          </view>
+          <view class="shop-card-info">
+            <view class="shop-card-name">{{item.Name}}</view>
+            <view class="shop-card-location" wx:if="{{item.locationText}}">{{item.locationText}}</view>
+            <view class="shop-card-tags" wx:if="{{item.displayTag}}">
+              <view class="shop-card-tag">{{item.displayTag}}</view>
+            </view>
+          </view>
+        </view>
+      </view>
+      <view wx:if="{{hasLoadingText}}" class="shop-list-footer">{{loadText}}</view>
+      <view wx:if="{{hasNoDataText}}" class="shop-list-empty">
+        <view class="shop-list-empty-image">
+          <mc-local-image src="/views/shop/index/assets/icon-search-empty.png" mode="aspectFit" />
+        </view>
+        <view class="shop-list-empty-title">暂无数据</view>
+      </view>
+      <!-- 搜索菜单 -->
+      <!-- 遮罩 -->
+      <view class="searbox_mask" bindtap="resetBoxStatus" catchtouchmove="{{true}}" hidden='{{hiddenMask}}'></view>
+      <!-- 楼层 -->
+      <view class="sear_showbox show-box area-show {{firColData.length > 0 && secColData.length > 0?'tw-box':''}}" style="top:{{NavtopHeight}}px" catchtouchmove="true" hidden="{{hiddenFloorBox}}" id="showbox_0">
+        <block wx:if="{{firColData.length > 0 && onlyFloorData.length == 0}}">
+          <!-- 有街区或楼层 -->
+          <view class="tw-box-con">
+            <view class="iscla-one">
+              <scroll-view scroll-y style='position:absolute;left:0;top: 0;width: 100%;height: 100%;' scroll-top="{{scrollTop}}">
+                <!-- 街区 -->
+                <view class="menu-list">
+                  <view class="menu-item {{item.selected?'cur':''}}" bindtap="selectedBlockMenu" wx:for="{{firColData}}" wx:key="index" data-key="{{item.ID}}" data-name="{{item.Name}}">
+                    {{item.Name}}
+                    <text wx:if="{{item.Tag}}" class="des">{{item.Tag}}</text>
+                  </view>
+                </view>
+              </scroll-view>
+            </view>
+            <view class="iscla-tw">
+              <scroll-view scroll-y class="isclainner" scroll-top="{{scrollTop}}">
+                <block wx:if="{{secColData.length>0}}">
+                  <view wx:for="{{secColData}}" wx:key="index" class="submenu" wx:if="{{item.hasShow}}">
+                    <!-- 有楼层 -->
+                    <block wx:if="{{item.data.length > 0}}">
+                      <view wx:for="{{item.data}}" wx:key="index" wx:for-item="itemsec" bindtap="selectedFloorMenu" class="submenu-item {{itemsec.selected?'cur':''}}" data-key="{{itemsec.ID}}" data-name="{{itemsec.Name}}" data-blockid="{{itemsec.blockID}}">
+                        {{itemsec.Name}}
+                        <text wx:if="{{itemsec.Tag}}" class="des">{{itemsec.Tag}}</text>
+                      </view>
+                    </block>
+                  </view>
+                </block>
+                <block wx:else>
+                  <view class="searnodata">
+                    <mc-image class="nodata-img" src="https://res.mallcoo.net/2.0.0/smc_home/images/sec-default.png"></mc-image>
+                    <view class="nodata-txt">当前选择为全部楼层</view>
+                  </view>
+                </block>
+              </scroll-view>
+            </view>
+          </view>
+        </block>
+        <!-- 只有楼层数据 -->
+        <block wx:if="{{onlyFloorData.length != 0}}">
+          <scroll-view scroll-y scroll-top="{{scrollTop}}" class='searsub-list'>
+            <view wx:for="{{onlyFloorData}}" wx:key="index" class="submenu-item{{item.selected?' cur':''}}" bindtap="selectedOnlyFloorMenu" data-key="{{item.ID}}" data-name="{{item.Name}}">
+              {{item.Name}}
+              <text wx:if="{{item.Tag}}" class="des">{{item.Tag}}</text>
+            </view>
+          </scroll-view>
+        </block>
+      </view>
+      <!-- 业态 -->
+      <scroll-view scroll-y scroll-top="{{scrollTop}}" class="sear_showbox show-box" style="top:{{NavtopHeight}}px" hidden="{{hiddenCateBox}}" catchtouchmove="true">
+        <view class="list">
+          <block wx:if="{{cateData.length > 0}}">
+            <view data-tap="selectedCateMenu" bindtap="tapProxy" data-eventarg="ShopClickShopGroup"  data-iconname="{{item.Name}}" class="item {{item.selected?'cur':''}}" wx:for="{{cateData}}" wx:key="index" data-key="{{item.Code}}" data-name="{{item.Name}}">
+              <view>
+                <mc-image src="{{item.imgURL}}" class="cmsimg"></mc-image>
+              </view>
+              <text class="cate-tit">{{item.Name}}</text>
+            </view>
+          </block>
+          <block wx:else>
+            <view class='nodata'>暂无数据</view>
+          </block>
+        </view>
+      </scroll-view>
+      <!-- 默认排序 -->
+      <scroll-view scroll-y scroll-top="{{scrollTop}}" class="sear_showbox show-box" style="top:{{NavtopHeight}}px" hidden="{{hiddenSortBox}}" id="showbox_2" catchtouchmove="true">
+        <view class="searsub-list">
+          <block wx:if="{{sortData.length > 0}}">
+            <view bindtap="selectedSortMenu" wx:for="{{sortData}}" wx:key="index" class="sort-item {{item.selected?'cur':''}}" data-key="{{item.ShopSort}}">
+              {{item.Name}}
+            </view>
+          </block>
+        </view>
+      </scroll-view>
+    </scroll-view>
+  </view>
+  <!-- 搜索历史记录页 -->
+  <view class="wrap hispanel" hidden='{{hiddenHispanel}}'>
+    <!-- 搜索 -->
+    <view class="hd_nav doub-hd">
+      <!-- 搜索条 -->
+      <view class="navbar_sear_v2">
+        <view class="nbar_c_v2">
+          <view class="search_v2">
+            <view class="Sicon-glass"></view>
+            <input id="txtKeyword1" placeholder-class="place-holder" bindinput="inputSearch" focus='{{focus}}' type="search" value="{{key}}" class="ipt_sear font14" placeholder="输入商户关键字搜索" />
+            <button class="searsbtn" bindtap="searstap">搜索</button>
+          </view>
+        </view>
+      </view>
+    </view>
+    <!-- 搜索下拉列表 -->
+    <view class="sear_list sear_recording" hidden='{{hiddenSeachRecording}}'>
+      <view class="sear_con">
+        <block wx:if="{{searchListData.length > 0}}">
+          <view class="sear_con_item" wx:for="{{searchListData}}" wx:key="index" bindtap="gotoPage" data-url="{{item.dataURL}}">
+            <view class="clearfix" bindtap="setLocalShopSearch" data-id="{{item.ID}}" data-name="{{item.Name}}" data-subcategory="{{item.SubCommercialTypeName}}" data-address="{{item.Address}}">
+              <text class="shopname">{{item.Name}}</text>
+              <text class="type">{{item.SubCommercialTypeName}}</text>
+              <text class='addr fr'>{{item.Address}}</text>
+            </view>
+          </view>
+        </block>
+        <block wx:else>
+          <view class='nodata'>暂无数据</view>
+        </block>
+      </view>
+    </view>
+    <!-- 历史搜索记录 -->
+    <view class="sear_list sear_recorded" hidden="{{!hiddenSeachRecording}}" style="{{wrapStyle}}">
+      <view class="sear_result_tips font14">
+        {{searchHistoryData.length > 0? '历史搜索记录': '无历史搜索记录'}}
+      </view>
+      <view class="sear_con">
+        <block wx:if="{{searchHistoryData.length>0}}">
+          <view class="sear_con_item clearfix" wx:for="{{searchHistoryData}}" wx:key="index" bindtap="gotoPage" data-url="{{item.url}}">
+            <text class='shopname'>{{item.name}}</text>
+            <text class='type'>{{item.subCategory}}</text>
+            <text class='addr fr'>{{item.address}}</text>
+          </view>
+        </block>
+      </view>
+      <button wx:if="{{searchHistoryData.length>0}}" class="clearhis font16" bindtap="removeLocalShop">
+        清除搜索历史
+      </button>
+    </view>
+  </view>
+</view>
+<mc-floatnavi-global locateid="5"></mc-floatnavi-global>

@@ -1,0 +1,151 @@
+<wxs src="/extra/extraUtils/money.wxs" module="moneyUi" />
+<import src="/template/global/global.wxml" />
+<template is="globalTpl" data="{{globalTplData: globalTplData}}" />
+<import src="/template/layout/layout.wxml" />
+<template is="globalLayout" data="{{layoutData:layoutData}}" />
+<mc-head backdelta="1" homeurl="1" title="积分登记" backgroundValue="#ffffff"></mc-head>
+
+<view class="sih-page" style="{{wrapStyle}}">
+  <!-- Banner：读取接口配置「Self service points/bannerList」，与 V1 selfintegral_c getbanner 一致 -->
+  <user-banner list="{{banners}}" />
+
+  <!-- 会员信息：位于 Banner 下方，整卡进入积分明细  bindtap="gotoPage"-->
+  <view class="sih-member-card" bindtap="gotoPage"  data-url="{{mybonusUrl}}">
+    <view class="sih-member-card__left">
+      <view class="sih-avatar-wrap">
+        <wbc-user-avatar src="{{mallCardData.Avatar}}" size="{{92}}" card-level="{{cardLevel}}"></wbc-user-avatar>
+      </view>
+      <view class="sih-member-name">{{mallCardData.NickName || ''}}</view>
+    </view>
+      <view class="sih-member-card__right">
+        <view class="sih-member-points-label">
+          <view class="sih-member-points-icon"></view>
+          <text>会员积分</text>
+          <view class="sih-arrow-16"></view>
+        </view>
+      <view class="sih-member-points-value">{{mallCardData.Bonus || 0}}</view>
+    </view>
+  </view>
+
+  <!-- 功能入口：读取接口配置「Self service points/iconList」，按 handler/params 派发，与 V1 selfintegral_c 一致 -->
+  <view class="sih-entry-list">
+    <view
+      class="sih-entry-card"
+      wx:for="{{iconList}}"
+      wx:key="index"
+      data-t="{{item.params}}"
+      data-url="{{item.url}}"
+      data-handler="{{item.handler}}"
+      bindtap="iconHandler"
+    >
+      <view class="sih-entry-icon">
+        <mc-image class="sih-entry-icon-img" src="{{item.icon}}" mode="aspectFit" />
+      </view>
+      <view class="sih-entry-name">{{item.name}}</view>
+    </view>
+  </view>
+
+  <view class="sih-guide" bindtap="gotoPage" data-url="{{selfintegralGuideUrlOcr}}">
+    <text>积分操作指南</text>
+    <view class="sih-arrow-20"></view>
+  </view>
+
+  <!-- 热门兑换：两列瀑布流；“所有”在设计稿中隐藏，giftListUrl 仅保留在逻辑层 -->
+  <view class="sih-gift" wx:if="{{giftitems.length > 0}}">
+    <view class="sih-gift-title">热门兑换</view>
+    <view class="sih-gift-grid">
+      <view class="sih-gift-column" wx:for="{{[0, 1]}}" wx:for-item="columnIndex" wx:key="*this">
+        <view
+          wx:if="{{index % 2 == columnIndex}}"
+          class="sih-gift-card {{item.stock<=0||(item.LimitStockType!=0&&item.LimitStockCount<=0)?'sih-gift-card--disabled':''}}"
+          wx:for="{{giftitems}}"
+          wx:key="id"
+          bindtap="gotoPage"
+          data-url="{{item.href}}"
+        >
+          <view class="sih-gift-pic">
+            <mc-image class="sih-gift-image" src="{{item.img}}" mode="aspectFill" />
+            <view class="sih-gift-soldout" wx:if="{{item.stock<=0||(item.LimitStockType!=0&&item.LimitStockCount<=0)}}">已售罄</view>
+            <view class="sih-gift-identity-tags" wx:if="{{item.Labels}}">
+              <view class="sih-gift-identity-tag {{label == '公寓专属' ? 'sih-gift-identity-tag--owner' : ''}}" wx:for="{{item.Labels}}" wx:for-item="label" wx:for-index="labelIndex" wx:if="{{labelIndex == 0}}">
+                <view wx:if="{{label == '办公专属' || label == '公寓专属'}}" class="sih-gift-identity-icon"></view>
+                <text>{{label}}</text>
+              </view>
+            </view>
+            <view class="sih-gift-member-tags" wx:if="{{item.MallCardTypeList.length > 0}}">
+              <view class="sih-gift-member-tag" wx:if="{{item.MallCardTypeList.length >= 2 || item.MallCardTypeList[0].Name}}">
+                <text class="sih-gift-member-tag-copy">{{item.MallCardTypeList.length >= 2 ? '会员' : item.MallCardTypeList[0].Name}}专享</text>
+              </view>
+            </view>
+          </view>
+          <view class="sih-gift-info">
+            <view class="sih-gift-name">{{item.title}}</view>
+            <view class="sih-gift-price">
+              <view class="sih-gift-price-main">
+                <text class="sih-gift-price-num" wx:if="{{item.payType == 0 || item.integralOrg > 0}}">{{item.integral}}</text>
+                <text wx:if="{{item.payType == 0 || item.integralOrg > 0}}">{{jifen}}</text>
+                <block wx:if="{{item.payType == 1}}">
+                  <text wx:if="{{item.integralOrg > 0}}">+</text>
+                  <text class="sih-gift-price-num">{{item.payMoney}}</text>元
+                </block>
+              </view>
+              <view class="sih-gift-market" wx:if="{{item.marketPrice}}">{{moneyUi.money(item.marketPrice)}}元</view>
+            </view>
+            <view class="sih-gift-end {{dateNow < item.startTime ? 'sih-gift-end--grey' : ''}}" wx:if="{{dateNow < item.endTime && isShowCountdown}}">
+              <view class="sih-gift-time-icon"></view>
+              <view class="sih-gift-end-text" wx:if="{{dateNow < item.startTime}}">距离开始时间</view>
+              <view class="sih-gift-end-text" wx:else>距离结束时间</view>
+              <view class="sih-gift-end-text" wx:if="{{dateNow < item.startTime && item.day <= 0}}">{{item.time.hour > 0 ? item.time.hour + '小时' : item.time.minute > 0 ? item.time.minute + '分钟' : '不足1分钟'}}</view>
+              <view class="sih-gift-end-text" wx:if="{{dateNow >= item.startTime && item.endday <= 0}}">{{item.time.hour > 0 ? item.time.hour + '小时' : item.time.minute > 0 ? item.time.minute + '分钟' : '不足1分钟'}}</view>
+              <view class="sih-gift-end-text" wx:if="{{dateNow < item.startTime && item.day > 0}}">{{item.day}}天</view>
+              <view class="sih-gift-end-text" wx:if="{{dateNow >= item.startTime && item.endday > 0}}">{{item.endday}}天</view>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+    <view class="sih-gift-footer" wx:if="{{giftLoadText}}">{{giftLoadText}}</view>
+  </view>
+</view>
+
+<view class="sih-scan-dialog" style="{{scanDialogStyle}}" wx:if="{{showScanDialog}}">
+  <view class="sih-scan-dialog__mask" bindtap="closeScanDialog"></view>
+  <view class="sih-scan-dialog__body">
+    <!-- 设计稿 5501:101904：标题为「扫码范例」 -->
+    <view class="sih-scan-dialog__title">扫码范例</view>
+    <view class="sih-scan-dialog__image">
+      <!-- scanImgHeight 由 onLoad 预加载 getImageInfo 算出：按真实宽高比预留高度，图片从缓存秒出，弹框打开即最终尺寸；预加载未完成时回退 widthFix -->
+      <mc-image class="_image" mode="{{scanImgHeight ? 'aspectFit' : 'widthFix'}}" height="{{scanImgHeight}}" noLazyLoad="{{true}}" src="https://i1.mallcoo.cn/sp_mall/82f0ybbe-54ae-442c-9fa5-408f6bb640e7.png" />
+    </view>
+    <view class="sih-scan-dialog__content">
+      <view class="sih-scan-dialog__line">已参加扫码积分的商户</view>
+      <view class="sih-scan-dialog__line">会向您提供含二维码的小票（如上图）</view>
+      <view class="sih-scan-dialog__line">如未有收到，请向商户查询</view>
+      <view class="sih-scan-dialog__line sih-scan-dialog__line--sub">(只限购物当天七天内登记积分)</view>
+      <!-- 设计稿 27852:73853：扫码授权说明，rgba(0,0,0,0.75) -->
+      <view class="sih-scan-dialog__line sih-scan-dialog__privacy">请扫描小票上的二维码进行积分。您同意，我们调用您的摄像头权限或相册/相机权限，以完成扫码、获取并使用对应的金额、时间等消费、支付信息，用于积分核算及服务改进。</view>
+    </view>
+    <view class="sih-scan-dialog__buttons">
+      <view class="sih-scan-dialog__button" bindtap="closeScanDialog">取消</view>
+      <view class="sih-scan-dialog__button sih-scan-dialog__button--primary" bindtap="confirmScanDialog">继续</view>
+    </view>
+  </view>
+</view>
+
+<!-- 扫码结果非本商场域名：识别失败弹框，图标与 mc-ocr 识别失败图标（err_icon_tip）一致 -->
+<view class="sih-qr-err" wx:if="{{showQrErrDialog}}">
+  <view class="sih-qr-err__mask"></view>
+  <view class="sih-qr-err__body">
+    <image class="sih-qr-err__icon" mode="aspectFit" src="https://i1.mallcoo.cn/sp_mall/82fbxf07-3843-4a1a-82a3-a7037d18d0d6.png" />
+    <view class="sih-qr-err__title">无法识别二维码</view>
+    <view class="sih-qr-err__desc">该二维码不适用于积分兑换。请确认扫描的是正确的积分兑换二维码，然后重试</view>
+    <view class="sih-qr-err__btns">
+      <view class="sih-qr-err__btn" bindtap="gotoHomePageFromQrErr">返回列表首页</view>
+      <view class="sih-qr-err__btn sih-qr-err__btn--primary" bindtap="rescanQRCode">重新扫码</view>
+    </view>
+  </view>
+</view>
+
+<mc-ocr-mini id="ocrComponent" ericconfig="{{ericConfig}}" jifen="{{jifen}}"></mc-ocr-mini>
+<mc-camera isShow="{{isOpenInvoiceDiscern}}" bindMallRule="initMallRule" superData="{{mpdata}}" scanType="{{scanType}}" id="aiCamera"></mc-camera>
+<mc-statistics curentpage="wsk_user/selfintegral" class="mc-statistics" />

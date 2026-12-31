@@ -1,0 +1,283 @@
+﻿
+@{
+    ViewBag.Title = "券包";
+    ViewBag.BodyClass = "bodyClass";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+
+}
+
+@section styles
+{
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)2.0.0/smc_home/css/smc_arch.css">
+    <link href="@StyleUrl("~/assets/yl/css/arch.css")" rel="stylesheet" type="text/css" />
+}
+
+<div class="wrap">
+    <header class="hd_nav pre-hd">
+        <div class="navbar_sear">
+            <a class="icon-back_previous" data-back></a>
+            <h3 class="tit font18">券包</h3>
+        </div>
+        <div class="nav-sear">
+            <div class="section font14" data-index="0">
+                <span>
+                    <i class="Sicon-classify"></i>
+                    <span id="typeTab" data-val="0">全部分类</span>
+                </span>
+            </div>
+            <div class="section font14" data-index="1">
+                <span>
+                    <i class="Sicon-usable_arch"></i>
+                    <span id="stateTab" data-val="3">未使用</span>
+                </span>
+            </div>
+        </div>
+    </header>
+    <!--全部-->
+    <div class="archlist mart10">
+        <!--icobg1代  icobg2折  icobg3兑  icobg4惠  icobg5停  icobg6团-->
+    </div>
+    <!--无数据-->
+    <div class="nodatas" style="display:none">
+        <img src="../../assets/yl/images/nodata.png" width="100%" />
+        <p class="tip font14">哎呀，暂时还没有券哦！</p>
+    </div>
+</div>
+
+<div class="loadnew" id="loadmsg" style="display:none">以上为全部</div>
+<!--搜索菜单-->
+<div class="searbox_mask" style="top: 88px; display: none;"></div>
+<!--全部分类-->
+<div class="sear_showbox show-box" id="showbox_0" style="top: 88px; display: none;">
+    <ul class="searsub-list" id="ul_Type">
+        <li class="cur" data-val="0">全部分类</li>
+        <li data-val="1">代金券</li>
+        <li data-val="2">折扣券</li>
+        <li data-val="3">礼品券</li>
+        <li data-val="4">停车券</li>
+        <li data-val="5">通用券</li>
+    </ul>
+</div>
+<!--可用券-->
+<div class="sear_showbox show-box" id="showbox_1" style="top: 88px; display: none;">
+    <ul class="searsub-list" id="ul_State">
+        <li class="cur" data-val="3">未使用</li>
+        <li data-val="4">已使用</li>
+        <li data-val="6">已过期</li>
+        @*<li data-val="12">已退货</li>*@
+    </ul>
+</div>
+
+<script type="text/x-dot-template" id="couponList">
+    {{if(it!=null && it.length>0){}}
+    {{for(i=0;i<it.length;i++){}}
+    <div class="architem" data-href="{{=$SiteDomain}}{{=$mid}}/ThirdCoupon/CouponDetail?code={{=it[i].Code}}">
+        <div class="event_bar">
+            {{var ccss="icobg5";var ctxt="停";}}
+            {{?it[i].CouponType==2}}
+            {{ccss="icobg2";ctxt="折";}}
+            {{??it[i].CouponType==1}}
+            {{ccss="icobg1";ctxt="代";}}
+            {{??it[i].CouponType==3}}
+            {{ccss="icobg3";ctxt="礼";}}
+            {{??it[i].CouponType==4}}
+            {{ccss="icobg5";ctxt="停";}}
+            {{??it[i].CouponType==5}}
+            {{ccss="icobg4";ctxt="通";}}
+            {{?}}
+            <div class="event_icon {{=ccss}}">
+                <div class="cv">
+                    <div class="event_box">
+                        <em class="type">{{=ctxt}}</em><i class="Sicon-arch"></i>
+                    </div>
+                </div>
+            </div>
+            <div class="event_line">
+                <div class="border-dashed"></div>
+            </div>
+            <div class="inner">
+                <div class="event_title font16">{{=it[i].Name}}</div>
+                <div class="event_time_list mart10 f_color999">有效期：{{=dateInit(it[i].BeginTime)}}-{{=dateInit(it[i].EndTime)}}</div>
+                {{?it[i].State==6}}
+                <i class="archstate2"></i>
+                {{??it[i].State==4}}
+                <i class="archstate1"></i>
+                {{??it[i].State==12}}
+                <i class="archstate3"></i>
+                {{?}}
+                <!--archstate2 已过期  archstate1 已使用  archstate3 已退货-->
+            </div>
+        </div>
+    </div>
+    {{}}}
+    {{}}}
+</script>
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script>
+        var pageIndex = 1, pageSize = 10;
+        var over = false; //所有数据
+        var loading = false; //加载状态
+
+        var page = {
+            getList: function (isAppend) {
+                var _this = this;
+                if (over) {
+                    return false;
+                }
+                loading = true;
+                var postData = {
+                    MallID: $mid,//商场ID
+                    PageIndex: pageIndex,
+                    PageSize: pageSize,
+                    CouponType: $("#typeTab").data("val"),
+                    CouponStatus: $("#stateTab").data("val")
+                };
+                invokeAPI($SiteDomain_API + "Coupon/GetThirdCouponList", postData, {
+                    successCallback: function (res) {
+                        var Data = res.d;
+                        // 最后一页
+                        if (Data != null) {
+                            if (Data.length < pageSize) {
+                                over = true;
+                                if (pageIndex != 1 && Data.length == 0) {
+                                    $("#loadmsg").show();
+                                    return;
+                                }
+                            }
+                        }
+                        else {
+                            over = true;
+                            $("#loadmsg").show();
+                            return;
+                        }
+
+                        pageIndex += 1;
+                        var str = '';
+
+                        if (Data != null && Data.length > 0) {
+                            $(".nodatas").hide();
+                            var list = doT.template($('#couponList').html());
+                            str = list(Data);
+                        }
+                        else {
+                            $(".nodatas").show();
+                        }
+                        $('.archlist').append(str);
+                        // 加载结束
+                        loading = false;
+                        if (over && $(".nodatas").css("display") == "none") {
+                            $("#loadmsg").show();
+                        }
+                    },
+                    errorCallback: function (err) {
+                        if (err.m == 320) { app.gotoPage($login_url); return false; }
+                        // 加载结束
+                        loading = false;
+                        $(".nodatas").show();
+                        $('.archlist').html("");
+                    }
+                });
+            }
+        }
+
+        app.onReady(function () {
+            if (!$IsLogin) {
+                app.gotoPage($login_url);
+                return;
+            }
+            initPage();
+            // 继续加载
+            window.addEventListener('scroll', loadNewList, false);
+        })
+        app.onAction(function () {
+            page.getList();
+        })
+
+        var loadNewList = function () {
+            var h = document.documentElement.clientHeight;
+            var h1 = document.documentElement.scrollHeight;
+            var h2 = document.body.scrollTop || document.documentElement.scrollTop;
+            // 离底部100px && 非加载中状态
+            if (h2 >= h1 - h - 400 && !loading && !over) {
+                page.getList(true);
+            }
+        }
+
+        var initPage = function () {
+            $(".nav-sear .section").click(function () {
+                $(".nav-sear .section").removeClass("cur");
+                $(this).addClass("cur");
+                showMask($(this).data("index"));
+            });
+
+            //分类
+            $("#ul_Type li").click(function () {
+                $("#ul_Type li").removeClass("cur");
+                $(this).addClass("cur");
+                // 赋值tab
+                $("#typeTab").data("val", $(this).data("val")).text($(this).text());
+                setTimeout(function () {
+                    $("#showbox_0").hide();
+                    $(".searbox_mask").hide();
+                    reloadList();
+                }, 200);
+            });
+
+            //券状态
+            $("#ul_State li").click(function () {
+                $("#ul_State li").removeClass("cur");
+                $(this).addClass("cur");
+                // 赋值tab
+                $("#stateTab").data("val", $(this).data("val")).text($(this).text());
+                setTimeout(function () {
+                    $("#showbox_1").hide();
+                    $(".searbox_mask").hide();
+                    reloadList();
+                }, 200);
+            });
+            //js读取高度，为了微信合并头部
+            $(".sear_showbox,.searbox_mask").css("top", $(".hd_nav").height());
+
+            $('.searbox_mask').click(function () {
+                $(this).hide();
+                $(".nav-sear .section").removeClass('cur');
+                $('.show-box').hide();
+            });
+        }
+
+        var showMask = function (index) {
+            $(".searbox_mask").show();
+            if (index == 0)
+            {
+                $("#showbox_1").hide();
+                $("#showbox_0").show();
+            }
+            else {
+                $("#showbox_0").hide();
+                $("#showbox_1").show();
+            }
+        }
+
+        var reloadList = function () {
+            // 重新加载数据
+            pageIndex = 1;
+            over = false; //所有数据
+            loading = false; //加载状态
+            $('.archlist').html("");
+            $(".nodatas").hide();
+            $("#loadmsg").hide();
+            page.getList();
+        }
+
+        var dateInit = function (date) {
+            if (date.lastIndexOf(":") != -1) {
+                return date.substring(0, date.lastIndexOf(":"));
+            }
+            return date;
+            //return date.replace(/-/g, ".").split(" ")[0];
+        }
+    </script>
+}
+

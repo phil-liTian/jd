@@ -1,0 +1,170 @@
+{% extends "base/layout.njk" %}
+{% block title %}停车券限制配置{% endblock %}
+
+{% block css %}
+    <style>
+        .txtinput {
+            padding: 0 10px;
+            width: 100px;
+            border: 2px solid #ddd;
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+<div id="a-container">
+    <script type="text/template" id="a-template">
+        {% raw %}
+            <div id="divcontent">
+                <div class="portlet box green">
+                    <div class="portlet-title">
+                        <div class="caption">{{ title }}</div>
+                    </div>
+                    <div class="portlet-body">
+                        <form id="cardfieldform" class="form-horizontal" action="#" novalidate="novalidate">
+                            <input type="hidden" id="id" name="ID" value="{{ rightsSet.ID }}" />
+                            <input type="hidden" id="mallID" name="MallID" value="{{ mallID }}" />
+                            <input type="hidden" id="parkID" name="ParkID" value="{{ parkID }}" />
+                            <div class="form-body">
+                                <ul class="nav nav-tabs custom_nav" id="tabs-container">
+                                    <li><a href="javascript:void(0);"  data-href="{{ parkFeeEditUrl }}">权益配置</a></li>
+                                    {% for setItem in parkDiscountSetting %}
+                                        {% if setItem.BackUrl.indexOf('?') > -1 %}
+                                            {% set url = setItem.BackUrl + '&ParkID=' + parkID + '&groupID=6' %}
+                                        {% else %}
+                                            {% set url = setItem.BackUrl + '?ParkID=' + parkID + '&groupID=6' %}
+                                        {% endif %}
+                                        {% if url.toLowerCase().indexOf('/couponmemberrightsset') > -1 %}
+                                            <li class="active"><a href="javascript:void(0);" data-href="{{ url }}">{{ setItem.DiscountName }}</a></li>
+                                        {% else %}
+                                            <li><a href="javascript:void(0);" data-href="{{ url }}">{{ setItem.DiscountName }}</a></li>
+                                        {% endif %}
+                                    {% endfor %}
+                                </ul>
+                                <fieldset>
+                                    <legend>基本配置</legend>
+                                </fieldset>
+                                <div class="row">
+                                    <div class="col-md-11">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-2">项目权益<span class="tooltips" data-placement="bottom" data-toggle="tooltip" data-original-title="若配置为【0】：代表不限制使用。<br/><br/>若配置为【1】：表示车辆A,每天只能使用1次停车券。以此类推。"><img src="/assets/img/help.png" alt="" /></span>：</label>
+                                            <div class="col-md-9">
+                                                <div class="from-group radio-list">
+                                                    <label class="radio-inline">
+                                                        <span>同一车牌，一天内可以使用</span>
+                                                        <input class="txtinput" id="DailyLimit" name="DailyLimit" type="text" placeholder="" value="{{ rightsSet.JMRightSetO.DailyLimit }}">
+                                                        <span>次停车券权益</span>
+                                                    </label>
+                                                    <label>
+                                                        <span for="DailyLimit" class="help-block"></span>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                        </form>
+                    </div>
+
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="portlet box green">
+                        <div class="portlet-body form">
+                            <div class="form-actions fluid">
+                                <div class="col-md-offset-3 col-md-9">
+                                    <button class="btn green" type="button" id="btnSave"><i class="icon-pencil"></i>保存</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+       {% endraw %}
+    </script>
+</div>
+{% endblock %}
+
+{% block scripts %}
+    <script type="text/javascript">
+        var parkID = Tools.GetParam('ParkID') || "";
+        var mallID = Tools.GetParam('mallID') || "";
+
+        function loadData(callback) {
+            var data = {
+                title: '停车券限制配置',
+                mallID: mallID,
+                parkID: parkID,
+                rightsSet: {
+                    ID: "",
+                    JMRightSetO: {
+                        DailyLimit: ''
+                    }
+                },
+                parkDiscountSetting: [],
+                parkFeeEditUrl: ''
+            };
+
+            // 构建权益配置页面URL
+            data.parkFeeEditUrl ='/ParkExtend/ParkFeeEdit?ids=' + parkID + '&mallID=' + mallID + '&groupID=6';
+
+            // 并发请求两个接口
+            var bonusReq = $.ajax({
+                type: "POST",
+                url: mpGlobalUtils.createRequestPath("/DiscountManage/CouponMemberRightsSet"),
+                data: {
+                    parkID: parkID,
+                    mallID: mallID
+                }
+            });
+
+            var discountSettingReq = $.ajax({
+                type: "POST",
+                url: mpGlobalUtils.createRequestPath("/DiscountCore/GetDiscountCoreConfig"),
+                data: {
+                    parkID: parkID,
+                    mallID: mallID
+                }
+            });
+
+            bonusReq.done(function (res) {
+                if (res && res.m === 1) {
+                    var resData = res.d;
+                    if (resData.RightsSet) {
+                        data.rightsSet = resData.RightsSet;
+                    }
+                }
+            });
+
+            discountSettingReq.done(function (res) {
+                if (res && res.m === 1) {
+                    data.parkDiscountSetting = res.d || [];
+                }
+            });
+
+            // 两个接口都完成后一起渲染
+            $.when(bonusReq, discountSettingReq).done(function () {
+                mpGlobalUtils.renderNjkTemplate({
+                    containerId: 'a-container',
+                    templateId: 'a-template',
+                    data: data
+                });
+                callback();
+            });
+        }
+
+        window.appInit = function () {
+            loadData(function(){
+                $('[data-toggle="tooltip"]').tooltip({
+                    html: true
+                });
+                Tools.CreateJs('/assets/scripts/discountmanage/CouponMemberRightsSetedit.js', function () {
+                    Edit.init();
+                });
+            });
+        }
+    </script>
+{% endblock %}

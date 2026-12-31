@@ -1,0 +1,207 @@
+package com.jd.mallcoo.custom.contract.dto.wuyue;
+
+import com.jd.mallcoo.custom.contract.base.BaseUserIdRequest;
+import io.swagger.annotations.ApiModelProperty;
+
+import java.util.List;
+
+public class BindCardNoRequest extends CardValidateRequest {
+    /**
+     * 车牌颜色
+     * 1:蓝牌
+     * 2：黄牌
+     * 3：绿牌
+     */
+    private  Integer plateColor;
+
+    /**
+     * 行驶证复印件
+     */
+    @ApiModelProperty(value = "行驶证复印件")
+    private List<String> drivingLicenseList;
+
+    /**
+     * 车辆保险复印件
+     */
+    @ApiModelProperty(value = "车辆保险复印件")
+    private List<String> vehicleInsuranceList;
+
+    /**
+     * 收费标准
+     */
+    @ApiModelProperty(value = "收费标准")
+    private List<String> chargingStandardList;
+
+    /**
+     * 车主姓名
+     */
+    @ApiModelProperty(value = "车主姓名")
+    private String carOwnerName;
+    /**
+     * 车主类型
+     */
+    @ApiModelProperty(value = "车主类型")
+    private Integer carOwnerType;
+    /**
+     * 车主手机号
+     */
+    @ApiModelProperty(value = "车主手机号")
+    private String carOwnerPhone;
+
+
+
+    /**
+     * 身份证复印件
+     */
+    @ApiModelProperty(value = "身份证复印件")
+    private List<String> identityCardList;
+
+    /**
+     * 员工证
+     */
+    @ApiModelProperty(value = "员工证")
+    private List<String> employeeCardList;
+
+    /**
+     * 房产证复印件
+     */
+    @ApiModelProperty(value = "房产证复印件")
+    private List<String> houseLicenseList;
+
+    /**
+     * 营业执照复印件
+     */
+    @ApiModelProperty(value = "营业执照复印件")
+    private List<String> businessLicenseList;
+
+    /**
+     * 租赁合同复印件
+     */
+    @ApiModelProperty(value = "租赁合同复印件")
+    private List<String> leaseContractList;
+
+    /**
+     * 结婚证复印件
+     */
+    @ApiModelProperty(value = "结婚证复印件")
+    private List<String> marriageCertificateList;
+
+    /**
+     * 店员员工证
+     */
+    @ApiModelProperty(value = "店员员工证")
+    private List<String> shopEmployeeCardList;
+
+    public Integer getPlateColor() {
+        return plateColor;
+    }
+
+    public void setPlateColor(Integer plateColor) {
+        this.plateColor = plateColor;
+    }
+
+
+    public List<String> getShopEmployeeCardList() {
+        return shopEmployeeCardList;
+    }
+
+    public void setShopEmployeeCardList(List<String> shopEmployeeCardList) {
+        this.shopEmployeeCardList = shopEmployeeCardList;
+    }
+
+    public List<String> getDrivingLicenseList() {
+        return drivingLicenseList;
+    }
+
+    public void setDrivingLicenseList(List<String> drivingLicenseList) {
+        this.drivingLicenseList = drivingLicenseList;
+    }
+
+    public List<String> getVehicleInsuranceList() {
+        return vehicleInsuranceList;
+    }
+
+    public void setVehicleInsuranceList(List<String> vehicleInsuranceList) {
+        this.vehicleInsuranceList = vehicleInsuranceList;
+    }
+
+    public List<String> getChargingStandardList() {
+        return chargingStandardList;
+    }
+
+    public void setChargingStandardList(List<String> chargingStandardList) {
+        this.chargingStandardList = chargingStandardList;
+    }
+
+    public String getCarOwnerName() {
+        return carOwnerName;
+    }
+
+    public void setCarOwnerName(String carOwnerName) {
+        this.carOwnerName = carOwnerName;
+    }
+
+    public Integer getCarOwnerType() {
+        return carOwnerType;
+    }
+
+    public void setCarOwnerType(Integer carOwnerType) {
+        this.carOwnerType = carOwnerType;
+    }
+
+    public String getCarOwnerPhone() {
+        return carOwnerPhone;
+    }
+
+    public void setCarOwnerPhone(String carOwnerPhone) {
+        this.carOwnerPhone = carOwnerPhone;
+    }
+
+    public List<String> getIdentityCardList() {
+        return identityCardList;
+    }
+
+    public void setIdentityCardList(List<String> identityCardList) {
+        this.identityCardList = identityCardList;
+    }
+
+    public List<String> getEmployeeCardList() {
+        return employeeCardList;
+    }
+
+    public void setEmployeeCardList(List<String> employeeCardList) {
+        this.employeeCardList = employeeCardList;
+    }
+
+    public List<String> getHouseLicenseList() {
+        return houseLicenseList;
+    }
+
+    public void setHouseLicenseList(List<String> houseLicenseList) {
+        this.houseLicenseList = houseLicenseList;
+    }
+
+    public List<String> getBusinessLicenseList() {
+        return businessLicenseList;
+    }
+
+    public void setBusinessLicenseList(List<String> businessLicenseList) {
+        this.businessLicenseList = businessLicenseList;
+    }
+
+    public List<String> getLeaseContractList() {
+        return leaseContractList;
+    }
+
+    public void setLeaseContractList(List<String> leaseContractList) {
+        this.leaseContractList = leaseContractList;
+    }
+
+    public List<String> getMarriageCertificateList() {
+        return marriageCertificateList;
+    }
+
+    public void setMarriageCertificateList(List<String> marriageCertificateList) {
+        this.marriageCertificateList = marriageCertificateList;
+    }
+}

@@ -1,0 +1,236 @@
+﻿
+@{
+    ViewBag.BodyClass = "bodyClass";
+    ViewBag.Title = "我的积分";
+}
+
+@section styles{
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)2.0.0/smc_user/css/smc_user.css">
+    <link rel="stylesheet" href="../../assets/ifs/css/index.css">
+}
+<div class="wrap">
+    <header class="hd_nav">
+        <a href="javascript:void(0);" class="icon-back_previous"></a>
+        <h3 class="tit font18">我的积分</h3>
+    </header>
+
+    <div class="all-scroll">
+        <div class="mypoint">
+            <div class="hd">
+                <i class="staricon"></i>当前积分<strong id="bonus_now">----</strong>
+            </div>
+
+            <div class="pointbox dis_flex" id="bonus_info">
+            </div>
+
+            <div class="pointlist">
+                <div class="tit">积分消费记录</div>
+                <div class="list" id="bonus_list">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<script type="text/x-dot-template" id="bonus_info_temp">
+    <div class="item">
+        <div class="tit">时间段 {{=it.ClearTime.toDate().addYear(-1).addDate(1).format('yyyy.01.01')}}-12.31</div>
+        <div class="con">
+            <p><span class="font14">积分</span><strong class="num">{{=it.ClearBonus}}</strong></p>
+            <p class="date">此时间段积分有效期至{{=it.ClearTime.toDateString('yyyy.MM.dd')}}</p>
+        </div>
+    </div>
+    <div class="item">
+        <div class="tit">时间段 {{=it.ClearTime.toDate().addDate(1).format('yyyy.01.01')}}-12.31</div>
+        <div class="con">
+            <p><span class="font14">积分</span><strong class="num">{{=it.Bonus-it.ClearBonus}}</strong></p>
+            <p class="date">此时间段积分有效期至{{=it.ClearTime.toDate().addYear(1).format('yyyy.MM.dd')}}</p>
+        </div>
+    </div>
+</script>
+<script type="text/x-dot-template" id="bonus_list_temp">
+    {{?it!=null}}
+    <div class="item">
+        <div class="bar">
+            {{?it.IsConsume}}
+            {{?it.ShopName==null || it.ShopName==""}}
+            <span class=""> {{=it.BonusType}}</span>
+            {{??}}
+            <span class="">{{=it.ShopName}}</span>
+            {{?}}
+            {{??}}
+            {{?it.Desc==null || it.Desc==""}}
+            <span class=""> {{=it.BonusType}}</span>
+            {{??}}
+            <span class="">{{=it.Desc}}</span>
+            {{?}}
+            {{?}}
+            <span class="">{{=it.Bonus>=0?'+':'-'}}{{=Math.abs(it.Bonus)}}</span>
+        </div>
+        <div class="bar">
+            <span class="">{{=it.BonusTime.toDateString('yyyy-MM-dd hh:mm:ss')}}</span>
+            <span class="">{{=it.BonusType}}</span>
+        </div>
+    </div>
+    {{?}}
+</script>
+<script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+<script type="text/javascript" src="../../assets/js/datetimeformat.js?ver=1.01"></script>
+<script type="text/javascript">
+    app.onReady(function () {
+        init();
+        // 继续加载
+        window.addEventListener('scroll', loadNewList, false);
+    })
+    var infoData = {};
+    var defaultClearTime = '';
+    var loading = false;
+    var over = false;
+    var pageIndex = 1;
+    var pageSize = 10;
+    var list = {
+        getList: function (isAppend) {
+            if (over) {
+                return false;
+            }
+            loading = true;
+            invokeAPI($SiteDomain_API + 'ifs/getpointlist', { mid: $mid, pageIndex: pageIndex, pageSize: pageSize }, {
+                successCallback: function (res) {
+                    var result = res.d;
+                    if (pageIndex != 1) {
+                        // 最后一页
+                        if (result != null && result.length < pageSize) {
+                            this.over = true;
+                            if ($('#thelist .nodata').length == 0) {
+                                $('#loadmsg').html('以上为全部');
+                            }
+                            if (result.length == 0) {
+                                return;
+                            }
+                        }
+                        else {
+                            $('#loadmsg').html('<span>正在加载中...</span>');
+                        }
+                    }
+                    pageIndex += 1;
+                    if (res.m == 1) {
+                        //$('#totalBonus').html(result.TotalBonusStr);
+                        //$("#telphone").attr("data-tel", result.TelPhone);   //TelPhone
+                        //$("#telphone").attr("data-tellist", result.TelPhone)
+                        var str = '';
+                        var list = result;
+                        if (list.length > 0) {
+                            //for (var i = 0; i < list.length; i++) {
+                            //    str += '<div class="item"><h3 class="font14 ellipsis">' + list[i].BonusType +
+                            //        '</h3><p>' + util.dateFormat(list[i].BonusTime, 'yyyy.MM.dd HH:mm:ss') +
+                            //        '</p><span class="score">' + (list[i].Bonus>=0?+'<em class="font18 f-brown">' + list[i].Bonus + '</em>'+:+'')
+                            //        '<em class="font18 f-brown">' + list[i].Bonus + '</em>' +
+                            //        '积分</span></div>';
+                            //}
+                            // str = GetHtml(list);
+
+                            var tempMC = doT.template($('#bonus_list_temp').html(), undefined);
+                            for (var i = 0; i < list.length; i++) {
+                                str += tempMC(list[i]);
+                            }
+                        }
+                        else {
+                            str = '<div class="nodata">暂无数据</div>';
+                        }
+                        //$('#thelist').html(str);
+                        if (isAppend) {
+                            $('#bonus_list').append(str);
+                        }
+                        else {
+                            $('#bonus_list').html(str);
+                        }
+                    }
+                    // 加载结束
+                    loading = false;
+                },
+                errorCallback: function (res) {
+                    lib.showError(res.e);
+                    // 加载结束
+                    loading = false;
+                }
+            });
+        },
+    };
+
+    function init() {
+        invokeAPI($SiteDomain_Custom_API + 'ifs/getpointinfo', { mid: $mid }, {
+            successCallback: function (res) {
+                if (res.m == 1) {
+                    res.d.invoke2ok = infoData.invoke2ok;
+                    infoData = res.d;
+                    infoData.invoke1ok = true;
+                    loadInfo();
+                }
+            },
+            errorCallback: function (res) {
+                lib.showError(res.e);
+            },
+            showLoadingFun: function () {
+                lib.showLoading();
+            },
+            hideLoadingFun: function () {
+                lib.hideLoading();
+            }
+        });
+
+        var that = this;
+        var postData = {
+            MallID: $mid,
+            ConfigKey: "IFSPointListDefaultExpiredDate"
+        }
+        invokeAPI($SiteDomain_API + "MallExtentionConfig/GetMallExtentionConfig", postData, {
+            successCallback: function (res) {
+                ///有配置项，读取配置项内容
+                defaultClearTime = res.d.ConfigValue;
+                infoData.invoke2ok = true;
+                loadInfo();
+            },
+            errorCallback: function (err) {
+                infoData.invoke2ok = true;
+                loadInfo();
+            },
+            showLoadingFun: function () {
+                lib.showLoading();
+            },
+            hideLoadingFun: function () {
+                lib.hideLoading();
+            }
+        });
+
+
+        list.getList(false);
+    }
+
+    function loadInfo() {
+        if (infoData.invoke1ok == true && infoData.invoke2ok == true) {
+            if (infoData.ClearTime.toDate().getFullYear() < 2020) {
+                if (defaultClearTime.length == 0) {
+                    //infoData.ClearTime = infoData.BonusStartTime.toDateString('yyyy-12-31');
+                    lib.showError('未配置默认积分过期时间');
+                } else {
+                    infoData.ClearTime = defaultClearTime;
+                }
+            }
+            var dot = doT.template($('#bonus_info_temp').html());
+            var html = dot(infoData);
+            $('#bonus_info').html(html);
+            $('#bonus_now').html(infoData.Bonus);
+        }
+    }
+
+
+
+    var loadNewList = function () {
+        var h = document.documentElement.clientHeight;
+        var h1 = document.documentElement.scrollHeight;
+        var h2 = document.body.scrollTop || document.documentElement.scrollTop;
+        // 离底部100px && 非加载中状态
+        if (h2 >= h1 - h - 400 && !loading && !over) {
+            list.getList(true);
+        }
+    }
+</script>

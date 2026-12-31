@@ -1,0 +1,668 @@
+﻿@{
+    ViewBag.Title = "积分兑换";
+    ViewBag.BodyClass = "bodyClass";
+}
+@section styles{
+    <link href="@StyleUrl("~/areas/gift/assets/css/smc_IntegralV2.css")" rel="stylesheet">
+    <style>
+        .wrap .hd_nav {
+            overflow: visible;
+        }
+
+        .nav-sear .section {
+            width: 25%;
+        }
+
+        .icon-up-down {
+            width: 8px;
+            height: 8px;
+        }
+
+        .list-price {
+            text-decoration: line-through;
+            font-family: PingFangSC-Regular;
+            font-size: 10px;
+            color: #999999;
+            text-align: justify;
+        }
+    </style>
+}
+
+<script type="text/template" id="giftlist">
+    <%if(itemlist){%>
+    <%var lastOneHasMarketPrice=false; %>
+    <%for(var i =0;i< itemlist.length;i++){%>
+    <li>
+        <div class="inter-itme <%=(itemlist[i].sc<=0?'soldout':'')%>">
+            <a onclick="detail('<%=itemlist[i].id%>','<%=itemlist[i].CouponType%>')">
+                <div class="pic">
+                    <%if(itemlist[i].iht){%>
+                    <img src="<%=util.formatImgUrl(itemlist[i].tn, 750, 375, 4)%>" alt="" width="100%">
+                    <%}else{%>
+                    <img src="<%=util.formatImgUrl(itemlist[i].p, 750, 375, 4)%>" alt="" width="100%">
+                    <%}%>
+                </div>
+                <div class="desc-box">
+                    <p class="des"><%=itemlist[i].n%></p>
+                </div>
+                <p class="price">
+                    <%var ishowbonus=(itemlist[i].PayType==1&&itemlist[i].b==0); %>
+                    <%if(!ishowbonus){%>
+                    <em class="fc_default"><%=util.milliFormat(itemlist[i].b)%></em><%=coinName%>
+                    <%}%>
+                    <%if(itemlist[i].PayType==1){%>
+                    <%if(!ishowbonus){%>
+                    +
+                    <%}%>
+                    <em class="fc_default"><%=util.milliFormat(itemlist[i].PayMoney)%></em>元
+                    <%}%>
+                    <%if(itemlist[i].MarketPrice!=null){%>
+                    <span class="list-price">￥<%=util.milliFormat(itemlist[i].MarketPrice)%></span>
+                    <%}%>
+                    @*<%if(i%2==0){%>
+                <%if(itemlist[i].MarketPrice==null){%>
+                    <%if((i+1)< itemlist.length && itemlist[i+1].MarketPrice!=null ){%>
+                        <p class="price" style="font-size:13px">
+                                            <em style="font-size:13px"></em>
+                                        </p>
+                    <%}%>
+                    <%lastOneHasMarketPrice=false;%>
+                <%}else{%>
+                    <span class="list-price">￥<%=util.milliFormat(itemlist[i].MarketPrice)%></span>
+                    <%lastOneHasMarketPrice=true;%>
+                <%}
+            }%>
+            <%if(i%2==1){%>
+                <%if(itemlist[i].MarketPrice!=null){%>
+                <span class="list-price">￥<%=util.milliFormat(itemlist[i].MarketPrice)%></span>
+                <%}
+                else{
+                    if(lastOneHasMarketPrice){%>
+                    <p class="price" style="font-size:13px">
+                        <em style="font-size:13px"></em>
+                    </p>
+                    <%}
+                }%>
+            <%}%>*@
+                </p>
+            </a>
+        </div>
+    </li>
+    <%}
+    }%>
+</script>
+
+<script type="text/template" id="categoryInfo">
+    <%if(category && !category.imgCate){%>
+    <div class="tag-all" style="display: none" id="tag-none">
+        <ul class="item1">
+            <%for(var i =0;i< category.list.length;i++){%>
+            <li class="<%=(i==0?'inrcon-check':'')%>">
+                <span class="tag-des" data-id="<%=category.list[i].ID%>"><%=category.list[i].n%></span>
+            </li>
+            <%}%>
+        </ul>
+    </div>
+    <%}else{%>
+    <!-- 有图tag列表 -->
+    <div class="tag-all" style="display: none" id="tag-img">
+        <ul class="item">
+            <li class="inrcon-check">
+                <span class="tag-des" data-id="0">全部分类</span>
+            </li>
+            <%for(var i =1;i< category.list.length;i++){%>
+            <li>
+                <div class="pic">
+                    <img src="<%=util.formatImgUrl(category.list[i].p, 150, 150, 1, false, 80, '', 1)%>" alt="" width="100%">
+                </div>
+                <span class="tag-des" data-id="<%=category.list[i].ID%>"><%= category.list[i].n%></span>
+            </li>
+            <%}%>
+        </ul>
+    </div>
+    <%}%>
+</script>
+
+
+
+<div class="wrap">
+    <div class="intgr-top">
+        <div class="swiper-container">
+            <div class="swiper-wrapper">
+            </div>
+            <!-- Add Pagination -->
+            <div class="swiper-pagination"></div>
+        </div>
+        <div class="intgr-log padlr10">
+            @if (string.IsNullOrEmpty(HttpContextData.Token))
+            {
+                <h4 class="intgr-log-tit">请先登录／注册会员</h4>
+                <button class="s_btn_lg font16 marb10" id="login">登录／注册</button>
+            }
+            else
+            {
+                <div class="intgr-perInfor" style="display:none">
+                    <p class="fc_default intgr-perInfor-num">--</p>
+                    <p class="intgr-perInfor-des"></p>
+                </div>
+                <div class="intgr-conpu" data-href="@(WebConfig.SiteDomain_WebSite)/@MallID/record">
+                    <p class="intgr-conpuIco"><i class="Sicon-exchange"></i></p>
+                    <p class="intgr-perInfor-des">兑换记录</p>
+                </div>
+                <div class="intgr-conpu" id="myCoupon" data-href="@(WebConfig.SiteDomain_CouponCenter)/@MallID" style="display:none">
+                    <p class="intgr-conpuIco"><i class="Sicon-Voucher"></i></p>
+                    <p class="intgr-perInfor-des">我的券包</p>
+                </div>
+            }
+        </div>
+    </div>
+    <!--头部菜单-->
+    <header class="hd_nav doub-hd">
+        <div class="nav-sear">
+            <div class="section font14">
+                <span id="spanSelector1"><i class="Sicon-allpos"></i><span class="over-espli">全部</span></span>
+            </div>
+            <div class="section font14">
+                <span id="spanSelector4"><i class="Sicon-gexchange"></i>可兑换</span>
+            </div>
+            <div class="section font14">
+                <span id="spanSelector2"><i class="Sicon-sort"></i>默认</span>
+            </div>
+            <div class="section font14" style="display:none">
+                <span id="spanSelector3"><i class="Sicon-intgr-exchag2"></i></span>
+                <div class="up-down">
+                    <i class="icon-up-down"></i>
+                    <i class="icon-up-down"></i>
+                </div>
+            </div>
+        </div>
+    </header>
+    <div class="all-scroll">
+        <div class="intgr-shoplist">
+            <ul></ul>
+            <div id="loadALl"></div>
+        </div>
+        <div class="all-mask" style="display: none"></div>
+    </div>
+</div>
+
+@section scripts{
+    @*<script src="@StyleUrl("~/areas/gift/assets/js/mc-share.js")"></script>*@
+    <script src="@StyleUrl("~/areas/gift/assets/js/maskAD.js")"></script>
+    <script>
+        var myExchange = "@(WebConfig.MUrl)/@MallID/coupon/index";
+        $login_url = $login_url + "&_ops_id=2";
+        function myExchange() {
+            appNative.gotoPage(myExchange);
+        }
+
+        document.querySelector(".all-mask,.acorn-null") && document.querySelector(".all-mask,.acorn-null").addEventListener("touchmove", function (n) {
+            n.preventDefault()
+        }, !1);
+
+        var flag = true;
+        var cateCount = 1;
+        var coinName = "积分";
+
+        function cateDisplay(show) {
+            if (cateCount <= 1)
+                return;
+
+            if (show) {
+                $('.nav-sear .section').eq(0).addClass("cur");
+                $('body').scrollTop(0);
+                $('.all-mask').show();
+                $('#acorn-null').hide();
+                $(page.categoryClass).show();
+            }
+            else {
+                $('.nav-sear .section').eq(0).removeClass("cur");
+                $('.all-mask').hide();
+                $(page.categoryClass).hide();
+            }
+        }
+
+        function detail(id, type) {
+            if (typeof (type) != 'undefined' && type == "1")
+            {
+                app.gotoPage($SiteDomain + $mid + '/kbdetail?gid=' + id);
+            }
+            else {
+                app.gotoPage($SiteDomain + $mid + '/detail?gid=' + id);
+            }
+        }
+
+
+        window.addEventListener('scroll', loadonnew, false);
+
+        function loadonnew() {
+            var h = document.documentElement.clientHeight,
+                h1 = document.documentElement.scrollHeight,
+                h2 = document.body.scrollTop||document.documentElement.scrollTop;
+            // 离底部100px && 非加载中状态
+            if (h2 >= h1 - h - 400 && !page.option.loading && !page.option.over) {
+                page.getData(++page.option.step);
+            }
+        }
+
+        var page = {
+            categoryClass: null,
+            initial: function () {
+                this.getPhotoes();
+                this.getCustomCouponList();
+                if (util.getQueryString("ce")==1)
+                {
+                    if (!$IsLogin) {
+                        app.gotoPage($login_url)
+                    }
+                    $('.nav-sear .section').eq(1).addClass("cur")
+                }
+                this.getMallShare();
+            },
+            getMallCard: function () {
+                var _this = this;
+                var postData = { MallID: $mid, ISRealBonus: true };
+                invokeAPI($SiteDomain_API + "giftmanager/GetMallCard", postData, {
+                    successCallback: function (res) {
+                        $(".intgr-perInfor .fc_default").html(util.milliFormat(res.d.Bonus.toString().indexOf(".") > -1 ? res.d.Bonus.toFixed(2) : res.d.Bonus));
+                        $(".intgr-perInfor .intgr-perInfor-des").html("当前" + coinName);
+                        $(".intgr-perInfor").show();
+                        $(".intgr-conpu").show();
+                    },
+                    errorCallback: function (res) {
+                        if (res.m == -1 || res.m == -909)// 超时
+                        {
+                            $(".intgr-perInfor .fc_default").html("--");
+                            $(".intgr-perInfor .intgr-perInfor-des").html("当前" + coinName);
+                            $(".intgr-perInfor").show();
+                            $(".intgr-conpu").show();
+                            return false;
+                        }
+                        $(".intgr-perInfor .fc_default").html("立即开卡").css("font-size", "16px");
+                        $(".intgr-perInfor .intgr-perInfor-des").html("您还未开通会员卡");
+                        $(".intgr-perInfor").show();
+                        $(".intgr-conpu").show();
+
+                        $(".intgr-perInfor").attr("data-href", $SiteDomain_UserCenter_WebSite + $mid + "/" + "obc?redirectUrl=" + encodeURIComponent(location.href) + "&_ops_id=2")
+
+                        if (res.m == 320) { app.gotoPage($login_url); return false; }
+
+                        //if (res.m == 403)
+                        //    lib.showError(res.e);
+                    },
+                    showLoadingFun: function () {
+                        //lib.showLoading("加载中");
+                    },
+                    hideLoadingFun: function () {
+                        //lib.hideLoading();
+                    },
+                }, 1);
+            },
+            getCustomCouponList: function () {
+                invokeAPI($SiteDomain_API + "giftmanager/getCustomCouponList", { mid: $mid }, {
+                    successCallback: function (res) {
+                        if (res.d != "") {
+                            $("#myCoupon").attr("data-href", res.d);
+                        }
+                    },
+                    errorCallback: function (res) {
+                    },
+                    showLoadingFun: function () {
+                    },
+                    hideLoadingFun: function () {
+                    }
+                }, 1);
+            },
+            getPhotoes: function () {
+                var postData = { mid: $mid };
+                invokeAPI($SiteDomain_API + "giftmanager/GetFocusPhotoList", postData, {
+                    successCallback: function (res) {
+                        if (res.IsCustom) {
+                            // 定制版礼品券详情
+                            $("#myCoupon").attr("data-href", "@BasicWebConfig.SiteDomain_Custom" + "/" + $mid + "/LH/GiftCouponList");
+                        }
+
+                        if (!res.c > 0) {
+                            return;
+                        }
+                        var html = "";
+                        for (var i = 0; i < res.d.length; i++) {
+                            html += "<div class=\"swiper-slide\"><img src=\"" + util.formatImgUrl(res.d[i].Photo, 750, 320, 4) + "\" width=\"100%\" alt=\"banner\" data-href=" + res.d[i].Url + " /></div>";
+                        }
+                        $(".swiper-wrapper").html(html);
+
+                        var swiper = new Swiper('.swiper-container', {
+                            pagination: '.swiper-pagination',
+                            paginationClickable: true,
+                            autoplay: 5000,
+                            loop: true  //自动循环
+                        });
+                    },
+                    errorCallback: function (res) {
+                        if (res.m == 320) { app.gotoPage($login_url); return false; }
+                        lib.showError(typeof (res.e) == 'undefined' ? "访问异常,请重试" : res.e);
+                    },
+                    showLoadingFun: function () {
+                    },
+                    hideLoadingFun: function () {
+                    }
+                }, 1);
+            },
+            getCategoryList: function () {
+                var _this = this;
+                var postData = { mid: $mid };
+                if (_this.option.cid==0)
+                {
+                    //列表
+                    _this.addList();
+                }
+                invokeAPI($SiteDomain_API + "giftmanager/GetGiftCategoryList", postData, {
+                    successCallback: function (res) {
+                        coinName = res.cn;
+                        $('.nav-sear .section').eq(3).show().find("#spanSelector3").append(coinName);
+                        if ($IsLogin) {
+                            _this.getMallCard();
+                        }
+
+                        var length = cateCount = res.d.length;
+                        if (length > 0) {
+                            if (res.isp)
+                                _this.categoryClass = "#tag-img";
+                            else
+                                _this.categoryClass = "#tag-none";
+
+                            var templateId = "categoryInfo";
+                            var info = { list: res.d, imgCate: res.isp };
+                            var html = new EJS({ text: $('#' + templateId).html() }).render({ category: info });
+                            $("header").append(html);
+
+                            //绑定具体分类的点击事件
+                            $(_this.categoryClass + ' li').click(function () {
+                                var that = $(this);
+                                that.addClass('inrcon-check').siblings().removeClass('inrcon-check');
+                                $("#spanSelector1 span").html(that.text());
+                                cateDisplay(false);
+                                _this.option.cid = that.find(".tag-des").data("id");
+                                _this.addList();
+                            });
+                            //根据url中cid参数选择分类，并设置查询参数
+                            var cid = util.getQueryString("cid");
+                            var isFind = false;
+                            var index = -1;
+                            for (var i = 0; i < length; i++) {
+                                if (res.d[i].ID == cid) {
+                                    isFind = true;
+                                    index = i;
+                                    break;
+                                }
+                            }
+                            if (isFind) {
+                                var text = res.d[index].n;
+                                $(_this.categoryClass + ' li').eq(index).addClass('inrcon-check').siblings().removeClass('inrcon-check');
+                                $("#spanSelector1 span").html(text);
+                                _this.option.cid = util.getQueryString("cid");
+                            }
+                        }
+                        //列表
+                        if (_this.option.cid > 0) {
+                            //列表
+                            _this.addList();
+                        }
+                    },
+                    errorCallback: function (res) {
+                        if (res.m == 320) { app.gotoPage($login_url); return false; }
+                        if ($IsLogin) {
+                            _this.getMallCard();
+                        }
+                        lib.showError(typeof (res.e) == 'undefined' ? "访问异常,请重试" : res.e);
+                    },
+                    showLoadingFun: function () {
+                        lib.showLoading("加载中");
+                    },
+                    hideLoadingFun: function () {
+                    }
+                }, 1);
+            },
+            option: { step: 1, unit: 10, over: false, loading: false, bs: null, cid: util.getQueryString("cid") || 0, ce: (util.getQueryString("ce") == 1?1:0)},
+            reset: function () {
+                this.option = $.extend(this.option, { step: 1, unit: 10, over: false, loading: false });
+            },
+            addList: function () {
+                //清空列表
+                $('.intgr-shoplist ul').empty();
+                this.reset();
+                this.getData(this.option.step);
+            },
+            getData: function () {
+                if (this.option.over) {
+                    return false;
+                }
+                // 加载中
+                this.option.loading = true;
+                if (this.option.loading) {
+                    $('#loadALl').text("");
+                }
+
+                var _this = this;
+                // 使用ajax替换
+                var postData = { mid: $mid, pi: this.option.step, ps: this.option.unit, cid: this.option.cid, bs: this.option.bs, ce: this.option.ce };
+                invokeAPI($SiteDomain_API + "giftmanager/GetGiftInfoList", postData, {
+                    successCallback: function (res) {
+                        _this.option.loading = false;
+                        var length = res.d.length;
+                        if (length > 0) {
+                            var templateId = "giftlist";
+                            var html = new EJS({ text: $('#' + templateId).html() }).render({ itemlist: res.d });
+                            $('.intgr-shoplist ul').append(html);
+
+                            //如果左右2个都没有市场价，去掉市场价结构
+                            //$('.intgr-shoplist li').each(function () {
+                            //    var index = $(this).index();
+                            //    if (index % 2 == 1) {
+                            //        var $lastOne = $(this).prev("li");
+                            //        $(this).find(".emptyPrice").length == 1 && $lastOne.find(".emptyPrice").length == 1 && ($(this).find(".emptyPrice").remove() && $lastOne.find(".emptyPrice").remove())
+                            //    }
+                            //})
+
+
+                            if (length < _this.option.unit) {
+                                _this.option.over = true;
+                                $('#loadALl').text("以上为全部");
+                            }
+                        }
+                        else {
+                            _this.option.over = true;
+                            if (_this.option.step == 1) {
+                                $('#loadALl').text("暂无数据");
+                            }
+                            else {
+                                $('#loadALl').text("以上为全部");
+                            }
+                        }
+                    },
+                    errorCallback: function (res) {
+                        if (res.m == 320) { app.gotoPage($login_url); return false; }
+                        lib.showError(typeof(res.e)=='undefined'?"访问异常,请重试":res.e);
+                    },
+                    showLoadingFun: function () {
+                        //lib.showLoading("加载中");
+                    },
+                    hideLoadingFun: function () {
+                        lib.hideLoading();
+                    }
+                }, 1);
+            },
+            // 获取url中的参数 a.aspx?id=123 => 123
+            getUrlQueryString: function (url, name) {
+                var val = url.substring(url.lastIndexOf("?") + 1)
+                if (util.isNullOrEmpty(val)) {
+                    return null;
+                }
+                name = name || "";
+                name = name.toLowerCase();
+
+                var array = val.split("&");
+                for (var i = 0; i < array.length; i++) {
+                    var temp = array[i].split("=");
+                    if (temp[0].toLowerCase() === name) {
+                        return temp.length > 1 ? temp[1] : null;
+                    }
+                }
+                return null;
+            },
+            //替换Url链接后面的值
+            replaceParamVal(url,paramName, replaceWith) {
+                var re = eval('/(' + paramName + '=)([^&]*)/gi');
+                var nUrl = url.replace(re, paramName + '=' + replaceWith);
+                return nUrl
+            },
+            //获取分享数据
+            getShare: function () {
+                var postData = {
+                    MallID: _mid
+                };
+                invokeAPI($SiteDomain_API + "giftmanager/GetShareContent", postData, {
+                    successCallback: function (res) {
+                        if (res != null && res.d != null) {
+                            var data = res.d;
+                            if (data.Title)
+                                $mcShare.Title = data.Title;
+
+                            if (data.Content) 
+                                $mcShare.Content = data.Content;
+                            
+                            if (data.Photo)
+                                $mcShare.Image = util.formatFullImgUrl(data.Photo, 100, 100, 1, 100,"_raw");
+
+                            if ($IsFromMp) {
+                                mcWeiXinShare.wxShareMsg();
+                            }
+                            initHeaderRightAppShareHeader();
+                            if (!window.IsWXminiprogramEnv) {
+                                // 页面内分享
+                                mcShareObj.init({
+                                    Title: $mcShare.Title,
+                                    Content: $mcShare.Content,
+                                    Image: $mcShare.Image
+                                });
+                            }
+                        }
+                    }
+                });
+            },
+            getMallShare: function () {
+                var _this = this;
+                invokeAPI($sp_api_home + 'mall/get', { ID: $mid }, {
+                    successCallback: function (res) {
+                        if (res.d != null) {
+                            var mallname = res.d.Name;
+                            $mcShare.Title = '积分商城';
+                            $mcShare.Content = mallname + '-积分商城';
+                            $mcShare.Image = 'https://i1.mallcoo.cn/sp_mall/6452nd43-1435-4277-a5ff-e7d966d5444b_300x1_3_0_0.png';
+                            _this.getShare()
+                        }
+
+                    }, errorCallback: function () {
+
+                    }
+                });
+            }
+        }
+        app.onReady(function () {
+            page.getCategoryList();
+            //分类点击
+            $('.nav-sear .section').eq(0).click(function () {
+                if ($(this).hasClass("cur")) {
+                    cateDisplay(false);
+                }
+                else {
+                    cateDisplay(true);
+                }
+            });
+
+            //遮罩层点击
+            $('.all-mask').click(function () {
+                cateDisplay(false);
+            });
+            $('.nav-sear .section').eq(1).click(function () {
+                if (!$IsLogin) {
+                    //变更回调链接
+                    var loginUrl = $login_url;
+                    redirectUrl = page.getUrlQueryString(loginUrl, "redirectUrl");
+                    if (redirectUrl != null)
+                    {
+                        redirectUrl = decodeURIComponent(redirectUrl);
+                        redirectUrl = util.addUrlParams(redirectUrl, { ce: 1 });
+                        loginUrl = page.replaceParamVal(loginUrl, "redirectUrl", encodeURIComponent(redirectUrl))
+                    }
+                    url = page.getUrlQueryString(loginUrl, "url");
+                    if (url != null) {
+                        url = decodeURIComponent(url);
+                        url = util.addUrlParams(url, { ce: 1 });
+                        loginUrl = page.replaceParamVal(url, "url", encodeURIComponent(url))
+                    }
+                    _url = page.getUrlQueryString(loginUrl, "_url");
+                    if (_url != null) {
+                        _url = decodeURIComponent(_url);
+                        _url = util.addUrlParams(_url, { ce: 1 });
+                        loginUrl = page.replaceParamVal(_url, "_url", encodeURIComponent(_url))
+                    }
+                    app.gotoPage(loginUrl);
+                    return;
+                }
+                cateDisplay(false);
+                $(this).toggleClass("cur");
+                if ($(this).hasClass("cur")) {
+                    page.option.ce = 1;
+                }
+                else
+                    page.option.ce = 0;
+                page.addList();
+            })
+
+            //默认排序
+            $('.nav-sear .section').eq(2).click(function () {
+                cateDisplay(false);
+                if ($(this).hasClass("cur")) {
+                    $(this).removeClass("cur")
+                    return false;
+                }
+                $(this).addClass("cur");
+                $(this).next(".section").removeClass("cur");
+                $('.up-down').removeClass('u-san').removeClass('d-san');
+                flag = true;
+                page.option.bs = null;
+                page.addList();
+            });
+
+            //升序降序 点击
+            $('.nav-sear .section').eq(3).click(function () {
+                cateDisplay(false);
+                $(this).addClass("cur");
+                $(this).prev(".section").removeClass("cur");
+                if ($('.up-down').hasClass('d-san')) {
+                    page.option.bs = 0;
+                    $('.up-down').removeClass('d-san').addClass('u-san');
+                }
+                else if ($('.up-down').hasClass('u-san')) {
+                    page.option.bs = 1;
+                    $('.up-down').removeClass('u-san').addClass('d-san');
+                }
+                if (flag) {
+                    page.option.bs = 1;
+                    $('.up-down').addClass('d-san');
+                    flag = !flag;
+                }
+                page.addList();
+            });
+
+            $("#login").on("click", function () {
+                app.gotoPage($login_url);
+            })
+        })
+
+        app.onAction(function () {
+            page.initial();
+        })
+    </script>
+}

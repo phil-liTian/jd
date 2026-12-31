@@ -1,0 +1,222 @@
+﻿@using Mc.Mall.Code;
+@using Mc.Mall.GeneralEntity;
+@using Mc.Custom.MP.WebSite.Util;
+@{
+    ViewBag.Title = "OSS文件下载工具";
+    //var HasPMS_ConfigEdit = CheckLoginUtil.IsHasPermission(Mc.Custom.MP.WebSite.Util.PermissionList.LeaseOrderList);
+}
+
+@section css{
+    <style type="text/css">
+        .modal-dialog .modal-body {
+            font-size: 16px;
+        }
+        /* 按钮样式 */
+        .table .btn.green {
+            color: white !important;
+            text-shadow: none;
+            background-color: #35aa47 !important;
+        }
+
+            .table .btn.green:hover, .table .btn.green:focus, .table .btn.green:active, .table .btn.green[disabled] {
+                background-color: #1d943b !important;
+                color: #fff !important;
+                outline: none !important;
+            }
+    </style>
+}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>@ViewBag.Title
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formSearch" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">OSS地址：</label>
+                            <div class="col-md-3">
+                                <input id="txtOSS" type="text" class="form-control" />
+                            </div>
+                            <div class="col-md-1">
+                                <input type="hidden" name="MallID" id="MallID" value="@ViewBag.mallID" />
+                                <button id="btnDownload" type="button" class="btn btn-primary" data-loading-text="下载中...">下载</button>
+                            </div>
+                        </div>
+                    </div>
+                    <!--<div class="form-actions fluid">
+                        <div class="col-md-offset-2 col-md-9 btnDiv">
+                                    <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                            <button id="btnExport" class="btn green" type="button"><i class="icon-search"></i>导出</button>
+                        </div>
+                    </div>-->
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+@section scripts
+{
+    <script src="~/assets/scripts/datetimeformat.js"></script>
+    <script type="text/javascript">
+        var mallId = '@ViewBag.MallID';
+        //var uploadFileInit = ;
+        var List = function () {
+            var data = {};
+            function btnLoading(obj) {
+                $('.btnDiv>button').attr('disabled', 'disabled');
+                $(obj).button('loading');
+            }
+            function btnReset(obj) {
+                $('.btnDiv>button').removeAttr('disabled');
+                $(obj).button('reset');
+            }
+            function downloadFile(url, name, obj, id) {
+                $(obj).data('loading-text', '下载中...').button('loading');
+                var xhr = new XMLHttpRequest();
+                xhr.open('GET', url +'?AuthType=2', true);    // 也可以使用POST方式，根据接口
+                xhr.responseType = "blob";  // 返回类型blob
+                xhr.setRequestHeader('SSOCookie', document.cookie);
+                // 定义请求完成的处理函数，请求前也可以增加加载框/禁用下载按钮逻辑
+                xhr.onload = function () {
+                    $(obj).button('reset');
+                    // 请求完成
+                    if (this.status === 200) {
+                        // 返回200
+                        var blob = this.response;
+                        var reader = new FileReader();
+                        if (this.response.type === "application/json") {
+                            reader.readAsText(blob);
+                            reader.onload = function (e) {
+                                var err = JSON.parse(e.target.result);
+                                App.showTips('下载失败，'+err.err);
+                            }
+                        } else {
+                            reader.readAsDataURL(blob);
+                            reader.onload = function (e) {
+
+                                // 转换完成，创建一个a标签用于下载
+                                var a = document.createElement('a');
+                                a.download = name;
+                                a.href = e.target.result;
+                                //console.log(e.target.result);
+                                $("body").append(a);  // 修复firefox中无法触发click
+                                a.click();
+                                $(a).remove();
+                            }
+                        }
+                    } else { console.log(this); }
+                };
+                xhr.onreadystatechange = function () {
+                    if (xhr.readyState === 4) {
+                        if (xhr.status != 200) {
+
+                            //console.log("使用备用下载");
+                            ////尝试使用备用下载
+                            //var a = document.createElement('a');
+                            //a.download = name;
+                            //a.href = App.currentDomainUrl + "Report/XYTGHParkingOrderListExportDownload?mallid=" + mallId + "&id=" + id;
+                            //$("body").append(a);  // 修复firefox中无法触发click
+                            //a.click();
+                            //$(a).remove();
+
+                            console.log("Error", xhr.statusText);
+                            App.showTips('下载失败！');
+                            $(obj).button('reset');
+                        }
+                    }
+                }
+                // 发送ajax请求
+                xhr.send()
+            }
+
+            function downloadFile1(url, name, obj) {
+                $(obj).data('loading-text', '下载中...').button('loading');
+                var srcUrl = url + '?AuthType=2';
+                $.ajax({
+                    url: srcUrl,
+                    type: "GET",
+                    headers: {
+                        SSOCookie: document.cookie
+                    },
+                    //dataFilter: function (res, type) {
+                    //    stringToBytes(res);
+                    //    //console.log(res);
+                    //},
+                    success: function (res, textStatus, jqXHR) {
+                        if (jqXHR.responseJSON === undefined) {
+                            var reader = new FileReader();
+                            var blob = new Blob([res], { type:jqXHR.getResponseHeader("content-Type") });
+                            //var blob = res.blob();
+                            reader.readAsDataURL(blob);
+                            reader.onload = function (e) {
+
+                                // 转换完成，创建一个a标签用于下载
+                                var a = document.createElement('a');
+                                a.download = name;
+                                a.href = e.target.result;
+                                console.log(e.target.result);
+                                $("body").append(a);  // 修复firefox中无法触发click
+                                a.click();
+                                $(a).remove();
+                            }
+                        } else {
+                            App.showTips('下载失败，' + res.err);
+                        }
+                    },
+                    complete: function (xhr, code) {
+                        console.log(code);
+                        $(obj).button('reset');
+                    }
+                })
+            }
+            function createFile(str,type) {
+                var bytes = window.atob(str),
+                    n = bytes.length,
+                    u8arr = new Uint8Array(n);
+                while (n--) {
+                    u8arr[n] = bytes.charCodeAt(n);
+                }
+                return new Blob([u8arr], { type: type });
+            }
+            function createDownload(res,type) {
+                var a = document.createElement("a");
+                a.href = window.URL.createObjectURL(createFile(res.Data,type)); //下载路径指向这个文件对象
+                a.download = res.Name;
+                document.body.appendChild(a);
+                a.click();    //指定页面自动下载文件
+            }
+            var form = $("#formList");
+            var handleForm = function () {
+
+
+            }
+            return {
+                init: function () {
+                    handleForm();
+                    $('#btnDownload').click(function () {
+                        var $this = $('#btnDownload');
+                        var url = $("#txtOSS").val();
+                        var name = "";
+                        downloadFile(url,name,this);
+                    })
+                    //getList();
+                },
+                setData: function (id) {
+                    data.ID = id;
+                }
+            };
+        }();
+
+        Window.appInit = function () {
+            List.init();
+        };
+
+    </script>
+}

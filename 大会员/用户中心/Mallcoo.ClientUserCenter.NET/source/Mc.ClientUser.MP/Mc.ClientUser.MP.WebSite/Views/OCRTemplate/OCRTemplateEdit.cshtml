@@ -1,0 +1,604 @@
+﻿@using Mc.Mall.Entity;
+@using Mc.ClientUser.Entity.OCRTemplate;
+@using Mc.Mall.Code;
+@using Mc.ClientUser.MP.WebSite.Models;
+@using Mc.ClientUser.Enum;
+@{
+    ViewBag.Title = "编辑模板";
+    var mallInfo = ViewBag.Mall == null ? new Mall() : ViewBag.Mall;
+    var templateInfo = ViewBag.Template == null ? new OcrShopTemplateEntrySpec() : ViewBag.Template as OcrShopTemplateEntrySpec;
+    var templateList = ViewBag.TemplateList == null ? new List<OcrShopTemplateRecord>() : ViewBag.TemplateList as List<OcrShopTemplateRecord>;
+    bool isHasEdit = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.OCRTemplateEdit);
+    bool isHasMcRuleShop = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.McRVShopRuleConfig);
+    var ocrMallLock = ViewBag.OcrMallLock == null ? new OcrShopAutomationLock() : ViewBag.OcrMallLock as OcrShopAutomationLock;
+}
+@section css
+{
+    <style>
+        .line-title {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+            .line-title h5 {
+                color: grey;
+            }
+
+            .line-title hr {
+                flex-grow: 1;
+            }
+
+        textarea.form-control {
+            resize: vertical;
+        }
+
+        .panel-body-version-item {
+            cursor: pointer;
+        }
+
+            .panel-body-version-item.active {
+                background-color: #eee;
+                cursor: default;
+            }
+
+                .panel-body-version-item.active i.icon-star {
+                    color: #f60;
+                    font-size: 32px;
+                }
+
+        .form-control.form-control-change {
+            border-color: #428bca;
+        }
+    </style>
+}
+<h3>
+    @ViewBag.Title (@templateInfo.ID) <small>@(mallInfo.Name)(@mallInfo.ID)</small>
+    @if (isHasMcRuleShop)
+    {
+        <span style="float:right;font-size:14px;margin-right:50px;">
+            <a class="btn green btn-sm" href="/OutSource/McRVShopRuleConfig?mId=@mallInfo.ID&shopId=@templateInfo.ShopID" target="_blank" class="btn default btn-xs black"><i class="icon-edit"></i>查看商户审核规则 </a>
+        </span>
+    }
+</h3>
+<hr />
+<div class="row">
+    <div class="col-md-offset-1 col-md-9">
+        <form id="form" action="#">
+            <div class="line-title">
+                <h5>历史版本</h5>
+                <hr />
+            </div>
+            <div class="row mb-3">
+                <div class="col-12 col-md-4">
+                    <div class="panel panel-default">
+                        <div class="panel-body panel-body-version-item active" data-type="1" data-id="@templateInfo.ID">
+                            <div><label>创建时间：</label><span class="UpdateOn">@templateInfo.CreateTime.ToString("yyyy-MM-dd HH:mm:ss")</span></div>
+                            <div><label>创建人员：</label><span class="Updator">@templateInfo.Creator</span></div>
+                            <div>
+                                <label>创建方式：</label><span class="Remark">@(templateInfo.EditType==0? EditType.Edit.GetDesc(): templateInfo.EditType.GetDesc())</span>
+                                <i class="icon-star pull-right"></i>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                @for (var i = 0; i < templateList.Count; i++)
+                {
+                    var item = templateList[i];
+                    var isHidden = i > 1;
+                    <div class="col-12 col-md-4 @(isHidden?"version-item-more":"")" style="@(isHidden?"display: none;":"")">
+                        <div class="panel panel-default">
+                            <div class="panel-body panel-body-version-item" data-type="2" data-id="@item.ID">
+                                <div><label>修改时间：</label>@item.UpdateTime.ToString("yyyy-MM-dd HH:mm:ss")</div>
+                                <div><label>修改人员：</label>@item.Updator</div>
+                                <div><label>修改方式：</label>@(item.EditType==0? EditType.Edit.GetDesc(): item.EditType.GetDesc())</div>
+                            </div>
+                        </div>
+                    </div>
+                }
+            </div>
+            <div class="row mb-3" style="@(templateList.Count>2?"":"display:none;")">
+                <div class="col-12 col-md-12 text-right">
+                    <button type="button" class="btn btn-link" id="btnVersionItemMore">更多</button>
+                </div>
+            </div>
+            <div class="row mb-3">
+                <div class="col-12 col-md-6">
+                    <div class="form-group">
+                        <label class="control-label">
+                            当前版本：<span id="currentVersion">@templateInfo.Version</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+            <div class="line-title">
+                <h5>基础配置</h5>
+                <hr />
+            </div>
+            <input type="hidden" id="ID" name="ID" value="@templateInfo.ID">
+            <input type="hidden" id="MallID" name="MallID" value="@mallInfo.ID">
+            <input type="hidden" id="ShopID" name="ShopID" value="@templateInfo.ShopID">
+            <div class="row mb-3">
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            <span class="required">*</span>商户
+                        </label>
+                        <span class="tooltips"></span>
+                        <div>
+                            <label id="selectShopID">@templateInfo.ShopName (@templateInfo.ShopID)</label>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            <span class="required">*</span>模板编号：
+                        </label>
+                        <span class="tooltips"></span>
+                        <div>
+                            <input class="form-control" name="TemplateCode" id="TemplateCode" value="@templateInfo.TemplateCode" required maxlength="20" />
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            <span class="required">*</span>模板等级：
+                        </label>
+                        <span class="tooltips"></span>
+                        <a href="javascript:;" class="btn btn-sm inline ocrTemplateLock" data-locktype="1" id="IsLockTemplateLevel">
+                            <i></i>
+                        </a>
+                        <div>
+                            <select class="form-control" name="TemplateIndependent" id="TemplateIndependent">
+                                <option value="0" @(templateInfo.TemplateIndependent == 0 ? "selected" : "")>0</option>
+                                <option value="1" @(templateInfo.TemplateIndependent == 1 ? "selected" : "")>1</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="line-title">
+                <h5>商户识别配置</h5>
+                <hr />
+            </div>
+            <div class="row">
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            <span class="required">*</span>商户一级识别符：
+                        </label>
+                        <span class="tooltips"></span>
+                        <a href="javascript:;" class="btn btn-sm inline ocrTemplateLock" data-locktype="2" id="IsLockShopAlias">
+                            <i></i>
+                        </a>
+                        <div>
+                            <textarea class="form-control" name="ShopAlias" id="ShopAlias" rows="2" required>@templateInfo.ShopAlias</textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            商户二级识别符：
+                        </label>
+                        <span class="tooltips"></span>
+                        @*<a href="javascript:;" class="btn btn-sm inline ocrTemplateLock" data-locktype="3" id="IsLockShopAlias2">
+                                <i></i>
+                            </a>*@
+                        <div>
+                            <textarea class="form-control" name="ShopAlias2" id="ShopAlias2" rows="2">@templateInfo.ShopAlias2</textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            模板划分识别符：
+                        </label>
+                        <span class="tooltips"></span>
+                        <div>
+                            <textarea class="form-control" name="TemplateDivide" id="TemplateDivide" rows="2">@templateInfo.TemplateDivide</textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            发票识别符：
+                        </label>
+                        <span class="tooltips"></span>
+                        <a href="javascript:;" class="btn btn-sm inline ocrTemplateLock" data-locktype="4" id="IsLockInvoiceAlias">
+                            <i></i>
+                        </a>
+                        <div>
+                            <textarea class="form-control" name="InvoiceAlias" id="InvoiceAlias" rows="2">@templateInfo.InvoiceAlias</textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="line-title">
+                <h5>金额识别配置</h5>
+                <hr />
+            </div>
+            <div class="row mb-3">
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            <span class="required">*</span>交易金额数值类型：
+                        </label>
+                        <span class="tooltips"></span>
+                        <div>
+                            <select class="form-control" name="TradeAmountNumType" id="TradeAmountNumType" required>
+                                <option value="0" @(templateInfo.TradeAmountNumType == 0 ? "selected" : "")>0</option>
+                                <option value="1" @(templateInfo.TradeAmountNumType == 1 ? "selected" : "")>1</option>
+                                <option value="2" @(templateInfo.TradeAmountNumType == 2 ? "selected" : "")>2</option>
+                                <option value="3" @(templateInfo.TradeAmountNumType == 3 ? "selected" : "")>3</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            <span class="required">*</span>交易金额上限：
+                        </label>
+                        <span class="tooltips"></span>
+                        <div>
+                            <input class="form-control" name="TradeAmountMax" id="TradeAmountMax" value="@templateInfo.TradeAmountMax" required min="10"
+                                   max="99999999" />
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            <span class="required">*</span>交易金额下限：
+                        </label>
+                        <span class="tooltips"></span>
+                        <div>
+                            <input class="form-control" name="TradeAmountMin" id="TradeAmountMin" value="@templateInfo.TradeAmountMin" required min="1" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            <span class="required">*</span>交易金额前置词：
+                        </label>
+                        <span class="tooltips"></span>
+                        <a href="javascript:;" class="btn btn-sm inline ocrTemplateLock" data-locktype="5" id="IsLockTradeAmountPrefix">
+                            <i></i>
+                        </a>
+                        <div>
+                            <textarea class="form-control" name="TradeAmountPrefix" id="TradeAmountPrefix" rows="2" required>@templateInfo.TradeAmountPrefix</textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="line-title">
+                <h5>日期时间识别配置</h5>
+                <hr />
+            </div>
+            <div class="row">
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            交易日期前置词：
+                        </label>
+                        <span class="tooltips"></span>
+                        <a href="javascript:;" class="btn btn-sm inline ocrTemplateLock" data-locktype="6" id="IsLockTradeDatePrefix">
+                            <i></i>
+                        </a>
+                        <div>
+                            <textarea class="form-control" name="TradeDatePrefix" id="TradeDatePrefix" rows="2">@templateInfo.TradeDatePrefix</textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            交易时间前置词：
+                        </label>
+                        <span class="tooltips"></span>
+                        <a href="javascript:;" class="btn btn-sm inline ocrTemplateLock" data-locktype="7" id="IsLockTradeTimePrefix">
+                            <i></i>
+                        </a>
+                        <div>
+                            <textarea class="form-control" name="TradeTimePrefix" id="TradeTimePrefix" rows="2">@templateInfo.TradeTimePrefix</textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            <span class="required">*</span>交易日期识别模式：
+                        </label>
+                        <span class="tooltips"></span>
+                        <div>
+                            <textarea class="form-control" name="TradeDateTpl" id="TradeDateTpl" rows="2">@templateInfo.TradeDateTpl</textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            <span class="required">*</span>交易时间识别模式：
+                        </label>
+                        <span class="tooltips"></span>
+                        <div>
+                            <textarea class="form-control" name="TradeTimeTpl" id="TradeTimeTpl" rows="2">@templateInfo.TradeTimeTpl</textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            <span class="required">*</span>交易日期逆序：
+                        </label>
+                        <span class="tooltips"></span>
+                        <div>
+                            <select class="form-control" name="TradeDateReverse" id="TradeDateReverse" required>
+                                <option value="0" @(templateInfo.TradeDateReverse == 0 ? "selected" : "")>0</option>
+                                <option value="1" @(templateInfo.TradeDateReverse == 1 ? "selected" : "")>1</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            <span class="required">*</span>交易时间逆序：
+                        </label>
+                        <span class="tooltips"></span>
+                        <div>
+                            <select class="form-control" name="TradeTimeReverse" id="TradeTimeReverse" required>
+                                <option value="0" @(templateInfo.TradeTimeReverse == 0 ? "selected" : "")>0</option>
+                                <option value="1" @(templateInfo.TradeTimeReverse == 1 ? "selected" : "")>1</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            <span class="required">*</span>允许时间零值：
+                        </label>
+                        <span class="tooltips"></span>
+                        <div>
+                            <select class="form-control" name="TradeTimeZero" id="TradeTimeZero" required>
+                                <option value="0" @(templateInfo.TradeTimeZero == 0 ? "selected" : "")>0</option>
+                                <option value="1" @(templateInfo.TradeTimeZero == 1 ? "selected" : "")>1</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            时间零值补偿：
+                        </label>
+                        <span class="tooltips"></span>
+                        <div>
+                            <input class="form-control" name="TradeTimeZeroDefault" id="TradeTimeZeroDefault" value="@templateInfo.TradeTimeZeroDefault" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="line-title">
+                <h5>流水号识别配置</h5>
+                <hr />
+            </div>
+            <div class="row mb-3">
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            <span class="required">*</span>流水号输出：
+                        </label>
+                        <span class="tooltips"></span>
+                        <div>
+                            <select class="form-control" name="TradeNoOut" id="TradeNoOut" required>
+                                <option value="0" @(templateInfo.TradeNoOut == 0 ? "selected" : "")>0</option>
+                                <option value="1" @(templateInfo.TradeNoOut == 1 ? "selected" : "")>1</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="form-group trade-no-out-check">
+                        <label class="control-label">
+                            <span class="required" style="display: none;">*</span>流水号类型：
+                        </label>
+                        <span class="tooltips"></span>
+                        <div>
+                            <select class="form-control" name="TradeNoType" id="TradeNoType">
+                                <option value="0" @(templateInfo.TradeNoType == 0 ? "selected" : "")>0</option>
+                                <option value="1" @(templateInfo.TradeNoType == 1 ? "selected" : "")>1</option>
+                                <option value="2" @(templateInfo.TradeNoType == 2 ? "selected" : "")>2</option>
+                                <option value="3" @(templateInfo.TradeNoType == 3 ? "selected" : "")>3</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="form-group trade-no-out-check">
+                        <label class="control-label">
+                            <span class="required" style="display: none;">*</span>流水号基础长度：
+                        </label>
+                        <span class="tooltips"></span>
+                        <div>
+                            <input class="form-control" name="TradeNoBaseLen" id="TradeNoBaseLen" value="@templateInfo.TradeNoBaseLen" min="0" max="30" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-12 col-md-4">
+                    <div class="form-group trade-no-out-check">
+                        <label class="control-label">
+                            <span class="required" style="display: none;">*</span>流水号起始位：
+                        </label>
+                        <span class="tooltips"></span>
+                        <div>
+                            <input class="form-control" name="TradeNoStart" id="TradeNoStart" value="@templateInfo.TradeNoStart" min="-100" max="100" />
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="form-group trade-no-out-check">
+                        <label class="control-label">
+                            <span class="required" style="display: none;">*</span>流水号最小长度：
+                        </label>
+                        <span class="tooltips"></span>
+                        <div>
+                            <input class="form-control" name="TradeNoMinLen" id="TradeNoMinLen" value="@templateInfo.TradeNoMinLen" min="0" max="30" />
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            流水号高级补全：
+                        </label>
+                        <span class="tooltips"></span>
+                        <div>
+                            <input class="form-control" name="TradeNoAdvcomp" id="TradeNoAdvcomp" value="@templateInfo.TradeNoAdvcomp" maxlength="20" />
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="row">
+                <div class="col-12 col-md-4">
+                    <div class="form-group trade-no-out-check">
+                        <label class="control-label">
+                            <span class="required" style="display: none;">*</span>流水号前置词：
+                        </label>
+                        <span class="tooltips"></span>
+                        <a href="javascript:;" class="btn btn-sm inline ocrTemplateLock" data-locktype="1" id="IsLockTradeNoPrefix">
+                            <i></i>
+                        </a>
+                        <div>
+                            <textarea class="form-control" name="TradeNoPrefix" id="TradeNoPrefix" rows="2">@templateInfo.TradeNoPrefix</textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="line-title">
+                <h5>其他识别配置</h5>
+                <hr />
+            </div>
+            <div class="row">
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            商场识别符：
+                        </label>
+                        <span class="tooltips"></span>
+                        <div>
+                            <textarea class="form-control" name="MallAlias" id="MallAlias" rows="2">@templateInfo.MallAlias</textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            风险识别符：
+                        </label>
+                        <span class="tooltips"></span>
+                        <div>
+                            <textarea class="form-control" name="RiskAlias" id="RiskAlias" rows="2">@templateInfo.RiskAlias</textarea>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-12 col-md-4">
+                    <div class="form-group">
+                        <label class="control-label">
+                            不可积分识别符：
+                        </label>
+                        <span class="tooltips"></span>
+                        <div>
+                            <textarea class="form-control" name="InvalidAlias" id="InvalidAlias" rows="2">@templateInfo.InvalidAlias</textarea>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <hr />
+            <div class="row">
+                <div class="col-md-12 text-right">
+                    @if (isHasEdit)
+                    {
+                        <button id="btnSave" class="btn green" type="button" tabindex="107">保存</button>
+                    }
+                    <button id="btnClear" class="btn default" type="reset" tabindex="108">重置</button>
+                </div>
+            </div>
+        </form>
+    </div>
+</div>
+<!-- BEGIN DELETE CONFIRM-->
+<div id="divConfirm" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div class="modal-body">
+                <p>你确定要切换模版吗？</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn green" id="btnConfirm">确定</button>
+                <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div id="help_icon">
+    <img src="/assets/img/help.png" style="display:inline !important;" alt="">
+</div>
+<div id="divLockStatusConfirm" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div class="modal-body">
+                <p>你确定要更新该模版锁定状态吗？</p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn green" id="btnLockStatusConfirm">确定</button>
+                <button type="button" data-dismiss="modal" class="btn default" id="btnLockStatusCancel">取消</button>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- END DELETE CONFIRM-->
+@section scripts
+{
+    <script type="text/javascript">
+        Window.appInit = function () {
+
+            Tools.CreateJs(Menu.siteUrl + 'assets/scripts/ocrtemplate/ocrtemplatetooltips.js', function () {
+                OcrTemplateTooltips.init();
+            });
+            Tools.CreateJs(Menu.siteUrl + 'assets/scripts/ocrtemplate/ocrtemplateedit.js', function () {
+                Edit.init();
+            });
+        }
+    </script>
+}

@@ -1,0 +1,1327 @@
+﻿@using Mc.Mall.GeneralEntity
+@using Mc.PayCenter.Entity.PayAccountConfig
+@using Mc.PayCenter.Entity;
+@using Mc.PayCenter.Enum
+@using Mc.Web.Util
+@using Mc.PayCenter.Enum.ShopPayAccount
+@using Mc.PayCenter.MP.Util
+@using Mc.PayCenter.MP.Models
+@{
+    var
+         shopAccount = ViewBag.ShopAccount == null ? new ShopAccount() : ViewBag.ShopAccount as ShopAccount;
+    var shopInfo = ViewBag.ApplyMentInfo == null ? new ShopWxApplyMentsInfo() : ViewBag.ApplyMentInfo as ShopWxApplyMentsInfo;
+    var shopOrder = ViewBag.ApplyMentOrder == null ? new ShopWxApplyMentOrder() : ViewBag.ApplyMentOrder as ShopWxApplyMentOrder;
+
+    var orgInfoList = ViewBag.ApplyOrgTypeInfoList == null ? new List<CommonDicInfo>() : ViewBag.ApplyOrgTypeInfoList as List<CommonDicInfo>;
+
+    var editType = ApplyMentEditType.OnlyLook;
+
+    if (shopOrder == null || shopOrder.ID <= 0)
+    {
+        editType = ApplyMentEditType.CanApply;
+    }
+    else
+    {
+        if (shopOrder.WxMerchantState == MerchantState.Frozen || shopOrder.WxMerchantState == MerchantState.Rejected || shopOrder.WxMerchantState == MerchantState.Canceled)
+        {
+            editType = ApplyMentEditType.CanApply;
+        }
+        else if (shopOrder.WxMerchantState == MerchantState.Finish)
+        {
+            editType = ApplyMentEditType.OnlyEditSettlement;
+        }
+    }
+
+
+    ViewBag.Title = shopInfo.ID > 0 ? "编辑商户支付账号" : "新增商户支付账号";
+    var defaultSrc = WebConfig.Site_i1 + "mc/35cab87c-dd16-4cca-8890-1d3f12ccd7f8_500x1_3_0_0.jpg";
+}
+
+@section  css{
+    <style>
+        .yz-uploadimg-item {
+            float: left;
+            position: relative;
+            display: table;
+            width: 150px;
+            height: 64px;
+            color: #3598dc;
+            margin-right: 10px;
+            margin-bottom: 10px;
+            cursor: pointer;
+        }
+
+            .yz-uploadimg-item img {
+                position: absolute;
+                max-height: 100%;
+                max-height: 100%;
+                top: 0;
+                right: 0;
+                bottom: 0;
+                left: 0;
+                margin: auto;
+                z-index: 3;
+            }
+
+            .yz-uploadimg-item:after {
+                content: "";
+                position: absolute;
+                top: 0;
+                left: 0;
+                width: 100%;
+                height: 100%;
+                width: 100%;
+                height: 100%;
+                border: 1px solid #ddd;
+            }
+
+        .yz-uploadimg-text {
+            display: table-cell;
+            text-align: center;
+            vertical-align: middle;
+        }
+
+        .yz-file-clear {
+            display: none;
+            position: absolute;
+            top: 0px;
+            right: 0px;
+            width: 35px;
+            height: 17px;
+            line-height: 17px;
+            text-align: center;
+            background-color: #837b73;
+            font-size: 12px;
+            color: #fff;
+            cursor: pointer;
+            z-index: 4;
+        }
+
+            .yz-file-clear:after {
+                content: "删除";
+            }
+
+        .yz-uploadimg-item:hover .yz-file-clear {
+            display: block;
+        }
+
+        .disabled.uploadimg .uploadifive-button {
+            display: none;
+        }
+
+        .disabled.uploadimg a.btn-disabled {
+            display: block;
+        }
+
+        .uploadimg a.btn-disabled {
+            float: left;
+            background-color: #888888;
+            color: #ffffff;
+            width: 56px;
+            height: 25px;
+            text-align: center;
+            line-height: 25px;
+            vertical-align: middle;
+            text-decoration: none;
+            cursor: pointer;
+            border-radius: 2px !important;
+            display: none;
+            margin: 5px 0 3px 0;
+        }
+
+        .bootstrap-touchspin input {
+            width: 46px !important;
+            margin-right: -20px;
+        }
+    </style>
+}
+
+<div class="row">
+    <div class="col-md-12">
+
+
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-user"></i>@ViewBag.Title</div>
+            </div>
+            <div class="portlet-body form">
+                <!-- BEGIN FORM-->
+                <form id="formShop" class="form-horizontal" action="#">
+                    <input id="mallID" name="MallId" type="hidden" value="@ViewBag.CurrenMallId" />
+                    <input id="accountId" type="hidden" value="@shopAccount.ID" />
+                    <input id="shopID" type="hidden" value="@shopAccount.ShopID" />
+                    <input id="initVersion" type="hidden" value="@shopInfo.Version" />
+                    <input id="Id" type="hidden" value="@shopInfo.ID" />
+                    <input id="accountType" type="hidden" value="@ViewBag.AccountType" />
+                    <input id="platformAccountId" type="hidden" value="@ViewBag.PlatformAccountId" />
+                    <input id="hiddenBankAccountType" type="hidden" value="@(shopInfo.BankAccountType==BankAccountType.PrivateAccount?"2":"1")" />
+                    <div class="form-body">
+                        <fieldset>
+                            <legend>基本信息</legend>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">名称：</label>
+                                        <div class="col-md-9">
+                                            <label id="shopName">@(ViewBag.MerchantName)</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">类型：</label>
+                                        <div class="col-md-9">
+                                            <label id="shopType">@(ViewBag.AccountDesc)</label>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>商户简称：</label>
+                                        <div class="col-md-9">
+                                            <input id="shopShortName" name="ShopShortName" type="text" placeholder="" class="form-control checkNameLength required" value="@(shopInfo.ShopShortName)" @(editType == ApplyMentEditType.CanApply ? "" : "disabled=\"disabled\"") maxlength="60">
+                                            <div class="help-block text-muted">简称将在c端显示，请使用例如：优衣库（上海大悦城店）类似名称</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>店铺名称：</label>
+                                        <div class="col-md-9">
+                                            <input id="storeName" name="StoreName" type="text" placeholder="" class="form-control required" value="@(ViewBag.MerchantName)" @(editType == ApplyMentEditType.CanApply ? "" : "disabled=\"disabled\"") maxlength="100">
+                                            <div class="help-block text-muted">填写用户端店铺全称</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>店铺链接：</label>
+                                        <div class="col-md-9">
+                                            <input id="storeUrl" name="StoreUrl" type="text" placeholder="" class="form-control" readonly="readonly" value="@(ViewBag.LinkUrl)">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </fieldset>
+                        <fieldset>
+                            <legend>企业相关信息</legend>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>申请主体类型：</label>
+                                        <div class="col-md-9">
+                                            <select id="orgType" name="OrganizationType" class="form-control select2me required" @(editType == ApplyMentEditType.CanApply ? "" : "disabled=\"disabled\"")>
+
+                                                @if ((shopInfo.ID > 0 && shopInfo.OrganizationType == OrganizationType.Enterprise || orgInfoList != null && orgInfoList.Where(p => p.Id == 30 && p.IsSupport).FirstOrDefault() != null)
+                                                   || (shopInfo.ID <= 0 || shopInfo.OrganizationType == OrganizationType.None) && orgInfoList != null && orgInfoList.Where(p => p.Id == 30 && p.IsSupport).FirstOrDefault() != null)
+                                                {
+                                                    <option value="30" @(shopInfo.OrganizationType == OrganizationType.Enterprise ? "selected" : "")>企业：营业执照上的主体类型一般为有限公司、有限责任公司</option>
+                                                }
+                                                @if ((shopInfo.ID > 0 && shopInfo.OrganizationType == OrganizationType.SmallBusiness || orgInfoList != null && orgInfoList.Where(p => p.Id == 10 && p.IsSupport).FirstOrDefault() != null)
+                                                    || (shopInfo.ID <= 0 || shopInfo.OrganizationType == OrganizationType.None) && orgInfoList != null && orgInfoList.Where(p => p.Id == 10 && p.IsSupport).FirstOrDefault() != null)
+                                                {
+                                                    <option value="10" @(shopInfo.OrganizationType == OrganizationType.SmallBusiness ? "selected" : "")>小微商户：指无营业执照的商户</option>
+                                                }
+                                                @if ((shopInfo.ID > 0 && shopInfo.OrganizationType == OrganizationType.PersonalSeller || orgInfoList != null && orgInfoList.Where(p => p.Id == 15 && p.IsSupport).FirstOrDefault() != null)
+                                                    || (shopInfo.ID <= 0 || shopInfo.OrganizationType == OrganizationType.None) && orgInfoList != null && orgInfoList.Where(p => p.Id == 15 && p.IsSupport).FirstOrDefault() != null)
+                                                {
+                                                    <option value="15" @(shopInfo.OrganizationType == OrganizationType.PersonalSeller ? "selected" : "")>个人卖家：指无营业执照，已持续从事电子商务经营活动满6个月，且期间经营收入累计超过20万元</option>
+                                                }
+                                                @if ((shopInfo.ID > 0 && shopInfo.OrganizationType == OrganizationType.IndividualBusiness || orgInfoList != null && orgInfoList.Where(p => p.Id == 20 && p.IsSupport).FirstOrDefault() != null)
+                                                    || (shopInfo.ID <= 0 || shopInfo.OrganizationType == OrganizationType.None) && orgInfoList != null && orgInfoList.Where(p => p.Id == 20 && p.IsSupport).FirstOrDefault() != null)
+                                                {
+                                                    <option value="20" @(shopInfo.OrganizationType == OrganizationType.IndividualBusiness ? "selected" : "")>个体工商户：营业执照上的主体类型一般为个体户、个体工商户、个体经营</option>
+                                                }
+                                                @if ((shopInfo.ID > 0 && shopInfo.OrganizationType == OrganizationType.Institutions || orgInfoList != null && orgInfoList.Where(p => p.Id == 35 && p.IsSupport).FirstOrDefault() != null)
+                                                    || (shopInfo.ID <= 0 || shopInfo.OrganizationType == OrganizationType.None) && orgInfoList != null && orgInfoList.Where(p => p.Id == 35 && p.IsSupport).FirstOrDefault() != null)
+                                                {
+                                                    <option value="35" @(shopInfo.OrganizationType == OrganizationType.Institutions ? "selected" : "")>事业单位：包括国内各类事业单位，如：医疗、教育、学校等单位。</option>
+                                                }
+                                                @if ((shopInfo.ID > 0 && shopInfo.OrganizationType == OrganizationType.GovernmentOrg || orgInfoList != null && orgInfoList.Where(p => p.Id == 40 && p.IsSupport).FirstOrDefault() != null)
+                                                    || (shopInfo.ID <= 0 || shopInfo.OrganizationType == OrganizationType.None) && orgInfoList != null && orgInfoList.Where(p => p.Id == 40 && p.IsSupport).FirstOrDefault() != null)
+                                                {
+                                                    <option value="40" @(shopInfo.OrganizationType == OrganizationType.GovernmentOrg ? "selected" : "")>政府机关：包括各级、各类政府机关，如机关党委、税务、民政、人社、工商、商务、市监等。</option>
+                                                }
+                                                @if ((shopInfo.ID > 0 && shopInfo.OrganizationType == OrganizationType.OtherOrg || orgInfoList != null && orgInfoList.Where(p => p.Id == 50 && p.IsSupport).FirstOrDefault() != null)
+                                                    || (shopInfo.ID <= 0 || shopInfo.OrganizationType == OrganizationType.None) && orgInfoList != null && orgInfoList.Where(p => p.Id == 50 && p.IsSupport).FirstOrDefault() != null)
+                                                {
+                                                    <option value="50" @(shopInfo.OrganizationType == OrganizationType.OtherOrg ? "selected" : "")>社会组织：包括社会团体、民办非企业、基金会、基层群众性自治组织、农村集体经济组织等组织。</option>
+                                                }
+                                            </select>
+                                        </div>
+
+
+                                    </div>
+                                </div>
+                            </div>
+                        </fieldset>
+                        <fieldset id="businessLicenseField">
+                            <legend>营业执照/登记证书信息</legend>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>证件扫描件：</label>
+                                        <div class="col-md-6">
+                                            <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                <div class="fileupload-new thumbnail" style="" onclick="Edit.showPhoto(this)">
+                                                    @{
+                                                        var src = ImageUtility.FormatImgUrl(shopInfo.BusinessLicensePicture, 0, 0, PhotoResizeTypeEnum.WidthBase);
+                                                        src = string.IsNullOrEmpty(src) ? defaultSrc : src;
+                                                    }
+                                                    <img id="imgBusinessLicense" style="width: 360px;height:200px" defaultsrc="@defaultSrc" src="@src" alt="" />
+                                                </div>
+                                                <div>
+                                                    @if (editType == ApplyMentEditType.CanApply)
+                                                    {
+                                                        <input id="businessLicenseUploadify" type="file" style="width: 100px; display: none;" />
+                                                        <button type="button" class="btnDelete" id="btnRemoveBusinessLicense" style="width:56px;height:25px; margin:5px 0 0 2px;">删除</button>
+                                                    }
+                                                    <input id="businessLicensePicture" name="BusinessLicensePicture" type="hidden" class=" m-wrap" value="@shopInfo.BusinessLicensePicture" photowidth="" photoheight="">
+                                                    <input id="businessLicenseCopy" name="BusinessLicenseCopy" type="hidden" class=" m-wrap" value="@shopInfo.BusinessLicenseCopy">
+                                                </div>
+                                                <div id="divQueueForUploadifyBusinessLicensePicture" style="margin-top:5px;"></div>
+                                            </div>
+                                            <span class="label label-danger">注意!</span>
+                                            <span style="margin:10px auto;">
+                                                1、主体为“个体工商户/企业”时，请上传营业执照的证件图片。
+                                                <br />
+                                                2、主体为“党政、机关及事业单位/其他组织”时，请上传登记证书的证件图片。
+                                                <br />
+                                                3、图片要求：
+                                                <br />
+                                                （1）请上传证件的彩色扫描件或彩色数码拍摄件，黑白复印件需加盖公章（公章信息需完整） 。
+                                                <br />
+                                                （2）不得添加无关水印（非微信支付商户申请用途的其他水印）。
+                                                <br />
+                                                （3）需提供证件的正面拍摄件，完整、照面信息清晰可见。信息不清晰、扭曲、压缩变形、反光、不完整均不接受。
+                                                <br />
+                                                （4）不接受二次剪裁、翻拍、PS的证件照片
+                                                <br />
+                                                （5）图片仅支持JPG、BMP、PNG格式，文件大小不能超过2M
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row" id="businessCertTypeDiv">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>证件类型：</label>
+                                        <div class="col-md-9">
+                                            <select id="businessCertType" name="BusinessCertType" class="form-control" @(editType == ApplyMentEditType.CanApply ? "" : "disabled=\"disabled\"")>
+
+                                                @if (shopInfo.OrganizationType == OrganizationType.GovernmentOrg)
+                                                {
+
+                                                    <option value="1" @(shopInfo.BusinessCertType == BusinessCertType.CERTIFICATE_TYPE_2389 ? "selected" : "")>统一社会信用代码</option>
+                                                }
+                                                else if (shopInfo.OrganizationType == OrganizationType.Institutions)
+                                                {
+                                                    <option value="10" @(shopInfo.BusinessCertType == BusinessCertType.CERTIFICATE_TYPE_2388 ? "selected" : "")>事业单位法人证书</option>
+                                                }
+                                                else if (shopInfo.OrganizationType == OrganizationType.OtherOrg)
+                                                {
+                                                    <option value="1" @(shopInfo.BusinessCertType == BusinessCertType.CERTIFICATE_TYPE_2389 ? "selected" : "")>统一社会信用代码</option>
+                                                    <option value="2" @(shopInfo.BusinessCertType == BusinessCertType.CERTIFICATE_TYPE_2394 ? "selected" : "")>社会团体法人登记证书</option>
+                                                    <option value="3" @(shopInfo.BusinessCertType == BusinessCertType.CERTIFICATE_TYPE_2395 ? "selected" : "")>民办非企业单位登记证书</option>
+                                                    <option value="4" @(shopInfo.BusinessCertType == BusinessCertType.CERTIFICATE_TYPE_2396 ? "selected" : "")>基金会法人登记证书</option>
+                                                    <option value="5" @(shopInfo.BusinessCertType == BusinessCertType.CERTIFICATE_TYPE_2399 ? "selected" : "")>宗教活动场所登记证</option>
+                                                    <option value="6" @(shopInfo.BusinessCertType == BusinessCertType.CERTIFICATE_TYPE_2400 ? "selected" : "")>政府部门下发的其他有效证明文件</option>
+                                                    <option value="7" @(shopInfo.BusinessCertType == BusinessCertType.CERTIFICATE_TYPE_2520 ? "selected" : "")>执业许可证/执业证</option>
+                                                    <option value="8" @(shopInfo.BusinessCertType == BusinessCertType.CERTIFICATE_TYPE_2521 ? "selected" : "")>基层群众性自治组织特别法人统一社会信用代码证</option>
+                                                    <option value="9" @(shopInfo.BusinessCertType == BusinessCertType.CERTIFICATE_TYPE_2522 ? "selected" : "")>农村集体经济组织登记证</option>
+                                                }
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>证件注册号:</label>
+                                        <div class="col-md-9">
+                                            <input id="businessLicenseNumber" name="BusinessLicenseNumber" type="text" placeholder="" class="form-control" @(editType == ApplyMentEditType.CanApply ? "" : "disabled=\"disabled\"") value="@(shopInfo.BusinessLicenseNumber)" maxlength="18">
+                                            <div class="help-block text-muted">1、主体为“个体工商户/企业”时，请填写营业执照上的注册号/统一社会信用代码，须为15位数字或 18位数字|大写字母。</div>
+                                            <div class="help-block text-muted">2、主体为“党政、机关及事业单位/其他组织”时，请填写登记证书的证书编号。</div>
+                                            <div class="help-block text-muted">示例值：123456789012345678</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>注册商户名称：</label>
+                                        <div class="col-md-9">
+                                            <input id="merchantName" name="MerchantName" type="text" placeholder="" maxlength="110" class="form-control checkMerchantName" @(editType == ApplyMentEditType.CanApply ? "" : "disabled=\"disabled\"") value="@(shopInfo.MerchantName)">
+                                            <div class="help-block text-muted">1、请填写营业执照/登记证书的商家名称，2~110个字符，支持括号 。</div>
+                                            <div class="help-block text-muted">2、个体工商户/党政、机关及事业单位，不能以“公司”结尾。</div>
+                                            <div class="help-block text-muted">3、个体工商户，若营业执照上商户名称为空或为“无”，请填写"个体户+经营者姓名"，如“个体户张三” 。</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>经营者/法定代表人姓名：</label>
+                                        <div class="col-md-9">
+                                            <input id="legalPerson" name="LegalPerson" type="text" placeholder="" maxlength="128" @(editType == ApplyMentEditType.CanApply ? "" : "disabled=\"disabled\"") class="form-control checkLegalPerson" value="@(shopInfo.LegalPerson)">
+                                            <div class="help-block text-muted">1、请填写证件的经营者/法定代表人姓名</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row" id="companyAddressDiv">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>注册地址：</label>
+                                        <div class="col-md-9">
+                                            <input id="companyAddress" name="CompanyAddress" type="text" placeholder="" @(editType == ApplyMentEditType.CanApply ? "" : "disabled=\"disabled\"") class="form-control checkCompanyAddress" value="@(shopInfo.CompanyAddress)">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row businessTimerow">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>证件是否长期有效：</label>
+                                        <div class="col-md-9">
+                                            <div class="radio-list" style="display:flex;align-items:center;">
+                                                <input style="margin-left:0;" name="businessTime" type="radio" value="2" @(shopInfo.BusinessTimeType == ValidTimeType.LongTime ? "checked" : "") />
+                                                <span>是</span>
+                                                <input style="margin-left:0;" name="businessTime" type="radio" value="1" @((shopInfo.BusinessTimeType == ValidTimeType.FixedTime || shopInfo.BusinessTimeType == ValidTimeType.None) ? "checked" : "") />
+                                                <span>否</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row businessTimerow">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>证件有效期开始时间：</label>
+                                        <div class="col-md-9">
+                                            <div class="input-group date form_datetime" style="width: 200px;">
+                                                <input id="businessBeginTime" name="BusinessBeginTime" style="width:130px;" type="text" size="16" class="form-control"
+                                                       value="@(shopInfo.BusinessBeginTime == DateTime.MinValue ? "" : shopInfo.BusinessBeginTime.ToString("yyyy-MM-dd"))" placeholder="开始时间" autocomplete="off">
+                                                <span class="input-group-btn">
+                                                    <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row businessTimerow" id="businessEndTimeDiv" style="@(shopInfo.BusinessTimeType== ValidTimeType.LongTime?"display:none":"")">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>证件有效期结束时间：</label>
+                                        <div class="col-md-9">
+                                            <div class="input-group date form_datetime" style="width: 200px;">
+                                                <input id="businessEndTime" name="BusinessEndTime" style="width:130px;" type="text" size="16" class="form-control checkBusinessTime"
+                                                       value="@(shopInfo.BusinessEndTime == DateTime.MinValue ? "" : shopInfo.BusinessEndTime.ToString("yyyy-MM-dd"))"
+                                                       placeholder="结束时间" autocomplete="off">
+                                                <span class="input-group-btn">
+                                                    <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </fieldset>
+
+                        <fieldset>
+                            <legend>经营者/法人信息</legend>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>经营者/法人证件类型：</label>
+                                        <div class="col-md-9">
+                                            <select id="idDocType" name="IDDocType" class="form-control" @(editType == ApplyMentEditType.CanApply ? "" : "disabled=\"disabled\"")>
+                                                @if (shopInfo != null && shopInfo.ID > 0 && (shopInfo.OrganizationType == OrganizationType.SmallBusiness
+                                                    || shopInfo.OrganizationType == OrganizationType.PersonalSeller || shopInfo.OrganizationType == OrganizationType.GovernmentOrg))
+                                                {
+                                                    <option value="1" @(shopInfo.IDDocType == IdentificationType.MainlandIDcard ? "selected" : "")>中国大陆居民-身份证</option>
+                                                }
+                                                else
+                                                {
+                                                    <option value="1" @(shopInfo.IDDocType == IdentificationType.MainlandIDcard ? "selected" : "")>中国大陆居民-身份证</option>
+                                                    <option value="2" @(shopInfo.IDDocType == IdentificationType.OverseaPassport ? "selected" : "")>其他国家或地区居民-护照</option>
+                                                    <option value="4" @(shopInfo.IDDocType == IdentificationType.HongKong ? "selected" : "")>中国香港居民–来往内地通行证</option>
+                                                    <option value="8" @(shopInfo.IDDocType == IdentificationType.Macao ? "selected" : "")>中国澳门居民–来往内地通行证</option>
+                                                    <option value="16" @(shopInfo.IDDocType == IdentificationType.TaiWan ? "selected" : "")>中国台湾居民–来往大陆通行证</option>
+                                                    <option value="32" @(shopInfo.IDDocType == IdentificationType.ForeignResident ? "selected" : "")> 外国人居留证 </option>
+                                                    <option value="64" @(shopInfo.IDDocType == IdentificationType.HongKongMacaoResident ? "selected" : "")> 港澳居民证 </option>
+                                                    <option value="128" @(shopInfo.IDDocType == IdentificationType.TaiWanResident ? "selected" : "")> 台湾居民证 </option>
+                                                }
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row IdCard">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>身份证人像面照片：</label>
+                                        <div class="col-md-6">
+                                            <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                <div class="fileupload-new thumbnail" style="" onclick="Edit.showPhoto(this)">
+                                                    @{
+                                                        var srcIDCard = ImageUtility.FormatImgUrl(shopInfo.IDCardPicture, 0, 0, PhotoResizeTypeEnum.WidthBase);
+                                                        srcIDCard = string.IsNullOrEmpty(srcIDCard) ? defaultSrc : srcIDCard;
+                                                    }
+                                                    <img id="imgIdCardPicture" style="width: 360px;height:200px" defaultsrc="@defaultSrc" src="@srcIDCard" alt="" />
+                                                </div>
+                                                <div>
+                                                    @if (editType == ApplyMentEditType.CanApply)
+                                                    {
+                                                        <input id="idCardPictureUploadify" type="file" style="width: 100px; display: none;" />
+                                                        <button type="button" class="btnDelete" id="btnRemoveIDCardPicture" style="width:56px;height:25px; margin:5px 0 0 2px;">删除</button>
+                                                    }
+                                                    <input id="idCardPicture" name="IDCardPicture" type="hidden" class=" m-wrap" value="@shopInfo.IDCardPicture" photowidth="" photoheight="">
+                                                    <input id="idCardCopy" name="IDCardCopy" type="hidden" class=" m-wrap" value="@shopInfo.IDCardCopy" photowidth="" photoheight="">
+                                                </div>
+                                                <div id="divQueueForUploadifyidCardPicture" style="margin-top:5px;"></div>
+                                            </div>
+                                            <span style="margin:10px auto;"> 请上传经营者 / 法定代表人的身份证人像面照片。</span>
+                                            <br />
+                                            <span style="margin:10px auto;"> 图片仅支持JPG、BMP、PNG格式，文件大小不能超过2M。</span>
+
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row IdCard">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>身份证国徽面照片：</label>
+                                        <div class="col-md-6">
+                                            <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                <div class="fileupload-new thumbnail" style="" onclick="Edit.showPhoto(this)">
+                                                    @{
+                                                        var srcIDCardNational = ImageUtility.FormatImgUrl(shopInfo.IDCardNationalPicture, 0, 0, PhotoResizeTypeEnum.WidthBase);
+                                                        srcIDCardNational = string.IsNullOrEmpty(srcIDCardNational) ? defaultSrc : srcIDCardNational;
+                                                    }
+                                                    <img id="imgIDCardNationalPicture" style="width: 360px;height:200px" defaultsrc="@defaultSrc" src="@srcIDCardNational" alt="" />
+                                                </div>
+                                                <div>
+                                                    @if (editType == ApplyMentEditType.CanApply)
+                                                    {
+                                                        <input id="idCardNationalUploadify" type="file" style="width: 100px; display: none;" />
+                                                        <button type="button" class="btnDelete" id="btnRemoveNationalPicture" style="width:56px;height:25px; margin:5px 0 0 2px;">删除</button>
+                                                    }
+                                                    <input id="idCardNationalPicture" name="IDCardNationalPicture" type="hidden" class=" m-wrap" value="@shopInfo.IDCardNationalPicture" photowidth="" photoheight="">
+                                                    <input id="idCardNational" name="IDCardNational" type="hidden" class=" m-wrap" value="@shopInfo.IDCardNational" photowidth="" photoheight="">
+                                                </div>
+                                                <div id="divQueueForUploadifyIdCardNational" style="margin-top:5px;"></div>
+                                            </div>
+                                            <span style="margin:10px auto;"> 请上传经营者 / 法定代表人的身份证国徽面照片。</span>
+                                            <br />
+                                            <span style="margin:10px auto;"> 图片仅支持JPG、BMP、PNG格式，文件大小不能超过2M。</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row IdCard">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>身份证姓名：</label>
+                                        <div class="col-md-9">
+                                            <input id="idCardName" name="IDCardName" maxlength="30" @(editType == ApplyMentEditType.CanApply ? "" : "disabled=\"disabled\"") type="text" placeholder="" class="form-control checkidCardName" value="@(shopInfo.IDCardName)">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row IdCard">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>身份证号码：</label>
+                                        <div class="col-md-9">
+                                            <input id="idCardNumber" name="IDCardNumber" type="text" placeholder="" @(editType == ApplyMentEditType.CanApply ? "" : "disabled=\"disabled\"") class="form-control checkLegalpersonIdCard" value="@(shopInfo.IDCardNumber)">
+                                            <div class="help-block text-muted">
+                                                15位数字或17位数字+1位数字|X
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+
+
+                            <div class="row IdCard">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>身份证居住地：</label>
+                                        <div class="col-md-9">
+                                            <input id="idCardAddress" name="IdCardAddress" type="text" placeholder="" @(editType == ApplyMentEditType.CanApply ? "" : "disabled=\"disabled\"") class="form-control" value="@(shopInfo.IdCardAddress)">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+
+
+
+
+
+
+                            <div class="row IdCard" id="idCardInfoDiv">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>身份证是否长期有效：</label>
+                                        <div class="col-md-9">
+                                            <div class="radio-list" style="display:flex;align-items:center;">
+                                                <input style="margin-left:0;" name="idCardTime" type="radio" value="2" @(shopInfo.IDCardTimeType == ValidTimeType.LongTime ? "checked" : "") />
+                                                <span>是</span>
+                                                <input style="margin-left:0;" name="idCardTime" type="radio" value="1" @((shopInfo.IDCardTimeType == ValidTimeType.FixedTime || shopInfo.IDCardTimeType == ValidTimeType.None) ? "checked" : "") />
+                                                <span>否</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+
+                            <div class="row IdCard">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>身份证有效期开始时间：</label>
+                                        <div class="col-md-9">
+                                            <div class="input-group date form_datetime" style="width: 200px;">
+                                                <input id="idCardBeginTime" name="IDCardBeginTime" type="text" size="16" class="form-control"
+                                                       value="@(shopInfo.IDCardBeginTime == DateTime.MinValue ? "" : shopInfo.IDCardBeginTime.ToString("yyyy-MM-dd"))" placeholder="开始时间"
+                                                       autocomplete="off">
+                                                <span class="input-group-btn">
+                                                    <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row IdCard" id="idCardEndTimeDiv" style="@(shopInfo.IDCardTimeType== ValidTimeType.LongTime?"display:none":"")">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>身份证有效期结束时间：</label>
+                                        <div class="col-md-9">
+                                            <div class="input-group date form_datetime" style="width: 200px;">
+                                                <input id="idCardEndTime" name="IDCardEndTime" type="text" size="16" readonly="" class="form-control" placeholder="结束时间"
+                                                       value="@(shopInfo.IDCardEndTime == DateTime.MinValue ? "" : shopInfo.IDCardEndTime.ToString("yyyy-MM-dd"))"
+                                                       autocomplete="off">
+                                                <span class="input-group-btn">
+                                                    <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+
+
+                            <div class="row idDoc">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>证件正面照：</label>
+                                        <div class="col-md-6">
+                                            <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                <div class="fileupload-new thumbnail" style="" onclick="Edit.showPhoto(this)">
+                                                    @{
+                                                        var srcIdDoc = ImageUtility.FormatImgUrl(shopInfo.IDDocCopyPicture, 0, 0, PhotoResizeTypeEnum.WidthBase);
+                                                        srcIdDoc = string.IsNullOrEmpty(srcIdDoc) ? defaultSrc : srcIdDoc;
+                                                    }
+                                                    <img id="imgIdDocCopyPicture" style="width: 360px;height:200px" defaultsrc="@defaultSrc" src="@srcIdDoc" alt="" />
+                                                </div>
+                                                <div>
+
+                                                    @if (editType == ApplyMentEditType.CanApply)
+                                                    {
+                                                        <input id="idDocCopyPictureUploadify" type="file" style="width: 100px; display: none;" />
+                                                        <button class="btnDelete" type="button" id="btnRemoveIdDocCopyPicture" style="width:56px;height:25px; margin:5px 0 0 2px;">删除</button>
+                                                    }
+                                                    <input id="idDocCopyPicture" name="IDDocCopyPicture" type="hidden" class=" m-wrap" value="@shopInfo.IDDocCopyPicture" photowidth="" photoheight="">
+                                                    <input id="idDocCopy" name="IDDocCopy" type="hidden" class=" m-wrap" value="@shopInfo.IDDocCopy" photowidth="" photoheight="">
+                                                </div>
+                                                <div id="divQueueForUploadifyIdDocCopy" style="margin-top:5px;"></div>
+                                            </div>
+                                            <span style="margin:10px auto;"> 图片仅支持JPG、BMP、PNG格式，文件大小不能超过2M。</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row idDoc">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>证件反面照：</label>
+                                        <div class="col-md-6">
+                                            <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                <div class="fileupload-new thumbnail" style="" onclick="Edit.showPhoto(this)">
+                                                    @{
+                                                        var srcIdDocBack = ImageUtility.FormatImgUrl(shopInfo.IDDocCopyBackPicture, 0, 0, PhotoResizeTypeEnum.WidthBase);
+                                                        srcIdDocBack = string.IsNullOrEmpty(srcIdDocBack) ? defaultSrc : srcIdDocBack;
+                                                    }
+                                                    <img id="imgIdDocCopyBackPicture" style="width: 360px;height:200px" defaultsrc="@defaultSrc" src="@srcIdDocBack" alt="" />
+                                                </div>
+                                                <div>
+                                                    @if (editType == ApplyMentEditType.CanApply)
+                                                    {
+                                                        <input id="idDocCopyBackPictureUploadify" type="file" style="width: 100px; display: none;" />
+                                                        <button class="btnDelete" type="button" id="btnRemoveIdDocCopyBackPicture" style="width:56px;height:25px; margin:5px 0 0 2px;">删除</button>
+                                                    }
+                                                    <input id="idDocCopyBackPicture" name="IDDocCopyBackPicture" type="hidden" class=" m-wrap" value="@shopInfo.IDDocCopyBackPicture" photowidth="" photoheight="">
+                                                    <input id="idDocCopyBack" name="IDDocCopyBack" type="hidden" class=" m-wrap" value="@shopInfo.IDDocCopyBack" photowidth="" photoheight="">
+                                                </div>
+                                                <div id="divQueueForUploadifyIdDocCopyBack" style="margin-top:5px;"></div>
+                                            </div>
+                                            <span style="margin:10px auto;"> 图片仅支持JPG、BMP、PNG格式，文件大小不能超过2M。</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+
+
+
+                            <div class="row idDoc" id="idDocInfoDiv">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>证件姓名：</label>
+                                        <div class="col-md-9">
+                                            <input id="idDocName" name="IDDocName" type="text" placeholder="" @(editType == ApplyMentEditType.CanApply ? "" : "disabled=\"disabled\"") class="form-control" value="@(shopInfo.IDDocName)">
+                                            <div class="help-block text-muted">
+                                                请填写经营者/法人姓名。
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row idDoc">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>证件号码：</label>
+                                        <div class="col-md-9">
+                                            <input id="idDocNumber" name="IDDocNumber" type="text" maxlength="11" placeholder="" @(editType == ApplyMentEditType.CanApply ? "" : "disabled=\"disabled\"") class="form-control" value="@(shopInfo.IDDocNumber)">
+                                            <div class="help-block text-muted">
+                                                7~11位 数字|字母|连字符 。
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+
+                            <div class="row idDoc">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>证件居住地址：</label>
+                                        <div class="col-md-9">
+                                            <input id="idDocAddress" name="IdDocAddress" type="text" placeholder="" @(editType == ApplyMentEditType.CanApply ? "" : "disabled=\"disabled\"") class="form-control" value="@(shopInfo.IdDocAddress)">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row idDoc">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>证件是否长期有效：</label>
+                                        <div class="col-md-9">
+                                            <div class="radio-list" style="display:flex;align-items:center;">
+                                                <input style="margin-left:0;" name="DocPeriodType" type="radio" value="2" @(shopInfo.DocPeriodType == ValidTimeType.LongTime ? "checked" : "") />
+                                                <span>是</span>
+                                                <input style="margin-left:0;" name="DocPeriodType" type="radio" @(shopInfo.DocPeriodType == ValidTimeType.FixedTime || shopInfo.DocPeriodType == ValidTimeType.None ? "checked" : "") value="1" />
+                                                <span>否</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row idDoc">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>证件有效期开始时间：</label>
+                                        <div class="col-md-9">
+                                            <div class="input-group date form_datetime" style="width: 200px;">
+                                                <input id="docPeriodBegin" name="DocPeriodBegin" type="text" size="16" readonly="" class="form-control" placeholder="开始时间"
+                                                       value="@(shopInfo.DocPeriodBegin == DateTime.MinValue ? "" : shopInfo.DocPeriodBegin.ToString("yyyy-MM-dd"))" autocomplete="off">
+                                                <span class="input-group-btn">
+                                                    <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row idDoc" id="docPeriodEndDiv" style="@(shopInfo.DocPeriodType== ValidTimeType.LongTime?"display:none":"")">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>证件有效期结束时间：</label>
+                                        <div class="col-md-9">
+                                            <div class="input-group date form_datetime" style="width: 200px;">
+                                                <input id="docPeriodEnd" name="DocPeriodEnd" type="text" size="16" readonly="" class="form-control CheckDocPeriodEnd" placeholder="结束时间"
+                                                       value="@(shopInfo.DocPeriodEnd == DateTime.MinValue ? "" : shopInfo.DocPeriodEnd.ToString("yyyy-MM-dd"))" autocomplete="off">
+                                                <span class="input-group-btn">
+                                                    <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </fieldset>
+
+                        <fieldset>
+                            <legend>超级管理员信息</legend>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>超级管理员类型：</label>
+                                        <div class="col-md-9">
+                                            <select id="contactType" name="ContactType" class="form-control" @(editType == ApplyMentEditType.CanApply ? "" : "disabled=\"disabled\"")>
+                                                @if (shopInfo != null && shopInfo.ID > 0 && (shopInfo.OrganizationType == OrganizationType.SmallBusiness
+                                                                         || shopInfo.OrganizationType == OrganizationType.PersonalSeller))
+                                                {
+                                                    <option value="1" @(shopInfo.ContactType == ContactType.LegalPerson ? "selected" : "")>法人/经营者</option>
+                                                }
+                                                else
+                                                {
+                                                    <option value="1" @(shopInfo.ContactType == ContactType.LegalPerson ? "selected" : "")>法人/经营者</option>
+                                                    <option value="2" @(shopInfo.ContactType == ContactType.Head ? "selected" : "")>负责人</option>
+                                                }
+                                            </select>
+                                        </div>
+
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>超级管理员姓名：</label>
+                                        <div class="col-md-9">
+                                            <input id="contactName" name="ContactName" type="text" placeholder="" @(editType == ApplyMentEditType.CanApply ? "" : "disabled=\"disabled\"") class="form-control required" value="@(shopInfo.ContactName)" maxlength="21">
+                                            <div class="help-block text-muted">1、若管理员类型为“法人”，则该姓名需与法人身份证姓名一致。</div>
+                                            <div class="help-block text-muted">2、若管理员类型为“经办人”，则可填写实际经办人的姓名。</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+
+
+                            <div class="row ContactLeader" id="contactIDDocTypeDiv">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>证件类型：</label>
+                                        <div class="col-md-9">
+                                            <select id="idDocType" name="IDDocType" class="form-control" @(editType == ApplyMentEditType.CanApply ? "" : "disabled=\"disabled\"")>
+                                                <option value="1" @(shopInfo.IDDocType == IdentificationType.MainlandIDcard ? "selected" : "")>中国大陆居民-身份证</option>
+                                                <option value="2" @(shopInfo.IDDocType == IdentificationType.OverseaPassport ? "selected" : "")>其他国家或地区居民-护照</option>
+                                                <option value="4" @(shopInfo.IDDocType == IdentificationType.HongKong ? "selected" : "")>中国香港居民–来往内地通行证</option>
+                                                <option value="8" @(shopInfo.IDDocType == IdentificationType.Macao ? "selected" : "")>中国澳门居民–来往内地通行证</option>
+                                                <option value="16" @(shopInfo.IDDocType == IdentificationType.TaiWan ? "selected" : "")>中国台湾居民–来往大陆通行证</option>
+                                                <option value="32" @(shopInfo.IDDocType == IdentificationType.ForeignResident ? "selected" : "")>外国人居留证</option>
+                                                <option value="64" @(shopInfo.IDDocType == IdentificationType.HongKongMacaoResident ? "selected" : "")>港澳居民证</option>
+                                                <option value="128" @(shopInfo.IDDocType == IdentificationType.TaiWanResident ? "selected" : "")>台湾居民证</option>
+
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span><span id="contactIdCardNumberSpan">超级管理员身份证号码：</span></label>
+                                        <div class="col-md-9">
+                                            <input id="contactIdCardNumber" name="ContactIdCardNumber" @(editType == ApplyMentEditType.CanApply ? "" : "disabled=\"disabled\"") type="text" placeholder="" class="form-control required" value="@(shopInfo.ContactIdCardNumber)">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+
+                            <div class="row ContactLeader">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>证件正面照：</label>
+                                        <div class="col-md-6">
+                                            <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                <div class="fileupload-new thumbnail" style="" onclick="Edit.showPhoto(this)">
+                                                    @{
+                                                        var srcContract = ImageUtility.FormatImgUrl(shopInfo.ContactIdDocCopyPicture, 0, 0, PhotoResizeTypeEnum.WidthBase);
+                                                        srcContract = string.IsNullOrEmpty(srcContract) ? defaultSrc : srcContract;
+                                                    }
+                                                    <img id="imgContactIdDocCopyPicture" style="width: 360px;height:200px" defaultsrc="@defaultSrc" src="@srcContract" alt="" />
+                                                </div>
+                                                <div>
+
+                                                    @if (editType == ApplyMentEditType.CanApply)
+                                                    {
+                                                        <input id="contactIdDocCopyPictureUploadify" type="file" style="width: 100px; display: none;" />
+                                                        <button class="btnDelete" type="button" id="btnRemoveContactIdDocCopyPicture" style="width:56px;height:25px; margin:5px 0 0 2px;">删除</button>
+                                                    }
+                                                    <input id="contactIdDocCopyPicture" name="ContactIdDocCopyPicture" type="hidden" class=" m-wrap" value="@shopInfo.ContactIdDocCopyPicture" photowidth="" photoheight="">
+                                                    <input id="contactIdDocCopy" name="ContactIdDocCopy" type="hidden" class=" m-wrap" value="@shopInfo.ContactIdDocCopy" photowidth="" photoheight="">
+                                                </div>
+                                                <div id="divQueueForUploadifyContactIdDocCopy" style="margin-top:5px;"></div>
+                                            </div>
+                                            <span style="margin:10px auto;"> 图片仅支持JPG、BMP、PNG格式，文件大小不能超过2M。</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row ContactLeader">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>证件反面照：</label>
+                                        <div class="col-md-6">
+                                            <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                <div class="fileupload-new thumbnail" style="" onclick="Edit.showPhoto(this)">
+                                                    @{
+                                                        var srcContactIdDocCopyBack = ImageUtility.FormatImgUrl(shopInfo.ContactIdDocCopyBackPicture, 0, 0, PhotoResizeTypeEnum.WidthBase);
+                                                        srcContactIdDocCopyBack = string.IsNullOrEmpty(srcContactIdDocCopyBack) ? defaultSrc : srcContactIdDocCopyBack;
+                                                    }
+                                                    <img id="imgContactIdDocCopyBackPicture" style="width: 360px;height:200px" defaultsrc="@defaultSrc" src="@srcContactIdDocCopyBack" alt="" />
+                                                </div>
+                                                <div>
+                                                    @if (editType == ApplyMentEditType.CanApply)
+                                                    {
+                                                        <input id="contactIdDocCopyBackUploadify" type="file" style="width: 100px; display: none;" />
+                                                        <button class="btnDelete" type="button" id="btnRemoveContactIdDocCopyBack" style="width:56px;height:25px; margin:5px 0 0 2px;">删除</button>
+                                                    }
+                                                    <input id="contactIdDocCopyBackPicture" name="ContactIdDocCopyBackPicture" type="hidden" class=" m-wrap" value="@shopInfo.ContactIdDocCopyBackPicture" photowidth="" photoheight="">
+                                                    <input id="contactIdDocCopyBack" name="ContactIdDocCopyBack" type="hidden" class=" m-wrap" value="@shopInfo.ContactIdDocCopyBack" photowidth="" photoheight="">
+                                                </div>
+                                                <div id="divQueueForUploadifyContactIdDocCopyBack" style="margin-top:5px;"></div>
+                                            </div>
+                                            <span style="margin:10px auto;"> 图片仅支持JPG、BMP、PNG格式，文件大小不能超过2M。</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+
+                            <div class="row ContactLeader">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>证件是否长期有效：</label>
+                                        <div class="col-md-9">
+                                            <div class="radio-list" style="display:flex;align-items:center;">
+                                                <input style="margin-left:0;" name="ContactIdTimeType" type="radio" value="2" @(shopInfo.ContactIdTimeType == ValidTimeType.LongTime ? "checked" : "") />
+                                                <span>是</span>
+                                                <input style="margin-left:0;" name="ContactIdTimeType" type="radio" @(shopInfo.ContactIdTimeType == ValidTimeType.FixedTime || shopInfo.DocPeriodType == ValidTimeType.None ? "checked" : "") value="1" />
+                                                <span>否</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row ContactLeader">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>证件有效期开始时间：</label>
+                                        <div class="col-md-9">
+                                            <div class="input-group date form_datetime" style="width: 200px;">
+                                                <input id="contactIdDocPeriodBegin" name="ContactIdDocPeriodBegin" type="text" size="16" readonly="" class="form-control" placeholder="开始时间"
+                                                       value="@(shopInfo.ContactIdDocPeriodBegin == DateTime.MinValue ? "" : shopInfo.ContactIdDocPeriodBegin.ToString("yyyy-MM-dd"))" autocomplete="off">
+                                                <span class="input-group-btn">
+                                                    <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row ContactLeader" id="contactIdDocPeriodEndDiv" style="@(shopInfo.ContactIdTimeType== ValidTimeType.LongTime?"display:none":"")">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>证件有效期结束时间：</label>
+                                        <div class="col-md-9">
+                                            <div class="input-group date form_datetime" style="width: 200px;">
+                                                <input id="contactIdDocPeriodEnd" name="ContactIdDocPeriodEnd" type="text" size="16" readonly="" class="form-control CheckContactIdDocPeriodEnd" placeholder="结束时间"
+                                                       value="@(shopInfo.ContactIdDocPeriodEnd == DateTime.MinValue ? "" : shopInfo.ContactIdDocPeriodEnd.ToString("yyyy-MM-dd"))" autocomplete="off">
+                                                <span class="input-group-btn">
+                                                    <button class="btn default date-set" type="button"><i class="icon-calendar"></i></button>
+                                                </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>超级管理员手机：</label>
+                                        <div class="col-md-9">
+                                            <input id="mobilePhone" name="MobilePhone" type="text" placeholder="" @(editType == ApplyMentEditType.CanApply ? "" : "disabled=\"disabled\"") class="form-control required" value="@(shopInfo.MobilePhone)">
+                                            <div class="help-block text-muted">用于接收微信支付的重要管理信息及日常操作验证码</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>超级管理员邮箱：</label>
+                                        <div class="col-md-9">
+                                            <input id="contactEmail" name="ContactEmail" type="text" placeholder="" @(editType == ApplyMentEditType.CanApply ? "" : "disabled=\"disabled\"") class="form-control email required" value="@(shopInfo.ContactEmail)">
+                                            <div class="help-block text-muted">用于接收微信支付的开户邮件及日常业务通知。</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+
+
+                            <div class="row ContactLeader">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>授权函照片：</label>
+                                        <div class="col-md-6">
+                                            <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                <div class="fileupload-new thumbnail" style="" onclick="Edit.showPhoto(this)">
+                                                    @{
+                                                        var srcContactAuthLetterPicture = ImageUtility.FormatImgUrl(shopInfo.ContactAuthLetterPicture, 0, 0, PhotoResizeTypeEnum.WidthBase);
+                                                        srcContactAuthLetterPicture = string.IsNullOrEmpty(srcContactAuthLetterPicture) ? defaultSrc : srcContactAuthLetterPicture;
+                                                    }
+                                                    <img id="imgContactAuthLetterPicture" style="width: 360px;height:200px" defaultsrc="@defaultSrc" src="@srcContactAuthLetterPicture" alt="" />
+                                                </div>
+                                                <div>
+                                                    @if (editType == ApplyMentEditType.CanApply)
+                                                    {
+                                                        <input id="contactAuthLetterUploadify" type="file" style="width: 100px; display: none;" />
+                                                        <button class="btnDelete" type="button" id="btnRemoveContactAuthLetterPicture" style="width:56px;height:25px; margin:5px 0 0 2px;">删除</button>
+                                                    }
+                                                    <input id="contactAuthLetterPicture" name="ContactAuthLetterPicture" type="hidden" class=" m-wrap" value="@shopInfo.ContactAuthLetterPicture" photowidth="" photoheight="">
+                                                    <input id="contactAuthLetter" name="ContactAuthLetter" type="hidden" class=" m-wrap" value="@shopInfo.ContactAuthLetter" photowidth="" photoheight="">
+                                                </div>
+                                                <div id="divQueueForUploadifyContactAuthLetter" style="margin-top:5px;"></div>
+                                            </div>
+                                            <span style="margin:10px auto;"> 图片仅支持JPG、BMP、PNG格式，文件大小不能超过2M。</span>
+                                            <br />
+                                            <span style="margin:10px auto;"> 下载授权函模板，签署完成并加盖公章后拍照上传</span>
+                                            <a href="~/PayAccount/DoUploadProjectFile?fileType=1">模板下载</a>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </fieldset>
+
+                        <fieldset>
+                            <legend>结算信息</legend>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>账户类型：</label>
+                                        <div class="col-md-9">
+                                            <select id="bankAccountType" name="BankAccountType" class="form-control" @(editType != ApplyMentEditType.OnlyLook ? "" : "disabled=\"disabled\"")>
+
+
+                                                @if (shopInfo != null && shopInfo.ID > 0)
+                                                {
+                                                    if (shopInfo.OrganizationType == OrganizationType.SmallBusiness)
+                                                    {
+                                                        <option value="2" @(shopInfo.BankAccountType == BankAccountType.PrivateAccount ? "selected" : "")>对私账户</option>
+                                                    }
+                                                    else if (shopInfo.OrganizationType == OrganizationType.IndividualBusiness)
+                                                    {
+                                                        <option value="1" @(shopInfo.BankAccountType == BankAccountType.PublicAccount ? "selected" : "")>对公账户</option>
+                                                        <option value="2" @(shopInfo.BankAccountType == BankAccountType.PrivateAccount ? "selected" : "")>对私账户</option>
+                                                    }
+                                                    else
+                                                    {
+                                                        <option value="1" @(shopInfo.BankAccountType == BankAccountType.PublicAccount ? "selected" : "")>对公账户</option>
+                                                    }
+                                                }
+                                                else
+                                                {
+                                                    if (shopInfo.OrganizationType == OrganizationType.SmallBusiness)
+                                                    {
+                                                        <option value="2" selected="selected">对私账户</option>
+                                                    }
+                                                    else if (shopInfo.OrganizationType == OrganizationType.IndividualBusiness)
+                                                    {
+                                                        <option value="1" selected="selected">对公账户</option>
+                                                        <option value="2">对私账户</option>
+                                                    }
+                                                    else
+                                                    {
+                                                        <option value="1" selected="selected">对公账户</option>
+                                                    }
+                                                }
+                                            </select>
+                                        </div>
+
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>开户银行：</label>
+                                        <div class="col-md-9">
+                                            <select id="accountBank" name="AccountBank" class="form-control select2me" @(editType != ApplyMentEditType.OnlyLook ? "" : "disabled=\"disabled\"")>
+                                                <option value="0">请选择</option>
+                                                <option value="1" @(shopInfo.AccountBank == BankType.ICBC ? "selected" : "")>
+                                                    工商银行
+                                                </option>
+                                                <option value="2" @(shopInfo.AccountBank == BankType.BCM ? "selected" : "")>交通银行</option>
+                                                <option value="3" @(shopInfo.AccountBank == BankType.CMB ? "selected" : "")>招商银行</option>
+                                                <option value="4" @(shopInfo.AccountBank == BankType.CMBC ? "selected" : "")>民生银行</option>
+                                                <option value="5" @(shopInfo.AccountBank == BankType.ChinaCITICBank ? "selected" : "")>中信银行</option>
+                                                <option value="6" @(shopInfo.AccountBank == BankType.PDB ? "selected" : "")>浦发银行</option>
+                                                <option value="7" @(shopInfo.AccountBank == BankType.XingYeBank ? "selected" : "")>兴业银行</option>
+                                                <option value="8" @(shopInfo.AccountBank == BankType.GuangDaBank ? "selected" : "")>光大银行</option>
+                                                <option value="9" @(shopInfo.AccountBank == BankType.GuangFaBank ? "selected" : "")>广发银行</option>
+                                                <option value="10" @(shopInfo.AccountBank == BankType.PingAnBank ? "selected" : "")>平安银行</option>
+                                                <option value="11" @(shopInfo.AccountBank == BankType.BeiJingBank ? "selected" : "")>北京银行</option>
+                                                <option value="12" @(shopInfo.AccountBank == BankType.HuaXiaBank ? "selected" : "")>华夏银行</option>
+                                                <option value="13" @(shopInfo.AccountBank == BankType.NongYeBank ? "selected" : "")>农业银行</option>
+                                                <option value="14" @(shopInfo.AccountBank == BankType.JianSheBank ? "selected" : "")>建设银行</option>
+                                                <option value="15" @(shopInfo.AccountBank == BankType.PSBC ? "selected" : "")>邮政储蓄银行</option>
+                                                <option value="16" @(shopInfo.AccountBank == BankType.BOC ? "selected" : "")>中国银行</option>
+                                                <option value="17" @(shopInfo.AccountBank == BankType.NingBoBank ? "selected" : "")>宁波银行</option>
+                                                <option value="18" @(shopInfo.AccountBank == BankType.OtherBank ? "selected" : "")>其他银行</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row otherBankInfo" id="bankInfoDiv" style="@(shopInfo!=null&&shopInfo.AccountBank==BankType.OtherBank?"":"display:none")">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>开户行信息：</label>
+                                        <div class="col-md-12">
+                                            <div class="radio-list" style="display:flex;align-items:center;">
+                                                <input style="margin-left:0;" name="bankInfoType" type="radio" @(shopInfo.BankInfoType == BankInfoType.BankBranchId || shopInfo.BankInfoType == BankInfoType.None ? "checked" : "") value="1" />
+                                                <span>开户银行联行号</span>
+                                                <input style="margin-left:0;" name="bankInfoType" type="radio" value="2" @(shopInfo.BankInfoType == BankInfoType.BankName ? "checked" : "") />
+                                                <span>开户银行全称 （含支行)  </span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row otherBankInfo" id="bankBranchIdDiv" style="@(shopInfo!=null&&shopInfo.AccountBank==BankType.OtherBank&&(shopInfo.BankInfoType==BankInfoType.BankBranchId||shopInfo.BankInfoType==BankInfoType.None)?"":"display:none")">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>开户行号：</label>
+                                        <div class="col-md-9">
+                                            <input id="bankBranchId" name="BankBranchId" type="text" placeholder="" class="form-control" value="@(shopInfo.BankBranchId)" @(editType != ApplyMentEditType.OnlyLook ? "" : "disabled=\"disabled\"")>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row otherBankInfo" id="bankNameDiv" style="@(shopInfo!=null&&shopInfo.AccountBank==BankType.OtherBank&&shopInfo.BankInfoType==BankInfoType.BankName?"":"display:none")">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>开户银行全称(含支行)：</label>
+                                        <div class="col-md-9">
+                                            <input id="bankName" name="BankName" type="text" placeholder="" class="form-control" value="@(shopInfo.BankName)" @(editType != ApplyMentEditType.OnlyLook ? "" : "disabled=\"disabled\"") />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>开户名称：</label>
+                                        <div class="col-md-9">
+                                            <input id="accountName" name="AccountName" type="text" placeholder="" class="form-control  required" value="@(shopInfo.AccountName)" @(editType != ApplyMentEditType.OnlyLook ? "" : "disabled=\"disabled\"")>
+                                            <div class="help-block text-muted">1、选择经营者个人银行卡时，开户名称必须与身份证姓名一致。</div>
+                                            <div class="help-block text-muted">2、选择对公账户时，开户名称必须与营业执照上的“商户名称”一致。</div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>开户地区：</label>
+                                        <div class="col-md-9">
+                                            <input id="bankAddressCode" name="BankAddressCode" type="hidden" placeholder="" class="form-control" value="@(shopInfo.BankAddressCode)">
+
+                                            <input id="bankProvince" name="bankProvince" class="form-control select2Region required col-md-3" />
+                                            <span class="col-md-1"></span>
+                                            <input id="bankCity" name="bankCity" class="form-control select2Region required col-md-3" />
+                                            <span class="col-md-1"></span>
+                                            <input id="bankRegion" name="bankRegion" class="form-control select2Region required col-md-3" />
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3"><span class="required">*</span>银行帐号：</label>
+                                        <div class="col-md-9">
+                                            <input id="accountNumber" name="AccountNumber" type="text" placeholder="" class="form-control required" value="@(shopInfo.AccountNumber)" @(editType != ApplyMentEditType.OnlyLook ? "" : "disabled=\"disabled\"")>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </fieldset>
+
+                        <fieldset>
+                            <legend>补充信息</legend>
+
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <div class="col-md-3 control-label" style="width:12.5%;">特殊资质证明：</div>
+                                        <div class="col-md-7">
+                                            <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                <div class="yz-uploadimg-list clearfix multipleImages" id="qualificationsPhotoList">
+                                                    @if (shopInfo.Qualifications != null && shopInfo.Qualifications.Count > 0)
+                                                    {
+                                                        foreach (var item in shopInfo.Qualifications)
+                                                        {
+                                                            <div class="yz-uploadimg-item" onclick="Edit.showPhoto(this)">
+                                                                <span class="yz-file-clear"></span>
+                                                                <img src="@(Mc.Web.Util.ImageUtility.GetPhotoByUrl(item.PictureUrl, 150, 64, Mc.Web.Util.PhotoResizeTypeEnum.WidthBase))"
+                                                                     Mc_Url="@item.PictureUrl" Mc_Media="@item.PictureMediaId" width="150" height="64">
+                                                            </div>
+                                                        }
+                                                    }
+                                                </div>
+                                                <div id="uploadQualificationsimg" style="height:30px;" class="uploadimg">
+                                                    @if (editType == ApplyMentEditType.CanApply)
+                                                    {
+                                                        <input type="file" value="" id="qualificationsUploadify" style="width: 100px; display: none;" />
+                                                        <a class="btn-disabled">上传</a>
+                                                    }
+                                                    <span style="padding:0;white-space:nowrap;margin: 5px 0 3px 10px;height: 25px;line-height: 25px;display: inline-block;">你可以拖拽图片调整顺序，最多上传5张</span>
+                                                </div>
+                                                <div id="divQueueForUploadifyQualifications" style="margin-top: 5px;"></div> @*进度条的显示位置*@
+                                            </div>
+                                            <div class="margin-top-10">
+                                                <span class="label label-danger">注意!</span>
+                                                <span style="margin:10px auto;"> 图片仅支持JPG、BMP、PNG格式，文件大小不能超过2M。</span>
+                                                <span style="margin: 10px auto;">若店铺业务包含互联网售药，则需上传特殊资质-《互联网药品交易服务证》。</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+
+
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <div class="col-md-3 control-label" style="width:12.5%;">补充材料：</div>
+                                        <div class="col-md-7">
+                                            <div class="fileupload fileupload-new" data-provides="fileupload">
+                                                <div class="yz-uploadimg-list clearfix multipleImages" id="PhotoList">
+                                                    @if (shopInfo.BusinessAdditionPics != null && shopInfo.BusinessAdditionPics.Count > 0)
+                                                    {
+                                                        foreach (var item in shopInfo.BusinessAdditionPics)
+                                                        {
+                                                            <div class="yz-uploadimg-item" onclick="Edit.showPhoto(this)">
+                                                                <span class="yz-file-clear"></span>
+                                                                <img src="@(Mc.Web.Util.ImageUtility.GetPhotoByUrl(item.PictureUrl, 150, 64, Mc.Web.Util.PhotoResizeTypeEnum.WidthBase))"
+                                                                     Mc_Url="@item.PictureUrl" Mc_Media="@item.PictureMediaId" width="150" height="64">
+                                                            </div>
+                                                        }
+                                                    }
+                                                </div>
+                                                <div id="uploadimg" style="height:30px;" class="uploadimg">
+                                                    @if (editType == ApplyMentEditType.CanApply)
+                                                    {
+                                                        <input type="file" value="" id="businessAdditionPicsUploadify" style="width: 100px; display: none;" />
+                                                        <a class="btn-disabled">上传</a>
+                                                    }
+                                                    <span style="padding:0;white-space:nowrap;margin: 5px 0 3px 10px;height: 25px;line-height: 25px;display: inline-block;">你可以拖拽图片调整顺序，最多上传5张</span>
+                                                </div>
+                                                <div id="divQueueForUploadifyBusinessAdditionPics" style="margin-top: 5px;"></div> @*进度条的显示位置*@
+                                            </div>
+                                            <div class="margin-top-10">
+                                                <span class="label label-danger">注意!</span>
+                                                <span style="margin:10px auto;"> 图片仅支持JPG、BMP、PNG格式，文件大小不能超过2M。</span>
+                                                <span style="margin: 10px auto;">请上传使用微信支付的相关业务图片，如商户列表页、商品详情页和商品支付页等</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="row">
+                                <div class="col-md-6">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-3">补充说明：</label>
+                                        <div class="col-md-9">
+                                            <textarea id="businessAdditionDesc" placeholder="依据上方的补充材料，描述具体的售卖商品或者服务内容"
+                                                      class="form-control" rows="5" name="BusinessAdditionDesc" autocomplete="off" @(editType == ApplyMentEditType.CanApply ? "" : "disabled=\"disabled\"")>@shopInfo.BusinessAdditionDesc</textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </fieldset>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="col-md-offset-3 col-md-9">
+
+                                    @if (editType == ApplyMentEditType.CanApply)
+                                    {
+                                        <button id="btnSubmit" class="btn green" type="button">保存并提交审核</button>
+                                        <button id="btnSave" class="btn green" type="button">暂存草稿</button>
+                                        <button id="btnClear" class="btn default" type="reset">重置</button>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+                <!-- End FORM-->
+            </div>
+        </div>
+    </div>
+</div>
+
+
+@section scripts{
+    <script src="~/assets/scripts/shared.js"></script>
+    <script src="~/assets/scripts/AccountConfig/shopCircleAccountEdit.js?v=20230710"></script>
+    <script type="text/javascript">
+        Window.appInit = function () {
+            Edit.init();
+        }
+    </script>
+}

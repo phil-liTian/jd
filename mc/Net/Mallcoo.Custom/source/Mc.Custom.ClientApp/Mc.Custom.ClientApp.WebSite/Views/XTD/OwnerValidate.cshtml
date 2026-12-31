@@ -1,0 +1,383 @@
+﻿
+@{
+    ViewBag.Title = "我是业主";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+
+}
+
+@section styles{
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)libs/mobiscroll/2.1.7/mobiscroll.min.css">
+    <link rel="stylesheet" href="@StyleUrl("~/assets/XTD/css/new_world.min.css?v=1")">
+}
+<div class="wrap">
+    <p class="sel-title">我是业主</p>
+    <div class="owner-container">
+        <div class="owner-hd">
+            <p class="tit">您当前绑定的手机号是</p>
+            <p class="tel"> -- </p>
+            <p class="tips">请确保此手机号是业主的手机号</p>
+        </div>
+        <div class="owner-select-list">
+            <div class="owner-select-item dis_flex">
+                <label>城市选择</label>
+                <p class="box_flex">
+                    <input type="text" id="selectCity" placeholder="请选择城市" onfocus="this.blur();">
+                </p>
+            </div>
+            <div class="owner-select-item dis_flex">
+                <label>楼盘选择</label>
+                <p class="box_flex">
+                    <input type="text" id="selectHouses" placeholder="请选择楼盘" onfocus="this.blur();">
+                </p>
+            </div>
+            <div class="xtd-check-rule">
+                <label for="checkRule">
+                    <input type="checkbox" name="checkRule" id="checkRule" checked>
+                    <i class="xtd-check-btn"></i>我已阅读
+                </label>
+                <em id="showRule">用户授权协议</em>
+            </div>
+        </div>
+        <!-- 城市和楼盘选择 -->
+        <div style="display:none;">
+            <select id="cityList"></select>
+            <select id="housesList"></select>
+        </div>
+        <div class="instructions">
+            <h3>认证说明</h3>
+            <p>1.此认证仅向瑞安房地产所属住宅业主及住户开放</p>
+            <p>2.请确认当前绑定手机号已于物业管理中心登记</p>
+            <p>3.请选择拥有物业所在城市以及楼盘名称</p>
+            <p>4.点击“立即认证”获得业主身份，并升级成为白金卡会员</p>
+            <p>5.若验证失败，请前往您住宅所属的物业管理处进行登记</p>
+            <p>6.会员升级降级规则敬请参考“会员章程”</p>
+            <p>7.以上认证服务最终解释权归中国新天地所有</p>
+        </div>
+    </div>
+    <button class="btn_send font14 xtd-theme-bg" id="sendBtn">立即认证</button>
+</div>
+
+<div class="mask"></div>
+<div class="xtd-modal"></div>
+<div class="xtd-rule-modal">
+    <div class="xtd-rule-hd">
+        <h3 class="xtd-rule-title"></h3>
+        <a href="javascript:;" class="xtd-rule-close">×</a>
+    </div>
+    <div class="xtd-rule-body"></div>
+</div>
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/mobiscroll/2.1.7/mobiscroll.min.js"></script>
+
+    <script>
+        var page = {
+            dataList: [],
+            init: function () {
+                this.getData();
+                //事件
+                var _this = this;
+                var city = $("#cityList").mobiscroll().select({
+                    mode: "scroller",
+                    display: "bottom",
+                    lang: "zh",
+                    placeholder: "请选择",
+                    inputClass: "con-inpu",
+                    showInput: false,
+                    onSelect: function (valueText, obj) {
+                        $("#selectCity").val(obj._value);
+                        $("#selectHouses").val('');
+                        _this.dataList.forEach(function (item, index) {
+                            if (obj._value === item.city) {
+                                var housesList = '';
+                                item.houses.forEach(function (item2) {
+                                    housesList += '<option value="' + item2.id + '">' + item2.name + '</option>';
+                                });
+                                $('#housesList').html(housesList);
+                                return false;
+                            }
+                        });
+                    }
+                });
+                var houses = $("#housesList").mobiscroll().select({
+                    mode: "scroller",
+                    display: "bottom",
+                    lang: "zh",
+                    placeholder: "请选择",
+                    inputClass: "con-inpu",
+                    showInput: false,
+                    onSelect: function (valueText, obj) {
+                        $("#selectHouses").val(obj._value);
+                    }
+                });
+
+                //显示协议
+                function getRule() {
+                    var ruleTile = "用户授权书";
+                    var ruleStr = "<div>"
+                      + "<p>《用户授权书》(以下简称“本授权书”)是上海瑞安荟企业管理有限公司（以下简称“i天地”）与用户（以下简称“您”）所订立的有效文件。您通过网络页面点击确认或以其他方式选择接受本授权书，即表示同意接受本授权书的全部约定内容。</p>"
+                      + "<p>在接受本授权书之前，请您仔细阅读本授权书的全部内容（特别是以粗体下划线标注的内容）。如您不同意本授权书的内容，或无法准确理解本授权书任何条款的含义，请不要进行确认及后续操作。如果您对本授权书有疑问的，请通过i天地客服渠道进行询问，其将向您解释。</p>"
+                      + "<p>1、您授权i天地将您的i天地账户/会员号及相关信息等传递给第三方，用于第三方为您提供服务。页面提示上可能会展示具体授权对象、授权字段名称、范围等，授权字段通过加密通道传递给第三方。i天地会要求该第三方依法使用您的上述信息，并应对您的信息保密。</p>"
+                      + "<p>2、您理解，i天地是中立平台的提供者，第三方服务由该第三方独立运营并独立承担全部责任。因该第三方服务或其使用您的信息产生的纠纷，或第三方服务违反相关法律法规或本协议约定，或您在使用第三方服务过程中遭受的损失，请您和第三方协商解决。</p>"
+                      + "<p>3、您同意，i天地平台有权随时对本授权书内容进行变更，并以在i天地网站或客户端公告的方式予以公布。该等变更自公告载明的生效时间开始生效，并成为本授权书的一部分，您同意，如继续使用i天地提供的服务，即视为您接受本授权书的变更内容。</p>"
+                      + "<p>本授权书未尽事宜，参照《i天地会员章程》执行；《i天地会员章程》与本授权书有冲突的，以本授权书为准。</p>"
+                    + "</div>";
+
+                    $('.xtd-rule-title').html(ruleTile);
+                    $('.xtd-rule-body').html('<div class="xheditorReset">' + ruleStr + '</div>')
+                    $('.mask,.xtd-rule-modal').show();
+                }
+                //重置弹窗内容
+                function resetModal() {
+                    $('.xtd-modal').html('').hide();
+                    $('.mask').hide();
+                };
+                //重置协议
+                function resetRule() {
+                    $('.mask,.xtd-rule-modal').hide();
+                    $('.xtd-rule-title,.xtd-rule-body').html('');
+                }
+                $('#showRule').click(function () {
+                    getRule();
+                });
+
+                $(".xtd-rule-close,.mask").click(function (event) {
+                    resetRule();
+                });
+
+                //点击遮罩事件
+                $('.mask').click(function () {
+                    resetModal();
+                });
+
+                $(document).on('click', '#conform_rule', function () {
+                    resetModal();
+                });
+
+                $('#selectHouses').click(function () {
+                    if ($("#selectCity").val() == '') {
+                        lib.showError('请选择城市');
+                        return false;
+                    }
+                    houses.mobiscroll('show');
+                    return false;
+                });
+
+                $('#selectCity').click(function () {
+                    city.mobiscroll('show');
+                    return false;
+                });
+
+                $('#sendBtn').click(function () {
+                    if ($("#selectCity").val() == '') {
+                        lib.showError('请选择城市');
+                        return;
+                    }
+                    if ($("#selectHouses").val() == '') {
+                        lib.showError('请选择楼盘');
+                        return;
+                    }
+                    if (!$("#checkRule").prop('checked')) {
+                        $('.mask').show();
+                        $('.xtd-modal').html(
+                          '<div class="ex-input-tips"><p>请先查阅用户授权协议并勾选同意</p><div style="padding-left: 56px;padding-right: 55px;margin-top: 84px;"><button class="plate-btn plain" id="conform_rule">确定</button></div></div>'
+                        ).show();
+                        return;
+                    }
+                    //将手机号信息传输给第三方系统，获取是否手机号有匹配的业主信息
+                    invokeAPI($SiteDomain_API + "xtd/ownercertification", { MallID: $mid, Mobile: $(".tel").data("mobile") }, {
+                        successCallback: function (res) {
+                            if (res.d) {
+                                app.gotoPage(domain + $mid + "/xtd/ValidateSucceed");
+                            }
+                            else {
+                                app.gotoPage(domain + $mid + "/xtd/ValidateFailed?house=" + $("#selectHouses").val());
+                            }
+                        },
+                        errorCallback: function (err) {
+                            lib.showError(err.e);
+                        },
+                    });
+                });
+            },
+            getData: function () {
+                this.dataList = [
+                    {
+                        city: '上海',
+                        houses: [
+                            {
+                                id: '001',
+                                name: '瑞虹新城二期',
+                            },
+                            {
+                                id: '002',
+                                name: '瑞虹新城三期',
+                            },
+                            {
+                                id: '003',
+                                name: '瑞虹新城四期（铭庭）',
+                            },
+                            {
+                                id: '004',
+                                name: '瑞虹新城六期（怡庭）',
+                            },
+                            {
+                                id: '005',
+                                name: '瑞虹璟庭',
+                            },
+                            {
+                                id: '006',
+                                name: '翠湖三期（嘉苑）',
+                            },
+                            {
+                                id: '007',
+                                name: '上海江湾翰林',
+                            },
+                            {
+                                id: '008',
+                                name: '翠湖四期',
+                            },
+                            {
+                                id: '009',
+                                name: '瑞虹新城悦庭'
+                            }
+                        ]
+                    },
+                    {
+                        city: '重庆',
+                        houses: [
+                            {
+                                id: '001',
+                                name: '雍江翠景',
+                            },
+                            {
+                                id: '002',
+                                name: '雍江御庭',
+                            },
+                            {
+                                id: '003',
+                                name: '雍江艺庭',
+                            },
+                            {
+                                id: '004',
+                                name: '雍江苑',
+                            },
+                            {
+                                id: '005',
+                                name: '雍江悦庭',
+                            },
+                            {
+                                id: '006',
+                                name: '雍江翠湖',
+                            },
+                            {
+                                id: '007',
+                                name: '翠湖天地',
+                            }
+                        ]
+                    },
+                    {
+                        city: '佛山',
+                        houses: [
+                            {
+                                id: '001',
+                                name: '东华嘉苑',
+                            },
+                            {
+                                id: '002',
+                                name: '东华轩',
+                            },
+                            {
+                                id: '003',
+                                name: '东华嘉逸苑',
+                            },
+                            {
+                                id: '004',
+                                name: '东华逸轩',
+                            },
+                            {
+                                id: '005',
+                                name: '岭南天地璟轩',
+                            },
+                            {
+                                id: '006',
+                                name: '岭南天地御苑三期',
+                            },
+                            {
+                                id: '007',
+                                name: '岭南天地尚苑',
+                            },
+                            {
+                                id: "008",
+                                name: "岭南天地璟廷居"
+                            }
+                        ]
+                    }
+                ];
+                var cityList = '';
+                this.dataList.forEach(function (item, index) {
+                    cityList += '<option value="' + index + '" >' + item.city + '</option>';
+                });
+                $('#cityList').html(cityList);
+
+                if ($("#selectCity").val() != "") {
+                    this.dataList.forEach(function (item, index) {
+                        if ($("#selectCity").val() === item.city) {
+                            var housesList = '';
+                            item.houses.forEach(function (item2) {
+                                housesList += '<option value="' + item2.id + '">' + item2.name + '</option>';
+                            });
+                            $('#housesList').html(housesList);
+                            return false;
+                        }
+                    });
+                }
+            },
+            getUserInfo: function () {
+                var _this = this;
+                invokeAPI($SiteDomain_API + "common/GetMallCard", { MallID: $mid }, {
+                    successCallback: function (res) {
+                        $(".tel").data("mobile", res.d.Mobile).text(res.d.Mobile.substring(0, 3) + "****" + res.d.Mobile.substring(7));
+                    },
+                    errorCallback: function (err) {
+                        if (err.m == 320) { app.gotoPage($login_url); return false; }
+                        if (err.m == 403) {
+                            app.gotoPage($SiteDomain_UserCenter_WebSite + $mid + "/" + "obc?redirectUrl=" + encodeURIComponent(location.href) + "#p=openorbindcard");
+                            return false;
+                        }
+                        lib.showError(err.e);
+
+                    },
+                });
+            },
+            isOwerCert: function () {
+                invokeAPI($SiteDomain_API + "xtd/IsOwnerCertification", { MallID: $mid }, {
+                    successCallback: function (res) {
+                        app.gotoPage(domain + $mid + "/xtd/ValidateSucceed");
+                    },
+                    errorCallback: function (err) {
+                        page.init();
+                        page.getUserInfo();
+                    },
+                });
+            }
+        }
+
+        app.onAction(function () {
+            if (!$IsLogin) {
+                // 跳转至登陆页面
+                app.gotoPage($login_url);
+            }
+            else {
+                page.isOwerCert();
+            }
+        })
+
+        app.onReady(function () {
+            
+        })
+
+    </script>
+}
+
+

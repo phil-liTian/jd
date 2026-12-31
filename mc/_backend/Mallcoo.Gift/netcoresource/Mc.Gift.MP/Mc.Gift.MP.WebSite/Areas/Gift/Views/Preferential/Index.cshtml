@@ -1,0 +1,194 @@
+﻿
+@{
+    ViewBag.Title = "积分换礼优惠配置";
+}
+<style type="text/css">
+    .line_title {
+        margin: -15px 0px 0px 0px;
+        font-size: 18px;
+        color: #303133;
+        justify-content: space-between;
+        height: 57px;
+        line-height: 57px;
+        padding: 0 20px;
+        border-bottom: 1px solid #e4e7ed;
+        background-color: #fff;
+    }
+</style>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>积分换礼优惠配置</div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList" style="overflow: hidden !important">
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!-- 是否启用-->
+<div id="divEnabled" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div class="modal-body">
+                <p><span>确认要启用</span><span style="color:red" id="enabletip"></span><span>吗？</span></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">取消</button>
+                <button type="button" data-dismiss="modal" class="btn green" id="btnEnabled">确认</button>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 是否禁用-->
+<div id="divDisabled" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div class="modal-body">
+                <p><span>确认要禁用</span><span style="color:red" id="disabletip"></span><span>吗？</span></p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" data-dismiss="modal" class="btn default" id="btnCancel">取消</button>
+                <button type="button" data-dismiss="modal" class="btn green" id="btnDisabled">确认</button>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts
+{
+    <script type="text/javascript">
+        var config = function () {
+
+            /**
+             * 查询规则列表
+             * */
+            var getList = function () {
+                var pageContent = $('#divList');
+                App.blockUI(pageContent, false);
+                var postData = {
+                    MallID: Menu.mallID
+                }
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    url: "/Gift/Preferential/IndexView?groupID=" + App.getQueryStringByName('groupID'),
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+
+                        if (res != null && res != "") {
+                            $('#divList').html(res);
+                        } else {
+                            $('#divList').html("暂无数据");
+                        }
+
+
+                        //$(".tooltips").tooltip({ html: true, container: $('body') });
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        $('#modal_tip_body').html("获取列表异常，" + res.responseText);
+                        $('#modal_tip').modal('show');
+                    }
+                });
+
+            }
+
+            /**
+             * 修改规则状态
+             * */
+            var updateStatus = function (mallid, orderRecord, status, name) {
+                if (status == 1) {
+                    changeDisabledStatus(mallid, orderRecord, status, name)
+                } else {
+                    changeEnabledStatus(mallid, orderRecord, status, name)
+                }
+            }
+
+            //执行启用操作
+            var changeEnabledStatus = function (mallid, orderRecord, status, name) {
+                $('#divEnabled').modal('show');
+                $('#enabletip').html(name);
+                $("#btnEnabled").one("click", function () {
+                    var postData = {
+                        MallID: mallid,
+                        OrderRecord: orderRecord,
+                        Status: status
+                    }
+                    $.ajax({
+                        type: "POST",
+                        data: postData,
+                        url: "/Gift/Preferential/SetDiscountSet",
+                        success: function (res) {
+                            App.showTips(res.code == 1 ? "启用成功！" : res.err);
+                            getList();
+                        },
+                        error: function (res) {
+                            App.unblockUI(pageContent);
+                            $('#modal_tip_body').html("获取列表异常，" + res.responseText);
+                            $('#modal_tip').modal('show');
+                        }
+                    });
+                });
+            }
+
+            //执行禁用操作
+            var changeDisabledStatus = function (mallid, orderRecord, status, name) {
+                $('#divDisabled').modal('show');
+                $('#disabletip').html(name);
+                $("#btnDisabled").one("click", function () {
+                    var postData = {
+                        MallID: mallid,
+                        OrderRecord: orderRecord,
+                        Status: status
+                    }
+                    $.ajax({
+                        type: "POST",
+                        data: postData,
+                        url: "/Gift/Preferential/SetDiscountSet",
+                        success: function (res) {
+                            App.showTips(res.success ? "操作成功！" : res.message);
+                            getList();
+                        },
+                        error: function (res) {
+                            App.unblockUI(pageContent);
+                            $('#modal_tip_body').html("操作异常，" + res.responseText);
+                            $('#modal_tip').modal('show');
+                        }
+                    });
+                });
+            }
+
+            var handForm = function () {
+                getList();
+            }
+
+            return {
+                init: function () {
+                    handForm();
+                },
+                updateStatus: updateStatus
+            }
+        }();
+        Window.appInit = function () {
+            config.init();
+        }
+    </script>
+}

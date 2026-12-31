@@ -1,0 +1,205 @@
+﻿var Edit = function () {
+
+    //图片初始化
+    var imageInit = function () {
+        //初始化封面图片上传
+        App.uploadifive("fileReplyImg", "上传", 56, 25, "fileReplyImg", App.img_folder, App.UpLoadType.File, function () {
+            if (arguments[3] != null && arguments[2] != null) {
+                var resJSON = eval('(' + arguments[3] + ')');
+                if (resJSON.err == '') {
+                    //var upUrl = App.UploadBaseURL + "/" + App.img_folder + "/" + resJSON.filePath;
+                    var upUrl = App.ImgBaseURL + App.img_folder + "/" + resJSON.fileGuid + "." + resJSON.fileType;
+                    App.imgLoad(upUrl, function (pw, ph) {
+                        if (pw != 900 || ph != 500) {
+                            App.showTips("请上传900像素*500像素的图片");
+                            return false;
+                        }
+                        var src = App.ImgBaseURL + "/" + App.img_folder + "/" + App.getNewImage(App.img_folder + "/" + resJSON.filePath, 850, 1);
+                        $("#imgReply").attr("src", src);
+                        $("#ReplyImg").val(App.img_folder + "/" + resJSON.filePath);
+                    });
+                }
+                else {
+                    App.showTips(resJSON.err);
+                }
+            }
+        });
+    }
+
+    var callInterface = function (id) {
+        id = id || 0;
+        var type = 0;
+        var jumpTypeValue = $("#JumpType").val();
+        switch (jumpTypeValue) {
+            case "4":
+                type = 1;
+                break;
+            case "5":
+                type = 2;
+                break;
+        }
+        var postData = {
+            MallID: $("#hidMallID").val(),
+            CategoryType: type,
+            CategoryID: id
+        }
+        var pageContent = $('#selListOrDetail');
+        App.blockUI(pageContent, false);
+        $.ajax({
+            type: "POST",
+            data: postData,
+            url: "/api/mp/Promotion/GetCategoryTypeList",
+            // url: Menu.siteUrl_API_Home10 + "Promotion/GetCategoryTypeList",
+            success: function (res) {
+                if (res.m == 1) {
+                    if (id == 0) {
+                        var str = "";
+                        if ($("#hidselOneID").val() == "0") {
+                            str = '<option value="0" selected>--请选择--</option>';
+                        } else {
+                            str = '<option value="0">--请选择--</option>';
+                        }
+                        if (res.d.length > 0) {
+                            res.d.forEach(function (item) {
+                                if ($("#hidselOneID").val() == item.CategoryID) {
+                                    str += '<option selected value="' + item.CategoryID + '">' + item.CategoryName + '</option>';
+                                } else {
+                                    str += '<option value="' + item.CategoryID + '">' + item.CategoryName + '</option>';
+                                }
+                            });
+                        }
+
+                        if ($("#hidselOneID").val() != "0" && $("#hidselTwoID").val() != "0") {
+                            callInterface($("#hidselOneID").val());
+                        }
+
+                        $("#selOneID").html(str);
+
+                    } else {
+                        var str = "";
+                        if ($("#hidselTwoID").val() == "0") {
+                            str = '<option value="0" selected>--请选择--</option>';
+                        } else {
+                            str = '<option value="0">--请选择--</option>';
+                        }
+                        if (res.d.length > 0) {
+                            res.d.forEach(function (item) {
+                                if ($("#hidselTwoID").val() == item.CategoryID) {
+                                    str += '<option selected value="' + item.CategoryID + '">' + item.CategoryName + '</option>';
+                                } else {
+                                    str += '<option value="' + item.CategoryID + '">' + item.CategoryName + '</option>';
+                                }
+                                //str += '<option value="' + item.CategoryID + '">' + item.CategoryName + '</option>';
+                            });
+                        }
+                        $("#selTwoID").html(str);
+                    }
+                }
+            },
+            error: function (res) {
+
+                App.unblockUI(pageContent);
+
+                App.showTips('操作失败，请重试！');
+            }
+        });
+    }
+
+    var dataSubmit = function () {
+        if (formTips()) {
+            var form = $("#formInfo");
+            App.blockUI(form, false);
+            if (form.validate().form) {
+                var formData = form.serializeObject();
+                var postData = {
+                    strform: JSON.stringify(formData)
+                }
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    url: "/api/mp/PQRTCode/TicketModifyPost",
+                    success: function (res) {
+                        App.unblockUI(form);
+                        if (res.m !== 1) {
+                            alert("修改失败！");
+                        } else {
+                            alert("修改成功！");
+                            window.location.href = '/a/mp/PQR/PQRTCode/List?groupID=1&mallid=' + $("#hidMallID").val();
+                        }
+                    },
+                    error: function (res) {
+                        App.unblockUI(form);
+                    }
+                });
+            }
+            App.unblockUI(form);
+        }
+    }
+
+    var formTips = function () {
+        if ($("#txt_ReplyTitle").val().trim().replace(/[^\u0000-\u00ff]/g, "aa").length == 0 || $("#txt_ReplyTitle").val().trim().replace(/[^\u0000-\u00ff]/g, "aa").length > 128) {
+            alert("回复内容标题必须64个汉字以内");
+            return false;
+        }
+        if ($("#ReplyImg").val() == "") {
+            alert("请上传回复封面图片");
+            return false;
+        }
+        return true;
+    }
+
+    //导出数据
+    var dataExport = function () {
+        if (confirm("确定导出全部数据吗")) {
+            var pageContent = $('#formInfo');
+            App.blockUI(pageContent, false);
+            var postData = {
+                mid: $("#hidMallID").val(),
+                ticketID: $("#hidID").val()
+            }
+            $.ajax({
+                type: "Post",
+                data: postData,
+                url: "/api/mp/PQRTCode/DeliveryPointExport",
+                success: function (res) {
+                    App.unblockUI(pageContent);
+                    if (res != null && res != "") {
+                        $("#divMsg2").html(res.d.mess);
+                        $('#divShow').modal('show');
+                    } else {
+                        $("#divMsg2").html(res.d.mess);
+                        $('#divShow').modal('show');
+                    }
+                },
+                error: function (a, b, c) {
+                    App.unblockUI(pageContent);
+                }
+            });
+        }
+    }
+
+    var handleForm = function () {
+        imageInit();
+
+        if ($("#selListOrDetail").val() == "1") {
+            callInterface();
+        }
+
+        //导出数据
+        $("#btnExport").click(function () {
+            dataExport();
+        });
+
+        //修改
+        $("#btn_Save").click(function () {
+            dataSubmit();
+        });
+    }
+
+    return {
+        init: function () {
+            handleForm();
+        },
+        callInterface: callInterface
+    }
+}();

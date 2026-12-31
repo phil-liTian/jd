@@ -1,0 +1,184 @@
+﻿
+@{
+    ViewBag.Title = "排行榜";
+    ViewBag.BodyClass = "bodyClass";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+
+@section styles{
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)mobile/css/1.0.0/reset.css">
+    <link href="@StyleUrl("~/assets/HandRingGame/css/lnc_shop.css")" rel="stylesheet" />
+}
+
+
+<svg style="position: absolute; width: 0; height: 0; overflow: hidden;">
+    <symbol id="icon-licon5" viewBox="0 0 32 32">
+        <path d="M9.862 27.944c-1.942 0-3.887 0-5.893 0 0-3.949 0-7.905 0-11.945 1.984 0 3.908 0 5.893 0 0 3.983 0 7.938 0 11.945zM18.865 27.93c-1.903 0-3.839 0-5.822 0 0-7.961 0-15.896 0-23.939 1.963 0 3.857 0 5.822 0 0 7.96 0 15.916 0 23.939zM27.975 27.953c-1.952 0-3.876 0-5.873 0 0-5.443 0-10.897 0-16.423 1.929 0 3.871 0 5.873 0 0 5.466 0 10.922 0 16.423z"></path>
+    </symbol>
+</svg>
+<div class="wrap">
+   
+</div>
+
+    <!--分享弹框-->
+<div class="popbox">
+    <img src="../../assets/HandRingGame/imgs/weixinshare.png" class="pic">
+    <p class="tip">请点击右上角<br />将它发送给指定朋友<br />或分享到朋友圈</p>
+</div>
+
+<script type="text/x-dot-template" id="tempList">
+
+
+    {{var typefixbind = "bg_default1";}}
+    {{var color = "f_color1";}}
+    {{?(it.type=="luneng")}}
+    {{typefixbind = "bg_default2";}}
+    {{color = "f_color2";}}
+    {{?}}
+
+    <!--头部信息-->
+    <div class="rankinfor">
+        <div class="bgbox taC {{=typefixbind}}">
+            <!--电力馆按钮背景高亮class:bg_default2-->
+            <svg class="icon icon-licon5"><use xlink:href="#icon-licon5"></use></svg>
+            <span class="font16">排行榜</span>
+        </div>
+        {{?(it.info != null)}}
+        <div class="infor dis_flex">
+            <div class="taC">
+                <strong class="{{=color}}">{{=it.info.sortnum}}</strong>  <!--电力馆字高亮class:f_color2-->
+                <p class="font12 mart5">名次</p>
+            </div>
+            <div class="mbox taC box_flex">
+                <div class="pic">
+                    <img src="{{=it.info.headimgurl}}">
+                </div>
+                <cite class="font16">{{=it.info.nickname}}</cite>
+            </div>
+            <div class="taC">
+                <strong class="f_color1">{{=it.info.score}}</strong>
+                <p class="font12 mart5">分数</p>
+            </div>
+        </div>
+        {{?}}
+    </div>
+    <!--列表-->
+    <table class="ranklist">
+        {{?(it.list.length > 0)}}
+        {{for(i=0;i<it.list.length;i++){}}
+        {{var data = it.list[i];}}
+        <tr>
+            <td class="f_color1"><strong>{{=i+1}}</strong></td>
+            <td><div class="pics"><img src="{{=data.headimgurl}}"  width="100%"><i class="lnicons"></i></div></td>
+            <td>{{=data.nickname}}</td>
+            <td><strong class="font20">{{=data.score}}</strong></td>
+        </tr>
+
+        {{}}}
+        {{?}}
+
+    </table>
+    <!--按钮-->
+    <div class="menubtns rankbtn">
+        <button class="fillbtn {{=typefixbind}}" id="gameShare">分享排行榜</button>
+    </div>
+</script>
+
+
+@section scripts{
+<script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+
+    <script>
+        window.$mcMoveIcon = { hasHome: false, hasRefresh: false, hasTop: true };
+
+        var regUrl = new RegExp("_type=\\d{1}", "gi");
+        $mcShare = { Title: document.title, Content: '', Image: '', URL: window.location.href.replace(regUrl, "") };
+
+        $(document).delegate("#gameShare", "click", function () {
+
+            var sname = $mcShare.Title;
+            var Content = $mcShare.Content;
+            var imgUrl = $mcShare.Image;
+            if (imgUrl && (imgUrl.indexOf("http") != 0 || imgUrl.indexOf("//") != 0)) {
+                imgUrl = 'https:' + imgUrl.substr(imgUrl.indexOf('/'))
+            }
+
+            //取当前页面的url，不用location.href的理由：app中会有_type,导致页面无法打开。
+            var regUrl = new RegExp("_type=\\d{1}", "gi");
+            var shareUrl = window.location.href.replace(regUrl, "");
+            if ($IsFromApp) {
+                if (imgUrl && (imgUrl.indexOf("http") != 0 || imgUrl.indexOf("//") != 0)) {
+                    imgUrl = 'https:' + imgUrl.substr(imgUrl.indexOf('/'))
+                }
+                appNative.webview.share(Content || sname, Content || sname, shareUrl, '', imgUrl, sname);
+            } else {
+
+                $(".popbox").show();
+                if ($IsFromMp) {
+                    mcWeiXinShare.wxShareMsg();
+                }
+
+            }
+
+        });
+
+        $(".popbox").click(function () {
+            $(".popbox").hide();
+        });
+
+        var page = {
+            init:function(){
+
+            },
+            getAllGameTop: function () {
+                var _this = this;
+                var postData = {
+                    MallID: $mid,
+                    Param: "@ViewBag.Type"
+                }
+                lib.showLoading();
+                invokeAPI($SiteDomain_API + "WristBand/AllGameTop10Score", postData, {
+                    successCallback: function (res) {
+
+                        var info = {
+                            type: "@ViewBag.Type",
+                            info: res.d.data.selfsort,
+                            list: res.d.data.allsort,
+                        }
+                        var str = doT.template($('#tempList').html())(info);
+                        $(".wrap").html(str);
+
+
+                         var cn = "小将馆";
+                        var imgurl = $SiteDomain + 'assets/HandRingGame/imgs/xj_icon.jpg';
+                        if ("@ViewBag.Type" == "luneng") {
+                            cn = "电力馆";
+                            imgurl = $SiteDomain + 'assets/HandRingGame/imgs/dl_icon.png';
+                        }
+
+                        var c = '我的成绩是' + info.info.score + '\n快来超越我吧';
+                        $mcShare.Title = '我在鲁能城' + cn + '获得第' + info.info.sortnum + '名';
+                        $mcShare.Content = c;
+                        $mcShare.Image = imgurl;
+                        initHeaderRightAppShareHeader();
+                        mcShareObj.init($mcShare || {});
+                    },
+                    errorCallback: function (res) {
+                        lib.hideLoading();
+                        if (res.m == 320) { app.gotoPage($login_url); return false; }
+                        lib.showError(res.e);
+                    }
+                }, 1);
+            }
+        }
+
+        app.onAction(function () {
+            page.init();
+        })
+        app.onReady(function () {
+             page.getAllGameTop();
+
+        })
+    </script>    
+    
+}

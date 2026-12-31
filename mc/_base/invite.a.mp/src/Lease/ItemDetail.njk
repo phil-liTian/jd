@@ -1,0 +1,712 @@
+{% extends "base/layout.njk" %}
+{% block title %}租借物品详情{% endblock %}
+
+{% block css %}
+    <link href="{{ AssetsHost }}public/cms/mp/plugins/jquery-uploadify/uploadify.css" rel="stylesheet" />
+    <link href="{{ AssetsHost }}public/cms/mp/plugins/uploadifive-v1.1.2/uploadifive.css" rel="stylesheet" />
+    <link href="{{ AssetsHost }}public/cms/mp/css/mobilepreview.css" rel="stylesheet" type="text/css" />
+
+    <style type="text/css">
+        .span-inline span {
+            display: inline-block;
+        }
+
+        .portlet-title {
+            margin-bottom: 10px;
+            padding: 0 30px;
+            background: #eee;
+            color: #666;
+            font-size: 16px;
+            line-height: 40px;
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+<!-- 库存分配模板 -->
+<script type="text/template" id="stocks-template">
+{% raw %}
+{% for item in stocks %}
+<span style="display:inline-block;padding-right:20px; padding-bottom:10px;">{{ item.Address }}</span><span>{{ item.Count }}</span><br />
+{% endfor %}
+{% endraw %}
+</script>
+
+<!-- 押金金额模板 -->
+<script type="text/template" id="cardlevel-amount-template">
+{% raw %}
+{% for item in cardConfigModels %}
+{% set amount = defaultAmount %}
+{% for levelItem in cardLevelAmountList %}
+{% if levelItem.CardID == item.ID %}
+{% set amount = levelItem.Money %}
+{% endif %}
+{% endfor %}
+<div style="padding-bottom:5px;">
+    <span style="min-width:70px;">{{ item.Title }}</span>
+    <input style="width:100px;display:inline-block;" name="Amount" type="number" value="{{ amount }}" class="form-control" disabled />
+    <span class="spanmoney" style="padding-left:2px;">元</span>
+</div>
+{% endfor %}
+{% endraw %}
+</script>
+
+<!-- 服务费模板 -->
+<script type="text/template" id="service-type-money-template">
+{% raw %}
+{% for item in cardConfigModels %}
+{% set money = serviceChargeMoney %}
+{% for levelItem in cardLevelMoneyList %}
+{% if levelItem.CardID == item.ID %}
+{% set money = levelItem.Money %}
+{% endif %}
+{% endfor %}
+<div style="padding-bottom:5px;">
+    <span style="min-width:70px;">{{ item.Title }}</span>
+    <input style="width:100px;display:inline-block;" name="ServiceTypeMoney" id="ServiceTypeMoney" disabled value="{{ money }}" class="form-control" />
+    <span class="spanmoney" style="padding-left:2px;">元</span>
+</div>
+{% endfor %}
+{% endraw %}
+</script>
+
+<!-- 会员卡配置模板 -->
+<script type="text/template" id="card-config-template">
+{% raw %}
+{% for item in cardConfigModels %}
+{% set isChecked = false %}
+{% for configItem in memberCardConfigList %}
+{% if configItem.ID == item.ID %}
+{% set isChecked = true %}
+{% endif %}
+{% endfor %}
+<input disabled name="CardConfig" data-cardtitle="{{ item.Title }}" type="checkbox" value="{{ item.ID }}" {% if isChecked %}checked{% endif %} />{{ item.Title }}
+{% endfor %}
+{% endraw %}
+</script>
+
+<!-- 租借期限模板 -->
+<script type="text/template" id="lease-date-limit-template">
+{% raw %}
+{% for item in leaseDateLimitList %}
+<option value="{{ item.Key }}">{{ item.Value }}</option>
+{% endfor %}
+{% endraw %}
+</script>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>租借物品详情
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formSave" class="form-horizontal">
+                    <input type="hidden" name="MallId" id="MallId" value="{{ mallID }}" />
+                    <input type="hidden" name="ID" id="ID" value="{{ id }}" />
+
+                    <div class="form-body">
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">物品名称：</label>
+                            <div class="col-md-2">
+                                <input id="Name" name="Name" type="text" value="" class="form-control" disabled />
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">库存分配：</label>
+                            <div class="col-md-2">
+                                <div id="stocks-container"></div>
+                                <div class="help-block text-muted"></div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">列表页展示：</label>
+                            <div class="col-md-2">
+                                <div class="make-switch" data-on="" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                    <input id="IsShow" name="IsShow" type="checkbox" value="true" class="toggle" disabled />
+                                </div>
+                                <div class="help-block text-muted">关闭则不在租借物品列表页展示</div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">押金金额：</label>
+                            <div class="col-md-2 span-inline">
+                                <div id="cardlevel-amount-container"></div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">积分抵扣现金：</label>
+                            <div class="col-md-2">
+                                <div class="make-switch" data-on="" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                    <input id="IsOpenBonusExchange" disabled name="IsOpenBonusExchange" type="checkbox" value="true" class="toggle" />
+                                </div>
+                                <div class="help-block text-muted"></div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">服务费：</label>
+                            <div class="col-md-1">
+                                <select disabled id="ServiceType" name="ServiceType" class="form-control">
+                                    <option value="0">按次</option>
+                                    <option value="1">按时长</option>
+                                </select>
+                                <div class="help-block text-muted"></div>
+                            </div>
+                            <div class="col-md-4 span-inline">
+                                <div id="service-type-money-container"></div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label"><span class="required">*</span>超时收费：</label>
+                            <div class="col-md-5">
+                                <div>
+                                    <input disabled id="Amount" style="display:inline-block;width:250px;" name="OverTimeMoney" type="text" value="" class="form-control" /><span>元/半小时</span>
+                                </div>
+                                <p class="help-block text-muted"></p>
+                                <div>总超时不超过半小时不收费，超过半小时按总超时时长计费。（不足半小时按半小时计费）</div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label"><span class="required"></span>引导升级页地址：</label>
+                            <div class="col-md-2">
+                                <input id="UpgradeUrl" name="UpgradeUrl" type="text" value="" class="form-control" />
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">会员专享：</label>
+                            <div class="col-md-2">
+                                <div class="make-switch" data-on="" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                    <input disabled id="IsOpenMemberCardConfig" name="IsOpenMemberCardConfig" type="checkbox" value="true" class="toggle" />
+                                </div>
+                                <div class="help-block text-muted">开启后仅限勾选的等级卡会员购买</div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label"></label>
+                            <div class="col-md-2" id="">
+                            </div>
+                        </div>
+                        <div class="form-group" id="cardConfigContainer" style="display:none">
+                            <label class="col-md-2 control-label"></label>
+                            <div class="col-md-2">
+                                <div id="card-config-container"></div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">单人可租借物品总数：</label>
+                            <div class="col-md-3">
+                                <select id="LeaseLimit" name="LeaseLimit" class="form-control" disabled>
+                                    <option value="1">1</option>
+                                    <option value="2">2</option>
+                                    <option value="3">3</option>
+                                    <option value="4">4</option>
+                                    <option value="5">5</option>
+                                    <option value="9999">不限</option>
+                                </select>
+                                <div class="help-block text-muted">选择单用户可重复租借该物品总数</div>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">物品报失后退还租借机会：</label>
+                            <div class="col-md-2">
+                                <div class="make-switch" data-on="" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                    <input id="IsLossReturned" name="IsLossReturned" type="checkbox" value="true" class="toggle" disabled />
+                                </div>
+                                <div class="help-block text-muted">租借物品后台处理报失后，支持返还用户的租借机会</div>
+                            </div>
+                        </div>
+                        <!-- 租借期限类型 - 使用动态 njk 模式 -->
+                        <div class="form-group" id="date-limit-type-container">
+                            <script type="text/template" id="date-limit-type-template">
+                                {% raw %}
+                                <label class="control-label col-md-2"><span class="required">*</span>物品租借期限：</label>
+                                <div class="col-md-8">
+                                    <div class="radio-list">
+                                        <label class="radio-inline"><input type="radio" name="DateLimitType" value="1" disabled {% if DateLimitType==1 %}checked{% endif %} />固定时段</label>
+                                        <label class="radio-inline"><input type="radio" name="DateLimitType" value="2" disabled {% if DateLimitType==2 %}checked{% endif %} />租借后有效期内</label>
+                                    </div>
+                                </div>
+                                {% endraw %}
+                            </script>
+                        </div>
+
+                        <!-- 固定时段租借期限 - 使用动态 njk 模式 -->
+                        <div id="divFixedTimeInterval-container">
+                            <script type="text/template" id="divFixedTimeInterval-template">
+                                {% raw %}
+                                <div class="form-group" id="divFixedTimeInterval" style="display:{% if DateLimitType==1 %}block{% else %}none{% endif %}">
+                                    <label class="col-md-2 control-label"></label>
+                                    <div class="col-md-6 select-timespan span-inline">
+                                        <span style="display:inline-block;width:100px;">
+                                            <select id="LeaseDateLimit" name="LeaseDateLimit" class="form-control" disabled>
+                                                <option value="">请选择</option>
+                                                {% for item in leaseDateLimitList %}
+                                                <option value="{{ item.Key }}" {% if LeaseDateLimit|string==item.Key|string %}selected{% endif %}>{{ item.Value }}</option>
+                                                {% endfor %}
+                                            </select>
+                                        </span>
+                                        <input type="hidden" id="LeaseTimeLimit" name="LeaseTimeLimit" value="" disabled />
+                                        <span style="display:inline-block;width:80px;">
+                                            <select id="LeaseTimeLimitH" name="LeaseTimeLimitH" class="form-control start" disabled></select>
+                                        </span>
+                                        <span>时</span>
+                                        <span style="display:inline-block;width:80px;">
+                                            <select id="LeaseTimeLimitM" name="LeaseTimeLimitM" class="form-control end" disabled></select>
+                                        </span>
+                                        <span>分</span>
+                                        <span id="LeaseTimeLimitNear_c" style="display:{% if LeaseDateLimit==0 and LeaseTimeLimitNear>0 %}inline{% else %}none{% endif %}">
+                                            <span style="width:20px;"></span>
+                                            <span>到期前</span>
+                                            <span>
+                                                <select id="LeaseTimeLimitNear" name="LeaseTimeLimitNear" style="width:80px;" class="form-control" disabled>
+                                                    <option value="30" {% if LeaseTimeLimitNear==30 %}selected{% endif %}>0.5</option>
+                                                    <option value="60" {% if LeaseTimeLimitNear==60 %}selected{% endif %}>1</option>
+                                                    <option value="120" {% if LeaseTimeLimitNear==120 %}selected{% endif %}>2</option>
+                                                    <option value="180" {% if LeaseTimeLimitNear==180 %}selected{% endif %}>3</option>
+                                                    <option value="360" {% if LeaseTimeLimitNear==360 %}selected{% endif %}>6</option>
+                                                </select>
+                                            </span>
+                                            <span>小时内不再提供租借服务</span>
+                                        </span>
+                                        <div class="help-block text-muted">用户至项目客服台归还租借物品的期限</div>
+                                    </div>
+                                </div>
+                                {% endraw %}
+                            </script>
+                        </div>
+                        <!-- 租借后有效期内 - 使用动态 njk 模式 -->
+                        <div id="divEffectiveTime-container">
+                            <script type="text/template" id="divEffectiveTime-template">
+                                {% raw %}
+                                <div class="form-group" id="divEffectiveTime" style="display:{% if DateLimitType==2 %}block{% else %}none{% endif %}">
+                                    <label class="col-md-2 control-label"></label>
+                                    <div class="col-md-6 select-timespan span-inline">
+                                        <span>租借后</span>
+                                        <span><input class="form-control" id="LeaseTimeLimitEF" name="LeaseTimeLimitEF" style="width:100px;" disabled type="number" value="{{ LeaseTimeLimitEF }}" /></span>
+                                        <span>小时</span>
+                                        <div class="help-block text-muted">用户至项目客服台归还租借物品的期限，逾期押金不再退还</div>
+                                    </div>
+                                </div>
+                                {% endraw %}
+                            </script>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-2 control-label">排序权重：</label>
+                            <div class="col-md-2">
+                                <input id="Rank" name="Rank" type="number" value="" class="form-control" disabled />
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label class="col-md-2 control-label">上传图片：</label>
+                        <div class="col-md-2">
+                            <div class="fileupload fileupload-new" data-provides="fileupload" style="width:210px;">
+                                <div class="fileupload-new thumbnail">
+                                    <img id="imgImage" style="width: 200px;" defaultsrc="{{ DynamicImagePath }}{{ DynamicImgFolder }}{{ DynamicDefaultSrc }}" src="" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label class="col-md-2 control-label">物品租借说明：</label>
+                        <div class="col-md-4">
+                            <textarea disabled id="ItemRemark" name="ItemRemark" rows="5" class="form-control"></textarea>
+                            <div class="help-block"><button type="button" class="btn btn-primary" onclick="Page.Preview('ItemRemark')">预览</button></div>
+                        </div>
+                    </div>
+
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<div id="divShow_mobilebox" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">预览</h4>
+            </div>
+            <!-- start-->
+            <div class="preview-xh">
+                <div class="mp-box">
+                    <div class="mp-header"></div>
+                    <div class="mp-body">
+                        <div class="mp-wrap">
+                            <div class="mp-inner xheditorReset"></div>
+                        </div>
+                    </div>
+                    <div class="mp-footer"></div>
+                </div>
+            </div>
+            <!-- end -->
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script type="text/javascript">
+    // 空数据，由接口获取
+    var mockData = {
+        ItemInfo: {},
+        Stocks: [],
+        MemberCardConfigModelList: [],
+        leaseDateLimitList: [
+            { Key: 0, Value: "当天" },
+            { Key: 1, Value: "次日" },
+            { Key: 2, Value: "第3天" },
+            { Key: 6, Value: "第7天" },
+            { Key: 14, Value: "第15天" }
+        ]
+    };
+
+    // 将 mock 数据挂载到全局
+    window.mockData = mockData;
+    window.mallID = '';
+    window.itemID = 0;
+
+    Window.appInit = function () {
+        // 获取 URL 参数
+        var urlParams = new URLSearchParams(window.location.search);
+        window.mallID = urlParams.get('mallId') || urlParams.get('MallId') || '{{ mallID }}';
+        window.itemID = parseInt(urlParams.get('id')) || parseInt(urlParams.get('ID')) || 0;
+
+        Page.init();
+        // 调用接口获取数据
+        Page.loadData();
+    }
+
+    var Page = function () {
+        var loadData = function () {
+            if (!window.mallID) {
+                App.showTips('缺少MallID参数');
+                return;
+            }
+
+            $.ajax({
+                type: "POST",
+                url: "/api/invite/Lease/ItemDetail",
+                data: JSON.stringify({
+                    MallID: parseInt(window.mallID),
+                    id: window.itemID
+                }),
+                contentType: "application/json",
+                success: function (res) {
+                    if (res.m === 1 && res.d) {
+                        window.mockData = res.d;
+                        window.model = res.d.ItemInfo || {};
+                        Page.dataBind();
+                    } else {
+                        App.showTips(res.e || '获取数据失败');
+                    }
+                },
+                error: function () {
+                    App.showTips('请求失败');
+                }
+            });
+        }
+
+        var dataBind = function () {
+            var data = window.mockData;
+            var model = data.ItemInfo || {};
+
+            // 设置租借期限的初始显示状态（按照原始 cshtml 逻辑）
+            var dateLimitType = model.DateLimitType || 1;
+            if (String(dateLimitType) === "1") {
+                $('#divFixedTimeInterval').show();
+                $('#divEffectiveTime').hide();
+            } else {
+                $('#divFixedTimeInterval').hide();
+                $('#divEffectiveTime').show();
+            }
+
+            // 基本信息
+            $('#Name').val(model.Name || '');
+            // 列表页展示 - Bootstrap switch 需要触发 change 事件
+            if (model.IsShow) {
+                $('#IsShow').prop('checked', true).parent().addClass('switch-on');
+            } else {
+                $('#IsShow').prop('checked', false).parent().removeClass('switch-on');
+            }
+            // 超时收费 - 格式化显示，保留两位小数
+            var overTimeMoney = model.OverTimeMoney;
+            if (overTimeMoney !== undefined && overTimeMoney !== null && overTimeMoney !== '') {
+                $('#Amount').val(parseFloat(overTimeMoney).toFixed(2));
+            } else {
+                $('#Amount').val('0.00');
+            }
+            $('#UpgradeUrl').val(model.UpgradeUrl || '');
+            if (model.IsOpenMemberCardConfig) {
+                $('#IsOpenMemberCardConfig').prop('checked', true).parent().addClass('switch-on');
+            } else {
+                $('#IsOpenMemberCardConfig').prop('checked', false).parent().removeClass('switch-on');
+            }
+            $('#LeaseLimit').val(model.LeaseLimit || 1);
+            if (model.IsLossReturned) {
+                $('#IsLossReturned').prop('checked', true).parent().addClass('switch-on');
+            } else {
+                $('#IsLossReturned').prop('checked', false).parent().removeClass('switch-on');
+            }
+            if (model.IsOpenBonusExchange) {
+                $('#IsOpenBonusExchange').prop('checked', true).parent().addClass('switch-on');
+            } else {
+                $('#IsOpenBonusExchange').prop('checked', false).parent().removeClass('switch-on');
+            }
+            $('#Rank').val(model.Rank || 0);
+            $('#ItemRemark').val(model.ItemRemark || '');
+
+            // 服务费 - ServiceType 是数字，需要转字符串
+            if (model.ServiceCharge) {
+                $('#ServiceType').val(String(model.ServiceCharge.ServiceType || 0));
+            }
+
+            // 渲染租借期限类型 - 使用 nunjucks 模板
+            var dateLimitTypeContainer = document.getElementById('date-limit-type-container');
+            if (dateLimitTypeContainer) {
+                var dateLimitTypeTemplate = document.getElementById('date-limit-type-template').innerHTML;
+                dateLimitTypeContainer.innerHTML = nunjucks.renderString(dateLimitTypeTemplate, {
+                    DateLimitType: model.DateLimitType || 1
+                });
+            }
+
+            // 渲染固定时段租借期限 - 使用 nunjucks 模板
+            var divFixedTimeIntervalContainer = document.getElementById('divFixedTimeInterval-container');
+            if (divFixedTimeIntervalContainer) {
+                var divFixedTimeIntervalTemplate = document.getElementById('divFixedTimeInterval-template').innerHTML;
+                // 只有当 DateLimitType 是固定时段(1)时才设置 LeaseDateLimit
+                var leaseDateLimitValue = '';
+                if (model.DateLimitType == 1 || model.DateLimitType == "1") {
+                    leaseDateLimitValue = model.LeaseDateLimit;
+                }
+                // 租借期限选项列表
+                var leaseDateLimitList = [
+                    { Key: 0, Value: '当天' },
+                    { Key: 1, Value: '次日' },
+                    { Key: 2, Value: '第3天' },
+                    { Key: 6, Value: '第7天' },
+                    { Key: 14, Value: '第15天' }
+                ];
+                divFixedTimeIntervalContainer.innerHTML = nunjucks.renderString(divFixedTimeIntervalTemplate, {
+                    DateLimitType: model.DateLimitType || 1,
+                    LeaseDateLimit: leaseDateLimitValue,
+                    LeaseTimeLimitNear: model.LeaseTimeLimitNear || 0,
+                    leaseDateLimitList: leaseDateLimitList
+                });
+            }
+
+            // 渲染租借后有效期内 - 使用 nunjucks 模板
+            var divEffectiveTimeContainer = document.getElementById('divEffectiveTime-container');
+            if (divEffectiveTimeContainer) {
+                var divEffectiveTimeTemplate = document.getElementById('divEffectiveTime-template').innerHTML;
+                var leaseTimeLimitEF = '';
+                if (model.LeaseTimeLimitEF !== undefined && model.LeaseTimeLimitEF !== null) {
+                    leaseTimeLimitEF = model.LeaseTimeLimitEF;
+                } else if (model.LeaseTimeLimit && model.DateLimitType == 2) {
+                    // 如果 LeaseTimeLimitEF 不存在，但有 LeaseTimeLimit (格式: dd.hh:mm:ss 或 hh:mm:ss)
+                    // 需要将其转换为小时数
+                    var timeStr = model.LeaseTimeLimit;
+                    var days = 0, hours = 0, mins = 0;
+
+                    if (timeStr.indexOf('.') > -1) {
+                        var parts = timeStr.split('.');
+                        days = parseInt(parts[0]) || 0;
+                        var timeParts = parts[1].split(':');
+                        hours = parseInt(timeParts[0]) || 0;
+                        mins = parseInt(timeParts[1]) || 0;
+                    } else {
+                        var timeParts = timeStr.split(':');
+                        hours = parseInt(timeParts[0]) || 0;
+                        mins = parseInt(timeParts[1]) || 0;
+                    }
+
+                    leaseTimeLimitEF = (days * 24) + hours + (mins / 60);
+                }
+
+                divEffectiveTimeContainer.innerHTML = nunjucks.renderString(divEffectiveTimeTemplate, {
+                    DateLimitType: model.DateLimitType || 1,
+                    LeaseTimeLimitEF: leaseTimeLimitEF
+                });
+            }
+
+            // 渲染库存分配
+            var stocksContainer = document.getElementById('stocks-container');
+            if (stocksContainer && data.Stocks && data.Stocks.length > 0) {
+                var stocksTemplate = document.getElementById('stocks-template').innerHTML;
+                stocksContainer.innerHTML = nunjucks.renderString(stocksTemplate, {
+                    stocks: data.Stocks
+                });
+            }
+
+            // 渲染押金金额
+            var amountContainer = document.getElementById('cardlevel-amount-container');
+            if (amountContainer && data.MemberCardConfigModelList && data.MemberCardConfigModelList.length > 0) {
+                var amountTemplate = document.getElementById('cardlevel-amount-template').innerHTML;
+                // 默认押金金额，如果 CardLevelAmountList 有数据则用 0，否则用 model.Amount
+                var defaultAmount = (model.CardLevelAmountList && model.CardLevelAmountList.length > 0) ? 0 : (model.Amount || 0);
+                amountContainer.innerHTML = nunjucks.renderString(amountTemplate, {
+                    cardConfigModels: data.MemberCardConfigModelList,
+                    cardLevelAmountList: model.CardLevelAmountList || [],
+                    defaultAmount: defaultAmount
+                });
+            }
+
+            // 渲染服务费
+            var serviceContainer = document.getElementById('service-type-money-container');
+            if (serviceContainer && data.MemberCardConfigModelList && data.MemberCardConfigModelList.length > 0) {
+                var serviceCharge = model.ServiceCharge || {};
+                var serviceTemplate = document.getElementById('service-type-money-template').innerHTML;
+                serviceContainer.innerHTML = nunjucks.renderString(serviceTemplate, {
+                    cardConfigModels: data.MemberCardConfigModelList,
+                    serviceChargeMoney: serviceCharge.Money || 0,
+                    cardLevelMoneyList: serviceCharge.CardLevelMoneyList || []
+                });
+            }
+
+            // 渲染会员卡配置
+            if (model.IsOpenMemberCardConfig) {
+                $('#cardConfigContainer').show();
+                var cardConfigContainer = document.getElementById('card-config-container');
+                if (cardConfigContainer && data.MemberCardConfigModelList && data.MemberCardConfigModelList.length > 0) {
+                    var cardConfigTemplate = document.getElementById('card-config-template').innerHTML;
+                    cardConfigContainer.innerHTML = nunjucks.renderString(cardConfigTemplate, {
+                        cardConfigModels: data.MemberCardConfigModelList,
+                        memberCardConfigList: model.MemberCardConfigList || []
+                    });
+                }
+            }
+
+            // 初始化时间下拉框（按照原始 cshtml 逻辑）
+            // 需要在 njk 模板渲染后执行
+            (function initTimeSelect() {
+                $('.select-timespan').each(function () {
+                    var $this = $(this);
+                    var $start = $this.find('select.start');
+                    var $end = $this.find('select.end');
+                    var setSelectOption = function (obj, s, e) {
+                        for (var i = s; i <= e; i++) {
+                            var _val = i < 10 ? "0" + i : i;
+                            obj.append($('<option value="' + _val + '">' + _val + '</>'));
+                        }
+                    };
+                    // 只在还没有选项时填充
+                    if ($start.find('option').length === 0) {
+                        setSelectOption($start, 0, 23);
+                    }
+                    if ($end.find('option').length === 0) {
+                        setSelectOption($end, 0, 59);
+                    }
+                });
+            })();
+
+            // 设置租借时间 - 修复格式处理逻辑
+            // 支持两种格式： "20:18:00" (HH:MM:SS) 和 "15.06:00:00" (天数.小时:分钟:秒)
+            var leaseTimeLimitH = "00";
+            var leaseTimeLimitM = "00";
+            if (model.LeaseTimeLimit) {
+                var timeStr = model.LeaseTimeLimit;
+                var parts = timeStr.split(':');
+                if (parts.length >= 2) {
+                    var hourPart = parts[0];
+                    // 检查是否包含天数部分 (格式: "15.20")
+                    if (hourPart.indexOf('.') > -1) {
+                        // 格式: "15.20:18:00" - 取小数点后的部分作为小时
+                        leaseTimeLimitH = hourPart.split('.')[1].padStart(2, '0');
+                    } else {
+                        // 格式: "20:18:00" - 直接取小时部分
+                        leaseTimeLimitH = hourPart.padStart(2, '0');
+                    }
+                    // 分钟部分
+                    leaseTimeLimitM = String(parts[1]).padStart(2, '0');
+                }
+            }
+
+            // 按照原始 cshtml 逻辑：固定时段用接口值，其他用默认值 22:00
+            if (model.DateLimitType == 1 || model.DateLimitType == "1") {
+                $('#LeaseTimeLimitH').val(leaseTimeLimitH);
+            } else {
+                $('#LeaseTimeLimitH').val("22");
+                $('#LeaseTimeLimit').val("22:00");
+            }
+            // 分钟始终设置
+            $('#LeaseTimeLimitM').val(leaseTimeLimitM);
+
+            // 设置图片
+            if (model.Image) {
+                $('#imgImage').attr('src', App.ImgBaseURL + "/" + App.img_folder + "/" + App.getNewImage( model.Image, 200, 1));
+            }
+        };
+
+        var Preview = function (oid) {
+            $("#divShow_mobilebox").modal("show").find(".mp-inner").html(window.filterXSSVal($("#" + oid).val()));
+        }
+
+        return {
+            init: function () {
+                //初始化
+                $('#ItemRemark').xheditor({
+                    tools: 'skin1',
+                    width: '720px',
+                    cleanPaste: 2,
+                    inlineScript: false,
+                    internalScript: false,
+                    linkTag: false,
+                    onPaste: function (res) {
+                        res = res.replace(/<img.*?(?:>|\/>)/gi, '');
+                        return res;
+                    },
+                    height: '380px',
+                    loadCSS: "{{ SiteDomain_Res }}/libs/xheditor/1.1.14/xheditorResetSet.css",
+                    upImgUrl: Menu.$SiteDomain_Res + "libs/xheditor/1.1.14/upload.html",
+                    upImgExt: "jpg,jpeg,gif,png",
+                });
+
+                $('#LeaseDateLimit').change(function () {
+                    if ($(this).val() == "0") {
+                        $('#LeaseTimeLimitNear').val(60);
+                    }
+                });
+
+                //时间段选择
+                $('.select-timespan').each(function () {
+                    var $this = $(this);
+                    var $start = $this.find('select.start');
+                    var $end = $this.find('select.end');
+                    var setSelectOption = function (obj, s, e) {
+                        for (var i = s; i <= e; i++) {
+                            var _val = i < 10 ? "0" + i : i;
+                            obj.append($('<option value="' + _val + '">' + _val + '</>'));
+                        }
+                    };
+                    setSelectOption($start, 0, 23);
+                    setSelectOption($end, 0, 59);
+                    $start.change(function () {
+                        if ($start.val() == 24) {
+                            $end.html('');
+                            setSelectOption($end, 0, 0);
+                        } else {
+                            setSelectOption($end, 0, 59);
+                        }
+                    });
+                });
+            },
+            loadData: loadData,
+            dataBind: dataBind,
+            Preview: Preview
+        };
+    }();
+
+    function isNullOrEmpty(value) {
+        if (value == null || String.prototype.trim.call(value) === "") {
+            return true;
+        }
+        return false;
+    }
+</script>
+{% endblock %}

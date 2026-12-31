@@ -1,0 +1,204 @@
+﻿@{
+    ViewBag.Title = "消息推送配置";
+    ViewBag.ParentMenuName = "基础配置";
+}
+<style>
+
+    [v-cloak] {
+        display: none;
+    }
+</style>
+@Html.Partial("BreadCrumb")
+
+<div class="row" id="app" v-cloak>
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"> 消息推送配置</div>
+                <div class="actions">
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div v-for="(item,index) in listData">
+                    <div class="portlet">
+                        <div class="portlet-title">
+                            <div class="caption">{{item.title}}</div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-8 col-md-offset-2">
+                            <div class="form-group">
+                                <label class="control-label col-md-2" style="text-align:right;">推送时间&nbsp;&nbsp; &nbsp;</label>
+                                <div class="col-md-10">
+                                    <div class="radio-list">
+                                        <label class="" v-if="item.type==1">
+                                            <input type="radio" :name="'PushType'+index" value="1" :checked='item.type==1' v-model="item.PushType">
+                                            <span style="display:inline">提前：</span><input style="display: inline; width: 100px" class="form-control" type="text" v-model="item.Days" v-model="item.Hours" @@input="formatToNumberPlaces('listData',index,'Days')" /><span style="display:inline">天</span>，
+                                            于<input style="display: inline; width: 100px" class="form-control txtInputmask" type="text" :name="'Time'+index" v-on:blur="timeBlur(index,item)" />开始推送
+                                            <span style="display:block;font-size:12px;color:#a8a6a6;">注：未避免对用户的打扰引起投诉，推送时间请选择再10:00-22:00之间</span>
+                                        </label>
+
+                                        <label class="">
+                                            <input type="radio" :name="'PushType'+index" value="2" v-if="item.type==1" :checked='item.type==2' v-model="item.PushType">
+                                            <span style="display:inline">{{item.label}}前：</span><input style="display: inline; width: 100px" class="form-control" type="text" v-model="item.Hours" @@input="formatToNumberPlaces('listData',index,'Hours')" /><span style="display:inline" v-if="item.MessageType==16">分钟</span> <span style="display:inline" v-else>小时</span>开始推送
+                                        </label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <div style="background-color: #f5f5f5; border-top: 1px solid #e5e5e5; padding: 20px 10px;">
+                <div class="row">
+                    <div class="col-md-9">
+                        <div class="col-md-6">
+                            <div class="col-md-offset-3 col-md-9">
+                                <input type="button" @@click="saveConfig()" class="btn light green" value="保 存" />
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</div>
+
+@section scripts {
+    <!--inputmask-->
+    <script src="https://@(ShoppingMall.CMS.WebSite.Core.WebConfig.Res_Service)/public/cms/mp/plugins/jquery.inputmask/inputmask.js"></script>
+    <script src="https://@(ShoppingMall.CMS.WebSite.Core.WebConfig.Res_Service)/public/cms/mp/plugins/jquery.inputmask/inputmask.numeric.extensions.js"></script>
+    <script src="https://@(ShoppingMall.CMS.WebSite.Core.WebConfig.Res_Service)/public/cms/mp/plugins/jquery.inputmask/jquery.inputmask.js"></script>
+    <script src="https://@(ShoppingMall.CMS.WebSite.Core.WebConfig.Res_Service)/public/cms/mp/plugins/jquery.inputmask/jquery.inputmask.bundle.min.js"></script>
+    <!--inputmask:end-->
+    <script src="~/assets/plugins/vue/vue.js"></script>
+    <script>
+        var mallId = "@ViewBag.MallID";
+        var app = new Vue({
+            el: '#app',
+            data: {
+                listData: [
+                    { title: "自提到期提醒", type: 1, label: "自提到期", MessageType: 17, PushType: 1, Days: "", Hours: "", Time:""},
+                    { title: "提货开始提醒", type: 1, label: "提货到期", MessageType: 14, PushType: 1, Days: "", Hours: "", Time: ""},
+                    { title: "商品即将开售通知", type: 2, label: "商品开售", MessageType: 16, PushType: 2, Days: "", Hours: "5", Time: ""},
+                ],
+                isProcessing: false
+            },
+            mounted() {
+                $(".txtInputmask").each(function (index, item) {
+                    Inputmask("hh:mm").mask($(item));
+                });
+                this.getConfig();
+            },
+            methods: {
+                formatToNumberPlaces(propertyName1,index, propertyName2) {
+                 this[propertyName1][index][propertyName2] = this[propertyName1][index][propertyName2].replace(/[^0-9]/g, ''); // 移除非数字字符
+                 if (this[propertyName1][index][propertyName2] === '' || /^\d+$/.test(this[propertyName1][index][propertyName2])) {
+                    // 如果为空或全为数字，则允许
+                } else {
+                    // 否则可以清空输入框或设置错误状态
+                    this[propertyName1][index][propertyName2] = this[propertyName1][index][propertyName2].slice(0, -1); // 移除最后一个字符
+                    // 或者显示错误消息
+                }
+                },
+                getConfig() {
+                    var that = this;
+                    $.ajax({
+                        type: "post",
+                        url: "/MallConfig/GetMessageConfig?mallId=" + mallId,
+                        data: null,
+                        dataType: "JSON",
+                        success: function (res) {
+                            if (res.Code == 1 && res.Data != null) {
+                                for (var i = 0; i < res.Data.Configs.length; i++) {
+                                    var config = res.Data.Configs[i];
+                                    for (var j = 0; j < that.listData.length; j++) {
+                                        if (config.MessageType == that.listData[j].MessageType) {
+                                            that.listData[j].Hours = config.Hours == 0 ? "0" : config.Hours;
+                                            that.listData[j].Days = config.Days == 0 ? "0" : config.Days;
+                                            that.listData[j].Time = config.PushType == 2 ? "5" : config.Time;
+                                            that.listData[j].PushType = config.PushType;
+                                            $("input[name='Time" + j + "']").val(that.listData[j].Time)
+                                            that.$nextTick(() => {
+                                                $.uniform.update($(':radio'));
+                                            })
+                                            break;
+                                        }
+                                    }
+                                }
+                            } else if (res.Code != 1) {
+                                App.showTips("获取配置失败！");
+                            }
+                        },
+                        error: function () {
+                            App.showTips("error");
+                        }
+                    })
+                },
+                timeBlur(index, row) {
+                    var timeList = [];
+                    var val = $("input[name='Time" + index + "']").val()
+                    if (val.indexOf('h') >= 0 || val.indexOf('m') >= 0) {
+                        val = val.replaceAll('h', "0").replaceAll('m', '0');
+                        $("input[name='Time" + index + "']").val(val)
+                    }
+                    row.Time = val
+
+                },
+                saveConfig() {
+                    var configs = [];
+                    var that = this;
+                    if (that.isProcessing) {
+                        App.showTips("正在执行中，请勿重复操作");
+                        return;
+                    }
+                    for (var i = 0; i < this.listData.length; i++) {
+                        var config = this.listData[i];
+                        if (parseInt(config.PushType) == 1) {
+                            config.Hours = "";
+                        }
+                        if (parseInt(config.PushType) == 2) {
+                            config.Days = "";
+                            config.Time = "";
+                        }
+                        configs.push(config);
+                    }
+                    if (config.length == 0) {
+                        App.showTips("请先填写推送配置");
+                        return;
+                    }
+                    that.isProcessing = true;
+                    $.ajax({
+                        type: "post",
+                        url: "/MallConfig/SaveMessageConfig?mallId=" + mallId,
+                        data: {
+                            mallId,
+                            configs,
+                        },
+                        dataType: "JSON",
+                        success: function (res) {
+                            if (res.Code == 1 ) {
+                                App.showTips("保存成功！");
+                                that.getConfig();
+                            } else{
+                                App.showTips("保存失败："+res.Message);
+                            }
+                            that.isProcessing = false;
+                        },
+                        error: function () {
+                            App.showTips("error");
+                            that.isProcessing = false;
+                        }
+                    })
+
+                }
+
+            }
+        })
+    </script>
+}

@@ -1,0 +1,749 @@
+﻿
+@using Mc.Util;
+@{
+    ViewBag.Title = "预约记录";
+    var memberCardConfigList = ViewBag.MemberCardConfigList ?? new List<Mc.ClientUser.Service.ContractModel.MemberCardConfigModel>();
+    bool hasSeniorPermission = CheckLoginUtil.IsHasPermission(PermissionList.XTD_ReservedParkingSpace_Senior);
+}
+<link rel="stylesheet" href="//i0.mallcoo.net/public/cms/mp/plugins/bootstrap-switch/3.3.2/css/bootstrap-switch.min.css">
+<style>
+    #orderdetails, #orderdetails tr { width: 100%; }
+
+        #orderdetails tr, #orderdetails tr td { height: 30px; line-height: 30px; text-align: left; }
+
+            .ordertd, #orderdetails tr td { padding: 5px; }
+
+    .tdTooltip { width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+
+        .tdTooltip:hover { cursor: pointer; }
+
+    .tooltip .tooltip-inner { white-space: initial; word-break: break-all; }
+    .timePeriods_item { width: fit-content; /* 默认值，根据内容自动调整宽度 */ box-sizing: border-box; /* 确保宽度包括padding和border */ margin-top: 5px; border: 1px solid #e5e5e5; padding: 3px }
+</style>
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>搜索
+                </div>
+                <div class="tools">
+                    <a class="collapse" href="javascript:;"></a>
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formSearch" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">用户名</label>
+                                    <div class="col-md-8">
+                                        <input id="userName" name="userName" type="text" placeholder="用户名" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">用户ID</label>
+                                    <div class="col-md-8">
+                                        <input id="userId" name="userId" type="text" placeholder="用户ID" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">手机号</label>
+                                    <div class="col-md-8">
+                                        <input id="mobile" name="mobile" type="text" placeholder="手机号" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">车牌号</label>
+                                    <div class="col-md-8">
+                                        <input id="plateNo" name="plateNo" type="text" placeholder="车牌号" class="form-control">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">预约时间</label>
+                                    <div class="col-md-8">
+                                        <input type="text" id="TiemData" name="TiemData" class="form-control" value="" readonly="" placeholder="预约时间" autocomplete="off" style="width: 329px;">
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label">状态</label>
+                                    <div class="col-md-8">
+                                        <select id="status" name="status" type="text" class="form-control">
+                                            <option value="">请选择状态</option>
+                                            <option value="1">预约成功</option>
+                                            <option value="2">完成</option>
+                                            <option value="3">关闭</option>
+                                            <option value="4">场内停车</option>
+                                            <option value="-1">超时</option>
+                                            <option value="-2">撤销(用户)</option>
+                                            <option value="-3">撤销(系统)</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="row">
+                            <div class="form-actions fluid">
+                                <div class="col-md-offset-1 col-md-11">
+                                    <button id="btnSearch" class="btn green" type="button" onclick="page.getList(1)"><i class="icon-search"></i>搜索</button>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-reorder"></i>车位预约记录
+                </div>
+                <div class="actions">
+                    <a data-href="@Url.Action("VIPParkingAreaList", "XTD", new { mallID = ViewBag.MallID, groupID = ViewBag.groupID })" href="javascript:void(0);" class="btn green btn-sm" style="display:none"><i class="icon-plus"></i>预约车位配置列表</a>
+                    <button class="btn green btn-sm" onclick="page.changeRule()"><i class="icon-plus"></i>预约配置</button>
+                </div>
+            </div>
+            <div class="portlet-body" id="divList" style="overflow: hidden !important">
+
+            </div>
+        </div>
+    </div>
+</div>
+<div id="rejectRemarkModal" class="modal fade" role="dialog" aria-hidden="true" style="z-index:1039!important">
+    <div class="modal-dialog modal-full" style="max-width:900px;">
+        <div class="modal-content">
+            <div class="modal-header"></div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="row">
+                        <div class="col-md-10">
+                            <form role="form" id="cancelReasonForm" class="form-horizontal">
+                                <input type="hidden" id="orderId" name="orderId" />
+                                <div class="form-group">
+                                    <label class="col-md-3 control-label"><span class="required">*</span>撤销原因：</label>
+                                    <div class="col-md-9">
+                                        <textarea class="form-control" id="cancelReason" name="cancelReason" rows="5" maxlength="50"></textarea>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
+                <button type="button" class="btn btn-primary" onclick="page.doReject();">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div id="showRejectRemarkModal" class="modal fade" role="dialog" aria-hidden="true" style="z-index:1039!important">
+    <div class="modal-dialog modal-full" style="max-width:900px;">
+        <div class="modal-content">
+            <div class="modal-header"></div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="row">
+                        <div class="col-md-10">
+                            <div class="form-group">
+                                <label class="col-md-3 control-label">撤销原因：</label>
+                                <div class="col-md-9" style="padding-left:0px">
+                                    <div class="help-block" id="showCancelReason" style="margin-top:0px;margin-bottom:0px;"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div class="modal fade" id="logModal" tabindex="-1" role="dialog" aria-labelledby="logModalTitle">
+    <div class="modal-dialog modal-wide" role="document">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true"></span></button>
+                <h4 class="modal-title" id="logModalTitle">操作日志</h4>
+            </div>
+            <div class="modal-body form-horizontal">
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>序号</th>
+                            <th>操作时间</th>
+                            <th>操作内容</th>
+                            <th>操作人</th>
+                        </tr>
+                    </thead>
+                    <tbody id="logModalContent"></tbody>
+                </table>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="changeRuleModal" class="modal fade" role="dialog" aria-hidden="true" style="z-index:1039!important">
+    <div class="modal-dialog modal-full" style="max-width:900px;">
+        <div class="modal-content">
+            <div class="modal-header"></div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="row">
+                        <div class="col-md-10">
+                            <form role="form" id="reservationRuleForm" class="form-horizontal">
+                                <div class="row">
+                                    <div class="form-group">
+                                        <label class="col-md-3 control-label"><span class="required">*</span>开启预约：</label>
+                                        <div class="col-md-9">
+                                            <input type="checkbox" name="IsOpenReservation" id="IsOpenReservation" style="width:90px">
+                                        </div>
+                                    </div>
+                                </div>
+                                @if (hasSeniorPermission)
+                                {
+                                    <div class="row">
+                                        <div class="form-group">
+                                            <label class="col-md-3 control-label">生效时间：</label>
+                                            <div class="col-md-9">
+                                                <input type="text" id="StartTime" name="StartTime" class="form-control date-picker" value="" readonly="" placeholder="开始时间" autocomplete="off" style="width: 200px; display: inline-block;"> &nbsp;&nbsp;&nbsp;&nbsp;至&nbsp;&nbsp;&nbsp;&nbsp;
+                                                <input type="text" id="EndTime" name="EndTime" class="form-control date-picker" value="" readonly="" placeholder="结束时间" autocomplete="off" style="width: 200px; display: inline-block;">
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="form-group">
+                                            <label class="col-md-3 control-label"></label>
+                                            <div class="col-md-9">
+                                                <div class="checkbox-list">
+                                                    <label class="checkbox-inline">
+                                                        <input type="checkbox" name="IsOpenTimePeriods">设置每日可用时段    <button type="button" class="btn btn-primary timePeriods" onclick="page.addTimePeriod();">新增</button>
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row timePeriods">
+                                        <div class="form-group">
+                                            <label class="col-md-3 control-label"></label>
+                                            <div class="col-md-9">
+                                                <div class="help-block" style="color:#737373">若不填写适用时间，则默认可用时段为每日00:00:00-23:59:59</div>
+                                                <div id="timePeriods">
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row">
+                                        <div class="form-group">
+                                            <label class="col-md-3 control-label">会员专享：</label>
+                                            <div class="col-md-9">
+                                                <input type="checkbox" name="IsOpenVip" id="IsOpenVip" style="width:90px">
+                                                <div class="help-block text-muted" style="margin-top: 0px; margin-bottom: 0px; margin-left: 100px; line-height: 0px;">开启后仅限勾选的等级卡会员购买</div>
+
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <div class="row" id="openVipDiv">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"></label>
+                                            <div class="col-md-9">
+                                                <div class="checkbox-list">
+                                                    @foreach (var mcc in memberCardConfigList)
+                                                    {
+                                                        <label class="checkbox-inline">
+                                                            <input type="checkbox" name="MallCardTypes" value="@mcc.ID" data-title="@mcc.Title">
+                                                            @mcc.Title
+                                                        </label>
+                                                    }
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                }
+                                <div class="row">
+                                    <div class="form-group">
+                                        <label class="col-md-3 control-label"><span class="required">*</span>总投放车位：</label>
+                                        <div class="col-md-9">
+                                            <input id="InventoryCount" name="InventoryCount" type="text" placeholder="总投放车位" class="form-control" disabled>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="form-group">
+                                        <label class="col-md-3 control-label"><span class="required">*</span>剩余车位：</label>
+                                        <div class="col-md-9">
+                                            <input id="Inventory" name="Inventory" type="text" placeholder="剩余车位" class="form-control" disabled>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="form-group">
+                                        <label class="col-md-3 control-label"><span class="required">*</span>调整车位：</label>
+                                        <div class="col-md-9">
+                                            <input id="UpdateInventoryCount" name="UpdateInventoryCount" type="text" placeholder="0表示不调整，正数表示增加，负数表示减少" class="form-control" value="0" oninput="value=value.replace(/[^\-?\d]/g,'')">
+                                            <div>
+                                                <span class="label label-sm label-warning">注意</span>
+                                                <span class="ml10" style="color: #737373; font-size: 12px;">0表示不调整，正数表示增加，负数表示减少</span>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="form-group">
+                                        <label class="col-md-3 control-label"><span class="required">*</span>预约规则：</label>
+                                        <div class="col-md-9">
+                                            <textarea class="form-control" id="ReservationRule" name="ReservationRule" rows="10" maxlength="1000"></textarea>
+                                        </div>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-default" data-dismiss="modal">关闭</button>
+                <button type="button" class="btn btn-primary" onclick="page.doChangeRule();">确定</button>
+            </div>
+        </div>
+    </div>
+</div>
+@section scripts
+{
+    <script type="text/javascript" src="//i0.mallcoo.net/public/cms/mp/plugins/bootstrap-switch/3.3.2/js/bootstrap-switch.min.js"></script>
+    <script src="~/assets/scripts/plugins/jquery-inputmask/jquery.inputmask.bundle.min.js"></script>
+    <script type="text/javascript">
+        var mallid = "@ViewBag.MallID"
+        var page = function () {
+            init = function () {
+                $(document).ajaxComplete(function () {
+                    $("[data-toggle='tooltip']").tooltip();
+                });
+                $('#TiemData').daterangepicker({
+                    "timePicker": true,
+                    "timePicker24Hour": true,
+                    "timePickerSeconds": true,
+                    "autoUpdateInput": false,
+                    "locale": {
+                        "separator": "~",
+                        "applyLabel": "确认",
+                        "cancelLabel": "删除",
+                        "format": "YYYY-MM-DD HH:mm:ss"
+                    }
+                }
+                );
+                $('#TiemData').on('apply.daterangepicker', function (ev, picker) {
+                    $(this).val(picker.startDate.format('YYYY-MM-DD HH:mm:ss') + '~ ' + picker.endDate.format('YYYY-MM-DD HH:mm:ss'));
+                });
+                $("input[name='IsOpenTimePeriods']").change(function (event) {
+                    if ($(this).is(':checked')) {
+                        $(".timePeriods").show()
+                        $("#timePeriods").append(`<div class="timePeriods_item">
+                                                    <input class="start_time form-control inputmask_as_time" type="text" style="width:100px; display: inline-block;" value="" />&nbsp;&nbsp;&nbsp;&nbsp;至&nbsp;&nbsp;&nbsp;&nbsp;
+                                                    <input class="form-control inputmask_as_time end_time" type="text" style="width: 100px; display: inline-block;" value="" />
+                                                    <button type="button" class="btn" onclick="page.removeTimePeriod(this);">删除</button>
+                                                </div>`)
+                        $(".inputmask_as_time").inputmask("hh:mm:ss", { "placeholder": "hh:mm:ss" });
+                    } else {
+                        $(".timePeriods").hide()
+                    }
+                });
+                //预约开关
+                $("#IsOpenReservation").bootstrapSwitch({
+                    handleWidth: 20,
+                    onText: '<i class="fa fa-check"></i>',
+
+                    offText: '<i class="fa fa-remove"></i>',
+                });
+                //预约开关
+                $("#IsOpenVip").bootstrapSwitch({
+                    handleWidth: 20,
+                    onText: '<i class="fa fa-check"></i>',
+
+                    offText: '<i class="fa fa-remove"></i>',
+                    //切换事件
+                    onSwitchChange: function (event, state) {
+                        var isOpenVip = $(event.currentTarget).is(':checked')
+                        if (isOpenVip) {
+                            $("#openVipDiv").show()
+                        } else {
+                            $("#openVipDiv").hide();
+                        }
+                    }
+                });
+                getList()
+            }
+            getList = function (pageIndex) {
+                var pageContent = $('#divList');
+                var postData = $('#formSearch').serializeObject();
+
+                App.blockUI(pageContent, false);
+
+                postData.jsFunc = "page.getList";
+                if (postData.TiemData) {
+                    var timeArayy = postData.TiemData.split("~");
+                    postData.startTime = $.trim(timeArayy[0]);
+                    postData.endTime = $.trim(timeArayy[1]);
+                }
+
+                postData.pageIndex = (pageIndex === null) ? 1 : pageIndex;
+                postData.pageSize = App.PageSize;
+                postData.mallid = Menu.mallID
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    url: "/XTD/ReservationOrderListView",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+
+                        if (res != null && res != "") {
+                            $('#divList').html(res);
+
+                        } else {
+                            $('#divList').html("暂无数据");
+                        }
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+
+                    }
+                });
+            }
+
+            reject = function (id) {
+                $("#cancelReasonForm #orderId").val(id)
+                $("#cancelReasonForm #cancelReason").val("")
+                $("#rejectRemarkModal").modal("show")
+            }
+            doReject = function ()
+            {
+                var pageContent = $('#divList');
+                App.blockUI(pageContent, false);
+                var postData = $('#cancelReasonForm').serializeObject();
+                postData.mallid = Menu.mallID
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    url: "/XTD/CancelReservation",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res.success) {
+                            App.showTips("操作成功", 2000, function () {
+                                $("#rejectRemarkModal").modal("hide")
+                                getList(1)
+                            });
+                        } else {
+                            App.showTips("操作失败", 2000, function () {
+                               // getList(1)
+                            });
+                        }
+                    },
+                    error: function (res) {
+                        App.showTips("操作失败");
+                        App.unblockUI(pageContent);
+
+                    }
+                });
+            }
+            showReject = function (reason)
+            {
+                reason = decodeURIComponent(reason);
+                $("#showCancelReason").text(reason)
+                $("#showRejectRemarkModal").modal("show")
+            }
+            showLog = function (orderid) {
+                console.log("logModal = " + orderid);
+                $logContent = $('#logModalContent');
+                $logContent.html('');
+                var pageContent = $('#divList');
+                App.blockUI(pageContent, false);
+
+                $.ajax({
+                    type: "POST",
+                    data: { mallID: Menu.mallID, orderId: orderid },
+                    url: "/xtd/GetReservationOrderLog",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+
+                        if (res != null && res != "") {
+                            console.log(res);
+                            $.each(res.data, function (i) {
+                                $_tr = $('<tr>');
+                                $_tr.append($('<td>').html(i + 1));
+                                $_tr.append($('<td>').html(this.UpdateTime));
+                                $_tr.append($('<td>').html(this.Operation));
+                                $_tr.append($('<td>').html(this.Updator));
+                                $logContent.append($_tr);
+                            });
+                            $('#logModal').modal('show');
+                        }
+
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+
+                    }
+                });
+            },
+           changeRule = function () {
+                var pageContent = $('#divList');
+                App.blockUI(pageContent, false);
+                var postData = $('#cancelReasonForm').serializeObject();
+                postData.mallid = Menu.mallID
+                $.ajax({
+                    type: "POST",
+                    data: { mallID: Menu.mallID},
+                    url: "/xtd/GetReservationRule",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res == null) {
+                            App.showTips('获取规则失败');
+                        } else if (res.success && res.data) {
+                            $("#reservationRuleForm #ReservationRule").val(res.data.ReservationRule || "")
+                            $("#reservationRuleForm #InventoryCount").val(res.data.InventoryCount || 0)
+                            $("#reservationRuleForm #Inventory").val(res.data.Inventory || 0)
+                            $("#reservationRuleForm #UpdateInventoryCount").val(0)
+                            $("#reservationRuleForm #StartTime").val(res.data.StartTimeStr)
+                            $("#reservationRuleForm #EndTime").val(res.data.EndTimeStr)
+                            $("#changeRuleModal").modal("show")
+                            if (res.data.IsOpenReservation != $("input[name='IsOpenReservation']").is(':checked')) {
+                                $("input[name='IsOpenReservation']").bootstrapSwitch('toggleState');
+                            }
+                            if ((res.data.MallCardTypes != null && res.data.MallCardTypes.length > 0) != $("input[name='IsOpenVip']").is(':checked')) {
+                                $("input[name='IsOpenVip']").bootstrapSwitch('toggleState');
+                            }
+
+                            if ($("input[name='IsOpenVip']").is(':checked')) {
+                                $("#openVipDiv").show()
+                            } else {
+                                $("#openVipDiv").hide();
+                            }
+                            $("#timePeriods").html("")
+                            if (res.data.TimePeriods && res.data.TimePeriods.length > 0) {
+                                $("input[name='IsOpenTimePeriods']").attr('checked', true)
+                                $("input[name='IsOpenTimePeriods']").parent().addClass('checked')
+                                $(".timePeriods").show()
+                                res.data.TimePeriods.forEach(function (item) {
+                                    $("#timePeriods").append(`<div class="timePeriods_item">
+                                                    <input class="start_time form-control inputmask_as_time" type="text" style="width:100px; display: inline-block;" value="${item.StartTimeStr}" />&nbsp;&nbsp;&nbsp;&nbsp;至&nbsp;&nbsp;&nbsp;&nbsp;
+                                                    <input class="form-control inputmask_as_time end_time" type="text" style="width: 100px; display: inline-block;" value="${item.EndTimeStr}" />
+                                                    <button type="button" class="btn" onclick="page.removeTimePeriod(this);">删除</button>
+                                                </div>`)
+                                })
+                                $(".inputmask_as_time").inputmask("hh:mm:ss", { "placeholder": "hh:mm:ss" });
+                            } else {
+                                $("input[name='IsOpenTimePeriods']").attr('checked', false)
+                                $("input[name='IsOpenTimePeriods']").parent().removeClass('checked')
+                                $(".timePeriods").hide();
+                            }
+                            // 获取所有的复选框
+                            $('input[type="checkbox"][name="MallCardTypes"]').each(function () {
+                                var isSelected = res.data.MallCardTypes!=null && res.data.MallCardTypes.length>0&& res.data.MallCardTypes.some(item => item.ID + "" == $(this).val())
+                                if (isSelected) {
+                                    $(this).attr('checked', isSelected);
+                                    $(this).parent().addClass('checked')
+                                } else {
+                                    $(this).attr('checked', isSelected);
+                                    $(this).parent().removeClass('checked')
+                                }
+
+                            });
+                            $(".date-picker").datepicker({
+                                autoclose: true,
+                                format: 'yyyy-mm-dd',
+                                pickerPosition: 'bottom-left',
+                                //todayBtn: true,
+                                //minuteStep: 1,
+                                clearBtn: true,
+                                language: 'cn'
+                            });
+                        } else {
+                            App.showTips(res.msg || "操作失败，请重试！");
+                        }
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+
+                    }
+                });
+            }
+            doChangeRule = function () {
+                var pageContent = $('#divList');
+                var postData = $('#reservationRuleForm').serializeObject();
+                postData.mallid = Menu.mallID
+                App.blockUI(pageContent, false);
+                try {
+                    var updateInventoryCount = parseInt(postData.UpdateInventoryCount)
+                    var inventory = parseInt($('#reservationRuleForm #Inventory').val())
+                    if (isNaN(updateInventoryCount) || isNaN(inventory)) {
+                        App.showTips('数据异常请重新填写!!');
+                        return
+                    }
+                    if (inventory + updateInventoryCount < 0) {
+                        App.showTips('最多只能减少' + inventory + "个车位!!");
+                        return
+                    }
+                } catch (e) {
+                    App.showTips('数据异常请重新填写!!');
+                    return
+                }
+                var MallCardTypes = []
+                if (postData.IsOpenVip == "on") {
+                    $.each($('input[name=MallCardTypes]'), function () {
+                        if (this.checked) {
+                            MallCardTypes.push({
+                                ID: $(this).val(),
+                                Name: $(this).data("title")
+                            })
+                        }
+                    });
+                    if (MallCardTypes.length <= 0) {
+                        App.showTips('请勾选会员!!');
+                        return
+                    }
+                }
+                var TimePeriods = []
+                var errorMessage = ""
+                if (postData.IsOpenTimePeriods == "on") {
+                    $.each($("#timePeriods .timePeriods_item"), function () {
+                        var startTime = $(this).find(".start_time").val()
+                        var endTime = $(this).find(".end_time").val()
+                        if (startTime && endTime) {
+                            TimePeriods.push({
+                                StartTime: startTime,
+                                EndTime: endTime
+                            })
+                        } else {
+                            errorMessage = "请完善每日可用时段！！"
+                            return false
+                        }
+                    })
+                    if (errorMessage) {
+                        App.showTips(errorMessage);
+                        return
+                    }
+                    if (TimePeriods.length <= 0) {
+                        App.showTips("请添加每日可用时段");
+                        return
+                    }
+                }
+                $.ajax({
+                    type: "POST",
+                    data: {
+                        MallID: Menu.mallID,
+                        ReservationRule: postData.ReservationRule,
+                        UpdateInventoryCount: postData.UpdateInventoryCount,
+                        IsOpenReservation: postData.IsOpenReservation == "on",
+                        MallCardTypes: MallCardTypes,
+                        StartTime: postData.StartTime,
+                        EndTime: postData.EndTime,
+                        TimePeriods: TimePeriods
+                    },
+                    url: "/xtd/UpdateReservationRule",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res == null) {
+                            App.showTips('操作失败，请重试！');
+                        } else if (res.success) {
+                            App.showTips('操作成功');
+                            $("#changeRuleModal").modal("hide")
+                        } else {
+                            App.showTips(res.msg || "操作失败，请重试！");
+                        }
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+
+                    }
+                });
+            }
+            addTimePeriod = function () {
+                $("#timePeriods").append(`<div class="timePeriods_item">
+                                                    <input class="start_time form-control inputmask_as_time" type="text" style="width:100px; display: inline-block;" value="" />&nbsp;&nbsp;&nbsp;&nbsp;至&nbsp;&nbsp;&nbsp;&nbsp;
+                                                    <input class="form-control inputmask_as_time end_time" type="text" style="width: 100px; display: inline-block;" value="" />
+                                                    <button type="button" class="btn" onclick="page.removeTimePeriod(this);">删除</button>
+                                                </div>`)
+                $(".inputmask_as_time").inputmask("hh:mm:ss", { "placeholder": "hh:mm:ss" });
+            }
+            removeTimePeriod = function (obj) {
+                $(obj).parent().remove()
+            }
+            manualEnd = function (orderid) {
+                var pageContent = $('#divList');
+                App.blockUI(pageContent, false);
+                if (confirm("确定人工结单吗？")) {
+                    var postData = {
+                        mallid: Menu.mallID,
+                        orderId:orderid
+                    }
+                    $.ajax({
+                        type: "POST",
+                        data: postData,
+                        url: "/XTD/ManualEndParkingReservationOrder",
+                        success: function (res) {
+                            App.unblockUI(pageContent);
+                            if (res.success) {
+                                App.showTips("操作成功", 2000, function () {
+                                  //  $("#rejectRemarkModal").modal("hide")
+                                    getList(1)
+                                });
+                            } else {
+                                App.showTips("操作失败", 2000, function () {
+                                    // getList(1)
+                                });
+                            }
+                        },
+                        error: function (res) {
+                            App.showTips("操作失败");
+                            App.unblockUI(pageContent);
+
+                        }
+                    });
+                }
+            }
+            return {
+                init: init,
+                getList: getList,
+                reject: reject,
+                doReject: doReject,
+                showReject: showReject,
+                showLog: showLog,
+                changeRule: changeRule,
+                doChangeRule: doChangeRule,
+                manualEnd: manualEnd,
+                addTimePeriod: addTimePeriod,
+                removeTimePeriod: removeTimePeriod
+            }
+        }();
+        Window.appInit = function () {
+            page.init();
+        };
+    </script>
+}
+

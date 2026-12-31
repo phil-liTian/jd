@@ -1,0 +1,160 @@
+﻿using Mc.Mobile.WebSite.Util;
+
+namespace Mc.Mall.ClientApp.WebSite
+{
+    public class WebConfig
+    {
+        public static readonly string SystemID = "Mall_WebApp";
+        public static readonly string SystemName = "商场WebApp";
+
+        /// <summary>
+        /// 数据加密Key
+        /// </summary>
+        public static readonly string PwdKey = "y.@3f%*x";
+
+        ///// <summary>
+        ///// 根路径
+        ///// </summary>
+        //public static readonly string RootUrl = Mallcoo.AspNetCore.ConfigurationManager.AppSettings["RootUrl"];
+
+        //public static readonly string RootUrl_Lapp_Standard = "home";
+
+        //public static readonly string RootUrl_User = "user";
+
+        public static readonly string TracingLogKafkaBroker = Mallcoo.AspNetCore.ConfigurationManager.AppSettings[nameof(TracingLogKafkaBroker)];
+        /// <summary>
+        /// 配置系统环境类型（测试|0，预生产|1，生产|2，本地|10）-->
+        /// </summary>
+        public static readonly int EnvironmentType = Convert.ToInt32(Mallcoo.AspNetCore.ConfigurationManager.AppSettings[nameof(EnvironmentType)]);
+
+        /// <summary>
+        /// SiteDomain_UserCenter_API
+        /// </summary>
+        public static string SiteDomain_UserCenter_API = SiteCommon.DomainFormat(Mallcoo.AspNetCore.ConfigurationManager.AppSettings["SiteDomain_UserCenter_API"]);
+
+        /// <summary>
+        /// 内容管理API
+        /// </summary>
+        public static string SiteDomain_Content_API = SiteCommon.DomainFormat(Mallcoo.AspNetCore.ConfigurationManager.AppSettings["SiteDomain_Content_API"]);
+        /// <summary>
+        /// 餐饮API
+        /// </summary>
+        public static string SiteDomain_Catering_API = SiteCommon.DomainFormat(Mallcoo.AspNetCore.ConfigurationManager.AppSettings["SiteDomain_Catering_API"]);
+        /// <summary>
+        /// 餐饮C端
+        /// </summary>
+        public static string SiteDomain_Catering = SiteCommon.DomainFormat(Mallcoo.AspNetCore.ConfigurationManager.AppSettings["SiteDomain_Catering"]);
+
+        /// <summary>
+        /// 用户中心ClientUserService的Api基本路径
+        /// </summary>
+        public static string SiteDomain_ClientUser_Service = SiteCommon.DomainFormat(Mallcoo.AspNetCore.ConfigurationManager.AppSettings["SiteDomain_ClientUser_Service"]);
+
+        /// <summary>
+        /// 卡券接口地址
+        /// </summary>
+        public static readonly string SiteDomain_Coupon_Service = SiteCommon.DomainFormat(Mallcoo.AspNetCore.ConfigurationManager.AppSettings["SiteDomain_Coupon_Service"]);
+
+
+        /// <summary>
+        /// 卡券接口地址2.0
+        /// </summary>
+        public static readonly string SiteDomain_Coupon_Service_v2 = SiteCommon.DomainFormat(Mallcoo.AspNetCore.ConfigurationManager.AppSettings["SiteDomain_Coupon_Service_v2"]);
+
+
+        /// <summary>
+        /// 过期券的查询天数
+        /// </summary>
+        public static readonly int CouponVerdueCount = Convert.ToInt32(Mallcoo.AspNetCore.ConfigurationManager.AppSettings["CouponVerdueCount"]);
+
+        /// <summary>
+        /// 首页
+        /// </summary>
+        public static string SiteDomain_Index = SiteCommon.DomainFormat(Mallcoo.AspNetCore.ConfigurationManager.AppSettings["SiteDomain_Index"]);
+
+        /// <summary>
+        /// 地图website
+        /// </summary>
+        //public static string SiteDomain_Map = SiteCommon.DomainFormat(Mallcoo.AspNetCore.ConfigurationManager.AppSettings["SiteDomain_Map"]);
+
+        /// <summary>
+        /// 停车场
+        /// </summary>
+       // public static string SiteDomain_Park = SiteCommon.DomainFormat(Mallcoo.AspNetCore.ConfigurationManager.AppSettings["SiteDomain_Park"]);
+
+        /// <summary>
+        /// 电影 Website
+        /// </summary>
+        //public static string SiteDomain_Movie = SiteCommon.DomainFormat(Mallcoo.AspNetCore.ConfigurationManager.AppSettings["SiteDomain_Movie"]);
+
+        /// <summary>
+        /// 电影 API
+        /// </summary>
+        //public static string SiteDomain_Movie_API = SiteCommon.DomainFormat(Mallcoo.AspNetCore.ConfigurationManager.AppSettings["SiteDomain_Movie_API"]);
+
+        /// <summary>
+        ///团购
+        /// </summary>
+        //public static string SiteDomain_Tuan = SiteCommon.DomainFormat(Mallcoo.AspNetCore.ConfigurationManager.AppSettings["SiteDomain_Tuan"]);
+        /// <summary>
+        ///支付
+        /// </summary>
+        public static string SiteDomain_Pay = SiteCommon.DomainFormat(Mallcoo.AspNetCore.ConfigurationManager.AppSettings["SiteDomain_Pay"]);
+
+        /// <summary>
+        /// Custom API
+        /// </summary>
+        //public static string SiteDomain_Custom_API = SiteCommon.DomainFormat(Mallcoo.AspNetCore.ConfigurationManager.AppSettings["SiteDomain_Custom_API"]);
+
+        /// <summary>
+        /// 站点关键字
+        /// </summary>
+        public const string WebSiteKey = "wsk_home";
+
+        /// <summary>
+        /// 猫酷微信开放平台-第三方平台AppId
+        /// </summary>
+        public static readonly string OpenAppId = Mallcoo.AspNetCore.ConfigurationManager.AppSettings["OpenAppId"];
+
+        /// <summary>
+        /// OpService 服务
+        /// </summary>
+        public static readonly string Service_OPService = SiteCommon.DomainFormat(Mallcoo.AspNetCore.ConfigurationManager.AppSettings["Service_OPService"]);
+
+        /// <summary>
+        /// MallService 服务
+        /// </summary>
+        public static readonly string Service_MallService = SiteCommon.DomainFormat(Mallcoo.AspNetCore.ConfigurationManager.AppSettings["Service_MallService"]);
+
+
+        /// <summary>
+        /// 补齐http协议头
+        /// </summary>
+        /// <param name="url"></param>
+        /// <returns></returns>
+        public static string ProtocolFormat(string url)
+        {
+            if (url.StartsWith("//"))
+            {
+                url = "http:" + url;
+            }
+            return url;
+        }
+
+        /// <summary>
+        /// Api地址
+        /// </summary>
+       // public static string MallcooAPI = SiteCommon.DomainFormat(Mallcoo.AspNetCore.ConfigurationManager.AppSettings["MallcooAPI"]);
+
+        /// <summary>
+        /// 券包地址
+        /// </summary>
+        public static string MyCoupon = SiteCommon.DomainFormat(Mallcoo.AspNetCore.ConfigurationManager.AppSettings["MyCoupon"]);
+
+        /// <summary>
+        /// j集团券包地址
+        /// </summary>
+        public static string Mycustom = SiteCommon.DomainFormat(Mallcoo.AspNetCore.ConfigurationManager.AppSettings["Mycustom"]);
+
+    }
+}

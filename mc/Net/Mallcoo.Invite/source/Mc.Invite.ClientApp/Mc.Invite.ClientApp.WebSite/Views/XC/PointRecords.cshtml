@@ -1,0 +1,138 @@
+﻿
+@{
+    ViewBag.Title = "扫码积分记录";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+@section styles{
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)mobile/css/1.0.0/reset.css">
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)mobile/css/1.0.0/smcfont.css">
+    <link rel="stylesheet" href="@StyleUrl("~/assets/xc/css/xc_css.css")">
+}
+    <body class="bodyClass" ontouchstart>
+        <div class="wrap">
+            <header class="hd_nav">
+                <a data-back class="icon-back_previous"></a>
+                <h3 class="tit font18">@ViewBag.Title</h3>
+            </header>
+            <div class="jf_record" id="thelist">
+            </div>
+        </div>
+        <div class="loadnew" id="loadmsg" style="display:none">以上为全部</div>
+
+        <script type="text/x-dot-template" id="list">
+            {{if(it!=null && it.length>0){}}
+            {{for(var i=0; i<it.length; i++){}}
+            <div class="item dis_flex" onclick="page.showDetail({{=it[i].ID}},{{=it[i].Status}})">
+                <label class="font16">{{=(it[i].ShopName||"")==""?"":it[i].ShopName}}</label>
+                <div class="con box_flex f_color666">
+                    <span class="{{=it[i].Status==1?"f_greencolor":(it[i].Status==0?"":"f_tipcolor")}}">{{=it[i].Status==1?("消费"+it[i].Amount+"元 获得"+it[i].Bonus+"积分"):(it[i].Status==0?"处理中":"积分失败")}}</span>
+                    <span>{{=it[i].TradeTime}}</span>
+                </div>
+            </div>
+            {{}}}
+            {{}}}
+        </script>
+        @section scripts{
+            <script type="text/javascript"  src="@(BasicWebConfig.SiteDomain_Res)util/resize.js"></script>
+            <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/zepto/1.1.6/zepto.min.js"></script>
+            <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+            <script>
+                var pageIndex = 1, pageSize = 15;
+                var over = false; //所有数据
+                var loading = false; //加载状态
+
+                var page = {
+                    getList: function (isAppend) {
+                        if (over) {
+                            return false;
+                        }
+                        loading = true;
+                        var postData = {
+                            MallID: $mid,//商场ID
+                            pageIndex: pageIndex,
+                            pageSize: pageSize
+                        };
+                        $("#loadmsg").text("加载中. . .").show();
+                        invokeAPI($SiteDomain_API + "Point/QueryTradeBonusList", postData, {
+                            successCallback: function (res) {
+                                var Data = res.d;
+                                //Data[2].Status = -1;
+                                // 最后一页
+                                if (Data != null) {
+                                    if (Data.length < pageSize) {
+                                        over = true;
+                                        if (pageIndex != 1 && Data.length == 0) {
+                                            return;
+                                        }
+                                    }
+                                }
+                                else {
+                                    over = true;
+                                    return;
+                                }
+
+                                pageIndex += 1;
+                                var str = '';
+
+                                if (Data != null && Data.length > 0) {
+                                    var list = doT.template($('#list').html());
+                                    str = list(Data);
+                                }
+                                else {
+                                    str = "<div class=\"nodata\">暂无数据</div>";
+                                }
+                                $('.jf_record').append(str);
+                                // 加载结束
+                                loading = false;
+                                if (over && $(".nodata").length == 0) {
+                                    $("#loadmsg").text("以上为全部").show();
+                                }
+                                else {
+                                    $("#loadmsg").hide();
+                                }
+                            },
+                            errorCallback: function (err) {
+                                // 加载结束
+                                loading = false;
+                                var str = "<div class=\"nodata\">暂无数据</div>";
+                                $('.jf_record').html(str);
+                                $("#loadmsg").hide();
+                            }
+                        });
+                    },
+                    showDetail: function (rid, s) {
+                        var openUrl = $SiteDomain + $mid + "/xc/PointSucceed?rid=" + rid;
+                        if (s != 1) {
+                            openUrl = $SiteDomain + $mid + "/xc/PointFailed?rid=" + rid;
+                        }
+                        if (openUrl.indexOf("//") == 0) {
+                            openUrl = "https:" + openUrl;
+                        }
+
+                        app.gotoPage(openUrl);
+                    }
+                }
+
+                app.onReady(function () {
+                    // 继续加载
+                    window.addEventListener('scroll', loadNewList, false);
+                })
+                app.onAction(function () {
+                    page.getList();
+                })
+
+                var loadNewList = function () {
+                    var h = document.documentElement.clientHeight;
+                    var h1 = document.documentElement.scrollHeight;
+                    var h2 = document.body.scrollTop || document.documentElement.scrollTop;
+                    // 离底部100px && 非加载中状态
+                    if (h2 >= h1 - h - 400 && !loading && !over) {
+                        page.getList(true);
+                    }
+                }
+
+            </script>
+        }
+    </body>
+
+

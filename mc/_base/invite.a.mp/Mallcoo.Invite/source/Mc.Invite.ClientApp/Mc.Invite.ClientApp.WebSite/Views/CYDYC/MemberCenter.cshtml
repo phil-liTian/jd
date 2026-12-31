@@ -1,0 +1,287 @@
+﻿
+@{
+    ViewBag.Title = "会员中心";
+    ViewBag.BodyClass = "bodyClass";
+    Layout = "~/Views/Shared/_LayoutXCX.cshtml";
+}
+
+@section styles{
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)2.0.0/smc_user/css/smc_user.css">
+    <link href="@StyleUrl("~/assets/cydyc/css/cydyc.css")" rel="stylesheet" />
+<style>
+    .card-QRCode {
+        top: 0;
+        transform: translate(-50%,40%);
+    }
+    .thr-QRCode {
+        width: 124px;
+        height: 124px;
+    }
+</style>
+}
+
+
+<div class="wrap" id="mainContent">
+    <div class="banner">
+        <div class="banner-inner" id="card_img">
+            @*<img src="http://placeholder.qiniudn.com/640x404/ffc62d/000" alt="banner" width="100%">
+            <span class="ercode-icon" id="use_ercode"><i></i></span>*@
+        </div>
+    </div>
+    <div class="equity-wrap">
+        <p class="equity-title"><span>我的积分</span><em id="pointnum">0</em><a id="pointdetail">明细</a></p>
+        <div class="equity-list" id="welfare_list">
+           
+        </div>
+    </div>
+</div>
+
+<!-- 弹框 -->
+<div class="mask" style="display: none"></div>
+<div class="card-QRCode" style="display: none;">
+    <div class="card-QRCode-con font16" id="card_QRcode">
+    </div>
+</div>
+
+<div class="wrap" id="grantDiv" style="display:none;">
+    <!--等待中-->
+    <div class="nodatas" id="nodatas">
+        <div class="loads"><div class="loader"></div></div>
+        <p class="tip font18">请稍后...</p>
+    </div>
+</div>
+
+<script type="text/x-do-template" id="cardImg">
+
+    {{?(it != null)}}
+    {{var imgurl = util.formatImageUrl(it.CardPhoto, 640, 404,4,100);}}
+    {{util.isNullOrEmpty(it.CardPhoto) ? ( imgurl = siteRes + "mobile/css/1.0.0/images/card.png") : ( imgurl = util.formatImageUrl(it.CardPhoto, 640, 404,4,100));}}
+
+    <img src="{{=imgurl}}" alt="banner" width="100%">
+    <span class="ercode-icon" id="use_ercode"><i></i></span>
+
+    {{?}}
+
+
+</script>
+
+<script type="text/x-do-template" id="welfareList">
+
+    {{?(it != null && it.length > 0)}}
+    {{for(var i=0; i<it.length; i++){}}
+    <div class="equity-item" data-href={{=it[i].olu}}>
+        {{var imgurl = util.formatImageUrl(it[i].ps, 36, 36,4,100,'png');}}
+        <img src="{{=imgurl}}" alt="pic">
+        <div class="inner box_flex">
+            <h3>{{=it[i].t}}</h3>
+            <p>{{=it[i].s}}</p>
+        </div>
+    </div>
+    {{}}}
+    {{?}}
+
+
+</script>
+
+
+<script type="text/x-do-template" id="card_code">
+    {{?it != null}}
+    {{var cardnoArr = it.CardNo.split("");}}
+    {{var cardnoformat = page.splitCardNumber(cardnoArr);}}
+    {{var barurl = $SiteDomain_Home_WebSite + $mid + "/service/CreateBarCode?code=" + it.BarCode + "&w=710&h=140";}}
+    {{var qrurl = $SiteDomain_Home_WebSite + $mid + "/service/CreateQrCode?code=" + it.QrCode + "&w=440&h=440";}}
+
+    <span class="user-close"></span>
+    <p class="text">No. {{=cardnoformat}}  {{=it.CardTitle}}</p>
+    <img src="{{=barurl}}" alt="" class="two-QRCode">
+    <img src="{{=qrurl}}" alt="" class="thr-QRCode">
+    <p class="text">使用时请将此页面出示给工作人员</p>
+
+    {{?}}
+</script>
+
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+    <script>
+        window.$mcMoveIcon = { hasHome: false, hasRefresh: false, hasTop: true };
+
+        var siteRes = '@(BasicWebConfig.SiteDomain_Res)';
+        var $SiteDomain_Home_WebSite = '@BasicWebConfig.SiteDomain_Home';
+        var $SiteDomain_User_WebSite = '@BasicWebConfig.SiteDomain_UserCenter';
+        var checkInterval;
+        var formateUrl = function (openUrl) {
+            if (openUrl.indexOf("//") == 0) {
+                openUrl = "https:" + openUrl;
+            }
+            return openUrl;
+        }
+
+    function Page() { }
+
+
+    Page.prototype = {
+        event: function () {
+            var _this = this;
+            $(document).delegate("#use_ercode", 'click', function () {
+                window.scrollTo(0, 0);
+                //$('.mask').addClass('fix-top');
+                $('.mask').show();
+                $('.card-QRCode').show();
+                $('.user-close').click(function () {
+                   // $('.mask').removeClass('fix-top');
+                    $('.mask').hide();
+                    $('.card-QRCode').hide();
+                });
+            });
+
+            $('#pointdetail').click(function () {
+                var obc = $SiteDomain_User_WebSite + $mid + "/Point/List?redirectUrl=" + encodeURIComponent(parent.location.href);
+                xcxGotoPage(obc);
+            });
+        },
+        getMallCard:function(){
+            var postData = {
+                MallID: $mid
+            }
+            var _this = this;
+            invokeAPI($SiteDomain_API + "common/GetMallCard", postData, {
+                successCallback: function (res) {
+                    if(res.d != null){
+                        var tabdiv = doT.template($("#cardImg").html());
+                        var str = tabdiv(res.d);
+                        $("#card_img").html(str);
+                        var num = res.d.Bonus;
+                        $("#pointnum").text(num);
+                        if (res.d.CardNo == null || String.prototype.trim.call(res.d.CardNo) === "") {
+
+                        } else {
+                            var infocode = doT.template($('#card_code').html());
+                            var strcode = infocode(res.d);
+                            $("#card_QRcode").html(strcode);
+                        }
+
+                    }
+                },
+                errorCallback: function (res) {
+                    if (res.m == 320) { xcxGotoPage($login_url); return false; }
+                    lib.showError(res.e);
+                }
+            }, 1);
+        },
+        getCYDYCRights: function () {
+            var _this = this;
+            var postData = {
+                MallID: $mid,
+                ConfigKey: "CYDYC_XCX_Rights"
+            }
+            invokeAPI($SiteDomain_API + "MallExtentionConfig/GetMallExtentionConfig", postData, {
+                successCallback: function (res) {
+                    var ConfigValue = res.d.ConfigValue;
+                    if (ConfigValue != null) {
+                        var typeList = JSON.parse(ConfigValue);
+                        if(typeList.length > 1){
+                            _this.getArticleList(typeList);
+                        }
+                    }
+                },
+                errorCallback: function (err) {
+                }
+            });
+        },
+        getArticleList: function (typelist) {
+            var _this = this;
+            var scid = typelist[1];//
+            var pid = typelist[0];//
+
+            var postData = {
+                MallID: $mid,
+                CID: pid,
+                SCID: scid,
+                PS:100
+            }
+            invokeAPI($ContentServiceUrl + "Article/GetList", postData, {
+                successCallback: function (res) {
+                    var count = res.d.l.length;
+                    if (count > 0) {
+                        var tabdiv = doT.template($("#welfareList").html());
+                        var str = tabdiv(res.d.l);
+                        $("#welfare_list").html(str);
+                    }
+                },
+                errorCallback: function (err) {
+
+                },
+
+            });
+        },
+        //分割卡号
+        splitCardNumber: function (cardnoArr) {
+            var cardnoformat = "";
+            for (var i = 0; i < cardnoArr.length; i++) {
+                if ((i + 1) % 4 != 0) {
+                    if (cardnoArr.length > i) {
+                        cardnoformat += cardnoArr[i];
+                    }
+                } else {
+                    if (cardnoArr.length > i) {
+                        cardnoformat += (cardnoArr[i] + " ");
+                    }
+                }
+            }
+            return cardnoformat;
+        },
+        checkMallCard: function () {
+            var postData = {
+                MallID: $mid
+            }
+            var _this = this;
+            invokeAPI($SiteDomain_API + "common/GetMallCard", postData, {
+                successCallback: function (res) {
+                    if (res.m == 1) {
+                        if (checkInterval != null) {
+                            clearInterval(checkInterval);
+                        }
+                        var mainUrl = formateUrl($SiteDomain + $mid + "/cydyc/membercenter?islogin=" + ($IsLogin ? 1 : 0));
+                        wx.miniProgram.redirectTo(
+                        {
+                            url: '/pages/emptypage/emptypage?openUrl=' + encodeURIComponent(mainUrl)
+                        });
+                    } 
+                },
+                errorCallback: function (err) {
+
+                },
+            }, 1);
+        }
+
+    }
+
+    var page = new Page();
+
+    app.onAction(function () {
+
+        // 判断是否来源于开放平台
+        var isFromOpenM = util.getQueryString('from') || "";
+        if (isFromOpenM == "open_m") {
+            if (window.IsWXminiprogramEnv) {
+                $("#mainContent").empty();
+                $("#grantDiv").show();
+                checkInterval = setInterval(page.checkMallCard, 2 * 1000);//10分钟执行一次
+            }
+        }
+        else {
+            //page.event();
+        }
+
+    })
+
+
+    app.onReady(function () {
+        page.event();
+        page.getCYDYCRights();
+        page.getMallCard();
+    })
+
+    </script>
+}

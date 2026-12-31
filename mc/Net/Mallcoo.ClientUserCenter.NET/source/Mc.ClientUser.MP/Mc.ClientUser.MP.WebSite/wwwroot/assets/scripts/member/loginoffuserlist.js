@@ -1,0 +1,67 @@
+﻿var List = function () {
+    var form = $('#formInfo');
+
+    //搜索
+    var searchData = function (pageIndex) {
+        pageIndex = pageIndex || 1;
+        var rqData = "mobile=" + encodeURIComponent(encodeURIComponent($('#Mobile').val().trim()));
+        rqData += "&applytimestart=" + $('#ApplyTimeStart').val();
+        rqData += "&applytimeend=" + $('#ApplyTimeEnd').val();
+        rqData += "&loginOffTimeStart=" + $('#LoginOffTimeStart').val();
+        rqData += "&loginOffTimeEnd=" + $('#LoginOffTimeEnd').val();
+        rqData += "&mallid=" + $('#MallID').val();
+        rqData += "&pageIndex=" + pageIndex;
+        rqData += "&pageSize=" + 20;
+        rqData += "&userid=" + $("#userid").val().trim();
+        rqData += "&jsfunc=searchData";
+
+        var pageContent = $('#list').closest('.portlet');
+        App.blockUI(pageContent, false);
+
+        $.ajax({
+            type: "POST",
+            data: rqData,
+            url: "/Member/LoginOffUserListView?groupID=" + App.getQueryStringByName('groupID'),
+            success: function (res) {
+                App.unblockUI(pageContent);
+
+                if (res != null && res != "") {
+                    $('#list').html(res);
+                }
+                //fixedTableColumn();
+            },
+            error: function (res) {
+                App.unblockUI(pageContent);
+
+                App.showTips('操作失败，请重试!');
+            }
+        });
+
+        return false;
+    }
+
+    //处理表单
+    var handleForm = function () {
+
+        $(".date-picker").datepicker({
+            autoclose: true,
+            format: 'yyyy-mm-dd',
+            pickerPosition: 'bottom-left',
+            //todayBtn: true,
+            //minuteStep: 1,
+            clearBtn: true,
+            language: 'cn'
+        });
+
+        $('#btnSearch').click(function () {
+            searchData();
+        });
+    }
+    return {
+        init: function () {
+            handleForm();
+            searchData();
+            window.searchData = searchData;
+        }
+    };
+}();

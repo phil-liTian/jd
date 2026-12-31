@@ -1,0 +1,161 @@
+﻿@using ShoppingMall.Entity;
+@using ShoppingMall.CMS.WebSite.Core;
+@using ShoppingMall.Web.Util;
+@{
+    ViewBag.Title = "精选分类";
+    ViewBag.ParentMenuName = "精选";
+    //ViewBag.ParentMenuUrl = Url.Action("CategoryChosenList", "Chosen", new { mallID = ViewBag.mallID });
+
+    var CategorySelList = ViewBag.CategorySelList == null ? new List<CustomerCategory>() : ViewBag.CategorySelList as List<CustomerCategory>; //选择项列表
+
+    var CategoryList = ViewBag.CustomerCategoryChosenList == null ? new List<CustomerCategoryChosen>() : ViewBag.CustomerCategoryChosenList as List<CustomerCategoryChosen>; //选择项列表
+    bool IsEdit = ShoppingMall.CMS.WebSite.Util.CheckLoginUtil.IsHasPermission(ShoppingMall.Enum.PermissionType.CustomerCategoryChosenEdit);
+}
+@Html.Partial("BreadCrumb")
+
+<style>
+    .trPosAct span {
+        cursor: pointer;
+    }
+
+    .listPosAct tr:first-child .trPosAct :first-child, .listPosAct tr:first-child .trPosAct :nth-child(2), .listPosAct tr:last-child .trPosAct :last-child, .listPosAct tr:last-child .trPosAct :nth-child(3) {
+        color: #999;
+        cursor: auto;
+    }
+</style>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>分类列表</div>
+                <div class="actions">
+                    <input id="MallID" name="MallID" type="hidden" value="@ViewBag.mallID" />
+                    <input id="MallName" name="MallName" type="hidden" value="@ViewBag.mallName" />
+                    @if (IsEdit)
+                    {
+                        <a href="javascript:void(0);" class="btn green btn-sm" onclick="AddCaegoryChosenList();"><i class="icon-plus"></i>新增</a>
+                    }
+                    <a href="javascript:void(0);" class="btn green btn-sm" onclick="LoadGrid();"><i class="icon-refresh"></i>刷新</a>
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList">
+                    <table id="tblAwards" class="table table-striped table-bordered table-hover listPosAct">
+                        <thead>
+                            <tr>
+                                <th style="text-align: center;width:20px;">NO.</th>
+                                <th style="text-align: center; width: 100px;">图片</th>
+                                <th style="text-align: center; width: 140px;">分类编号</th>
+                                <th style="text-align: center" class="col-md-2">分类名称</th>
+                                <th style="text-align: center" class="col-md-2">所属一级分类</th>
+                                <th style="text-align: center" class="col-md-2">移动</th>
+                                <th style="text-align: center;" class="col-md-1">操作</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @{
+                                foreach (var model in CategoryList)
+                                {
+                                    var count = 0;
+                                    foreach (var item in model.ChosenCategoryItemList)
+                                    {
+                                        count++;
+                                        var defaultSrc = WebConfig.DynamicImagePath + "mc/35cab87c-dd16-4cca-8890-1d3f12ccd7f8_50x50_3_0_0.jpg";
+                                        var src = ImageUtility.GetPhotoByUrl(item.Photo, 50, 50, PhotoResizeTypeEnum.Scaling);
+                                        src = string.IsNullOrEmpty(src) ? defaultSrc : src;
+                                        <tr>
+                                            <td style="text-align: center" data-name="RankSort">@count</td>
+                                            <td data-name="URL" style="text-align: center"><input id="photoUrl" type="hidden" value="@item.Photo"><img src="@src" /></td>
+                                            <td data-name="TypeID" style="text-align: center">@item.CustomerCategoryID</td>
+                                            <td data-name="TypeName">@item.Name</td>
+                                            <td class="trPosAct" style="text-align: center">
+                                                <span id="top" onclick="ShiftTop(this)" data-act=1>置顶</span>&emsp;<span id="moveup" onclick="ShiftUp(this)" data-act=2>上移</span>&emsp;<span id="movedonw" onclick="ShiftDown(this)" data-act=3>下移</span>&emsp;<span id="bottom" onclick="ShiftBotton(this)" data-act=4>置底</span>
+                                            </td>
+                                            <td style="text-align: center;">
+                                                <a id="btnDel" onclick="delCategory(this)" class="btn default btn-xs red"><i class="icon-trash"></i>删除</a>
+                                            </td>
+                                            <td hidden><span data-name="RankSort">@item.Rank</span></td>
+                                        </tr>
+                                    }
+                                }
+                            }
+                        </tbody>
+                    </table>
+                </div>
+                <div class="form-actions">
+                    <div>
+                        <div style="text-align:center;">
+                            @if (IsEdit)
+                            {
+                                <button id="btnSave" class="btn green" type="button">保存</button>
+                            }
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!--弹出层[新增]-->
+    <div id="divAddShow" class="modal fade" aria-hidden="true">
+        <div class="modal-dialog" style="width:60%; margin: 30px auto!important;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                    <h4 id="hxTitle" class="modal-title">新增分类</h4>
+                </div>
+                <div class="modal-body" style="padding-right: 50px;">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <table id="tablecategory" class="table table-striped table-bordered table-hover listPosAct">
+                                <thead>
+                                    <tr>
+                                        <th style="text-align: center;width:20px;">NO.</th>
+                                        <th style="text-align: center; width: 80px;">图片</th>
+                                        <th style="text-align: center;width:120px;">分类编号</th>
+                                        <th style="text-align: center" class="col-md-2">分类名称</th>
+                                        <th style="text-align: center" class="col-md-2">所属一级分类</th>
+                                        <th style="text-align: center">描述</th>
+                                        <th style="text-align: center;" class="col-md-1">操作</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    @{
+                                        int icount = 0;
+                                        foreach (var item in CategorySelList)
+                                        {
+                                            icount++;
+                                            var defaultSrc = WebConfig.DynamicImagePath + "mc/35cab87c-dd16-4cca-8890-1d3f12ccd7f8_50x50_3_0_0.jpg";
+                                            var src = ImageUtility.GetPhotoByUrl(item.Picture, 50, 50, PhotoResizeTypeEnum.Scaling);
+                                            src = string.IsNullOrEmpty(src) ? defaultSrc : src;
+                                            <tr>
+                                                <td style="text-align: center">@icount</td>
+                                                <td style="text-align: center"><img src="@src" alt="@item.Name" /></td>
+                                                <td style="text-align: center">@item.ID</td>
+                                                <td>@item.Name</td>
+                                                <td>@item.Description</td>
+                                                <td style="text-align: center;">
+                                                    <a id="btnSel" onclick="btnSel('@item.ID','@item.Picture','@src','@item.Name','@item.Description')" class="btn default btn-xs green save"><i class="icon-hand-right"></i>选择</a>
+                                                </td>
+                                            </tr>
+                                        }
+                                    }
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+</div>
+@section scripts{
+    <script src="~/assets/scripts/chosen/customercategorychosenlist.js?v=201902271432"></script>
+    <script type="text/javascript">
+        jQuery(document).ready(function () {
+            CustomerCategoryChosenList.init();
+        });
+    </script>
+}

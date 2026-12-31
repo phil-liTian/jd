@@ -1,0 +1,275 @@
+﻿
+@{
+    ViewBag.Title = "商户数据明细";
+    Layout = "~/Views/Shared/Layout2.cshtml";
+
+    var HasPMS_SalesDataList = Mc.Content.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(Mc.Content.MP.WebSite.Util.PermissionList.SalesDataList);
+    Tuple<long, DateTime, long> d = Model;
+
+}
+
+<style>
+    #divList a:active, #divList a:focus {
+        background-color: transparent !important;
+        color: #4186bb !important;
+    }
+</style>
+
+
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>商户数据明细列表</div>
+                <div class="actions">
+
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList" style="overflow: hidden !important">
+                    <div style="text-align: center;">暂无数据</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<!--图片弹窗-->
+<div class="modal fade showImgModal" id="showImgModal" tabindex="-1" role="dialog">
+    <div class="modal-dialog">
+        <div class="fileupload" data-provides="fileupload">
+            <div class="svg_frame" id="svgFrame">
+                <div id="svgBox" class="svg_box"></div>
+            </div>
+            <div class="active-btn">
+                <span class="fa fa-minus"></span>
+                <span class="fa fa-plus"></span>
+                <span class="fa fa-repeat"></span>
+                <span class="fa fa-rotate-left"></span>
+                <span class="fa fa-chevron-left"></span>
+                <span class="fa fa-chevron-right"></span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="divApprove" aria-hidden="true" tabindex="-1" class="modal fade" style="display: none;" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 id="hxTitles" class="modal-title">审核数据</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="formEdit" role="form" class="form-horizontal">
+                            <input id="MallID" name="MallID" type="hidden" value="@ViewBag.mallID" />
+                            <input id="MallName" name="MallName" type="hidden" value="@ViewBag.mallName" />
+                            <input type="hidden" id="id" name="ID" value="0" />
+                            <div class="form-body">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">审核结果：</label>
+                                            <div class="col-md-9" id="radioApproveStatus">
+                                                <div class="radio-list">
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="ApproveStatus" value="1" checked="checked">通过
+                                                    </label>
+                                                    <label class="radio-inline">
+                                                        <input type="radio" name="ApproveStatus" value="2">驳回
+                                                    </label>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div id="divReason" class="row" style="display:none;">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>驳回原因：</label>
+                                            <div class="col-md-9">
+                                                <textarea id="Reason" name="Reason" rows="8" cols="50"></textarea>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="help-inline text-muted" style="margin-left:30px;">备注：将审核该商户当日所有收银类别的上传数据</div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button data-dismiss="modal" class="btn default" type="button">取消</button>
+                <button id="btnSave" class="btn blue" type="button">确认</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+@section scripts
+{
+    <script src="//res-t.mallcoo.net/libs/hammer/1.0.3/hammer.min.js"></script>
+    <script src="//i0.mallcoo.net/public/cms/mp/plugins/jquery-mousewheel/3.1.13/jquery.mousewheel.min.js"></script>
+    <link href="//i0.mallcoo.net/public/cms/mp/plugins/imgSwitch/1.0/imgSwitch.css" rel="stylesheet" />
+    <script src="//i0.mallcoo.net/public/cms/mp/plugins/imgSwitch/1.0/imgSwitch.js"></script>
+
+
+
+    <script type="text/javascript">
+        Window.appInit = function () {
+            getList();
+
+            $("#radioApproveStatus input[type='radio']").click(function(){
+                if($(this).val()==2)
+                {
+                    $("#divReason").show();
+                }else{
+                    $("#divReason").hide();
+                }
+            });
+
+            $("#btnSave").click(function(){
+                saveApprove();
+            });
+        }
+
+        var pageContent = $('#divList');
+
+        var getList = function (pageIndex) {
+            var req = {
+                pageIndex: pageIndex || 1,
+                pageSize: 10,
+                jsFunc: "List.getList",
+                mallId:@(d.Item1),
+                shopID:@(d.Item3),
+                incomeDate:"@(d.Item2)",
+                mallName:$("#MallName").val()
+            };
+           
+            App.blockUI(pageContent, false);
+            $.ajax({
+                type: "POST",
+                data: req,
+                async: false,
+                url: "/Sales/SalesData/ListDetallView",
+                success: function (res) {
+                    App.unblockUI(pageContent);
+                    if (res != null && res != "") {
+                        $("#divList").html(res);
+                    }
+                    fixedTableColumn();
+                },
+                error: function (res) {
+                    App.unblockUI(pageContent);
+                    App.showTips('操作失败，请重试！');
+                }
+            });
+        }
+
+        //查看单据
+        function showSalesOrder(id){
+            $.ajax({
+                type: "POST",
+                data: { mallId: @(d.Item1), Id: id },
+                async: false,
+                url: "/Sales/SalesData/GetListDetallsSales",
+                success: function (res) {
+                    var arr = [];
+                    if (res.code != 1) {
+                        App.showTips(res.msg);
+                        return;
+                    }
+                    if (res.data == null) {
+                        App.showTips("暂无销售单！");
+                        return;
+                    }
+                    else {
+                        for (var i = 0; i < res.data.length; i++) {
+                            arr.push(res.data[i]);
+                        }
+                        //图片处理
+                        var MCore = new map_core({ box: $('#svgFrame') });
+                        MCore.showModalData(arr);
+                    }
+                }
+            });
+        }
+
+        //审核弹出
+        function showApprove() {
+            $('#divApprove').modal("show");
+        }
+        //Save
+        function saveApprove() {
+            var status=parseInt($("#radioApproveStatus .radio .checked>input").val());
+            var reason=$("#Reason").val();
+            if(status==2 && reason==""){
+                App.showTips('请填写驳回原因');
+                return false;
+            }
+            if(status!=2){
+                reason="";
+            }
+
+            var req = {
+                mallId:@(d.Item1),
+                shopID:@(d.Item3),
+                incomeDate:"@(d.Item2)",
+                status:status,
+                reason:reason
+            };
+
+            $.ajax({
+                type: "POST",
+                data: req,
+                async: false,
+                url: "/Sales/SalesData/Approve",
+                success: function (res) {
+                    if (res != null && res != "") {
+                        App.showTips("操作成功",2500,function(){
+                            $('#divApprove').modal("hide");
+                            getList();
+                        });
+                    }
+                },
+                error: function (res) {
+                    App.showTips('操作失败，请重试！');
+                }
+            });
+            
+        }
+
+        function deleteSalesData(shopId,incomeDate) {
+            if (confirm("将删除所选商户当天所有销售数据，是否继续？")) {
+                App.blockUI(pageContent, false);
+                $.ajax({
+                    url: "/Sales/SalesData/Delete",
+                    data: { mallId: $("#MallID").val(), shopId: shopId, incomeDate: incomeDate },
+                    type: "POST",
+                    success: function (result) {
+                        App.unblockUI(pageContent);
+                        if (result && result.success) {
+                            App.showTips('删除成功,请联系商户重新上传');
+                            //getList();
+                            window.location.reload();
+                        }
+                        else {
+                            App.showTips('操作失败，请重试！');
+                        }
+                    },
+                    error: function () {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            };
+        }
+
+    </script>
+}

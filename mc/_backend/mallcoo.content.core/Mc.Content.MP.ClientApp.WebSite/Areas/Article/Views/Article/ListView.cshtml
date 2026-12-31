@@ -1,0 +1,100 @@
+﻿@using Mc.Content.Enum;
+@using Mc.Mall.Code;
+@{
+    Layout = null;
+    var sortBy = ViewBag.SortBy;
+    var sortDirection = ViewBag.SortDirection;
+
+    Func<string, string> getSortClass = (field) =>
+    {
+        return sortBy.Equals(field) ? string.Format("sorting_{0}", sortDirection) : "sorting";
+    };
+
+    var articleDetailQuerySring = WebConfig.ArticleDetailAddress.Replace("vmid", ViewBag.mallID.ToString());
+
+    var HasPMS_ArticleEdit = Mc.Content.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(Mc.Content.MP.WebSite.Util.PermissionList.ArticleEdit);
+}
+@model IEnumerable<Mc.Content.Entity.Article>
+<div class="tableinner fixed_table" >
+    <table class="table table-striped table-bordered table-hover table-responsive">
+        <thead>
+            <tr>
+                <th style="text-align:left">ID</th>
+                <th>标题</th>
+                <th style="text-align:left">一级分类</th>
+                <th style="text-align:left">二级分类</th>
+                <th>状态</th>
+                <th style="text-align:left" class="@getSortClass("ReadCount")" onclick="ArticleList.toggleSort(this, 'ReadCount')"><span>阅读<i class="sorticon"></i></span></th>
+                <th style="text-align:left" class="@getSortClass("LikeCount")" onclick="ArticleList.toggleSort(this, 'LikeCount')"><span>点赞<i class="sorticon"></i></span></th>
+                <th style="text-align:left" class="@getSortClass("CommentCount")" onclick="ArticleList.toggleSort(this, 'CommentCount')"><span>评论<i class="sorticon"></i></span></th>
+                <th style="text-align:left" class="@getSortClass("Rank")" onclick="ArticleList.toggleSort(this, 'Rank')"><span>权重<i class="sorticon"></i></span></th>
+                <th style="text-align:left" class="@getSortClass("PublishTime")" onclick="ArticleList.toggleSort(this, 'PublishTime')"><span>发表时间<i class="sorticon"></i></span></th>
+                <th style="text-align:left;width:120px">评论开关</th>
+                <th style="text-align:left">列表显示</th>
+                <th style="text-align:left">上传者</th>
+                <th style="text-align:left">操作</th>
+            </tr>
+        </thead>
+
+        <tbody>
+            @if (Model == null || !Model.Any())
+            {
+                <tr>
+                    <td colspan="13" style="text-align: left;">暂无数据</td>
+                </tr>
+            }
+            else
+            {
+                foreach (var article in Model)
+                {
+                    <tr>
+                        <td style="text-align:left">@article.ID</td>
+                        <td>@article.Title</td>
+                        <td style="text-align:left">@article.CategoryName</td>
+                        <td style="text-align:left">@(string.IsNullOrWhiteSpace(article.SubCategoryName) ? "--" : article.SubCategoryName)</td>
+                        <td style="text-align:left">@article.Status.GetDesc()</td>
+                        <td style="text-align:left">@article.ReadCount</td>
+                        <td style="text-align:left">@article.LikeCount</td>
+                        <td style="text-align:left">
+                            @if (article.CommentCount > 0)
+                            {
+                                <a href="@Url.Action("List", "ArticleComment", new { mallID = article.MallID, articleId = article.ID,groupID=7 })"  target="_blank" style="text-decoration:underline;">@article.CommentCount</a>
+                            }
+                            else
+                            {
+                                @article.CommentCount
+                            }
+                        </td>
+                        <td style="text-align:left"><a href="javascripts:void(0);" onclick="ArticleList.showChangeRank('@article.ID', '@article.Rank')" style="text-decoration:underline;">@article.Rank</a></td>
+                        <td style="text-align:left">
+                            @if (article.Status == ArticleStatus.Published && article.PublishTime.HasValue)
+                            {
+                                @article.PublishTime.Value
+                            }
+                        </td>
+                        <td style="text-align:left">@(article.EnableComment ? "可用" : "不可用")</td>
+                        <td style="text-align:left">@(article.IsDisplayOnList ? "显示" : "隐藏")</td>
+                        <td style="text-align:left">@article.Creator</td>
+                        <td>
+                            @if (HasPMS_ArticleEdit)
+                            {
+                                <a class="btn btn-default green" href="@Url.Action("Edit", "Article", new { mallID = ViewBag.MallID, articleId = article.ID,groupID=7 })"  target="_blank">编辑</a>
+                                if (article.Status == ArticleStatus.Draft || article.Status == ArticleStatus.Published)
+                                {
+                                    <a class="btn btn-default green" href="javascripts:void(0)" onclick="ArticleList.ForzenArticle('@article.ID')">冻结</a>
+                                }
+                            }
+                           @*  @if (article.Status == ArticleStatus.Published)
+                            {
+                                var id = string.Format("id_{0}", article.ID);
+                                <textarea style="position: absolute;height: 0;width: 0;outline: none;border-color: #fff;padding: 0;z-index: -1;" id="@id">@articleDetailQuerySring.Replace("vid", article.ID.ToString())</textarea>
+                                <a class="btn btn-default green" onclick="ArticleList.copyAddress('@id')">复制地址</a>
+                            } *@
+                        </td>
+                    </tr>
+                }
+            }
+        </tbody>
+    </table>
+</div>
+@Html.Raw(ViewBag.pager)

@@ -1,0 +1,198 @@
+{% extends "base/layout.njk" %}
+{% block title %}项目权益配置{% endblock %}
+
+{% block css %}
+    <style>
+        .form-group {
+            margin-bottom: 35px;
+        }
+    </style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-user"></i>项目权益配置</div>
+            </div>
+            <div class="portlet-body form">
+                <!-- BEGIN FORM-->
+                <form id="formPark" class="form-horizontal" action="#">
+                    <input id="MallID" name="MallID" type="hidden" value="{{ MallID }}" />
+                    <div class="row" style="padding:20px 10px 10px;font-size:18px;display:none;">
+                        <div class="col-md-12">
+                            <div class="tabbable-line">
+                                <ul class="nav nav-tabs ">
+                                    <li class="active" data-id="0">
+                                        <a data-toggle="tab" id="tab1" href="javascript:void(0)">
+                                            <b>停车场</b>
+                                        </a>
+                                    </li>
+                                    <li data-id="1">
+                                        <a data-toggle="tab" id="tab2">
+                                            <b>电商</b>
+                                        </a>
+                                    </li>
+                                    <li data-id="2">
+                                        <a data-toggle="tab" id="tab3">
+                                            <b>买单</b>
+                                        </a>
+                                    </li>
+                                    <li data-id="3">
+                                        <a data-toggle="tab" id="tab4">
+                                            <b>活动</b>
+                                        </a>
+                                    </li>
+                                    <li data-id="4">
+                                        <a data-toggle="tab" id="tab5">
+                                            <b>积分换礼</b>
+                                        </a>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-body" id="divList">
+
+                    </div>
+
+                    <div class="form-actions fluid">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="col-md-offset-3 col-md-9">
+                                    <button id="btnSave" class="btn green" type="button">保存</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+
+                </form>
+                <!-- END FORM-->
+            </div>
+        </div>
+    </div>
+</div>
+
+{% include "DiscountCore/GetRithsSet.njk"%}
+
+{% endblock %}
+
+{% block scripts %}
+    {# <script src="{{Site_JSBasePath}}public/cms/mp/plugins/bootstrap-switch/static/js/bootstrap-switch.min.js"></script> #}
+    <script>
+        var mallID = Tools.GetParam('MallID');
+        if (mallID) {
+            document.getElementById('MallID').value = mallID;
+        }
+    
+        window.appInit = function () {
+            mpGlobalUtils.loadPluginStyle(['switch']);
+
+            var form = $('#formPark');
+
+            $("#btnSave").click(function () {
+                var pageContent = $('.form');
+                App.blockUI(pageContent, false);
+                // 表单数据
+                var formData = form.serializeObject();
+                formData.IsRightsUsedOnlyByMember = formData.IsRightsUsedOnlyByMember == "on";
+
+                var array_standard = [];
+                var array_nosec = [];
+                formData.busiType = $(".nav-tabs li.active").attr("data-id");
+                $("#divBaseInfo .make-switch").each(function () {
+                    var $this = $(this), tempObj = { IsOpen: false };
+                    tempObj.OrderRecord = $this.attr("data-order");
+                    if ($this.find(".switch-on").length > 0) {
+                        tempObj.IsOpen = true;
+                    }
+                    array_standard.push(tempObj);
+                });
+                if (formData.busiType == 0) {
+                    $("#divNoSecInfo .make-switch").each(function () {
+                        var $this = $(this), tempObj = { IsOpen: false };
+                        tempObj.OrderRecord = $this.attr("data-order");
+                        if ($this.find(".switch-on").length > 0) {
+                            tempObj.IsOpen = true;
+                        }
+                        array_nosec.push(tempObj);
+                    });
+                }
+                formData.Standard = array_standard;
+                formData.Nosec = array_nosec;
+
+                var postData = {
+                    formData: JSON.stringify(formData)
+                };
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    url: mpGlobalUtils.createRequestPath("/DiscountCore/SaveRights"),
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res != null && res != "") {
+                            App.showTips(res.m === 1 ? "保存成功！" : res.e, 1500, function () {
+                                getInfo($(".nav-tabs li.active").attr("data-id"))
+                            });
+                        }
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+
+                        App.showTips('保存失败，请重试!');
+                    }
+                });
+            });
+
+            $(".nav-tabs li").click(function () {
+                var $this = $(this), id = $this.attr("data-id")
+                getInfo(id)
+            })
+
+            getInfo(0)
+
+            function getInfo(id) {
+                var postData = {
+                    mallID: $("#MallID").val(),
+                    busiType: id
+                };
+                var pageContent = $('#divList');
+                App.blockUI(pageContent, false);
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    url: mpGlobalUtils.createRequestPath("/DiscountCore/GetRithsSet"),
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+
+                        if (res != null && res != "") {
+                            {# $('#divList').html(res); #}
+                            var mockData = {
+                                itemPark: res.d.ModelPark,
+                                item: res.d.Model,
+                                list: res.d.List,
+                                busiType: res.d.BusiType,
+                                idList: res.d.IDList
+                            }
+
+                            mpGlobalUtils.renderNjkTemplate({
+                                containerId: 'divList',
+                                templateId: 'getRithsSetTemplate',
+                                data: mockData,
+                            })
+
+                        } else {
+                            $('#divList').html("暂无配置数据");
+                        }
+                        $('.make-switch').not(".has-switch")['bootstrapSwitch']();
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                    }
+                });
+            }
+        }
+    </script>
+{% endblock %}

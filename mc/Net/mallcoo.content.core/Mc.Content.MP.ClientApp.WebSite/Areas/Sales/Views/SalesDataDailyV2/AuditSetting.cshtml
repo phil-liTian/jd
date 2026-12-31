@@ -1,0 +1,163 @@
+﻿@using Mc.Content.MP.ClientApp.WebSite.Models;
+@{
+    ViewBag.Title = "审核设置";
+    Layout = "~/Views/Shared/Layout2.cshtml";
+    var hasAuditSetting = Mc.Content.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(Mc.Content.MP.WebSite.Util.PermissionList.SaleAuditSetting);
+    List<CmsUserItem> cmsUserItems = ViewBag.CMSUserList ?? new List<CmsUserItem>();
+}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-user"></i>审核开关配置</div>
+                <input type="hidden" id="hidSiteDomain_MP" value="@WebConfig.SiteDomain_MP" />
+            </div>
+
+            <div class="portlet-body form">
+                <!-- BEGIN FORM-->
+                <form id="formAuditSettingForm" class="form-horizontal" action="#">
+                    <div class="form-body">
+                        <div class="row">
+                            <input type="hidden" id="hidDataNeedApprove" value="@(ViewBag.IsSaleDataNeedApprove?1:0)" />
+                            <div class="form-group">
+                                <div class="control-label col-md-3">是否开启审核分组：</div>
+                                <div class="col-md-9">
+                                    <div class="make-switch" data-on-label="<i class='icon-ok icon-white'></i>" data-off-label="<i class='icon-remove'></i>">
+                                        @if (ViewBag.IsOpenAuditGroup)
+                                        {
+                                            <input name="IsOpenAuditGroup" id="IsOpenAuditGroup" type="checkbox" @(hasAuditSetting ? "" : "disabled") class="toggle" checked="checked" value="true" />
+                                        }
+                                        else
+                                        {
+                                            <input name="IsOpenAuditGroup" id="IsOpenAuditGroup" type="checkbox" @(hasAuditSetting ? "" : "disabled") class="toggle" value="false" />
+                                        }
+
+                                    </div><br /><br />
+                                    <span style="color:grey;font-size:13px;">注意：开启审核分组后，需对商户进行分配，未分配商户将无人审核。如商户新增或删减需重新配置，以免造成审核问题。</span>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </form>
+
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<div class="row" id="settingGroupDiv" style="display:@(ViewBag.IsOpenAuditGroup?"":"none;")">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>审核分组列表</div>
+                <div class="actions">
+                    <a class="btn green btn-sm" onclick="AuditList.groupEdit(0)"><i class="icon-plus"></i>新增审核分组</a>
+                    <a href="javascript:void(0);" class="btn green btn-sm" onclick="AuditList.getList()"><i class="icon-refresh"></i>刷新</a>
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList" style="overflow: hidden !important">
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="divEdit" aria-hidden="true" tabindex="-1" class="modal fade" style="display: none;" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 id="hxTitles" class="modal-title">审核分组设置</h4>
+            </div>
+            <div class="modal-body" style="padding-right: 50px;">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="formEdit" role="form" class="form-horizontal">
+                            <input type="hidden" id="hidid" name="ID" value="0" />
+                            <div class="form-body">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>分组名称：</label>
+                                            <div class="col-md-9">
+                                                <input id="txtGroupName" name="Name" type="text" maxlength="10" class="form-control" placeholder="请输入审核分组名称，不超过10汉字" value="">
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3">
+                                                <span class="required">*</span>商户名单：
+                                            </label>
+                                            <div class="col-md-9" style="margin-top: 5px;">
+                                                <div style="width: 203px;">
+                                                    <div class="select-link" style="color:#3D95E1;font-size:16px;cursor:pointer;" type="button" id="seller_DivModal">
+                                                        已选择<span class="has-Business-Select-Num">0</span>家商户,点击修改
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required">*</span>审核人员：</label>
+                                            <div class="col-md-9" id="txtAuditUserDiv">
+                                                <select id="txtAuditUser" class="form-control select2me" placeholder="输入账号名称，选择审核人员" name="SiteIDList" multiple>
+                                                    @if (cmsUserItems != null && cmsUserItems.Count > 0)
+                                                    {
+                                                        bool isHasSiteID = false;
+                                                        foreach (var siteItem in cmsUserItems)
+                                                        {
+                                                           @*  if (!isHasSiteID)
+                                                            {
+                                                                <option value="@(siteItem.ID)" @(siteItem.ID == 1 ? "selected" : "")>@siteItem.Name</option>
+                                                            }
+                                                            else
+                                                            {
+                                                                <option value="@(siteItem.ID)" @((!string.IsNullOrEmpty(siteItem.Name) && role.SiteIDList.Contains(siteItem.ID)) ? "selected" : "")>@siteItem.Name</option>
+                                                            } *@
+                                                            <option id="selOp@(siteItem.CmsUserID)" value="@(siteItem.CmsUserID)">@siteItem.UserName</option>
+                                                        }
+                                                    }
+                                                </select>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button id="btnPostSave" class="btn blue" type="button">保存</button>
+                <button data-dismiss="modal" class="btn default" type="button">关闭</button>
+            </div>
+        </div>
+    </div>
+</div>
+<div id="seller_Modal" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialogShop">
+        <div class="modal-content" id="seller_Content">
+        </div>
+    </div>
+</div>
+
+@section scripts
+    {
+    <script type="text/javascript">
+        Window.appInit = function () {
+            Tools.CreateJs(Menu.siteUrl + '/Areas/Sales/scripts/SalesDataDailyV2/AuditsettingEdit.js', function () {
+                AuditList.init();
+            });
+        }
+    </script>
+}

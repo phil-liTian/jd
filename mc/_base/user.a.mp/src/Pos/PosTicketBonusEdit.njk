@@ -1,0 +1,1347 @@
+{% extends "base/layout.njk" %}
+{% block title %}审核照片{% endblock %}
+
+{% block css %}
+    <style>
+        .help-block {
+            color: #b94a48;
+        }
+
+        body {
+            min-width: 1650px;
+            overflow-x: auto;
+            overflow-y: hidden;
+        }
+
+        .footer, .topbar {
+            display: none;
+        }
+
+        .page-container {
+            overflow: hidden;
+        }
+
+        .page-content {
+            height: 100%;
+            min-height: auto;
+            overflow: hidden;
+        }
+
+        .check_posticket {
+            position: relative;
+            height: 100%;
+        }
+
+        .fileupload {
+            position: relative;
+            float: left;
+            width: 700px;
+            background: #eee;
+        }
+
+        .svg_frame img {
+            vertical-align: middle;
+        }
+
+        .svg_box {
+            height: 100%;
+            overflow: hidden;
+        }
+
+            .svg_box img {
+                -webkit-transform-origin: 0px 0px;
+            }
+
+        .active-btn {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            height: 46px;
+            background: rgba(0, 0, 0, .2);
+            text-align: center;
+            user-select: none;
+        }
+
+            .active-btn span {
+                padding: 10px;
+                margin-right: 10px;
+                color: #fff;
+            }
+
+                .active-btn span i {
+                    margin-right: 10px;
+                }
+
+            .active-btn .fa {
+                font-size: 26px;
+                cursor: pointer;
+            }
+
+                .active-btn .fa.disabled {
+                    color: #a5a5a5;
+                }
+
+        .form-typein {
+            float: left;
+            width: 670px;
+            margin-left: 20px;
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+
+        .hint {
+            color: #808080;
+            line-height: 1.8;
+            margin-top: 20px;
+        }
+
+        #formPosTicketBonus .col-md-3 {
+            width: 19%;
+        }
+
+        #formPosTicketBonus .col-md-9 {
+            width: 81%;
+        }
+
+
+        /* ai识别 */
+        .recognition {
+            position: absolute;
+            right: 0;
+            top: 0;
+            width: 200px;
+            background: rgba(0, 0, 0, 0.2);
+            color: #fff;
+        }
+
+            .recognition .action {
+                position: absolute;
+                top: 0;
+                right: 5px;
+                line-height: 24px;
+            }
+
+            .recognition .tit {
+                line-height: 24px;
+                margin-left: 5px;
+            }
+
+            .recognition .box {
+                position: relative;
+                padding: 5px;
+                border-top: 1px solid rgba(255, 255, 255, 0.15);
+            }
+
+                .recognition .box li:nth-child(2) {
+                    margin-right: 40px;
+                }
+
+                .recognition .box li:nth-child(3) {
+                    opacity: 0.75;
+                }
+
+                .recognition .box .adopt {
+                    position: absolute;
+                    bottom: 22px;
+                    right: 5px;
+                    line-height: 22px;
+                    background-color: #3598dc !important;
+                    color: #fff !important;
+                    font-size: 12px;
+                    padding: 0 5px;
+                }
+        /* ai识别 end */
+
+    </style>
+{% endblock %}
+
+{% block content %}
+<div class="portlet-body form check_posticket" id="main-container">
+<script type="text/template" id="main-template">
+    {% raw %}
+    <div class="fileupload" data-provides="fileupload">
+        {% if PosTicketBonus.PosTicketPhotoList and PosTicketBonus.PosTicketPhotoList.length > 0 %}
+            <div id="temp_imgs" style="display:none">
+                {% for photo in PosTicketBonus.PosTicketPhotoList %}
+                    <img src="{{ photo.Src }}" />
+                {% endfor %}
+            </div>
+            <div class="svg_frame" id="svgFrame">
+                <div id="svgBox" class="svg_box">
+                    <img src="" alt="" ondragstart="return false;">
+                </div>
+            </div>
+            <div class="active-btn">
+                <span class="fa fa-minus"></span>
+                <span class="fa fa-plus"></span>
+                <span class="fa fa-repeat"></span>
+                <span class="fa fa-rotate-left"></span>
+                <span class="fa fa-chevron-left"></span>
+                <span class="fa fa-chevron-right"></span>
+            </div>
+        {% else %}
+            <img id="imgPhoto" style="width: 100%;"
+                 defaultsrc="{{ DefaultImgSrc }}"
+                 src="{{ DefaultImgSrc }}" alt="" />
+        {% endif %}
+    </div>
+    <!-- BEGIN FORM-->
+    <form id="formPosTicketBonus" class="form-horizontal form-typein" action="#">
+
+        <input id="ID" name="ID" type="hidden" value="{{ PosTicketBonus.Id }}" />
+        <input id="NextID" type="hidden" value="{{ NextID }}" />
+        <input id="MallID" name="MallID" type="hidden" value="{{ PosTicketBonus.MallId }}" />
+        <input id="Pstatus" type="hidden" value="{{ PosTicketBonus.StatusValue }}" />
+        <input id="IsOpenInvoiceDiscern" type="hidden" value="{{ IsOpenInvoiceDiscern }}">
+
+        <input type="hidden" id="consPayType" value="{{ ConsumePayTypeHtml }}" />
+        <input type="hidden" id="consPromotionType" value="{{ ConsumePromotionTypeHtml }}" />
+        <div id="divBodyContent" style="overflow-y: auto; overflow-x: hidden;">
+            <div class="form-body">
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">审核状态：</label>
+                            <div class="col-md-9">
+                                <label class="control-label">{% if PosTicketBonus.Status == 0 %}待审核{% elif PosTicketBonus.Status == -1 %}已驳回{% elif PosTicketBonus.Status == 2 %}审核中{% elif PosTicketBonus.Status == 1 %}已通过{% elif PosTicketBonus.Status == -2 %}审核失败{% endif %}</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {% if PosTicketBonus.Status == '-2' %}
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">失败原因：</label>
+                                <div class="col-md-9">
+                                    <label class="control-label">{{ PosTicketBonus.VerifyMsg }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
+
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group" style="margin-bottom: 5px;">
+                            <label class="control-label col-md-3" style="padding-top: 0px;">会员信息：</label>
+                            <div class="col-md-9">
+                                <input type="hidden" id="CardNo" name="CardNo" value="{{ PosTicketBonus.CardNo }}" />
+                                <input type="hidden" id="UID" name="UID" value="{{ PosTicketBonus.Uid }}" />
+                                <input type="hidden" id="Mobile" name="Mobile" value="{{ PosTicketBonus.Mobile }}" />
+                                <div style="height: 30px; text-align: left">
+                                    <div style="float: left; width: 280px;">
+                                        <label> 会员卡号：</label>
+                                        <label id="lab_CardNo">{{ PosTicketBonus.CardNo }}</label>
+                                        {% if MallCard %}
+                                            <label id="lab_MallCardDetail" style="margin-left: 15px; cursor: pointer;">
+                                                <a style="color: blue;" id="link_MallCardDetail" data-href="" href="javascript:void(0)" target="_blank">查看详情</a>
+                                            </label>
+                                        {% else %}
+                                            <label style="margin-left: 15px; ">
+                                                <a style="color: blue;" href="javascript:void(0)">（已冻结）</a>
+                                            </label>
+                                        {% endif %}
+                                    </div>
+                                    <div style="float: left; margin-left: 20px;">
+                                        <label> 手机号码：</label>
+                                        <label id="lab_Mobile">{{ PosTicketBonus.Mobile }}</label>
+                                    </div>
+
+                                </div>
+                                <div style="height: 30px; text-align: left">
+                                    <div style="float: left; width: 280px;">
+                                        <label>会员卡等级：</label>
+                                        <label id="lab_MallCardLevel">{{ MallCard.CardTitle if MallCard else '' }}</label>
+                                    </div>
+                                    <div style="float: left; margin-left: 20px;">
+                                        <label> 当前积分：</label>
+                                        <label id="lab_MallCardBonus">{{ MallCard.Bonus if MallCard else '' }}</label>
+                                    </div>
+                                </div>
+                                <div style="height: 30px; text-align: left">
+                                    <div style="float: left; width: 280px;">
+                                        <label>绑卡时间：</label>
+                                        <label id="lab_CreateTime">{{ MallCard.CreateTime if MallCard else '' }}</label>
+                                    </div>
+                                    <div style="float: left; margin-left: 20px;">
+                                        <label>开卡时间：</label>
+                                        <label id="lab_ApplyTime">{{ MallCard.ApplyTime if MallCard else '' }}</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">提交时间：</label>
+                            <div class="col-md-9">
+                                <label class="control-label">{{ PosTicketBonus.CreateTime }}</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                {% if isApprovedOrRejectOrApproving %}
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">消费时间：</label>
+                                <div class="col-md-9">
+                                    <label class="control-label">{{ PosTicketBonus.TradeTime }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3"><span class="required">*</span>消费时间：</label>
+                                <div class="col-md-4" style="width:39%;"><input id="TradeDate" name="TradeDate" type="text" class="form-control" value="{{ TradeDate }}" /></div>
+                                <div class="col-md-5"><input id="TradeTime" name="TradeTime" type="text" class="form-control" value="{{ TradeTime }}" /></div>
+                            </div>
+                            {% if IsOpenInvoiceDiscern == 1 and tradeDesc %}
+                                <div class="form-group" style="margin-top:-20px;">
+                                    <label class="control-label col-md-3"></label>
+                                    <div class="col-md-9"><label id="lbtradeDesc" class="control-label" style="color:red;">{{ tradeDesc }}</label></div>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endif %}
+
+                {% if AmountSupportForeign %}
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3"><span class="required">*</span>订单币种：</label>
+                               {% if isApprovedOrRejectOrApproving %}
+                                    <div class="col-md-9">
+                                        <label class="control-label">{{ CurrencyLabel }}</label>
+                                    </div>
+                                {% else %}
+                                    <div class="col-md-9">
+                                        <div class="radio-list">
+                                            <label class="radio-inline"><input type="radio" name="Currency" value="1" {% if IsCNY %}checked{% endif %} />人民币</label>
+                                            <label class="radio-inline"><input type="radio" name="Currency" value="2" {% if IsHSK %}checked{% endif %} />港币</label>
+                                        </div>
+                                    </div>
+                                {% endif %}
+                                <input type="hidden" id="ExchangeRate" name="ExchangeRate" value="{{ ExchangeRate }}" class="form-control select2" />
+                                <input type="hidden" id="RevExchangeRate" name="RevExchangeRate" value="{{ RevExchangeRate }}" class="form-control select2" />
+                                <div class="col-md-offset-2 col-md-10" id="CurrencyDesc" style="margin-top:6px;"><span style="color:#cccccc;margin-left: 15px;">{{ currencyDesc }}</span></div>
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
+
+                <!--/row-->
+                {% if AmountSupportForeign %}
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3"><span class="required">*</span>消费单金额：</label>
+                                {% if isApprovedOrRejectOrApproving %}
+                                    <div class="col-md-9">
+                                        <label class="control-label">{{ currencyAmount }}</label>
+                                    </div>
+                                {% else %}
+                                    <div class="col-md-9">
+                                        <input maxlength="13" id="CurrencyAmount" name="CurrencyAmount" type="text" placeholder="小票上的消费金额" value="{{ currencyAmount }}" class="form-control" data-inputmask=" 'rightAlign':false" />
+                                    </div>
+                                {% endif %}
+                                 <div class="col-md-offset-2 col-md-10" style="margin-top:6px;"><span style="color:#cccccc;margin-left: 15px;">说明：仅此字段可录入外币，其他金额字段均为人民币</span></div>
+                                <div class="col-md-offset-2 col-md-10" id="TargetCurrencyAmount" style="margin-top:6px;"><span style="color:#1890FF;margin-left: 15px;">{{ TargetCurrencyAmount }}{{ toDesc }}</span></div>
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
+
+                <!--/row-->
+                {% if isApprovedOrRejectOrApproving %}
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">消费金额：</label>
+                                <div class="col-md-9">
+                                    <label class="control-label">{{ PosTicketBonus.Amount }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3"><span class="required">*</span>消费金额：</label>
+                                <div class="col-md-9">
+                                    <input id="Amount" maxlength="11" name="Amount" type="text" placeholder="小票上的消费金额" value="{{ PosTicketBonus.Amount }}" class="form-control" data-inputmask="'rightAlign':false" {% if AmountSupportForeign %}readonly{% endif %} />
+                                </div>
+                                <div class="col-md-offset-2 col-md-10" id="AmountRemindDiv" style="margin-top:6px;display:{{ AmountRemindDisplay }}"><span style="color:#f10404;">当前录入金额超过{{ ConsumeAmountRemind }}，请确认金额是否录入有误</span></div>
+                            </div>
+                            {% if IsOpenInvoiceDiscern == 1 and AmountDesc %}
+                                <div class="form-group" style="margin-top:-20px;">
+                                    <label class="control-label col-md-3"></label>
+                                    <div class="col-md-9"><label id="lbamountDesc" class="control-label" style="color:red;">{{ AmountDesc }}</label></div>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endif %}
+                <!--/row-->
+                {% if isApprovedOrRejectOrApproving %}
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">商户：</label>
+                                <div class="col-md-9">
+                                    <label class="control-label">{{ PosTicketBonus.ShopName }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!--/row-->
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">支付方式：</label>
+                                <div class="col-md-9">
+                                    <label class="control-label">{{ PosTicketBonus.PayTypeText }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!--/row-->
+                {% else %}
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3"><span class="required">*</span>商户：</label>
+                                <div class="col-md-9" id="divSpan">
+                                    <input type="hidden" id="ShopID" name="ShopID" value="{{ PosTicketBonus.ShopId }}" class="form-control select2" />
+                                    <input id="ShopName" name="ShopName" class="form-control" type="hidden" value="{{ PosTicketBonus.ShopName }}" />
+                                </div>
+                            </div>
+                            <div class="form-group" style="margin-top:-20px;display:none;" id="NotBonusShopDiv">
+                                <label class="control-label col-md-3"></label>
+                                <div class="col-md-9"><label id="lbNotBonusShopDesc" class="control-label" style="color:red;">该商户不参与拍照积分</label></div>
+                            </div>
+                            {% if shopDesc %}
+                                <div class="form-group" style="margin-top:-20px;">
+                                    <label class="control-label col-md-3"></label>
+                                    <div class="col-md-9"><label id="lbshopDesc" class="control-label" style="color:red;">{{ shopDesc }}</label></div>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+
+                    <!--/row-->
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">支付方式：</label>
+                                <div class="col-md-9">
+                                    <select name="PayType" id="PayType" class="form-control">
+                                        <option value="0">请选择</option>
+                                        {% for item in ConsumePayType %}
+                                            <option value="{{ item.key }}" {% if item.key == PosTicketBonus.PayType %}selected{% endif %}>{{ item.value }}</option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!--/row-->
+                {% endif %}
+
+                <!--/row-->
+                {% if isApprovedOrRejectOrApproving %}
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">交易流水号：</label>
+                                <div class="col-md-9">
+                                    <label class="control-label">{{ PosTicketBonus.SerialNo }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3" id="lbSerialNo">交易流水号：</label>
+                                <div class="col-md-9">
+                                    <input id="SerialNo" name="SerialNo" type="text" placeholder="小票上的流水号" class="form-control" value="{{ serialNo }}">
+                                </div>
+                            </div>
+                            {% if IsOpenInvoiceDiscern == 1 and serialNoDesc %}
+                                <div class="form-group" style="margin-top:-20px;">
+                                    <label class="control-label col-md-3"></label>
+                                    <div class="col-md-9"><label id="lbserialNoDesc" class="control-label" style="color:red;">{{ serialNoDesc }}</label></div>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </div>
+                {% endif %}
+
+                <!--/row-->
+                {% if isApprovedOrRejectOrApproving %}
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">Pos机号：</label>
+                                <div class="col-md-9">
+                                    <label class="control-label">{{ PosTicketBonus.DeviceId }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">Pos机号：</label>
+                                <div class="col-md-9">
+                                    <input id="DeviceID" name="DeviceID" type="text" placeholder="Pos机号" class="form-control" value="{{ PosTicketBonus.DeviceId }}">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
+
+                {% if Additional1IsShow == 1 %}
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">{{ additional1Label }}</label>
+                                <div class="col-md-9">
+                                    <label class="control-label" style="text-align:left;white-space:normal;word-break:break-all;">{{ PosTicketBonus.Additional1 }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
+                {% if Additional2IsShow == 1 %}
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">{{ additional2Label }}</label>
+                                <div class="col-md-9">
+                                    <label class="control-label" style="text-align:left;white-space:normal;word-break:break-all;">{{ PosTicketBonus.Additional2 }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
+                {% if isApprovedOrRejectOrApproving %}
+                    <!--/row-->
+                    <div id="divPayPromotionDetail" style="display:none;">
+                        <!--/row-->
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">订单总金额：</label>
+                                    <div class="col-md-9">
+                                        <label class="control-label">{{ PosTicketBonus.OrderTotalAmount }}</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!--/row-->
+                        <!--/row-->
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">优惠明细：</label>
+                                    <div class="col-md-9">
+                                        <!-- begin table-->
+                                        <div class="tableinner table-responsive" id="divConsumePromotionDetail">
+                                            <table class="table table-striped table-bordered table-hover fixed_table">
+                                                <thead>
+                                                    <tr>
+                                                        <th style="width:100px">优惠类型</th>
+                                                        <th style="width:150px">优惠说明</th>
+                                                        <th style="width:80px">优惠金额</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {% if PosTicketBonus.ConsumePromotionList and PosTicketBonus.ConsumePromotionList.length > 0 %}
+                                                        {% for item in PosTicketBonus.ConsumePromotionList %}
+                                                            <tr name="yesData">
+                                                                <td>{{ item.PromotionTypeText }}</td>
+                                                                <td>{{ item.Desc }}</td>
+                                                                <td>{{ item.Amount }}</td>
+                                                            </tr>
+                                                        {% endfor %}
+                                                    {% endif %}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        <!-- end table-->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!--/row-->
+                        <!--/row-->
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">优惠总金额：</label>
+                                    <div class="col-md-9">
+                                        <label class="control-label">{{ PosTicketBonus.PromotionTotalAmount }}</label>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!--/row-->
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">支付明细：</label>
+                                    <div class="col-md-9">
+                                        <!-- begin table-->
+                                        <div class="tableinner table-responsive" id="divConsumePayDetail">
+                                            <table class="table table-striped table-bordered table-hover fixed_table">
+                                                <thead>
+                                                    <tr>
+                                                        <th style="width:100px">支付方式</th>
+                                                        <th style="width:150px">支付单号</th>
+                                                        <th style="width:80px">支付金额</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {% if PosTicketBonus.ConsumePayList and PosTicketBonus.ConsumePayList.length > 0 %}
+                                                        {% for item in PosTicketBonus.ConsumePayList %}
+                                                            <tr name="yesData">
+                                                                <td>{{ item.PayTypeText }}</td>
+                                                                <td>{{ item.PayNo }}</td>
+                                                                <td>{{ item.Amount }}</td>
+                                                            </tr>
+                                                        {% endfor %}
+                                                    {% endif %}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        <!-- end table-->
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!--/row-->
+                    </div>
+                    <!--/row-->
+                    <div class="row">
+                        <div class="col-md-10">
+                            <div class="form-group">
+                                <label class="control-label col-md-3"></label>
+                                <div class="col-md-9">
+                                    <a id="btnIsShowDetail" href="javascript:void(0);" data-IsShow="false" style="text-decoration:underline;cursor:pointer;color:blue;"><i class="icon-arrow-down"></i><span>展开详细字段</span></a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!--/row-->
+                {% else %}
+                    <!--/row-->
+                    <div id="divPayPromotionDetail" style="display:none;">
+                        <!--/row-->
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">订单总金额：</label>
+                                    <div class="col-md-9">
+                                        <input maxlength="11" id="OrderTotalAmount" name="OrderTotalAmount" type="text" placeholder="订单总金额" value="{{ PosTicketBonus.OrderTotalAmount }}" class="form-control" data-inputmask=" 'rightAlign':false" />
+                                        <div style="margin-top:5px;">
+                                            <span style="color:#aaa;">订单内所有商品的总金额，扣减优惠前的金额，不填写则默认为积分金额</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!--/row-->
+                        <!--/row-->
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">优惠明细：</label>
+                                    <div class="col-md-9">
+                                        <!-- begin table-->
+                                        <div class="tableinner table-responsive" id="divConsumePromotionDetail">
+                                            <table class="table table-striped table-bordered table-hover fixed_table">
+                                                <thead>
+                                                    <tr>
+                                                        <th style="width:100px">优惠类型</th>
+                                                        <th style="width:150px">优惠说明</th>
+                                                        <th style="width:80px">优惠金额</th>
+                                                        <th style="width:10px">操作</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {% if PosTicketBonus.ConsumePromotionList and PosTicketBonus.ConsumePromotionList.length > 0 %}
+                                                        {% for item in PosTicketBonus.ConsumePromotionList %}
+                                                            <tr name="yesData">
+                                                                <td>
+                                                                    <div class="form-group" style="margin:0;">
+                                                                        <select name="PromotionType_{{ loop.index0 }}" class="form-control">
+                                                                            <option value="">请选择</option>
+                                                                            {% for dictPay in ConsumePromotionType %}
+                                                                                <option value="{{ dictPay.key }}" {% if dictPay.key == item.PromotionType %}selected{% endif %}>{{ dictPay.value }}</option>
+                                                                            {% endfor %}
+                                                                        </select>
+                                                                    </div>
+                                                                </td>
+                                                                <td><div class="form-group" style="margin:0;"><input type="text" name="PromotionDesc_{{ loop.index0 }}" class="form-control" value="{{ item.Desc }}"></div></td>
+                                                                <td>
+                                                                    <div class="form-group" style="margin:0;">
+                                                                        <input type="text" name="PromotionAmount_{{ loop.index0 }}" class="form-control" maxlength="11" value="{{ item.Amount }}">
+                                                                    </div>
+                                                                </td>
+                                                                <td>
+                                                                    <a href="javascript:void(0);" class="btn default btn-xs black" onclick="delConsumePromotionDetail(this);"><i class="icon-trash"></i>删除 </a>
+                                                                </td>
+                                                            </tr>
+                                                        {% endfor %}
+                                                    {% endif %}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        <!-- end table-->
+                                        <a href="javascript:void(0);" style="color: blue;" onclick="addConsumePromotionDetail()">新增一条</a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!--/row-->
+                        <!--/row-->
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">优惠总金额：</label>
+                                    <div class="col-md-9">
+                                        <input maxlength="11" id="PromotionTotalAmount" name="PromotionTotalAmount" type="text" placeholder="优惠总金额" value="{{ PosTicketBonus.PromotionTotalAmountStr }}" class="form-control" data-inputmask=" 'rightAlign':false" />
+                                        <div style="margin-top:5px;">
+                                            <span style="color:#aaa;">所有优惠的优惠金额之和，不填写则默认为上方优惠明细中优惠金额之和</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!--/row-->
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">支付明细：</label>
+                                    <div class="col-md-9">
+                                        <!-- begin table-->
+                                        <div class="tableinner table-responsive" id="divConsumePayDetail">
+                                            <table class="table table-striped table-bordered table-hover fixed_table">
+                                                <thead>
+                                                    <tr>
+                                                        <th style="width:100px">支付方式</th>
+                                                        <th style="width:150px">支付单号</th>
+                                                        <th style="width:80px">支付金额</th>
+                                                        <th style="width:10px">操作</th>
+                                                    </tr>
+                                                </thead>
+                                                <tbody>
+                                                    {% if PosTicketBonus.ConsumePayList and PosTicketBonus.ConsumePayList.length > 0 %}
+                                                        {% for item in PosTicketBonus.ConsumePayList %}
+                                                            <tr name="yesData">
+                                                                <td>
+                                                                    <div class="form-group" style="margin:0;">
+                                                                        <select name="PayType_{{ loop.index0 }}" class="form-control">
+                                                                            <option value="">请选择</option>
+                                                                            {% for dictPay in ConsumePayType %}
+                                                                                <option value="{{ dictPay.key }}" {% if dictPay.key == item.PayType %}selected{% endif %}>{{ dictPay.value }}</option>
+                                                                            {% endfor %}
+                                                                        </select>
+                                                                    </div>
+                                                                </td>
+                                                                <td><div class="form-group" style="margin:0;"><input type="text" name="PayNo_{{ loop.index0 }}" class="form-control" value="{{ item.PayNo }}"></div></td>
+                                                                <td>
+                                                                    <div class="form-group" style="margin:0;">
+                                                                        <input type="text" name="PayAmount_{{ loop.index0 }}" class="form-control" maxlength="11" value="{{ item.Amount }}">
+                                                                    </div>
+                                                                </td>
+                                                                <td>
+                                                                    <a href="javascript:void(0);" class="btn default btn-xs black" onclick="delConsumePayDetail(this);"><i class="icon-trash"></i>删除 </a>
+                                                                </td>
+                                                            </tr>
+                                                        {% endfor %}
+                                                    {% endif %}
+                                                </tbody>
+                                            </table>
+                                        </div>
+                                        <!-- end table-->
+                                        <a href="javascript:void(0);" style="color: blue;" onclick="addConsumePayDetail()">新增一条</a>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!--/row-->
+                    </div>
+                    <!--/row-->
+                    <div class="row">
+                        <div class="col-md-10">
+                            <div class="form-group">
+                                <label class="control-label col-md-3"></label>
+                                <div class="col-md-9">
+                                    <a id="btnIsShowDetail" href="javascript:void(0);" data-IsShow="false" style="text-decoration:underline;cursor:pointer;color:blue;"><i class="icon-arrow-down"></i><span>展开详细字段</span></a>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <!--/row-->
+                {% endif %}
+                <!--/row-->
+                {% if isApprovedOrRejectOrApproving %}
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">备注：</label>
+                                <div class="col-md-9" style="width:400px">
+                                    <label class="control-label">{{ PosTicketBonus.Desc }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% else %}
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">备注：</label>
+                                <div class="col-md-9">
+                                    <textarea maxlength="30" id="Desc" name="Desc" class="form-control" rows="3" placeholder="三十字以内，该字段可同步CRM，C端用户预计可见（驳回时仅后台可见）">{{ PosTicketBonus.Desc }}</textarea>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group">
+                            <label class="control-label col-md-3">操作备注：</label>
+                            <div class="col-md-9">
+                                <textarea maxlength="100" id="OpDesc" name="OpDesc" class="form-control" rows="4" placeholder="一百字以内，此字段仅做后端管理使用">{{ PosTicketBonus.OpDesc }}</textarea>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="form-actions fluid"></div>
+                <!--/row-->
+                {% if PosTicketBonus.Status == 'Approved' or PosTicketBonus.Status == 'Approving' %}
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">获得积分：</label>
+                                <div class="col-md-9">
+                                    <label class="control-label">{{ PosTicketBonus.Bonus }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">审批时间：</label>
+                                <div class="col-md-9">
+                                    <label class="control-label">{{ PosTicketBonus.ApprovedTimeStr }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
+                {% if PosTicketBonus.Status == 'Reject' %}
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group">
+                                <label class="control-label col-md-3">获得积分：</label>
+                                <div class="col-md-9">
+                                    <label class="control-label">{{ PosTicketBonus.Bonus }}</label>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="form-group" style="margin-bottom: 5px;">
+                                <label class="control-label col-md-3">驳回理由：</label>
+                                <div class="col-md-9">
+                                    <p class="form-control-static">{{ PosTicketBonus.Reason }}</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                {% endif %}
+                <div class="row">
+                    <div class="col-md-12">
+                        <div class="form-group" style="margin-bottom:0px;">
+                            <label class="control-label col-md-3">操作人帐号：</label>
+                            <div class="col-md-9">
+                                <label class="control-label">{{ CurrentUser }}</label>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!--/row-->
+            </div>
+
+            {% if not isApprovedOrRejectOrApproving %}
+                <div class="form-actions fluid">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <div class="col-md-offset-3 col-md-9" style="margin-left: 19%;">
+                                <button id="btnSave" class="btn green" type="button">审  核</button>
+                                <button id="btnReject" class="btn green" type="button">驳  回</button>
+                                <button id="btnNext" class="btn blue" type="button">下一条</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="hint">
+                    <ul>
+                        <li>1. 建议在浏览器全屏下操作（F11）</li>
+                        <li>2. Q旁边的tab可以帮你切行输入</li>
+                        <li>3. 输入法中高级设置-自定义短语，设置自己的自定义短语，便捷输入常用短语</li>
+                        <li>4. shift+tab可以帮你切回上一行</li>
+                    </ul>
+                </div>
+            {% else %}
+                <div class="form-actions fluid">
+                    <div class="row">
+                        <div class="col-md-11">
+                            <div class="col-md-offset-3 col-md-9">
+                                <button id="btnExtSave" class="btn green" type="button">保存</button>
+                                <button id="btnback" class="btn blue" type="button">返回</button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            {% endif %}
+
+        </div>
+
+    </form>
+    <!-- END FORM-->
+    {% endraw %}
+</script>
+</div>
+
+<!--弹出层-->
+<div id="divShowRank" aria-hidden="true" class="modal fade" style="display: none;">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                <h4 class="modal-title">提示</h4>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div class="col-md-12">
+                        <form id="formRank" role="form" class="form-horizontal">
+                            <div class="form-body">
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <h4 class="modal-title" style="margin-left:30px; margin-bottom:20px">消费记录重复</h4>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required red">*</span>登记时间：</label>
+                                            <div class="col-md-9">
+                                                <p id="r_CreateTime" class="form-control-static"></p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required red">*</span>会员卡号：</label>
+                                            <div class="col-md-9">
+                                                <p id="r_CardNo" class="form-control-static"></p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required red">*</span>手机：</label>
+                                            <div class="col-md-9">
+                                                <p id="r_Mobile" class="form-control-static"></p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required red">*</span>交易流水号：</label>
+                                            <div class="col-md-9">
+                                                <p id="r_SerialNo" class="form-control-static"></p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="row">
+                                    <div class="col-md-12">
+                                        <div class="form-group">
+                                            <label class="control-label col-md-3"><span class="required red">*</span>操作人账号：</label>
+                                            <div class="col-md-9">
+                                                <p id="r_UserName" class="form-control-static"></p>
+                                            </div>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!-- /.modal-content -->
+    </div>
+    <!-- /.modal-dialog -->
+</div>
+
+<div id="reasondiv" aria-hidden="true" class="modal fade" data-keyboard="false" data-backdrop="static" style="display:none;">
+    <div class="modal-dialog" style="width:1000px">
+        <div class="modal-content" id="reason-container">
+            <script type="text/template" id="reason-template">
+                {% raw %}
+                <div class="modal-header">
+                    <button aria-hidden="true" data-dismiss="modal" class="close" type="button"></button>
+                    <h4 class="modal-title">驳回理由</h4>
+                </div>
+                <div class="modal-body">
+                    <div class="row">
+                        <div class="col-md-12">
+                            <form id="formReason" role="form" class="form-horizontal">
+                                <div class="form-group">
+                                    <label class="control-label" style="width:100px;text-align:center;">驳回理由：</label>
+                                    <label class="control-label" style="width:200px;margin-left:366px">快捷回复（点击快速添加）：</label>
+                                    {% if isHasPermission %}
+                                        <a href="javascript:void(0);" data-href="{{ quickReplyUrl }}" target="_blank" class="btn default btn-xs blue">点此设置</a>
+                                    {% endif %}
+                                </div>
+                                <div class="form-group">
+                                    <div class="col-md-6" style="width:470px">
+                                        <textarea id="Reason" name="Reason" class="form-control" rows="17" placeholder="请输入驳回理由，不超过300字" style="resize:none">{{ PosTicketBonus.Reason }}</textarea>
+                                    </div>
+                                    <div class="col-md-6" style="border: 1px solid #e5e5e5;margin-left:18px;overflow:auto;height:354px;width:470px;padding:0;">
+                                        <table class="table table-bordered table-hover ">
+                                            {% if qrlist and qrlist.length > 0 %}
+                                                {% for item in qrlist %}
+                                                    <tr name="selFastReply" data-Content="{{ item.ReplyContent }}" style="cursor:pointer;">
+                                                        <td width="100px;" style="color:blue;">{{ item.ReplyType }}</td>
+                                                        <td title="{{ item.ReplyContent }}" class="esip-100">{{ item.ReplyContent }}</td>
+                                                    </tr>
+                                                {% endfor %}
+                                            {% else %}
+                                                <tr>
+                                                    <td colspan="2" style="text-align:center;">暂无数据</td>
+                                                </tr>
+                                            {% endif %}
+                                        </table>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer">
+                    <button data-dismiss="modal" class="btn default" type="button">取消</button>
+                    <button type="button" class="btn green" id="btnReason">确定</button>
+                </div>
+                {% endraw %}
+            </script>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+    <script src="/assets/scripts/pos/posticketbonusedit.js"></script>
+    <script src="{{ SiteDomain_MPRes }}libs/hammer/1.0.3/hammer.min.js"></script>
+    <script src="{{ SiteDomain_MPStatic }}public/cms/mp/plugins/jquery-mousewheel/3.1.13/jquery.mousewheel.min.js"></script>
+
+    <script type="text/javascript">
+        var ConsumePayType = [
+                { key: 1, value: "现金" },
+                { key: 2, value: "支付宝" },
+                { key: 3, value: "微信" },
+                { key: 4, value: "银行卡" },
+                { key: 5, value: "平安付" },
+                { key: 6, value: "点评" },
+                { key: 8, value: "QQ钱包" },
+                { key: 9, value: "银联云支付" },
+                { key: 10, value: "支票" },
+                { key: 11, value: "储值卡" },
+                { key: 12, value: "优惠券" },
+                { key: 13, value: "白条" },
+                { key: 14, value: "云闪付支付" },
+                { key: 15, value: "数字人民币" },
+                { key: 16, value: "Visa卡" },
+                { key: 17, value: "万事达卡" },
+                { key: 18, value: "运通卡" },
+                { key: 7, value: "其他" }
+            ]
+        var ConsumePromotionType = [
+                { key: 1, value: "折扣" },
+            { key: 2, value: "满减" },
+            { key: 3, value: "随机立减" },
+            { key: 4, value: "免运费" },
+            { key: 5, value: "积分抵扣" },
+            { key: 6, value: "优惠券" },
+            { key: 500, value: "其他" }
+            ]
+        // Mock 数据
+        var mockData = {
+            isHasPermission: true,
+            quickReplyUrl: '/Pos/QuickReply?mallID='+ Tools.GetParam('mallID')+'&groupID='+ Tools.GetParam('groupID'),
+            PosTicketBonus: {
+                ID: 0,
+                StatusValue: 0,
+                Status: '',
+                StatusText: '',
+                VerifyMsg: '',
+                CardNo: '',
+                UID: '',
+                Mobile: '',
+                MobileDisplay: '',
+                CreateTime: '',
+                TradeTime: '',
+                Amount: 0,
+                ShopName: '',
+                ShopID: 0,
+                PayType: 0,
+                PayTypeText: '',
+                SerialNo: '',
+                DeviceID: '',
+                Additional1: '',
+                Additional2: '',
+                Desc: '',
+                OpDesc: '',
+                Bonus: 0,
+                Reason: '',
+                ApprovedTimeStr: '',
+                OrderTotalAmount: 0,
+                PromotionTotalAmount: 0,
+                PromotionTotalAmountStr: '',
+                ConsumePromotionList: [],
+                ConsumePayList: [],
+                PosTicketPhotoList: []
+            },
+            DefaultImgSrc: '',
+            NextID: 0,
+            MallID: '',
+            IsOpenInvoiceDiscern: 0,
+            ConsumePayTypeHtml: ConsumePayType.map(item => '<option value="' + item.key + '">' + item.value + '</option>').join(''),
+            ConsumePromotionTypeHtml: ConsumePromotionType.map(item => '<option value="' + item.key + '">' + item.value + '</option>').join(''),        
+            IsApprovedOrRejectOrApproving: false,
+            MallCard: {},
+            MallCardDetailUrl: '',
+            TradeDate: '',
+            TradeTime: '',
+            TradeDesc: '',
+            AmountSupportForeign: false,
+            IsCNY: true,
+            IsHSK: false,
+            CurrencyLabel: '',
+            ExchangeRate: 1,
+            RevExchangeRate: 1,
+            CurrencyDesc: '',
+            CurrencyAmount: 0,
+            TargetCurrencyAmount: 0,
+            ToDesc: '',
+            Amount: '',
+            AmountDesc: '',
+            AmountRemindDisplay: 'none',
+            ConsumeAmountRemind: 0,
+            ShopID: '',
+            ShopName: '',
+            ShopDesc: '',
+            SerialNo: '',
+            SerialNoDesc: '',
+            Additional1IsShow: 0,
+            Additional2IsShow: 0,
+            Additional1Label: '附加1：',
+            Additional2Label: '附加2：',
+            ConsumePayType: ConsumePayType,
+            ConsumePromotionType: ConsumePromotionType,
+            Currentuser: '',
+            IsHasPermission: true,
+            QuickReplyUrl: '',
+            qrlist: []
+        };
+
+        var shopName = mockData.ShopName;
+        var isNotBonusShop = "0";
+        var isInitValid = 1;
+        var isStrongSerialNumberShop = "0";
+        var consumeAmountRemind = mockData.ConsumeAmountRemind;
+        function splitDateTime(dateTimeStr) {
+            if(!dateTimeStr) return {}
+            var parts = dateTimeStr.split(' ');
+            return {
+                TradeDate: parts[0].replace(/\//g, '-'), // "2025-12-01"
+                TradeTime: parts[1]                       // "13:12:14"
+            };
+        }
+        window.appInit = function () {
+            $.ajax({
+                type: "GET",
+                url: "/api/user/Pos/PosTicketBonusEdit/" + Tools.GetParam('id') + "?mallID=" + Tools.GetParam('mallID'),
+                success: function (res) {
+                    if(res.success && res.Data) {
+                        Object.assign(mockData, res.Data)
+                        mockData.TradeDate = splitDateTime(mockData.PosTicketBonus.TradeTime).TradeDate
+                        mockData.TradeTime = splitDateTime(mockData.PosTicketBonus.TradeTime).TradeTime
+                        mockData.PosTicketBonus.PosTicketPhotoList = mockData.PosTicketBonus.PosTicketPhotoList.map(item => {
+                            let url = item.replace(/\//g, '')
+                            return {
+                                Src: App.ImgBaseURL + App.img_folder + "/" + url.split('.')[0] + '_1500x1_3_100.' + url.split('.')[1]
+                            }
+                        })
+
+                        mockData.HKDRate = mockData.ExchangeRateItems.find(x => x.SourceCurrency == 1 && x.TargetCurrency == 2 && x.ExchangeRate > 0);
+                        if(mockData.HKDRate) {
+                            mockData.ExchangeRate = mockData.HKDRate.ExchangeRate;
+                            mockData.RevExchangeRate = mockData.HKDRate.RevExchangeRate;
+                        }
+                        if(mockData.PosTicketBonus.Currency) {
+                            mockData.IsCNY = mockData.PosTicketBonus.Currency == 1;
+                            mockData.IsHSK = mockData.PosTicketBonus.Currency == 2;
+                            if(mockData.IsCNY){
+                                mockData.fromDesc = "人民币";
+                                mockData.toDesc = "港币";
+                                mockData.currencyRate = mockData.HKDRate?.ExchangeRate;
+                            }else if(mockData.IsHSK){
+                                mockData.fromDesc = "港币";
+                                mockData.toDesc = "人民币";
+                                mockData.currencyRate = mockData.HKDRate?.RevExchangeRate;
+                            }
+                            mockData.currencyDesc= "1"+(mockData.fromDesc) + "=" + (mockData.currencyRate) +(mockData.toDesc);
+
+                        }else {
+                            mockData.IsCNY = true
+                            mockData.fromDesc = "人民币";
+                            mockData.toDesc = "港币";
+                            mockData.currencyRate = mockData.HKDRate?.ExchangeRate;
+                            mockData.currencyDesc= "1"+(mockData.fromDesc) + "=" + (mockData.currencyRate) +(mockData.toDesc);
+                        }
+                        mockData.CurrencyLabel = mockData.fromDesc
+                        
+                        var currencyAmount = 0;
+                        if (mockData.PosTicketBonus.CurrencyAmount > 0) {
+                            currencyAmount = mockData.PosTicketBonus.CurrencyAmount;
+                        } else {
+                            currencyAmount = mockData.PosTicketBonus.Amount;
+                        }
+                        mockData.currencyAmount = currencyAmount
+                        consumeAmountRemind = mockData.ConsumeAmountRemind
+
+                        var targetCurrencyAmount = mockData.currencyRate * currencyAmount;
+                        mockData.TargetCurrencyAmount = Math.round(targetCurrencyAmount * 100) / 100;
+
+                        if(mockData.PosTicketBonus.Amount > mockData.ConsumeAmountRemind && mockData.ConsumeAmountRemind > 0) {
+                            mockData.AmountRemindDisplay = 'block'
+                        }else {
+                            mockData.AmountRemindDisplay = 'none'
+                        }
+
+                        shopName = mockData.PosTicketBonus.ShopName;
+                        mockData.qrlist = res.Data.Qrlist || res.Data.qrlist
+
+                        const PosTicketBonus = mockData.PosTicketBonus
+                        PosTicketBonus.PayTypeText = (ConsumePayType.find(item => item.key == PosTicketBonus.PayType) || {}).value || ''
+                        if(PosTicketBonus.ConsumePayList?.length) {
+                            PosTicketBonus.ConsumePayList.forEach(item => {
+                                item.PayTypeText = (ConsumePayType.find(pay => pay.key == item.PayType) || {}).value || ''
+                            })
+                        }
+                        if(PosTicketBonus.ConsumePromotionList?.length) {
+                            PosTicketBonus.ConsumePromotionList.forEach(item => {
+                                item.PromotionTypeText = (ConsumePromotionType.find(pay => pay.key == item.PromotionType) || {}).value || ''
+                            })
+                        }
+                        const IsOpenInvoiceDiscern = mockData.IsOpenInvoiceDiscern
+                        const rdResult = mockData.ReceiptDiscernResult || {}
+                        mockData.rdResult = rdResult
+                        if (PosTicketBonus.Id > 0) {
+                            let ocrSerialNo = '';
+                            let confidence = 0;
+                            let serialNo = '';
+                            let serialNoDesc = '';
+
+                            if (
+                                IsOpenInvoiceDiscern === 1 &&
+                                rdResult.ID > 0 &&
+                                rdResult.OcrDataList &&
+                                rdResult.OcrDataList.length > 0
+                            ) {
+                                const tradeObj = rdResult.OcrDataList.find(t => t.Key === 'no');
+                                if (tradeObj) {
+                                    if (tradeObj.Value) {
+                                        ocrSerialNo = tradeObj.Value;
+                                    }
+                                    const cd = parseFloat(tradeObj.Confidence);
+                                    if (tradeObj.Confidence && !isNaN(cd)) {
+                                        confidence = cd * 100;
+                                    }
+                                }
+                            }
+
+                            if (PosTicketBonus.SerialNo) {
+                                serialNo = PosTicketBonus.SerialNo;
+                                if (ocrSerialNo && serialNo !== ocrSerialNo) {
+                                    serialNoDesc = '与识别结果不同，请核对';
+                                }
+                            } else {
+                                serialNo = ocrSerialNo;
+                                if (ocrSerialNo && confidence > 0) {
+                                    serialNoDesc = `请核对识别结果是否准确，置信度${confidence}%`;
+                                }
+                            }
+                            mockData.serialNo = serialNo;
+                            mockData.serialNoDesc = serialNoDesc;
+                        }
+                        console.log(mockData)
+                        mockData.isApprovedOrRejectOrApproving = [-1, 2, 1].includes(mockData.PosTicketBonus.Status)
+                        if(PosTicketBonus && mockData.isApprovedOrRejectOrApproving) {
+                            isInitValid = 0
+                        }
+                        var container = document.getElementById('main-container');
+                        var template = document.getElementById('main-template');
+                        if (container && template) {
+                            container.innerHTML = nunjucks.renderString(template.innerHTML, mockData);
+                        }
+                        if(mockData.MallCard) {
+                            document.getElementById('link_MallCardDetail').setAttribute('data-href','/a/user/Member/MallMemberDetail?id=' + mockData.MallCard.ID + '&mallID=' + mockData.MallCard.MallID);
+                        }
+                        mockData.isHasPermission = window.checkPermission &&  window.checkPermission(['PosTicketBonusEdit'])
+                        // 渲染驳回弹窗
+                        var reasonContainer = document.getElementById('reason-container');
+                        var reasonTemplate = document.getElementById('reason-template');
+                        if (reasonContainer && reasonTemplate) {
+                            reasonContainer.innerHTML = nunjucks.renderString(reasonTemplate.innerHTML, mockData);
+                        }
+                        Edit.init();
+                        App.init();
+                    }
+                }
+            })
+            
+        }
+    </script>
+{% endblock %}

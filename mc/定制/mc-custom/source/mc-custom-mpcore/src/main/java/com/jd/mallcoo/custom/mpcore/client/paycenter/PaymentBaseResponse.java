@@ -1,0 +1,36 @@
+package com.jd.mallcoo.custom.mpcore.client.paycenter;
+
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+public class PaymentBaseResponse<T> {
+    @JsonProperty("Code")
+    private int code;
+    @JsonProperty("Data")
+    private T data;
+    @JsonProperty("Message")
+    private String message;
+
+    public int getCode() {
+        return code;
+    }
+
+    public void setCode(int code) {
+        this.code = code;
+    }
+
+    public T getData() {
+        return data;
+    }
+
+    public void setData(T data) {
+        this.data = data;
+    }
+
+    public String getMessage() {
+        return message;
+    }
+
+    public void setMessage(String message) {
+        this.message = message;
+    }
+}

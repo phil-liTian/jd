@@ -1,0 +1,408 @@
+﻿using Mallcoo.Extensions;
+using Mc.Coupon.API.ContractModel.DTO.V1.QueryCoupon;
+using Mc.Mall.Code;
+using Mc.Park.DiscountService.ContractModel;
+using Mc.Park.Entity;
+using Mc.Park.Service;
+using Mc.Park.Service.ContractModel;
+using Mc.Park.Service.Repository;
+using Mc.Park.ThirdParty.Util;
+using MongoDB.Driver;
+using Newtonsoft.Json.Linq;
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading.Tasks;
+using static Mc.Park.Entity.DZCommonRightSet;
+
+namespace Mc.Park.Discount.Service
+{
+    /// <summary>
+    /// 会员权益
+    /// </summary>
+    public class XHJMemberDiscountService : XHJServiceBase, IDiscountService
+    {
+        static readonly string typeName = "xhjMemberRight";
+        static readonly int recordType = 0;
+
+        public XHJMemberDiscountService(long mallID)
+        {
+            MallID = mallID;
+        }
+
+        public long MallID { get; set; }
+
+        /// <summary>
+        /// 获取会员权益
+        /// </summary>
+        /// <returns></returns>
+        public async Task<GetStandardRightsResponse> GetDiscounts(GetStandardRightsRequest request)
+        {
+            GetStandardRightsResponse result = new GetStandardRightsResponse();
+            result.Data = new RightsRuleModel();
+            result.Data.RuleName = request.DiscountName;
+            result.Data.ShowType = 0;
+
+            if (request.CardNo == Code.CodeEnum.Exception.GetDesc() || request.Mobile == Code.CodeEnum.Exception.GetDesc()
+                || request.RefID == Code.CodeEnum.Exception.GetDesc()
+                || request.CardTitle == Code.CodeEnum.Exception.GetDesc()
+               )
+            {
+                result.Data.Status = false;
+                result.Data.IsShow = true;
+                RightsModel m1 = new RightsModel();
+                m1.OrderRecord = request.OrderRecord;
+                m1.RightsID = "";
+                m1.Amount = 0;
+                m1.Minutes = 0;
+                m1.RightsType = 0;
+                result.Data.RightsList.Add(m1);
+                result.Data.ListTips = "系统异常暂无法为您提供优惠";
+                return result;
+            }
+            if (request.Bonus == -2)
+            {
+                result.Data.IsShow = false;//不展示
+                result.Data.Status = false;
+                result.Data.ListTips = $"您的会员卡已冻结";
+                return result;
+            }
+
+            if (string.IsNullOrWhiteSpace(request.CardNo) && string.IsNullOrWhiteSpace(request.Mobile))
+            {
+                result.Code = CodeEnum.ParamsError.GetValue();
+                result.Message = CodeEnum.ParamsError.GetDesc();
+                return result;
+            }
+
+            var park = await parkRepo.GetAsync(x => x.MallID == request.MallID && x.Status == Park.Enum.Status.Normal && x.ID == request.ParkID);
+            if (park == null)
+            {
+                result.Code = Code.CodeEnum.ParkNotExsit.GetValue();
+                result.Message = Code.CodeEnum.ParkNotExsit.GetDesc();
+                return result;
+            }
+
+            var rightSet = await GetMemberRightSet(request.MallID, request.ParkID);
+            if (rightSet == null)
+            {
+                result.Code = Code.CodeEnum.NoConfigInfo.GetValue();
+                result.Message = Code.CodeEnum.NoConfigInfo.GetDesc();
+                return result;
+            }
+
+            string PlateNo = string.Empty;
+            if (!string.IsNullOrEmpty(request.ExtendFields))
+            {
+                var extend = JObject.Parse(request.ExtendFields);
+                try
+                {
+                    PlateNo = (string)extend["PlateNo"];
+                }
+                catch (Exception ex) { }
+                if (string.IsNullOrWhiteSpace(PlateNo))
+                {
+                    try
+                    {
+                        PlateNo = (string)extend["Barcode"];
+                    }
+                    catch (Exception ex) { }
+                }
+            }
+
+            if (park.IsMemberRightsBindNeed)
+            {
+                if (!(await CanUseBindCar(park.IsMemberRightsBindNeed, request.MallID, request.UID, PlateNo)))
+                {
+                    // 需要展示提示
+                    result.Code = Code.CodeEnum.NotEnoughUse.GetValue();
+                    result.Data.ListTips = !string.IsNullOrWhiteSpace(park.MemberRightsBindNeedDesc) ? park.MemberRightsBindNeedDesc : "绑定车牌才能享受优惠";
+                    result.Data.IsShow = true;
+                    result.Data.Status = false;
+                    result.Data.RightsList.Add(new RightsModel());
+                    return result;
+                }
+            }
+
+            if (string.IsNullOrWhiteSpace(PlateNo))
+            {
+                result.Code = CodeEnum.ParamsError.GetValue();
+                result.Message = CodeEnum.ParamsError.GetDesc();
+                return result;
+            }
+
+            // 检查限制
+            var res = await MemberRightCheckDiscountUsedInfo(request.MallID, request.ParkID, rightSet, PlateNo, request.Mobile, request.CardCode, type: typeName, recordType: recordType);
+            if (res.Item1.Code != 1)
+            {
+                result.Code = res.Item1.Code;
+                result.Message = res.Item1.Message;
+                result.Data.IsShow = false;
+                result.Data.Status = false;
+                result.Data.ListTips = res.Item1.Message;
+                result.Data.RightsList.Add(new RightsModel());
+                return result;
+            }
+
+            // 会员权益一天使用一次
+            // 调整成配置的使用次数
+            var memberRight = !string.IsNullOrWhiteSpace(request.CardNo)
+                ? await parkMemberRightsRepo.GetAsync(x => x.MallID == request.MallID && x.CardNo == request.CardNo && x.UID == request.UID && x.Status == Enum.Status.Normal)
+                : await parkMemberRightsRepo.GetAsync(x => x.MallID == request.MallID && x.Mobile == request.Mobile && x.UID == request.UID && x.Status == Enum.Status.Normal);
+            if (memberRight == null)
+            {
+                //与之前的区别在于，这里不再重复取会员数据,同时不判断卡等级
+                memberRight = new Entity.ParkMemberRight(request.MallID, request.UID, request.Mobile, request.RefID, request.CardNo);
+                memberRight.Right.MemberLevel = request.CardTitle;
+                memberRight.Right.CardTypeID = request.CardTypeID;
+                await parkMemberRightsRepo.InsertAsync(memberRight, MongoDB.Driver.WriteConcern.Acknowledged);
+            }
+
+            var memberRightConfig = rightSet.MemberRights.Find(x => x.CardTypeID == request.CardTypeID);
+            if (memberRightConfig == null)
+            {
+                memberRightConfig = rightSet.MemberRights.Find(x => x.MemberLevel == request.CardTitle);
+            }
+            if (memberRightConfig == null)
+            {
+                result.Code = Code.CodeEnum.RightConfigNotExsit.GetValue();
+                result.Message = Code.CodeEnum.RightConfigNotExsit.GetDesc();
+                return result;
+            }
+            if ((memberRightConfig.RightType == Enum.MallAllowanceType.Cash && memberRightConfig.MemberAmount == 0)
+                || (memberRightConfig.RightType == Enum.MallAllowanceType.Time && memberRightConfig.MemberTime == 0))
+            {
+                result.Code = Code.CodeEnum.RightNotExsit.GetValue();
+                result.Message = Code.CodeEnum.RightNotExsit.GetDesc();
+                return result;
+            }
+            memberRightConfig.MemberAmount = memberRightConfig.RightType == Enum.MallAllowanceType.Time ? 0 : memberRightConfig.MemberAmount;
+            memberRightConfig.MemberTime = memberRightConfig.RightType == Enum.MallAllowanceType.Cash ? 0 : memberRightConfig.MemberTime;
+
+            if (memberRight.Right.GetHashCode() != memberRightConfig.GetHashCode())
+                await parkMemberRightsRepo.FindOneAndUpdateAsync(x => x.ID == memberRight.ID, x => x.Set(u => u.Right, memberRightConfig).Set(u => u.UpdateTime, DateTime.Now));
+            memberRight.Right = memberRightConfig;
+
+            result.Data.IsIntellegent = rightSet.IsIntellegent;
+            result.Data.IntellegentType = 1;
+            result.Data.ShowType = 0;
+            result.Data.IsShow = true;//展示
+            result.Data.Status = true;
+            RightsModel m = new RightsModel();
+            m.OrderRecord = request.OrderRecord;
+            m.RightsID = memberRight.ID;
+            m.RightsType = (int)memberRight.Right.RightType;
+            m.Amount = (int)memberRight.Right.MemberAmount;
+            m.Minutes = (int)memberRight.Right.MemberTime;
+            if (m.RightsType == 0)
+            {
+                m.RightsName = $"{request.CardTitle}会员停车享受{(m.Amount / (double)100.0).ToString("0.##")}元优惠";
+            }
+            else if (m.RightsType == 1)
+            {
+                m.RightsName = $"{request.CardTitle}会员停车享受{Revert(m.Minutes)}优惠";
+            }
+            result.Data.RightsList.Add(m);
+
+            return result;
+        }
+
+        /// <summary>
+        /// 核销会员权益
+        /// </summary>
+        /// <param name="request"></param>
+        /// <returns></returns>
+        public async Task<DeductStandardRightsResponse> UseDiscounts(DeductStandardRightsRequest request)
+        {
+            DeductStandardRightsResponse result = new DeductStandardRightsResponse();
+            ParkFeeOrder order = null;
+            string insertID = string.Empty;
+            try
+            {
+                order = await parkFeeOrderRepo.GetAsync(x => x.ID == request.OrderId, readPreference: ReadPreference.PrimaryPreferred);
+                if (order == null || order.ID == 0)
+                {
+                    result.Code = Code.CodeEnum.OrderNotExsit.GetValue();
+                    result.Message = Code.CodeEnum.OrderNotExsit.GetDesc();
+                    return result;
+                }
+
+                string rightID = request.RightID;
+                double amount = request.Amount;
+                int minutes = request.Minutes;
+                if (string.IsNullOrEmpty(rightID))
+                {
+                    var rightModel = GetRightsInfo(request.OrderRecord, order);
+                    rightID = rightModel.RightsID;
+                    amount = rightModel.Amount;
+                    minutes = rightModel.Minutes;
+                }
+                if (!string.IsNullOrWhiteSpace(rightID) && (amount > 0 || minutes > 0))
+                {
+                    if (string.IsNullOrWhiteSpace(request.CardNo) && string.IsNullOrWhiteSpace(request.Mobile))
+                    {
+                        result.Code = CodeEnum.ParamsError.GetValue();
+                        result.Message = CodeEnum.ParamsError.GetDesc();
+                        return result;
+                    }
+                    var park = await parkRepo.GetAsync(x => x.MallID == request.MallID && x.Status == Park.Enum.Status.Normal && x.ID == request.ParkID);
+                    if (park == null)
+                    {
+                        result.Code = Code.CodeEnum.ParkNotExsit.GetValue();
+                        result.Message = Code.CodeEnum.ParkNotExsit.GetDesc();
+                        return result;
+                    }
+
+                    var rightSet = await GetMemberRightSet(request.MallID, request.ParkID);
+                    if (rightSet == null)
+                    {
+                        result.Code = Code.CodeEnum.NoConfigInfo.GetValue();
+                        result.Message = Code.CodeEnum.NoConfigInfo.GetDesc();
+                        return result;
+                    }
+
+                    string PlateNo = !string.IsNullOrWhiteSpace(order.PlateNo) ? order.PlateNo : order.Barcode;
+                    if (park.IsMemberRightsBindNeed)
+                    {
+                        if (!(await CanUseBindCar(park.IsMemberRightsBindNeed, request.MallID, request.UID, PlateNo)))
+                        {
+                            result.Code = Code.CodeEnum.NotEnoughUse.GetValue();
+                            result.Message = "该车牌未绑定当前会员";
+                            return result;
+                        }
+                    }
+
+                    #region 检查限制
+
+
+                    // 检查限制
+                    InsertXtdDiscountUseInfoModel insertModel = new InsertXtdDiscountUseInfoModel();
+                    insertModel.discountName = typeName;
+                    insertModel.type = 1;
+                    insertModel.minutes = minutes;
+                    insertModel.amount = (int)amount;
+                    insertModel.rightIds = rightID;
+                    insertModel.orderRecord = request.OrderRecord;
+                    insertModel.mobile = request.Mobile;
+                    var res = await MemberRightCheckDiscountUsedInfo(request.MallID, request.ParkID, rightSet, PlateNo, request.Mobile, request.CardCode, func: InsertDiscountUseInfo, order: order, rightID: rightID, insertModel: insertModel, recordType: recordType, type: typeName);
+                    if (res.Item1.Code != 1)
+                    {
+                        result.Code = res.Item1.Code;
+                        result.Message = res.Item1.Message;
+                        return result;
+                    }
+                    insertID = res.Item2;
+
+                    #endregion
+
+                    //此处需要验证memberrightsid与uid相匹配
+                    var memberRight = await parkMemberRightsRepo.GetAsync(x => x.MallID == request.MallID && x.UID == request.UID && x.ID == rightID, readPreference: ReadPreference.PrimaryPreferred);
+                    if (memberRight == null)
+                    {
+                        result.Code = Code.CodeEnum.RightRecordNotExist.GetValue();
+                        result.Message = Code.CodeEnum.RightRecordNotExist.GetDesc();
+                        return result;
+                    }
+                    if ((memberRight.Status != Park.Enum.Status.Normal))
+                    {
+                        result.Code = Code.CodeEnum.RightHasUsed.GetValue();
+                        result.Message = Code.CodeEnum.RightHasUsed.GetDesc();
+                        return result;
+                    }
+                    if ((memberRight.Right.RightType == Enum.MallAllowanceType.Cash && memberRight.Right.MemberAmount != amount)
+                        || (memberRight.Right.RightType == Enum.MallAllowanceType.Time && memberRight.Right.MemberTime != minutes))
+                    {
+                        result.Code = Code.CodeEnum.RightRecordNotExist.GetValue();
+                        result.Message = Code.CodeEnum.RightRecordNotExist.GetDesc();
+                        return result;
+                    }
+                    await parkMemberRightsRepo.FindOneAndUpdateAsync(filterExp: x => x.ID == rightID, updateExp: u => u.Set(x => x.Status, Park.Enum.Status.Freezed).Set(x => x.UpdateTime, DateTime.Now), writeConcern: MongoDB.Driver.WriteConcern.Acknowledged);
+                }
+                else
+                {
+                    result.Code = CodeEnum.Fail.GetValue();
+                    result.Message = $"订单优惠项{request.OrderRecord}为空";
+                    return result;
+                }
+
+            }
+            catch (Exception ex)
+            {
+                result.Code = Code.CodeEnum.Exception.GetValue();
+                result.Message = ex.Message;
+            }
+            finally
+            {
+                // 删除记录
+                if (result.Code != 1 && !string.IsNullOrWhiteSpace(insertID))
+                {
+                    await jmRightUseInfoRepo.DeleteOneAsync(x => x.ID == insertID);
+                    try
+                    {
+                        NLogFactory.Instance.Warn($"{request.MallID},{insertID},{Newtonsoft.Json.JsonConvert.SerializeObject(request)}");
+                    }
+                    catch
+                    {
+                    }
+                }
+            }
+            return result;
+        }
+
+        /// <summary>
+        /// 回滚会员权益
+        /// </summary>
+        /// <param name="request"></param>
+        /// <returns></returns>
+        public async Task<RollbackStandardRightsResponse> RollbackDiscounts(RollbackStandardRightsRequest request)
+        {
+            RollbackStandardRightsResponse result = new RollbackStandardRightsResponse();
+            ParkFeeOrder order = null;
+            try
+            {
+                order = await parkFeeOrderRepo.GetAsync(x => x.ID == request.OrderId);
+                if (order == null || order.ID == 0)
+                {
+                    result.Code = Code.CodeEnum.OrderNotExsit.GetValue();
+                    result.Message = Code.CodeEnum.OrderNotExsit.GetDesc();
+                    return result;
+                }
+
+                var rightModel = GetRightsInfo(request.OrderRecord, order);
+                if (!string.IsNullOrWhiteSpace(rightModel.RightsID) && (rightModel.Amount > 0 || rightModel.Minutes > 0))
+                {
+                    if (string.IsNullOrWhiteSpace(request.CardNo) && string.IsNullOrWhiteSpace(request.Mobile))
+                    {
+                        result.Code = CodeEnum.ParamsError.GetValue();
+                        result.Message = CodeEnum.ParamsError.GetDesc();
+                        return result;
+                    }
+
+                    await jmRightUseInfoRepo.DeleteOneAsync(x => x.OrderTradeNo == order.OrderTradeNo && x.RightID == rightModel.RightsID);
+
+                    var memberRight = await parkMemberRightsRepo.GetAsync(x => x.MallID == request.MallID && x.UID == request.UID && x.ID == rightModel.RightsID, readPreference: ReadPreference.PrimaryPreferred);
+                    if (memberRight == null)
+                    {
+                        result.Code = Code.CodeEnum.RightRecordNotExist.GetValue();
+                        result.Message = Code.CodeEnum.RightRecordNotExist.GetDesc();
+                        return result;
+                    }
+
+                    await parkMemberRightsRepo.FindOneAndUpdateAsync(filterExp: x => x.ID == rightModel.RightsID, updateExp: u => u.Set(x => x.Status, Park.Enum.Status.Normal).Set(x => x.UpdateTime, DateTime.Now), writeConcern: MongoDB.Driver.WriteConcern.Acknowledged);
+                }
+
+            }
+            catch (Exception ex)
+            {
+                result.Code = Code.CodeEnum.Exception.GetValue();
+                result.Message = ex.Message;
+            }
+            finally
+            {
+                //await WriteLog(result, order);
+            }
+            return result;
+        }
+    }
+}

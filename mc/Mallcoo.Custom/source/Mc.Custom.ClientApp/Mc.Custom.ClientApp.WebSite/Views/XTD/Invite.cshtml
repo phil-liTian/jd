@@ -1,0 +1,175 @@
+﻿
+@{
+    ViewBag.Title = "邀请有奖";
+    ViewBag.BodyClass = "body-topleft-small-bg";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+
+}
+@section styles{
+    <link rel="stylesheet" href="@StyleUrl("~/assets/XTD/css/new_world.min.css")">
+    <style type="text/css">
+        .weixintip1 { position: absolute; top: 50px; width: 100%; z-index: 1005; text-align: right; }
+        .weixintip1 img { width: 50px; margin-right: 30px; margin-bottom: 20px; }
+        .weixintip2 > img { width: 50px; margin-right: 60px; margin-bottom: 20px; }
+        .weixintip1 p, .weixintip2 p { color: #fff; }
+    </style>
+}
+<div class="wrap" style="display:none;">
+    <div class="invite-home-main">
+        <div class="xheditorReset" id="detail"></div>
+        <div class="share-link">
+            <h3>马上邀请好友得奖励</h3>
+            <ul class="dis_flex">
+                <li class="box_flex" id="share-f">
+                    <span class="invite-icon invite-icon-1"></span>
+                    <p>微信好友</p>
+                </li>
+                <li class="box_flex" id="share-a">
+                    <span class="invite-icon invite-icon-2"></span>
+                    <p>微信朋友圈</p>
+                </li>
+            </ul>
+        </div>
+        <div class="share-explain">
+            <ul>
+                <li>
+                    <h3 class="explain-title">活动时间</h3>
+                    <div id="times">
+                        2015-25-25 00:00:00~2015-25-25 00:00:00
+                    </div>
+                </li>
+                <li>
+                    <h3 class="explain-title">奖励规则</h3>
+                    <div class="xheditorReset" id="rule">
+                        此处放置富文本内容
+                    </div>
+                </li>
+                <li>
+                    <h3 class="explain-title">受邀人奖励说明</h3>
+                    <div class="xheditorReset" id="note">
+                        <p>1.活动时间内，若用户未完成注册开卡全部流程，则不记录为邀请成功。</p>
+                        <p>2.活动时间内，若邀请成功用户超过50人，则多余人数不记录为邀请成功。</p>
+                    </div>
+                </li>
+            </ul>
+        </div>
+    </div>
+    <button id="invitedhistory" class="btn_send font14 xtd-theme-bg">邀请记录</button>
+</div>
+<!-- 蒙层 -->
+<div class="mask">
+    <div class="weixintip1" id="weixintip">
+        <img src="@(BasicWebConfig.SiteDomain_Res)mobile/css/1.0.0/images/weixinshare.png">
+        <p class="font18 taC">点击右上角，分享微信好友或朋友圈</p>
+    </div>
+</div>
+
+@section scripts{
+    <script>
+        $('#invitedhistory').attr('data-href', $SiteDomain + $mid + "/xtd/invitedhistory");
+        var page = {
+            init: function () {
+                $('.mask').css('height', $(document).height());
+                if ($IsFromMp) {
+                    if (window.IsWXminiprogramEnv == undefined) {
+                        $('#weixintip').addClass('weixintip2');
+                        $('#weixintip>p').html('点击右上角，分享微信好友');
+                        $('#share-a').hide();
+                    }
+                }
+                $("#share-f").on('click', function () {
+                    if (!$IsFromMp) {
+                        lib.showError("请在微信环境下使用!");
+                        return;
+                    }
+                    $('.mask').toggle();
+                    wx.ready(function () {
+                        wx.onMenuShareAppMessage({
+                            title: $mcShare.Title, // 分享标题
+                            desc: $mcShare.Content, // 分享描述
+                            link: $mcShare.URL, // 分享链接
+                            imgUrl: ($mcShare.Image && ($mcShare.Image.indexOf("http") != 0 || $mcShare.Image.indexOf("//") != 0) ? 'https:' + $mcShare.Image.substr($mcShare.Image.indexOf('/')) : ''), // 分享图标
+                            type: 'link', // 分享类型,music、video或link，不填默认为link
+                            dataUrl: '', // 如果type是music或video，则要提供数据链接，默认为空
+                            success: function (res) {
+
+                            },
+                            cancel: function (res) {
+
+                            },
+                            fail: function (res) {
+
+                            }
+                        });
+                    });
+                });
+
+                $("#share-a").on('click', function () {
+                    if (!$IsFromMp) {
+                        lib.showError("请在微信环境下使用!");
+                        return;
+                    }
+                    $('.mask').toggle();
+                    wx.ready(function () {
+                        wx.onMenuShareTimeline({
+                            title: $mcShare.Title, // 分享内容
+                            //desc: $mcShare.Content, // 分享描述 注释：微信接口有变化 2015.3.20
+                            link: $mcShare.URL, // 分享链接
+                            imgUrl: ($mcShare.Image && ($mcShare.Image.indexOf("http") != 0 || $mcShare.Image.indexOf("//") != 0) ? 'https:' + $mcShare.Image.substr($mcShare.Image.indexOf('/')) : ''), // 分享图标
+                            success: function (res) {
+                            },
+                            cancel: function (res) {
+                            },
+                            fail: function (res) {
+                            }
+                        });
+                    });
+                });
+            },
+            getActivity: function () {
+                invokeAPI($SiteDomain_API + "XTD/GetInvitingActivity", { MallID: $mid }, {
+                    successCallback: function (res) {
+                        $("#detail").html(res.d.InviteDetail);
+                        $("#times").text(res.d.StartTime.replace(/\-/g, ".") + " - " + res.d.EndTime.replace(/\-/g, "."));
+                        $("#rule").html(res.d.RewardRule);
+                        $("#note").html(res.d.RewardNote);
+                        $mcShare.Title = res.d.UserShareContent.Title;
+                        var img = util.formatImgUrl(res.d.UserShareContent.Poster, 128, 128, null, 80);
+                        if (img.indexOf("//") == 0) {
+                            img = window.location.protocol + img;
+                        }
+                        $mcShare.Image = img;
+                        var url = $SiteDomain + $mid + "/xtd/InviteEntrance?id=" + res.d.ID + "&uid=@ViewBag.UID";
+                        if (url.indexOf("//") == 0) {
+                            url = window.location.protocol + url;
+                        }
+                        $mcShare.URL = url;
+                        $mcShare.Content = res.d.UserShareContent.Desc;
+                        $(".wrap").show();
+                        page.init();
+                    },
+                    errorCallback: function (err) {
+                        lib.mcDialog(err.e, false, function () {
+                            history.go(-1);
+                        });
+                    },
+                });
+            }
+        };
+
+        app.onReady(function () {
+            page.getActivity();
+        })
+
+        app.onAction(function () {
+            //$('.mask').toggle();
+        })
+
+
+        //蒙层点击
+        $('.mask').click(function () {
+            $(this).hide();
+        });
+    </script>
+}
+

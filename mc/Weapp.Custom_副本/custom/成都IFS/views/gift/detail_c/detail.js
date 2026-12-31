@@ -1,0 +1,782 @@
+// / views/gift/detail/detail.js
+const master = require('../../../utils/app/master.js')
+const common = require('../../../utils/common.js')
+const api = require('../../../utils/config/api.js')
+const installSharePermissionGuard = require('../../../extra/extraUtils/sharePermission')
+import getRmb2PointsRatio from '../../../extra/extraUtils/rmb2PointsConfig'
+Page(
+  master.build({
+    /**
+     * 页面的初始数据
+     */
+    data: {
+      giftInfo: null, // 礼品详情数据
+      currentSwiper: 0,
+      autoplay: true, // 是否自动切换
+      interval: 2000, // 切换间隔
+      picList: [],
+      cards: null,
+      step: 1,
+      coinName: '积分',
+      shareData: {},
+      isShare: false,
+      memberRight: false, // 是否会员专享
+      giftAPIDomain: api.ApiRootUrl_Gift, // api域名
+      giftWebDomain: `${getApp().globalData.domain}a/gift/`, // web域名
+      modal: null, // 弹框的数据
+      ispopshow: true, // 是否显示弹框true表示不显示
+      isShowDiscountMcComfirm: false,
+      hideDiscountMcConModel: false,
+      isShowMcComfirm: false,
+      isGoodsComfirm: false,
+      customdata: '',
+      beginShare: false,
+      isArrivalNotice: false, // 是否正在执行到货提醒的通知操作
+      isComfirm: false, // 返回弹框
+      isRefreshComfirm: false, // 刷新弹框
+      isNotVipConfirm: false, // 开卡弹框
+      customQuanData: {}, // 券组件数据
+      isLevel: false, // 优惠列表弹框
+      memerPlusData: {}, // 付费会员包含名字是否是付费会员等
+      discountData: [], // 等级优惠
+      goPayVIP: '', // 付费会员页面
+      nowSelectDiscountData: {}, // 选中的优惠
+      showName: '',
+      posterdata: {},
+      subscribeMessageConfig: [
+        {
+          msgkey: 801, // key值根据msg.js中的来
+          template: null,
+        },
+      ],
+      isShowPics: false,
+      checkToken: '',
+      toggle: false,
+    },
+    /**
+     * 生命周期函数--监听页面加载
+     */
+    onLoad: function (options) {
+      installSharePermissionGuard()
+      this.updateSharePermission(false)
+      this.setData({
+        signid: options.gid,
+        coinName: getApp().globalData.jifen,
+        jifen: getApp().globalData.jifen,
+        goPayVIP: `${this.domain}a/vip/${getApp().globalData.mallId}/order/confirm`,
+      })
+    },
+
+    // 优惠列表弹框
+    levelpop: function () {
+      if (this.data.discountData.length > 1) {
+        this.setData({
+          isLevel: !this.data.isLevel,
+        })
+      }
+    },
+    popmask: function () {
+      this.setData({
+        isLevel: false,
+      })
+    },
+    /**
+     * 处理头图轮播图的加载
+     */
+    handloadImage (e) {
+      const { height, width } = e.detail
+      const { index } = e.currentTarget.dataset
+      this.setData({
+        [`picList[${index}].width`]: 750,
+        [`picList[${index}].height`]: height * (750 / width),
+        isShowPics: true,
+      })
+    },
+    /**
+     * 生命周期函数--监听页面初次渲染完成
+     */
+    onReady: function () {},
+    /**
+     * 生命周期函数--监听页面显示
+     */
+    onShow: async function () {
+      this.updateSharePermission(this.data.isShare)
+      this.data.rmb2PointsRatio = await getRmb2PointsRatio()
+      this.getGiftInfoDetail()
+    },
+
+    /**
+     * 生命周期函数--监听页面隐藏
+     */
+    onHide: function () {},
+
+    /**
+     * 生命周期函数--监听页面卸载
+     */
+    onUnload: function () {},
+
+    /**
+     * 页面相关事件处理函数--监听用户下拉动作
+     */
+    onPullDownRefresh: function () {},
+
+    /**
+     * 页面上拉触底事件的处理函数
+     */
+    onReachBottom: function () {},
+
+    /**
+     * 用户点击右上角分享
+     */
+    onShareAppMessage: function () {
+      this.closepal()
+      let _this = this
+      let shareUrl = _this.shareUrl
+      return {
+        title: _this.data.shareData.Title,
+        path: shareUrl, // "/views/gift/detail/detail?gid=" + _this.options.gid + "&mallId=" + getApp().globalData.mallId,
+        imageUrl: _this.data.shareData.Picture,
+      }
+    },
+    onShareTimeline: function () {
+      return {
+        title: this.data.shareData.Title,
+      }
+    },
+    toggleCoupon: function () {
+      let toggle = this.data.toggle
+      this.setData({
+        toggle: !toggle,
+      })
+    },
+    /**
+     * 获取礼品详情
+     */
+    getGiftInfoDetail: function () {
+      let _this = this
+      this.setData({
+        checkToken: common.getAuthToken(),
+      })
+      var postData = {
+        mid: getApp().globalData.mallId,
+        gid: _this.options.gid,
+        m: common.getUid(),
+      }
+      wx.showLoading({
+        title: '加载中',
+        mask: true,
+      })
+      common.invokeAPI(
+        `${_this.data.giftAPIDomain}giftmanager/GetGiftInfoDetail`,
+        postData,
+        {
+          successCallback: async function (res) {
+            wx.hideLoading()
+            let giftInfo = res.d
+            // 旧接口未返回该字段时，保留原有分享行为
+            _this.updateSharePermission(giftInfo.IsShare !== false)
+            const {b,PayMoney} = giftInfo
+            // giftInfo.PayType = 0
+            // 新版礼品详情，头图可以轮播
+            var photos = []
+            _this.setData({
+              picList: [],
+            })
+            let posterGoodsImg = giftInfo.p
+            if (giftInfo.Photos && giftInfo.Photos.length > 0) {
+              posterGoodsImg = giftInfo.Photos[0]
+              giftInfo.Photos.map(function (item) {
+                photos.push({
+                  src: common.formatImgUrl(item, 750, 0, 3),
+                })
+              })
+            } else {
+              photos.push({
+                src: common.formatImgUrl(giftInfo.p, 750, 0, 3),
+              })
+            }
+            _this.setData({
+              picList: photos,
+              interval: giftInfo.WheelPlantingRate <= 0 ? 5000 : giftInfo.WheelPlantingRate * 1000,
+              autoplay: giftInfo.IsWheelPlanting,
+            })
+            // picList = photos;
+            // giftInfo.p = common.formatImgUrl(giftInfo.p, 750, 320, 4);
+            let coinName = res.d.cn
+            let memberCount = giftInfo.mtl.length
+            let memberRight = false
+            if (memberCount > 0 || giftInfo.IsNeedVIPCard) {
+              memberRight = true
+            }
+            // 分享相关
+            let shareData = {
+              Picture: common.formatImgUrl(giftInfo.p, 500, 400, 1, 100, 'jpg'),
+              Title: giftInfo.n,
+              Content: '',
+            }
+            if (res.d.ShareContent != null && !common.isNullOrEmpty(res.d.ShareContent.Title)) {
+              shareData.Title = res.d.ShareContent.Title
+            }
+            if (res.d.ShareContent != null && !common.isNullOrEmpty(res.d.ShareContent.Photo)) {
+              shareData.Picture = common.formatImgUrl(res.d.ShareContent.Photo, 300, 240, 1, 100, '_raw')
+            }
+            if (res.d.ShareContent != null && !common.isNullOrEmpty(res.d.ShareContent.Content)) {
+              shareData.Content = res.d.ShareContent.Content
+            }
+            if (giftInfo.CouponList && giftInfo.CouponList.length > 0) {
+              let quanList = giftInfo.CouponList.map(item => {
+                return {
+                  ID: item.CardVoucherRealID,
+                  showCustomText: true,
+                  quanText: `X${item.Count || 1}`,
+                }
+              })
+              _this.setData({
+                customQuanData: {
+                  maxDisplay: 2, // 最大展示条数
+                  quanList,
+                },
+              })
+            }
+            const {Bonus, Price} =  giftInfo.DiscountPrice
+            /* 定制优惠核心 */
+            giftInfo.DiscountPrice.Bonus = Math.floor(Bonus + Price * _this.data.rmb2PointsRatio)
+
+            giftInfo.DiscountPrice.Name = common.isNullOrEmpty(giftInfo.DiscountPrice.Name) ? '' : giftInfo.DiscountPrice.Name
+            giftInfo.DiscountPrice.BonusOrg = giftInfo.DiscountPrice.Bonus
+            giftInfo.DiscountPrice.Bonus = common.numSeparateFormat(giftInfo.DiscountPrice.Bonus)
+            giftInfo.DiscountPrice.PriceOrg = giftInfo.DiscountPrice.Price
+            giftInfo.DiscountPrice.Price = common.numSeparateFormat(giftInfo.DiscountPrice.Price)
+            if (!common.isNullOrEmpty(giftInfo.MarketPrice)) {
+              giftInfo.MarketPrice = common.numSeparateFormat(giftInfo.MarketPrice)
+            }
+            if (giftInfo.DiscountPrices != null) {
+              var data = giftInfo.DiscountPrices
+              for (var i in data) {
+                if (data[i].ID == giftInfo.DiscountPrice.ID) {
+                  data[i].ischoosed = true
+                } else {
+                  data[i].ischoosed = false
+                }
+                data[i].url = `${_this.data.goPayVIP}?paymemberID=${data[i].ID}`
+                data[i].BonusOrg = data[i].Bonus
+                data[i].Bonus = common.numSeparateFormat(data[i].Bonus)
+                data[i].PriceOrg = data[i].Price
+                data[i].Price = common.numSeparateFormat(data[i].Price)
+              }
+              var showName = data.length > 0 ? _this.dealName(data[0].Name) : ''
+              const rmb2PointsRatio = await getRmb2PointsRatio()
+              _this.setData({
+                discountData: data?.map(n => ({
+                  ...n,
+                  Bonus:  common.numSeparateFormat(parseFloat((rmb2PointsRatio * n.PriceOrg + n.BonusOrg ).toFixed(2))) ,
+                })),
+                showName: showName,
+              })
+            }
+
+
+
+            let miniurl = `/${getApp().globalData.mallId}/gift/det?gid=${_this.data.signid}`
+
+            _this.setData({
+              giftInfo: giftInfo,
+              coinName: coinName,
+              memberRight: memberRight,
+              shareData: shareData,
+              cards: giftInfo.mtl,
+              nowSelectDiscountData: giftInfo.DiscountPrice,
+              posterdata: {
+                Bonus: giftInfo.DiscountPrice.Bonus,
+                SkuPrice: giftInfo.DiscountPrice.Price,
+                MarketPrice: giftInfo.MarketPrice,
+                Name: shareData.Title, // 商品名称
+                goodsImg: common.formatImgUrl(posterGoodsImg, 750, 750, 4, 80, 'jpg'), // 商品图片
+                miniQrcode:
+                  `${api.ApiRootUrl_LiteApp 
+                  }WxMiniAppCode/GetWxaShortCode?appId=${ 
+                  getApp().globalData.appId 
+                  }&path=${ 
+                  encodeURIComponent(miniurl) 
+                  }&mallId=${ 
+                  getApp().globalData.mallId}`, // 分享链接地址
+              },
+            })
+
+            if (common.getAuthToken()) {
+              _this.getMallCard()
+            }
+
+            // 地址管理
+            if (giftInfo.ExpressType == 1) {
+              _this.getDefaultShippingAddress()
+            }
+          },
+          errorCallback: function (res) {
+            wx.hideLoading()
+            if (res.m == 320) {
+              let pageUrl = _this.pageUrl
+              common.goAuthPage(pageUrl)
+              // common.goAuthPage();
+            }
+            common.showToast(typeof res.e === 'undefined' ? '网络异常,请重试' : res.e)
+          },
+        },
+        1
+      )
+    },
+    // 付费会员名字处理
+    dealName: function (name) {
+      if (!common.isNullOrEmpty(name)) {
+        name = name.substring(0, name.indexOf('('))
+      }
+      return name
+    },
+    // },
+
+    /**
+     * 选中某一行优惠
+     */
+    chooseItem: function (e) {
+      var self = this
+      var itemindex = e.currentTarget.dataset.itemdata
+      var choosedata = self.data.discountData[itemindex]
+      // choosedata.Name = self.dealName(choosedata.Name);
+      if (choosedata.IsOpen) {
+        self.data.discountData.forEach(item => {
+          if (choosedata.ID == item.ID) {
+            item.ischoosed = true
+          } else {
+            item.ischoosed = false
+          }
+        })
+        self.setData({
+          nowSelectDiscountData: choosedata,
+          discountData: self.data.discountData,
+          isLevel: false,
+          ['posterdata.Bonus']: choosedata.Bonus,
+          ['posterdata.SkuPrice']: choosedata.Price,
+        })
+      }
+    },
+    /**
+     * 获取会员卡信息
+     */
+    getMallCard: function () {
+      let _this = this
+      let postData = {
+        MallID: getApp().globalData.mallId,
+        ISRealBonus: true,
+      }
+      wx.showLoading({
+        title: '',
+        mask: true,
+      })
+      common.invokeAPI(
+        `${_this.data.giftAPIDomain}giftmanager/GetMallCard`,
+        postData,
+        {
+          successCallback: function (res) {
+            wx.hideLoading()
+            _this.setData({
+              mallCard: res.d,
+            })
+            // _this.getMemberPlusCard();//是否开通付费会员
+            // 检查卡等级是否符合
+            _this.checkCardGrade()
+          },
+          errorCallback: function (res) {
+            wx.hideLoading()
+            _this.setData({
+              mallCard: res.d,
+            })
+            if (res.m == -909) {
+              // 超时
+              let modal_info = {
+                title: '系统服务繁忙',
+                content: `${getApp().globalData.jifen}兑换服务繁忙（CRM），请稍后重试`,
+                cancel: 'returnfunction',
+                confirm: 'refreshfunction',
+                confirmText: '点击重试',
+                cancelText: '返回',
+              }
+              _this.setData({
+                isComfirm: true,
+                modal: modal_info,
+              })
+            } else if (res.e == '未开通线上会员卡或已冻结') {
+              _this.notVip()
+            } else {
+              common.showToast(typeof res.e === 'undefined' ? '网络异常,请重试' : res.e)
+            }
+          },
+        },
+        1
+      )
+    },
+    /**
+     * 没有开通会员，提醒框
+     */
+    notVip: function () {
+      let modal_info = {
+        title: '提示',
+        content: '您未开通线上会员卡，是否现在去开通？',
+      }
+      this.setData({
+        isNotVipConfirm: true,
+        modal: modal_info,
+      })
+    },
+    /**
+     * 等级不够的提示
+     */
+    showInvalidCardGrade: function () {
+      let modalData = {}
+      let mtlStr = ''
+      if (this.data.giftInfo.mtl.length > 0) {
+        this.data.giftInfo.mtl.forEach(function (item, index, array) {
+          mtlStr += `${item.Name},`
+        })
+        mtlStr = mtlStr.substr(0, mtlStr.length - 1)
+        modalData.mallCardType = mtlStr
+      }
+      modalData.isNeedVIPCard = this.data.giftInfo.IsNeedVIPCard
+      if (this.data.giftInfo.IsNeedVIPCard) {
+        modalData.vipCardName = this.data.giftInfo.VipCardName
+      }
+      modalData.title = '以下卡等级可购买'
+      this.setData({
+        modal: modalData,
+        isShowMcComfirm: true,
+      })
+    },
+    /**
+     * 到货通知和取消到货通知
+     */
+    arrivalNotice: common.throttle(function (evet) {
+      let _this = this
+      if (_this.data.isArrivalNotice) {
+        return
+      }
+      if (!common.getAuthToken()) {
+        let pageUrl = _this.pageUrl
+        common.goAuthPage(pageUrl)
+        // common.goAuthPage();
+      }
+      let ia = evet.currentTarget.dataset.ia
+      let modal_info = {
+        ia: evet.currentTarget.dataset.ia,
+        gds: ia == 1 ? 5 : 3,
+        title: ia == 1 ? '到货通知' : '取消到货通知',
+        content: ia == 1 ? '该礼品到货时，我们会第一时间推送消息给您。' : '您确定取消到货通知？取消后，礼品到货时将不会推送消息给您。',
+        msg: ia == 1 ? '设置成功' : '已取消到货通知',
+      }
+      this.setData({
+        ia: evet.currentTarget.dataset.ia,
+        isGoodsComfirm: true,
+        modal: modal_info,
+        isArrivalNotice: true,
+      })
+    }),
+    CancelGoodsModal: common.throttle(function () {
+      this.setData({
+        isGoodsComfirm: false,
+        isArrivalNotice: false,
+      })
+    }),
+    hideGoodsModel: common.throttle(function () {
+      let _this = this,
+        ia = _this.data.ia
+      _this.setData({
+        isGoodsComfirm: false,
+      })
+      _this.doArrivalNotice(ia, function () {
+        let giftInfo = _this.data.giftInfo
+        giftInfo.gds = _this.data.modal.gds
+        _this.setData(
+          {
+            giftInfo: giftInfo,
+          },
+          function () {
+            _this.setData({
+              isArrivalNotice: false,
+            })
+          }
+        )
+        common.showToast(_this.data.modal.msg)
+      })
+    }),
+    /**
+     * 更改到货通知的数据
+     */
+    async doArrivalNotice (ia, callback) {
+      let _this = this
+      let postData = {}
+      if (ia == 1) {
+        const AuthApplyId = await this.requestSubscribeMessageByMsgkey(801)
+        postData = {
+          mid: getApp().globalData.mallId,
+          gid: _this.options.gid,
+          m: common.getUid(),
+          ia: parseInt(ia),
+          AuthApplyId,
+        }
+      } else {
+        postData = {
+          mid: getApp().globalData.mallId,
+          gid: _this.options.gid,
+          m: common.getUid(),
+          ia: parseInt(ia),
+        }
+      }
+      common.invokeAPI(
+        `${_this.data.giftAPIDomain}giftmanager/ArrivalNotice`,
+        postData,
+        {
+          successCallback: function (res) {
+            callback()
+          },
+          errorCallback: function (res) {
+            let modal_info = {
+              title: '提示',
+              content: typeof res.e === 'undefined' ? '网络异常,请重试' : res.e,
+              cancel: 'cancelRefreshfunction',
+              confirm: 'confirmRefreshfunction',
+              confirmText: '重新加载',
+              cancelText: '取消',
+            }
+            _this.setData({
+              isComfirm: true,
+              modal: modal_info,
+            })
+          },
+        },
+        1
+      )
+    },
+    /**
+     * 刷新默认地址
+     */
+    getDefaultShippingAddress: function () {
+      let _this = this
+      common.invokeAPI(
+        `${_this.data.giftAPIDomain}giftmanager/GetDefaultShippingAddress`,
+        {},
+        {
+          successCallback: function (res) {
+            if (res.d.ID > 0) {
+              // 有默认地址
+              // 写入cookie
+              common.setCookie('_SelShippingAddress', JSON.stringify(res.d))
+            } else {
+              // 清掉cookie
+              wx.removeStorage({
+                key: '_SelShippingAddress',
+                success (res) {
+                  console.log(res.data)
+                },
+              })
+            }
+          },
+          errorCallback: function (res) {
+            if (res.m == 320) {
+              let pageUrl = _this.pageUrl
+              common.goAuthPage(pageUrl)
+              // common.goAuthPage();
+            } else {
+              common.showToast(typeof res.e === 'undefined' ? '网络异常,请重试' : res.e)
+            }
+          },
+        },
+        1
+      )
+    },
+    /**
+     * 检查卡等级
+     */
+    checkCardGrade: function () {
+      var _this = this
+      var canExchange = false
+      canExchange = _this.checkVipCard()
+      // if (canExchange) {
+      //   return !canExchange;
+      // }
+      // if (_this.data.cards.length > 0) {
+      //   var count = _this.data.cards.filter(function(item) {
+      //     return item.ID == _this.data.mallCard.CardTypeID
+      //   }).length;
+      //   if (count > 0)
+      //     canExchange = true;
+      // } else
+      //   canExchange = true;
+      // if (!canExchange) {
+      //   _this.showInvalidCardGrade();
+      // }
+      return canExchange
+    },
+    checkVipCard: function () {
+      var _this = this
+      var canExchange = _this.data.giftInfo.CanExchange // _this.data.giftInfo.IsNeedVIPCard && !_this.data.giftInfo.UserIsVipCard;
+      if (!canExchange) {
+        _this.showInvalidCardGrade()
+      }
+      return canExchange
+    },
+    checkForExchangeGift: function () {
+      return new Promise((resolve, rejected) => {
+        let postData = {
+          MallID: getApp().globalData.mallId, // 商场ID
+          GID: this.options.gid, // 礼品ID
+          UID: common.getUid(), // 用户ID
+        }
+        common.invokeAPI(`${this.data.giftAPIDomain}giftmanager/CheckForExchangeGift`, postData, {
+          successCallback: function (res) {
+            if (res.m == 1) {
+              let m = res.m
+              resolve({ m })
+            } else {
+              wx.showToast({
+                icon: 'none',
+                duration: 2000,
+                title: res.e ? res.e : res.errMsg,
+              })
+              try {
+                rejected(res)
+              } catch (res) {
+                console.log(`${res}ressssss`)
+              }
+            }
+          },
+          errorCallback: function (res) {
+            wx.showToast({
+              icon: 'none',
+              duration: 2000,
+              title: res.e ? res.e : res.errMsg,
+            })
+            rejected(res)
+          },
+        })
+      })
+    },
+    /**
+     * 自己兑换
+     */
+    click: function () {
+      var _this = this
+      if (!common.getAuthToken() || this.data.checkToken != common.getAuthToken()) {
+        let pageUrl = _this.pageUrl
+        common.goAuthPage(pageUrl)
+        return
+        // common.goAuthPage();
+      }
+      // 检查卡等级
+      if (!_this.checkCardGrade()) return false
+      if (!this.data.giftInfo.NewPeopleCanBuy) {
+        common.showToast('抱歉，本礼品仅限新注册会员可购买')
+        return
+      }
+      // 积分
+      // var checkBouns = Math.max(
+      //   _this.data.mallCard.Bonus,
+      //   _this.data.mallCard.CacheBonus
+      // )
+      // 直接跳转至兑换页面
+      this.checkForExchangeGift().then(res => {
+        if (res.m == 1) {
+          var url = `${this.data.giftWebDomain + getApp().globalData.mallId}/Exchange?gid=${_this.options.gid}`
+          if (_this.data.nowSelectDiscountData.DiscountID != 0 && !common.isNullOrEmpty(_this.data.nowSelectDiscountData.DiscountID)) {
+            url += `&did=${_this.data.nowSelectDiscountData.DiscountID}`
+          }
+          common.goRoutePage(url, 'navigateTo', false, true)
+        }
+      })
+
+      return false
+    },
+    confirm: function () {
+      this.setData({
+        ispopshow: true,
+      })
+    },
+    hideDiscountMcConModel: function () {
+      this.setData({
+        isShowMcComfirm: false,
+      })
+    },
+    // 点击分享操作
+    updateSharePermission: function (isShare) {
+      this.setData({
+        isShare,
+        beginShare: false,
+      })
+      const menus = ['shareAppMessage', 'shareTimeline']
+      if (!isShare) {
+        if (typeof wx.hideShareMenu === 'function') {
+          wx.hideShareMenu({
+            menus,
+            fail: () => wx.hideShareMenu({}),
+          })
+        }
+        return
+      }
+      if (typeof wx.showShareMenu === 'function') {
+        wx.showShareMenu({
+          menus,
+          fail: () => wx.showShareMenu({}),
+        })
+      }
+    },
+
+    shareThis: function () {
+      if (!this.data.isShare) {
+        return
+      }
+      this.setData({
+        beginShare: true,
+      })
+    },
+    // 关闭分享
+    closepal: function () {
+      this.setData({
+        beginShare: false,
+      })
+    },
+    returnfunction: common.throttle(function () {
+      this.setData({
+        isComfirm: false,
+      })
+      common.goRoutePage(this.data.giftWebDomain + getApp().globalData.mallId)
+    }),
+    refreshfunction: common.throttle(function () {
+      this.setData({
+        isComfirm: false,
+      })
+      this.getGiftInfoDetail()
+    }),
+    confirmNotVipfunction: common.throttle(function () {
+      this.setData({
+        isNotVipConfirm: false,
+      })
+      common.goRoutePage(`${getApp().globalData.domain}a/user/${getApp().globalData.mallId}/obc?` + `redirectUrl=${encodeURIComponent(this.pageUrl)}`)
+    }),
+    cancelRefreshfunction: common.throttle(function () {
+      this.setData({
+        isRefreshComfirm: false,
+        isArrivalNotice: false,
+      })
+    }),
+    confirmRefreshfunction: common.throttle(function () {
+      this.setData({
+        isRefreshComfirm: false,
+        isArrivalNotice: false,
+      })
+      this.getGiftInfoDetail()
+    }),
+    //  banner切换
+    swiperChange: function (e) {
+      this.setData({
+        currentSwiper: e.detail.current,
+      })
+    },
+  })
+)

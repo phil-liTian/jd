@@ -1,0 +1,178 @@
+﻿@using Mc.Incentive.Entity;
+@using Mc.Incentive.MP.WebSite.Areas.Group.Models
+@using Mc.Mall.Code
+@model IncentiveListViewModel
+@{
+    Layout = null;
+    //基础规则列表
+    var list = Model.List ?? new List<IncentiveBaseRule>();
+
+    var isEdit = Model.HasPermissionForEdit();
+    var isJoinRecord = Model.HasPermissionForJoinRecord();
+    var isDel = Model.HasPermissionForDeleted();
+}
+<style>
+    .tooltip-inner {
+        white-space: normal;
+        word-break: break-all;
+    }
+
+    .cvr-tooltip {
+        display: inline-block;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+        overflow: hidden;
+    }
+
+    .cvr-title {
+        width: 150px;
+    }
+
+    .cvr-content {
+        width: 160px;
+    }
+    
+    .text-left {
+        text-align: left;
+    }
+    
+    .text-center {
+        text-align: center;
+    }
+    
+    .vertical-middle {
+        vertical-align: middle;
+    }
+</style>
+
+<table id="table_PageData" class="table table-hover">
+    <thead>
+    <tr>
+        <th class="text-left">活动名称</th>
+        <th class="text-left">活动时间</th>
+        <th class="text-left">展示时间</th>
+        <th class="text-left">参与商场</th>
+        <th class="text-left">排序权重</th>
+        <th class="text-left">计算规则</th>
+        <th class="text-left">计算方式</th>
+        <th class="text-left">最后修改</th>
+        <th class="text-left">状态</th>
+        <th class="text-left">操作</th>
+    </tr>
+    </thead>
+    <tbody>
+    @{
+        if (Model.HasData())
+        {
+            foreach (var item in list)
+            {
+                // 判断满赠活动是否已经开始
+                var incentiveIsStart = item.EnableBeginTime < DateTime.Now || item.ShowBeginTime < DateTime.Now;
+                //计算规则
+                var consume = Mc.Incentive.Business.RuleBusiness.GetCalcuRuleDesc(item.IsActivityHeapConsume, item.IsEverydayHeapConsume, item.IsSingleConsume);
+                //计算方式
+                var mode = Mc.Incentive.Business.RuleBusiness.GetCalcuWayDesc(item.IsConsumeQuota, item.IsConsumeMoney, item.IsConsumeScore, item.IsConsumeNumber);
+                <tr>
+                    <td class="text-left vertical-middle">
+                        <span class="cvr-tooltip cvr-content" data-toggle="tooltip" data-placement="bottom" title="" data-original-title="@item.Name">@item.Name</span>
+                    </td>
+                    <td class="text-left">
+                        @item.EnableBeginTime.ToString("yyyy-MM-dd HH:mm:ss") <br/>@item.EnableEndTime.ToString("yyyy-MM-dd HH:mm:ss")
+                    </td>
+                    <td class="text-left">
+                        @item.ShowBeginTime.ToString("yyyy-MM-dd HH:mm:ss") <br/>@item.ShowEndTime.ToString("yyyy-MM-dd HH:mm:ss")
+                    </td>
+                    <td class="text-left vertical-middle">
+                        <span class="cvr-tooltip" data-toggle="tooltip" data-placement="bottom" title="" data-original-title="@string.Join("、", item.JoinMallList.Select(x => $"{x.Name}（{x.ID}）"))">
+                            @(string.Join("、", item.JoinMallList.Take(2).Select(x => $"{x.Name}（{x.ID}）")))
+                            @if (item.JoinMallList?.Count > 2)
+                            {
+                                <span>等共@(item.JoinMallList.Count)个商场</span>
+                            }
+                        </span>
+                    </td>
+                    <td class="text-left vertical-middle">@item.Sort</td>
+                    <td class="text-left vertical-middle">@consume</td>
+                    <td class="text-left vertical-middle">@mode</td>
+                    <td class="text-left vertical-middle">@item.UpdateTime.ToString("yyyy-MM-dd HH:mm:ss"),@item.UpdateName</td>
+                    <td class="text-left vertical-middle">
+                        @{
+                            var mess = string.Empty;
+                            var showTitle = string.Empty;
+                            var status = Mc.Incentive.Enum.StateType.Normal;
+                            if (item.State == Mc.Incentive.Enum.StateType.Normal)
+                            {
+                                mess = "确定要禁用该满赠活动吗";
+                                showTitle = "已启用";
+                                status = Mc.Incentive.Enum.StateType.Freezed;
+                            }
+                            else if (item.State == Mc.Incentive.Enum.StateType.Freezed)
+                            {
+                                mess = "确定要启用该满赠活动吗";
+                                showTitle = "已冻结";
+                                status = Mc.Incentive.Enum.StateType.Normal;
+                            }
+
+                        }
+                        @if (item.State == Mc.Incentive.Enum.StateType.Draft)
+                        {
+                            <span>@item.State.GetDesc()</span>
+                        }
+                        else
+                        {
+                            if (isEdit)
+                            {
+                                <a href="javascript:void(0);" onclick="List.changeStatus(@item.ID,@((int) status),'@mess')" class="btn default btn-xs purple ">
+                                    <i class="icon-edit"></i>
+                                    @showTitle
+                                </a>
+                            }
+                            else
+                            {
+                                @showTitle
+                            }
+                        }
+                    </td>
+                    <td class="text-left vertical-middle">
+                        @if (isEdit)
+                        {
+                            <a href="@Url.Action("Edit", "Incentive", new { MGroupID = item.GroupID, ibrId = item.ID, groupID = 1})" class="btn default btn-xs purple ">
+                                <i class="icon-edit"></i>编辑
+                            </a>
+                            <a href="javascript:void(0);" onclick="List.copyIncentive(@item.ID)" class="btn default btn-xs purple ">
+                                <i class="icon-edit"></i>复制
+                            </a>
+                        }
+                        @if (isJoinRecord)
+                        {
+                            <a href="@Url.Action("PartakeList", "Incentive", new { MGroupID = item.GroupID, ibirId = item.ID, groupID = 1})" class="btn default btn-xs purple ">
+                                <i class="icon-edit"></i>参与记录
+                            </a>
+                        }
+                        @if (isDel && (incentiveIsStart == false || item.State == Mc.Incentive.Enum.StateType.Draft))
+                        {
+                            <a href="javascript:void(0);" onclick="List.delIncentive(@item.ID)" class="btn default btn-xs purple ">
+                                <i class="icon-trash"></i>删除
+                            </a>
+                        }
+                    </td>
+
+                </tr>
+            }
+        }
+        else
+        {
+            <tr>
+                <td colspan="999" class="text-center">暂无数据</td>
+            </tr>
+        }
+
+    }
+    </tbody>
+</table>
+
+@Html.Raw(Model.AjaxPager)
+
+<script>
+    $('.cvr-tooltip').tooltip();
+</script>

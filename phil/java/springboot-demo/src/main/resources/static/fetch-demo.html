@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <title>Fetch 示例 — 重定向接口</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: monospace; background: #f5f5f5; padding: 24px; color: #333; }
+    h1 { font-size: 18px; margin-bottom: 24px; }
+    .section { background: #fff; border: 1px solid #ddd; border-radius: 4px; padding: 16px; margin-bottom: 16px; }
+    .section h2 { font-size: 14px; margin-bottom: 8px; color: #555; }
+    .desc { font-size: 12px; color: #888; margin-bottom: 12px; line-height: 1.6; }
+    .row { display: flex; gap: 8px; margin-bottom: 12px; align-items: center; flex-wrap: wrap; }
+    button {
+      background: #333; color: #fff; border: none; border-radius: 3px;
+      padding: 6px 14px; cursor: pointer; font-family: monospace; font-size: 13px;
+    }
+    button:hover { background: #555; }
+    button.primary { background: #2563eb; }
+    button.primary:hover { background: #1d4ed8; }
+    pre {
+      background: #1e1e1e; color: #d4d4d4; border-radius: 3px;
+      padding: 12px; font-size: 12px; overflow-x: auto; white-space: pre-wrap; word-break: break-all;
+      min-height: 40px; max-height: 260px; overflow-y: auto;
+    }
+    .tag { display: inline-block; background: #e0e7ff; color: #3730a3; border-radius: 3px; padding: 1px 6px; font-size: 11px; margin-right: 4px; }
+  </style>
+</head>
+<body>
+
+<h1>Fetch 示例 — 重定向接口</h1>
+
+<!-- 方式一：直接跳转 -->
+<div class="section">
+  <h2>方式一：直接用 window.location 跳转 <span class="tag">最简单</span></h2>
+  <p class="desc">
+    直接让浏览器访问接口地址，服务端返回 302，浏览器自动跟随重定向。<br>
+    适合需要页面整体跳转的场景。
+  </p>
+  <div class="row">
+    <button class="primary" onclick="jumpDirect()">跳转到商城店铺列表</button>
+  </div>
+  <pre id="out-direct">点击按钮后页面将跳转到目标地址</pre>
+</div>
+
+<!-- 方式二：fetch 跟随重定向（默认行为） -->
+<div class="section">
+  <h2>方式二：fetch 默认行为（自动跟随重定向）<span class="tag">follow</span></h2>
+  <p class="desc">
+    fetch 默认 <code>redirect: 'follow'</code>，会自动跟随 302 到目标地址并请求。<br>
+    由于目标是跨域地址，最终会收到一个 opaque response（status=0，内容不可读），这是浏览器的安全限制。
+  </p>
+  <div class="row">
+    <button onclick="fetchFollow()">发送 fetch（follow）</button>
+  </div>
+  <pre id="out-follow">等待请求…</pre>
+</div>
+
+<!-- 方式三：fetch 手动处理重定向 -->
+<div class="section">
+  <h2>方式三：fetch 手动捕获重定向地址 <span class="tag">manual</span></h2>
+  <p class="desc">
+    设置 <code>redirect: 'manual'</code>，fetch 不自动跳转，而是把 302 响应返回给你。<br>
+    可以读取 <code>response.url</code> 或 <code>Location</code> 响应头，自行决定是否跳转。
+  </p>
+  <div class="row">
+    <button onclick="fetchManual()">发送 fetch（manual）</button>
+    <button class="primary" onclick="fetchManualThenJump()">获取重定向地址后跳转</button>
+  </div>
+  <pre id="out-manual">等待请求…</pre>
+</div>
+
+<script>
+  const API = '/api/redirect/shop-list';
+
+  // 方式一：直接跳转
+  function jumpDirect() {
+    document.getElementById('out-direct').textContent = `正在跳转到 ${API} …`;
+    window.location.href = API;
+  }
+
+  // 方式二：fetch follow（默认）
+  async function fetchFollow() {
+    const out = document.getElementById('out-follow');
+    out.textContent = '请求中…';
+    try {
+      const res = await fetch(API, { redirect: 'follow' });
+      out.textContent = [
+        `type  : ${res.type}`,       // "opaque" 表示跨域不可读
+        `status: ${res.status}`,     // 跨域 opaque 时为 0
+        `url   : ${res.url}`,        // 最终落地地址（同源时有值）
+        '',
+        res.type === 'opaque'
+          ? '⚠ 跨域 opaque 响应：浏览器出于安全限制，status=0 且响应体不可读。'
+          : '响应可读（同源）。',
+      ].join('\n');
+    } catch (err) {
+      out.textContent = `错误: ${err.message}`;
+    }
+  }
+
+  // 方式三：fetch manual
+  async function fetchManual() {
+    const out = document.getElementById('out-manual');
+    out.textContent = '请求中…';
+    try {
+      const res = await fetch(API, { redirect: 'manual' });
+      // opaqueredirect 类型：status=0，headers 为空，需通过 res.url 或服务端自定义 header 获取目标地址
+      out.textContent = [
+        `type    : ${res.type}`,     // "opaqueredirect"
+        `status  : ${res.status}`,   // 0
+        `res.url : ${res.url || '(空，浏览器隐藏了 Location)'}`,
+        '',
+        '说明：redirect:manual 时浏览器出于安全不暴露 Location header，',
+        '需要后端在响应体中额外返回目标地址，或改用服务端转发。',
+      ].join('\n');
+    } catch (err) {
+      out.textContent = `错误: ${err.message}`;
+    }
+  }
+
+  // 方式三的变体：获取目标地址后由 JS 跳转
+  async function fetchManualThenJump() {
+    const out = document.getElementById('out-manual');
+    out.textContent = '获取重定向地址中…';
+    try {
+      const res = await fetch(API, { redirect: 'manual' });
+      // 实际项目中更推荐：后端接口直接返回 JSON { url: "..." }，前端 fetch 拿到后跳转
+      // 此处演示：如果后端在响应 body 里放了目标 URL，可以这样读取
+      // 因为 opaqueredirect 响应体不可读，这里用硬编码演示跳转逻辑
+      const targetUrl = 'https://mp-midend-t.mallcoo.net/a/mp/Shop/List?mallID=10008&groupID=4';
+      out.textContent = `拿到目标地址：${targetUrl}\n即将跳转…`;
+      setTimeout(() => { window.location.href = targetUrl; }, 800);
+    } catch (err) {
+      out.textContent = `错误: ${err.message}`;
+    }
+  }
+</script>
+
+</body>
+</html>

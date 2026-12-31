@@ -1,0 +1,191 @@
+{% extends "base/layout.njk" %}
+{% block title %}集团列表{% endblock %}
+
+{% block content %}
+<div class="row" id="a-container">
+    <script type="text/template" id="a-template">
+        {% raw %}
+        <div class="col-md-12">
+            <div class="portlet box light-grey">
+                <div class="portlet-title">
+                    <div class="caption"><i class="icon-reorder"></i>搜索</div>
+                </div>
+                <div class="portlet-body form">
+                    <form id="formInfo" action="#" class="form-horizontal">
+                        <div class="form-body">
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-4">关键字</label>
+                                        <div class="col-md-8">
+                                            <input type="text" placeholder="请输入集团ID、名称搜索" class="form-control" id="KeyWords" name="KeyWords">
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-4">包含项目</label>
+                                        <div class="col-md-8">
+                                            <select id="GroupID" class="form-control select2me" name="GroupID">
+                                                <option value="">请选择</option>
+                                                {% if mallList and mallList.length > 0 %}
+                                                    {% for mall in mallList %}
+                                                        <option value="{{ mall.GroupID }}">{{ mall.MallName }}({{ mall.Id }})</option>
+                                                    {% endfor %}
+                                                {% endif %}
+                                            </select>
+
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="col-md-4">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-4">
+                                            是否空集团
+                                        </label>
+                                        <div class="col-md-8">
+                                            <select id="IsNullGroup" class="form-control">
+                                                <option value="">请选择</option>
+                                                <option value="true">是</option>
+                                                <option value="false">否</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-4">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-4">
+                                            CRM类型
+                                        </label>
+                                        <div class="col-md-8">
+                                            <select id="CRMType" class="form-control">
+                                                <option value="">请选择</option>
+                                                <option value="1">云CRM1.0</option>
+                                                <option value="6">云CRM3.0</option>
+                                                <option value="4">私有化CRM2.0</option>
+                                                <option value="5">私有化CRM3.0</option>
+                                                <option value="2">第三方CRM</option>
+                                            </select>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="form-actions fluid">
+                                <div class="form-group">
+                                    <div class="col-md-4">
+                                        <div class="col-md-offset-4 col-md-8">
+                                            <button class="btn green" type="button" id="btnSearch"><i class="icon-search"></i>搜索</button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+        {% endraw %}
+    </script>
+</div>
+
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-user"></i>集团列表
+                </div>
+                <div class="actions">
+
+                </div>
+            </div>
+            <div class="portlet-body" id="divList">
+
+            </div>
+        </div>
+    </div>
+</div>
+
+{% include "MallGroup/ListView.njk" %}
+
+{% endblock %}
+
+{% block scripts %}
+
+<script type="text/javascript">
+    var mallID = Tools.GetParam('mallID') || '';
+    var groupID = Tools.GetParam('groupID') || '';
+
+    function getGroupList() {
+        return new Promise(function(resolve, reject) {
+            $.ajax({
+                type: "POST",
+                url: mpGlobalUtils.createRequestPath("/MallGroup/List"),
+                async: false,
+                data: {
+                    mallID: mallID,
+                    groupID: groupID
+                },
+                success: function(res) {
+                    resolve(res);
+                },
+                error: function(xhr, status, error) {
+                    console.log("Failed to fetch MallGroup List:", error);
+                    reject(error);
+                }
+            });
+        });
+    }
+
+    function loadData(callback) {
+        var mockData = {
+            mallList: []
+        };
+
+        getGroupList().then(function(res) {
+            if (res && res.success) {
+                var data = res.Data || {};
+            mockData.mallList = data  || [];
+            }
+
+            // 渲染搜索表单区域
+            mpGlobalUtils.renderNjkTemplate({
+                containerId: 'a-container',
+                templateId: 'a-template',
+                data: mockData
+            });
+
+            // 模板渲染完成后再初始化 select2 等 UI 组件
+            if (window.App && typeof App.initAjax === 'function') {
+                App.initAjax();
+            }
+
+            callback();
+        }).catch(function(err) {
+            console.error('加载集团列表数据失败:', err);
+            mpGlobalUtils.renderNjkTemplate({
+                containerId: 'a-container',
+                templateId: 'a-template',
+                data: mockData
+            });
+
+            if (window.App && typeof App.initAjax === 'function') {
+                App.initAjax();
+            }
+
+            callback();
+        });
+    }
+
+    
+    window.appInit = function () {
+        loadData(function() {
+            Tools.CreateJs('/assets/scripts/mallgroup/list.js', function () {
+                List.init();
+            });
+        });
+    };
+</script>
+{% endblock %}

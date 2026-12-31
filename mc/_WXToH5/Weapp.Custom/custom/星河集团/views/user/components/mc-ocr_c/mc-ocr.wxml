@@ -1,0 +1,467 @@
+<view class="ocr-main {{halfscreen && pageStatus > 3 ? 'hide_bg' : ''}} {{pageStatus === 0.1 ? 'none_bg' : ''}}" wx:if="{{pageStatus > 0}}">
+    <block wx:if="{{halfscreen}}">
+        <view class="ocr-img" wx:if="{{previewImage && pageStatus <= 3}}" bindtouchstart="handleTouchstart" bindtouchend="handleTouchend" bindtouchmove="handleTouchmove">
+            <image class="_image" style="transform: rotate({{rotateStyle}}deg) scale({{rotateScale}})" mode="aspectFit" src="{{previewImage}}" />
+        </view>
+    </block>
+    <block wx:else>
+        <view class="ocr-img" 
+            wx:if="{{previewImage && pageStatus > 2 || needRotate}}" 
+            bindtouchstart="handleTouchstart" 
+            bindtouchend="handleTouchend" 
+            bindtouchmove="handleTouchmove"
+            bindtap="handleTouchtap"
+            style="transform: translateY({{scrollType === 1?rotateDistance:0}}px)"
+        >
+            <image class="_image" style="transform: rotate({{rotateStyle}}deg) scale({{rotateScale}})" mode="aspectFit" src="{{previewImage}}" />
+        </view>
+    </block>
+    <mc-ocr-camera 
+        id="ocr_camera" 
+        bindclosecamera="closecamera" 
+        bindsuccesscamera="successcamera" 
+        bindendcamera="endcamera"
+        binderroracmera="erroracmera"
+        pageStatus="{{pageStatus}}"
+    ></mc-ocr-camera>
+    
+    <view class="discern" wx:if="{{pageStatus >= 2 && pageStatus <= 3}}">
+        <view class="loading">
+            <view class="img">
+                <view class="yuan" style='animation-delay:0s'></view>
+                <view class="yuan" style='animation-delay:0.8s'></view>
+            </view>
+            <view class="d-f1" wx:if="{{pageStatus === 2 || pageStatus === 2.1}}">上传中...</view>
+            <view class="d-f1" wx:if="{{pageStatus === 3}}">正在识别...</view>
+            <view class="load_proc">
+                <view class="pl_t">
+                    <view class="pl_tm {{pageStatus === 3?'p2':''}}" style="width: {{uploadStatus}}%"></view>
+                    <view class="pl_tm1" wx:if="{{pageStatus === 3}}"></view>
+                </view>
+                <view class="pl_b">
+                    <view class="pl_m1">上传</view>
+                    <view class="pl_m2">识别</view>
+                </view>
+            </view>
+        </view>
+        <view class="dot-list">
+            <view class="dot" wx:for="{{dotList}}" wx:key="dotkey" style="animation-delay: {{item.delay}}s; left: {{item.x}}rpx; top: {{item.y}}rpx"></view>
+        </view>
+    </view>
+    <view class="ocr-bottom bot_ro" wx:if="{{needRotate && pageStatus <= 3}}">
+        <view class="bot_ro_mask" wx:if="{{pageStatus === 3}}"></view>
+        <view class="ocr-bb-tip">
+            检查并旋转照片至正向
+            <image src="https://i1.mallcoo.cn/sp_mall/7au6q2fe-daf5-406b-804c-4c0ec14d2c47.png" mode="widthFix" style="width: 32rpx" />
+        </view>
+        <view class="ocr-botbtns">
+            <view class="ocr-bb-l">
+                <view class="ocr-bb-link l_s" bindtap="reShowCamera">重拍</view>
+            </view>
+            <view class="ocr-bb-l">
+                <view class="ocr-bb-litem ocr-bb_round" bindtap="handlerotate" data-t="1">
+                    <image src="https://i1.mallcoo.cn/sp_mall/75ueqe21-d2a5-464f-83b3-d0c484f70f44.png" mode="widthFix" style="width: 60rpx" />
+                    <view class="_txt">左旋转</view>
+                </view>
+                <view class="ocr-bb-litem ocr-bb_round" bindtap="handlerotate" data-t="2">
+                    <image src="https://i1.mallcoo.cn/sp_mall/73u8qe86-e58c-4699-9e80-c7d2b1227f95.png" mode="widthFix" style="width: 60rpx" />
+                    <view class="_txt">右旋转</view>
+                </view>
+            </view>
+            <view class="ocr-bb-l">
+                <view class="ocr-bb-link l_s" bindtap="handleIdentfy">确定</view>
+            </view>
+        </view>
+        <!-- <view class="ocr-botbtns" wx:if="{{pageStatus === 2 || pageStatus === 3}}">
+            <view class="ocr-bb-l">
+                <view class="ocr-bb-link" bindtap="handleCancle">取消</view>
+            </view>
+            <view class="ocr-bb-l"></view>
+        </view> -->
+    </view>
+    <!-- 上传识别接口完成 -->
+    <view class="ocr-botbox {{scrollType === 2 ? 'trans_bottom' : ''}} {{submitloading ? 'sub_status' : ''}}" wx:if="{{pageStatus > 3 && pageStatus < 6}}">
+        <view class="ocr_scroll_icon">
+            <image class="_image" src="https://i1-t.mallcoo.cn/sp_mall/79sa9088-a253-4606-b3c4-9513d73298e4.png" mode="widthFix" style="width: 32rpx" />
+            {{scrollType === 2?'滑动返回结果':'滑动查看票据'}}
+        </view>
+        <view class="ocr-bb-t">
+            <view class="left-img">
+                <view class="arrow_main" bindtap="backcancel"><view class="arrow-l-back"></view></view>
+            </view>
+            <view class="center">识别结果{{identifyErrorStatus === 1 ? '有误' : ''}}</view>
+            <view class="left-img"></view>
+        </view>
+        <!-- 识别结果 -->
+        <view wx:if="{{identifyStatus === 1 && identifyData}}">
+            <view class="ocr-bb-inner">
+                <view class="res_list {{identifyErrorStatus === 1 ? 'es_list' : ''}}">
+                    <block wx:if="{{identifyData.shopList && identifyData.shopList.length}}">
+                        <block wx:if="{{identifyErrorStatus === 1}}">
+                            <view class="res_item {{shopErrForm.shopId ? 'selected' : ''}}" bindtap="chooseShopProp" data-propname="shopId" style="display: block;">
+                                <view class="res_item_c" wx:for="{{identifyData.shopList}}">
+                                    <view class="res_item_l">
+                                        <image class="_image" mode="aspectFit" src="{{item.shopLogo}}" />
+                                    </view>
+                                    <view class="res_item_r">{{item.shopName}}</view>
+                                </view>
+                                <view class="res_item_b">
+                                    <view class="iconfont iconsolidcheck res_s"></view>
+                                </view>
+                            </view>
+                        </block>
+                        <block wx:else>
+                            <view class="p_tip" wx:if="{{identifyData.shopList.length > 1}}">
+                                请您选择正确的商户识别结果，若您觉得以下识别结果存在错误，请点击“识别结果有误”
+                            </view>
+                            <view class="res_item {{identifyData.shopList.length > 1 ? 'res_item_mul' : ''}} {{shopsIndex === index ? 'active' : ''}}" wx:for="{{identifyData.shopList}}" bindtap="selectShop" data-index="{{index}}">
+                                <view class="res_item_l">
+                                    <image class="_image" mode="aspectFit" src="{{item.shopLogo}}" />
+                                </view>
+                                <view class="res_item_r">{{item.shopName}}</view>
+                                <view class="res_item_b" wx:if="{{identifyData.shopList.length > 1}}">
+                                    <view class="iconfont iconsolidcheck res_s"></view>
+                                </view>
+                            </view>
+                        </block>
+                    </block>
+                    <view class="res_item {{shopErrForm.consumptionTime ? 'selected' : ''}}" wx:if="{{identifyData.consumptionTime}}" bindtap="chooseShopProp" data-propname="consumptionTime">
+                        <view class="res_item_r">{{identifyData.displayConsumptionTime}}</view>
+                        <view class="res_item_b" wx:if="{{identifyErrorStatus === 1}}">
+                            <view class="iconfont iconsolidcheck res_s"></view>
+                        </view>
+                    </view>
+                    <view class="res_item" wx:else>
+                        <view class="res_item_r _err">消费时间：未能识别</view>
+                    </view>
+                    <view class="res_item {{shopErrForm.amount ? 'selected' : ''}}" wx:if="{{identifyData.amount !== null && identifyData.amount >= 0}}" bindtap="chooseShopProp" data-propname="amount">
+                        <view class="res_item_r">¥{{identifyData.amount}}</view>
+                        <view class="res_item_b" wx:if="{{identifyErrorStatus === 1}}">
+                            <view class="iconfont iconsolidcheck res_s"></view>
+                        </view>
+                    </view>
+                    <view class="res_item" wx:else>
+                        <view class="res_item_r _err">消费金额：未能识别</view>
+                    </view>
+                </view>
+                <view class="p_tip" wx:if="{{identifyErrorStatus === 1}}">
+                    抱歉，您可以重新拍摄，或标记出错误信息提交人工审核
+                </view>
+                <view class="p_tip" wx:else>请核对识别结果，如识别有误，您可重新拍摄</view>
+            </view>
+            <block wx:if="{{hasUnidentify && unidentifyNum < 3}}">
+                <view class="ocr-bb_btns">
+                    <view class="ocr-bb_btn b_s" bindtap="backcancel">返回</view>
+                    <view class="ocr-bb_btn1 b_s" bindtap="openGuide">重拍一张</view>
+                </view>
+            </block>
+            <block wx:else>
+                <view class="ocr-bb_btns" wx:if="{{identifyErrorStatus === 1}}">
+                    <view class="ocr-bb_btn b_s" bindtap="backcancel" wx:if="{{unidentifyNum >= 2 || knowReopenNum >=3}}">返回</view>
+                    <view class="ocr-bb_btn2 b_s" bindtap="openGuide" wx:else>重拍一张</view>
+                    <view class="ocr-bb_btn3 b_s {{isSelectShopErr ? 'active_btn' : ''}} {{submitloading?'btn_loading':''}}" bindtap="handleHumanSubmit">
+                        {{submitloading?'提交中':'提交人工审核'}}
+                    </view>
+                </view>
+                <view class="ocr-bb_btns" wx:elif="{{unidentifyNum >= 2 || knowReopenNum >=3}}">
+                    <view class="ocr-bb_btn b_s" bindtap="backcancel">返回</view>
+                    <view class="ocr-bb_btn3 b_s active_btn {{submitloading?'btn_loading':''}}" bindtap="handleHumanSubmit">
+                        {{submitloading?'提交中':'提交人工审核'}}
+                    </view>
+                </view>
+                <view class="ocr-bb_btns" wx:else>
+                    <view class="ocr-bb_btn b_s _err" bindtap="handleIdentifyError">识别结果有误</view>
+                    <view class="ocr-bb_btn1 b_s {{submitloading?'btn_loading':''}}" bindtap="handleSubmit">
+                        {{submitloading?'提交中':'确定'}}
+                    </view>
+                </view>
+            </block>
+        </view>
+        <view wx:if="{{identifyStatus !== 1}}">
+            <view class="ocr-bb-inner _err_bb_inner">
+                <view class="res_list">
+                    <block wx:if="{{identifyStatus === 3000}}">
+                        <view class="res_item flex_space_bet">
+                            <view class="res_item_l">未识别到</view>
+                            <view class="res_item_r theme">商户名</view>
+                        </view>
+                    </block>
+                    <block wx:elif="{{identifyStatus === 2999 || identifyStatus === 4004}}">
+                        <view class="res_item flex_space_bet">
+                            <view class="res_item_l">{{errStatusStr}}</view>
+                            <view class="res_item_r">
+                                <image class="err_icon_tip" mode="aspectFit" src="https://i1.mallcoo.cn/sp_mall/72sc774a-6a8a-40f3-b520-8b973a5dc0c8.png" />
+                            </view>
+                        </view>
+                        <view class="res_item" wx:for="{{identifyData.allShopList}}" wx:if="{{identifyData.allShopList && identifyData.allShopList.length}}">
+                            <view class="res_item_l">
+                                <image class="_image" mode="aspectFit" src="{{item.shopLogo}}" />
+                            </view>
+                            <view class="res_item_r">{{item.shopName}}</view>
+                        </view>
+                    </block>
+                    <block wx:elif="{{identifyStatus === 1008}}">
+                        <view class="res_item flex_space_bet">
+                            <view class="res_item_l">未识别到</view>
+                            <view class="res_item_r theme">时间</view>
+                        </view>
+                    </block>
+                    <block wx:elif="{{identifyStatus === 1013}}">
+                        <view class="res_item flex_space_bet">
+                            <view class="res_item_l">未识别到</view>
+                            <view class="res_item_r theme">金额</view>
+                        </view>
+                    </block>
+                    <block wx:elif="{{identifyStatus === 1021}}">
+                        <view class="res_item flex_space_bet">
+                            <view class="res_item_l">未识别到</view>
+                            <view class="res_item_r theme">时间、金额</view>
+                        </view>
+                    </block>
+                    <view class="res_item flex_space_bet" wx:else>
+                        <view class="res_item_l">{{errStatusStr}}</view>
+                        <view class="res_item_r">
+                            <image class="err_icon_tip" mode="aspectFit" src="https://i1.mallcoo.cn/sp_mall/72sc774a-6a8a-40f3-b520-8b973a5dc0c8.png" />
+                        </view>
+                    </view>
+                    <view class="res_item flex_space_bet" wx:if="{{identifyStatus === 3001}}">
+                        <view class="res_item_l title">本商场</view>
+                        <view class="res_item_r name">{{MallName}}</view>
+                    </view>
+                </view>
+                <view class="p_tip_center">
+                    <view wx:if="{{identifyStatus === 3002}}">
+                        仅支持部分小票类型
+                        <block wx:if="{{shopReceiptImgUrl}}">
+                            ，点击查看<view class="_link" bindtap="openGuide4">示例票据</view>
+                        </block>
+                    </view>
+                    <view wx:if="{{identifyStatus === 3000 || identifyStatus === 1008 || identifyStatus === 1013 || identifyStatus === 1021}}">
+                        请拍摄清晰且完整的票据
+                    </view>
+                    <view wx:if="{{identifyData.customerServicePhoneCheck && identifyData.customerServicePhone}}">
+                        如有疑问可点击联系
+                        <view class="_link" bindtap="openMoblie">
+                            <image class="icon_phone" mode="aspectFit" src="https://i1.mallcoo.cn/sp_mall/72s379e0-d910-4689-a909-49c76b67cc15.png" />
+                            商场工作人员
+                        </view>
+                    </view>
+                    <view wx:else>
+                        如有疑问请联系商场工作人员
+                    </view>
+                </view>
+            </view>
+            <view class="ocr-bb_btns">
+                <block wx:if="{{notSuportTicketNum >= 3}}">
+                    <view class="ocr-bb_btn b_s3" bindtap="backcancel">返回</view>
+                </block>
+                <block wx:elif="{{(notMallTicketNum>=2 || unidentifyNum>=2 || (serialNo === 3 && notMallTicketNum >= 1)) && identifyData.pointsTicket !== false && !cantSubmitHuman}}">
+                    <view class="ocr-bb_btn b_s" bindtap="backcancel">返回</view>
+                    <view class="ocr-bb_btn3 b_s active_btn {{submitloading?'btn_loading':''}}" bindtap="handleHumanSubmit">
+                        {{submitloading?'提交中':'提交人工审核'}}
+                    </view>
+                </block>
+                <block wx:elif="{{isOpenAutoPoint && (identifyStatus === 2999 || identifyStatus === 4004)}}">
+                    <view class="ocr-bb_btn b_s" bindtap="backcancel">返回</view>
+                    <view class="ocr-bb_btn1 b_s" bindtap="gobusiness"  data-url='{{businesscircleurl}}'>去自动积分</view>
+                </block>
+                <block wx:elif="{{serialNo >= 3}}">
+                    <view class="ocr-bb_btn b_s3" bindtap="backcancel">返回</view>
+                </block>
+                <block wx:else>
+                    <view class="ocr-bb_btn b_s" bindtap="backcancel">返回</view>
+                    <view class="ocr-bb_btn1 b_s" bindtap="openGuide">重拍一张</view>
+                </block>
+            </view>
+        </view>
+    </view>
+    <!-- 七分屏积分 -->
+    <view class="ocr-botbox" wx:if="{{pageStatus >= 7}}">
+        <view class="ocr-bb-t">
+            <view class="left-img">
+                <view class="arrow_main" bindtap="backcancel"><view class="arrow-l-back"></view></view>
+            </view>
+            <view class="center">识别结果</view>
+            <view class="left-img"></view>
+        </view>
+        <view wx:if="{{pageStatus === 8}}">
+            <!-- 提交结果成功 -->
+            <view class="ocr-bb-inner center_inner">
+                <view class="ocr_sus_main" wx:if="{{infos}}">
+                    <view class="ocr_sus_t"></view>
+                    <view class="ocr_sus_b">
+                        <view class="ocr_sus_i_img">
+                            <image class="_image" mode="aspectFit" src="https://i1.mallcoo.cn/sp_mall/7fn7rba2-ff9f-4b26-92b4-b35d02ac4210.png" />
+                        </view>
+                        <view class="ocr_sb_status">积分成功</view>
+                        <view class="ocr_sb_msg">
+                            <view class="sm_item">
+                                <view class="sm_l">成功积分</view>
+                                <view class="sm_r bonus">{{infos.consumeBonus}}</view>
+                            </view>
+                            <view class="sm_item">
+                                <view class="sm_l">消费金额</view>
+                                <view class="sm_r">¥{{infos.amount}}</view>
+                            </view>
+                            <view class="sm_item">
+                                <view class="sm_l">消费商户</view>
+                                <view class="sm_r">
+                                    {{infos.shopList && infos.shopList.length ? infos.shopList[0].shopName : ''}}
+                                </view>
+                            </view>
+                            <view class="sm_item">
+                                <view class="sm_l">消费时间</view>
+                                <view class="sm_r">{{infos.displayConsumptionTime}}</view>
+                            </view>
+                        </view>
+                    </view>
+                </view>
+            </view>
+            <view class="ocr-bb_btns">
+                <view class="ocr-bb_btn b_s" bindtap="seeRecordDetail">查看详情</view>
+                <view class="ocr-bb_btn1 b_s" bindtap="closeHalfScreen">确定</view>
+            </view>
+        </view>
+        <view wx:else>
+            <view class="ocr-bb-inner center_inner">
+                <view class="ocr_sus_load">
+                    <view class="ocr_sus_load_img">
+                        <image class="_image" mode="aspectFit" src="https://i1.mallcoo.cn/sp_mall/71p2jfc6-f524-4483-a2a0-ad362cc85875.png" />
+                    </view>
+                    <view class="ocr_sus_load_t">提交中...</view>
+                </view>
+            </view>
+        </view>
+    </view>
+    <!-- 提交人工结果 -->
+    <view class="ocr-botbox" wx:if="{{pageStatus === 6}}">
+        <view class="ocr-bb-t">
+            <view class="left-img">
+                <view class="arrow_main" bindtap="backcancel"><view class="arrow-l-back"></view></view>
+            </view>
+            <view class="center">提交结果</view>
+            <view class="left-img"></view>
+        </view>
+        <view>
+            <!-- 提交结果成功 -->
+            <view class="ocr-bb-inner center_inner" wx:if="{{submitStatus === 1}}">
+                <view class="iconfont iconsolidcheck sub_s"></view>
+                <view class="res_sub">提交成功</view>
+                <view class="sub_tip">消费积分将在2-3个工作日内进行审核，审核通过后发放积分，请保留您的票据直至确认积分成功</view>
+            </view>
+            <!-- 提交结果失败 -->
+            <view class="ocr-bb-inner center_inner" wx:else>
+                <view class="iconfont icontips sub_s _err"></view>
+                <view class="res_sub">消费积分审核未通过</view>
+                <view class="sub_err">原因：{{rejectMsg}}</view>
+            </view>
+            <view class="ocr-bb_btns">
+                <view class="ocr-bb_btn b_s" bindtap="reStart">再积一笔</view>
+                <view class="ocr-bb_btn1 b_s" bindtap="seeRecord">查看申请记录</view>
+            </view>
+        </view>
+    </view>
+</view>
+<view class="alert_main" wx:if="{{showGuideNum === 1 || showGuideNum === 3}}">
+    <view class="am_mask"></view>
+    <view class="am_body">
+        <view class="am_con">
+            <mc-ocr-guide></mc-ocr-guide>
+        </view>
+        <view class="ocr-bb_btns {{halfscreen?'flex_center':''}} {{showGuideBtn ? '' : 'vis_hide'}}">
+            <view class="ocr-bb_btn b_s1" bindtap="closeGuide">关闭</view>
+            <view class="ocr-bb_btn1 b_s2" bindtap="knowReopen" wx:if="{{showGuideNum === 1}}">知晓并重拍</view>
+        </view>
+    </view>
+</view>
+<view class="alert_main" wx:if="{{showGuideNum === 4}}">
+    <view class="am_mask"></view>
+    <view class="am_body">
+        <view class="am_title">
+            示例票据
+        </view>
+        <view class="am_imgs">
+            <image class="_image" mode="widthFix" src="{{shopReceiptImgUrl}}"></image>
+        </view>
+        <view class="ocr-bb_btns flex_center">
+            <view class="ocr-bb_btn1 b_s1" bindtap="closeGuide">确定</view>
+        </view>
+    </view>
+</view>
+<view class="toast_main {{hasNoChance?'act':''}}">
+    <view class="tm_body">
+        <view class="tm_i">
+            <view class="iconfont icontips"></view>
+        </view>
+        <view class="tm_con">抱歉，今日拍照次数已超限，您暂时无法使用拍照积分。如需积分可至客服台咨询，感谢您的理解！</view>
+    </view>
+</view>
+<view class="toast_main {{hasNoAct?'act':''}}">
+    <view class="tm_body">
+        <view class="tm_i">
+            <view class="iconfont icontips"></view>
+        </view>
+        <view class="tm_con">抱歉，您暂时无法使用拍照积分。如需积分可至客服台咨询，感谢您的理解！</view>
+    </view>
+</view>
+<view class="toast_main {{hasErrCamera?'act':''}}">
+    <view class="tm_body">
+        <view class="tm_i">
+            <view class="iconfont icontips"></view>
+        </view>
+        <view class="tm_con">需要授权拍摄票据照片后才能为您录入消费数据。请在右上角“...”中点击“设置-摄像头开启”后重新进入当前页面</view>
+    </view>
+</view>
+<view class="screen_main" wx:if="{{halfscreen && showHalf && pageStatus <= 3}}">
+    <view class="sm_mask"></view>
+    <view class="sm_box">
+        <view class="sm_body">
+            <view class="sm_tt">
+                <text>自助积分</text>
+                <view class="sm_icon" bindtap="closeHalfScreen">x</view>
+            </view>
+            <view class="sm_m">
+                <view class="ocr-msg">
+                    <view class="ocr-msg-con">
+                        <view class="ocr-msg-ch">
+                            <text class="_text">拍照必要内容</text>
+                        </view>
+                        <view class="ocr-msg-cb">
+                            <view class="ocr-msg-cb_item">商户名</view>
+                            <view class="ocr-msg-cb_item">金额</view>
+                            <view class="ocr-msg-cb_item">日期</view>
+                        </view>
+                    </view>
+                    <view class="ocr-msg-con">
+                        <view class="ocr-msg-ch">
+                            <text class="_text">拍摄方式</text>
+                        </view>
+                        <view class="ocr-msg-cp">
+                            <image class="_image" src="https://i1.mallcoo.cn/sp_mall/76n2p957-bf0c-496a-b3a5-7312a65388ed.png"></image>
+                        </view>
+                        <view class="ocr-msg-cb">
+                            <view class="ocr-msg-cb_item _line">将小票拍摄完整清晰</view>
+                            <view class="ocr-msg-cb_item _line">建议拍摄时，票面平行于手机</view>
+                        </view>
+                    </view>
+                    <view class="ocr-msg-con">
+                        <view class="ocr-msg-ch">
+                            <text class="_text">支持票类</text>
+                        </view>
+                        <view class="ocr-msg-cb">
+                            <view class="ocr-msg-cb_item">消费单</view>
+                            <view class="ocr-msg-cb_item">结账单</view>
+                        </view>
+                    </view>
+                </view>
+            </view>
+            <view class="sm_b">
+                <view class="sm_b_line" bindtap="openGuide3">查看拍照积分指南 ></view>
+                <view class="ocr-bb_btns">
+                    <view class="ocr-bb_btn b_s" bindtap="closeHalfScreen">关闭</view>
+                    <view class="ocr-bb_btn1 b_s" bindtap="openOcr">拍照积分</view>
+                </view>
+            </view>
+        </view>
+    </view>
+</view>

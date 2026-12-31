@@ -1,0 +1,206 @@
+﻿@using Mc.Mall.GeneralEntity;
+@using Mc.Custom.MP.WebSite.Util;
+@{
+    ViewBag.Title = "任务完成记录";
+}
+
+<div class="row">
+    <div class="col-md-12">
+        @Html.Partial("NoticeView")
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>@ViewBag.Title
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formList" class="form-horizontal">
+                    <div class="form-body">
+                        <input id="mallID" name="mallID" type="hidden" value="@ViewBag.MallID" />
+                        <div class="form-group">
+                            <label class="control-label col-md-1">任务ID：</label>
+                            <div class="col-md-2">
+                                <input id="QuestID" name="questid" type="text" placeholder="任务ID" class="form-control">
+                            </div>
+                            <label class="col-md-1 control-label">关键字：</label>
+                            <div class="col-md-2">
+                                <input id="KeyWord" name="keyword" type="text" placeholder="用户id、手机号" class="form-control">
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="col-md-1 control-label">任务类型：</label>
+                            <div class="col-md-2">
+                                <select id="QuestType" class="form-control select2me" name="questtype">
+                                    <option value="" selected="selected">全部</option>
+                                    <option value="1">永久任务</option>
+                                    <option value="2">周期任务</option>
+                                    <option value="3">限时任务</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="form-actions fluid">
+                        <div class="col-md-offset-2 col-md-9">
+                            <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>任务列表</div>
+                <div class="actions">
+                    <a href="javascript:void(0);" class="btn green btn-sm" onclick="List.getList();"><i class="icon-refresh"></i>刷新</a>
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList" style="overflow: hidden !important">
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+@section scripts
+{
+    <script type="text/javascript">
+        var List = function () {
+
+            var pageContent = $('#divList');
+
+            var getList = function (pageIndex) {
+                var postData = {
+                    pageIndex: pageIndex || 1,
+                    pageSize: 10,
+                    jsFunc: "List.getList",
+                    questId: $("#QuestID").val(),
+                    keyWord: $("#KeyWord").val(),
+                    questtype: $("#QuestType").val(),
+                    mallID: @ViewBag.MallID,
+                };
+
+                App.blockUI(pageContent, false);
+
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    async: false,
+                    url: "/MemberQuest/HistoryListView",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+
+                        if (res != null && res != "") {
+                            $("#divList").html(res);
+                        }
+                        fixedTableColumn();
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            };
+
+            var form = $("#formList");
+            var handleForm = function () {
+                var error = $('.alert-danger', form);
+                var success = $('.alert-success', form);
+
+                $('#Keyword').keypress(function (e) {
+                    if (e.which == 13) {
+                        getList();
+                    }
+                });
+
+                $("#btnSearch").click(function () {
+                    getList();
+                });
+            }
+
+            //var deleteConfig = function (id) {
+            //    var message = "确认要删除该配置信息吗？";
+            //    if (confirm(message)) {
+            //        App.blockUI(pageContent, false);
+            //        $.ajax({
+            //            url: "/MallExtentionConfig/DeleteConfig",
+            //            data: { ID: id },
+            //            type: "POST",
+            //            success: function (result) {
+            //                if (result && result.success) {
+            //                    getList();
+            //                }
+            //                else {
+            //                    App.showTips(result.message);
+            //                }
+            //            },
+            //            error: function () {
+            //                App.unblockUI(pageContent);
+            //                App.showTips('操作失败，请重试！');
+            //            }
+            //        });
+            //    }
+            //}
+
+
+            var deleteQuest = function deleteQuest(obj) {
+                $this = $(obj);
+                var message = "确认删除该活动吗？";
+                if (confirm(message)) {
+                    changeStatus($this.data('id'), -1, function (res) {
+                        if (res.code == 1) {
+                            $this.parent().parent().parent().remove();
+                        } else {
+                            App.showTips(res.msg);
+                        }
+                    });
+                }
+            };
+
+            var changeStatus = function (id, status, callback) {
+                $.ajax({
+                    url: '/MemberQuest/ChangeStatus',
+                    method: 'post',
+                    dataType: "json",
+                    data: {
+                        ID: id,
+                        MallID: @ViewBag.mallID,
+                        Status: status
+                    },
+                    success: function (res) {
+                        callback(res);
+                        App.unblockUI(pageContent);
+                        List.getList();
+                    },
+                    error: function () {
+                        App.unblockUI(pageContent);
+                        App.showTips("请求失败");
+                    }
+                })
+            }
+            return {
+                init: function () {
+                    handleForm();
+                    getList();
+                },
+                getList: getList,
+                deleteQuest: deleteQuest,
+                changeStatus: changeStatus,
+            };
+        }();
+
+        Window.appInit = function () {
+            List.getList();
+            $('#btnSearch').click(function () {
+                List.getList();
+            });
+        };
+    </script>
+}

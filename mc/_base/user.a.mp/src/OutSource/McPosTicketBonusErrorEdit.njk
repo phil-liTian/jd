@@ -1,0 +1,194 @@
+{% extends "base/layout.njk" %}
+{% block title %}小票审核{% endblock %}
+
+{% block css %}
+    <link href="/assets/css/McPosTicketBonusEdit.css" rel="stylesheet" />
+    <style>
+        .ssmask {
+            position: fixed;
+            top: 0;
+            bottom: 0;
+            width: 100%;
+            background: rgba(0,0,0,.5);
+            z-index: 1051;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+            .ssmask img {
+                max-height: 98%;
+            }
+
+        .mhover {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            width: 188px;
+            background: rgba(0,0,0,.6);
+            display: none;
+        }
+
+            .mhover:before {
+                content: '点击看大图';
+                color: #fff;
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%,-50%);
+            }
+    </style>
+{% endblock %}
+
+{% block content %}
+<div class="filecontent" id="edit">
+<script type="text/template" id="edit-template">
+    {% raw %}
+    <div class="clearfix">
+        <div class="fileupload" data-provides="fileupload">
+            {% if posTicketBonus.PosTicketPhotoList and posTicketBonus.PosTicketPhotoList.length > 0 %}
+                <div id="temp_imgs" style="display:none">
+                    {% for photo in posTicketBonus.PosTicketPhotoList %}
+                        <img src="{{ photo }}" />
+                    {% endfor %}
+                </div>
+                <div class="svg_frame" id="svgFrame">
+                    <div id="svgBox" class="svg_box">
+                        <img src='' alt="" ondragstart="return false;">
+                    </div>
+                </div>
+                <div class="active-btn">
+                    <span class="fa fa-minus"></span>
+                    <span class="fa fa-plus"></span>
+                    <span class="fa fa-repeat"></span>
+                    <span class="fa fa-rotate-left"></span>
+                    <span class="fa fa-chevron-left"></span>
+                    <span class="fa fa-chevron-right"></span>
+                </div>
+            {% else %}
+                <img id="imgPhoto" style="width: 100%;"
+                     defaultsrc="{{ UploadBasePath }}{{ img_folder }}{{ DefaultSrc }}"
+                     src="{{ UploadBasePath }}{{ img_folder }}{{ DefaultSrc }}" alt="" />
+            {% endif %}
+        </div>
+
+        <div class="row" style="display:inline-block;width:589px;margin-left:5px;">
+            <div class="col-md-12">
+                <div class="sticket_tit">
+                    <div class="box_flex">
+                        <div class="sysname"><img src="http://i1.mallcoo.cn/sp_mall//69ech24f-c463-4ea1-a167-614f30498af7.png" />小票审核系统</div>
+                    </div>
+                    <div class="sname">
+                        <img src="http://i1.mallcoo.cn/sp_mall//64efh32e-0958-4234-864c-cf0a532d625f.png" />{{ currentuser }}<button type="button" id="btnReturnVerify" class="btn green">退出审核</button>
+                    </div>
+                </div>
+            </div>
+            <div class="col-md-12">
+                <div class="mallinfo">
+                    <div class="tit">
+                        {{ posTicketBonus.MallName }}<span class="font14">（{{ posTicketBonus.MallID }}）</span>
+                        <div style="float: right;">
+                            <button type="button" id="btnAssignMallApprove" class="btn green" style="display:none;">指派项目</button>
+                        </div>
+                    </div>
+                    <div class="dis_flex"><span class="f-blue">{{ posTicketBonus.StatusDesc }}</span><div class="marl10">提交时间 {{ posTicketBonus.CreateTime }}</div></div>
+                </div>
+            </div>
+            <div class="portlet-body form check_posticket">
+                <form id="formPosTicketBonus" class="form-horizontal form-typein" action="#" style="position:relative;">
+                    <input id="ID" name="ID" type="hidden" value="{{ posTicketBonus.ID }}" />
+                    <input id="MallID" name="MallID" type="hidden" value="{{ posTicketBonus.MallID }}" />
+                    <input type="hidden" id="CardNo" name="CardNo" value="{{ posTicketBonus.CardNo }}" />
+                    <input type="hidden" id="UID" name="UID" value="{{ posTicketBonus.UID }}" />
+                    <input type="hidden" id="Mobile" name="Mobile" value="{{ posTicketBonus.Mobile }}" />
+                    <input id="Pstatus" type="hidden" value="{{ posTicketBonus.Status }}" />
+                    <input id="RVRecordID" type="hidden" value="{{ currentRVRecord.ID }}" />
+                    <div class="form-body" id="formBodyContainer">
+                        <!-- 动态内容由 mcposticketbonusagainedit.js 处理 -->
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    {% endraw %}
+</script>
+</div>
+{% endblock %}
+
+{% block scripts %}
+    <script src="{{ SiteDomain_MPRes }}libs/hammer/1.0.3/hammer.min.js"></script>
+    <script src="{{ SiteDomain_MPStatic }}public/cms/mp/plugins/jquery-mousewheel/3.1.13/jquery.mousewheel.min.js"></script>
+    <script src="{{ SiteDomain_MPRes }}libs/swiper/5.3.6/swiper.min.js"></script>
+    <script src="/assets/scripts/outsource/mcposticketbonusagainedit.js"></script>
+    <script type="text/javascript">
+        // Mock 数据
+        const mockData = {
+            posTicketBonus: {
+                ID: 0,
+                MallID: 0,
+                MallName: '',
+                Status: 0,
+                StatusDesc: '',
+                CreateTime: '',
+                CardNo: '',
+                UID: '',
+                Mobile: '',
+                PosTicketPhotoList: []
+            },
+            currentuser: '',
+            isExeErrorVerify: 0,
+            currentRVRecord: { ID: 0 },
+            qrlist: [],
+            rdResult: {},
+            shopName: ''
+        };
+        var shopName = mockData.shopName;
+
+        window.appInit = function () {
+            let type = Tools.GetParam('type') || ''
+            $.ajax({
+                type: "GET",
+                url: "/api/user/OutSource/McPosTicketBonusEdit?type="+type,
+                success: function (res) {
+                    if (res.success && res.Data) {
+                        mockData = res.Data
+                        shopName = mockData.shopName;
+                        var container = document.getElementById('edit');
+                        var template = document.getElementById('edit-template').innerHTML;
+                        container.innerHTML = nunjucks.renderString(template, mockData);
+
+                        // 权限控制
+                        checkPermission(['McRVAssignMallApprove'], document.getElementById('btnAssignMallApprove'));
+
+                        if (mockData.isExeErrorVerify == 1) {
+                                App.showTips("该笔拍照积分正在被处理中，你可以在审核记录中查看处理人。", 3000, function () {
+                                    window.location.href = "/a/user/OutSource/McPosTicketBonusDetail?id=" + $("#ID").val();
+                                });
+                            }
+                            Edit.init();
+
+                            $('#todetail').click(function () {
+                                $("#shoprespectdiv").modal('show');
+                                formReason.validate().resetForm();
+                            });
+                            $('#shoprespectdiv').on('shown.bs.modal', function () {
+                                var swiper = new Swiper('.swiper-container', {
+                                    slidesPerView: 3,
+                                    spaceBetween: 30,
+                                    freeMode: true,
+                                    observer: true,
+                                    observeParents: true,
+                                    pagination: { el: '.swiper-pagination', clickable: true },
+                                });
+                            })
+                            $("#btnConfirm").click(function () {
+                                $("#shoprespectdiv").modal('hide');
+                            }); 
+                    }
+                }
+            })
+
+            
+        }
+    </script>
+{% endblock %}

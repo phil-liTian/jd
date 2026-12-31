@@ -1,0 +1,63 @@
+﻿
+@{
+
+    ViewData["headName"] = "微信支付";
+    ViewBag.Title = ViewData["headName"];
+    ViewBag.BodyClass = "bodyClass";
+}
+
+@Html.Partial("Header", ViewData["headName"])
+
+@section scripts
+{
+    <script>
+        document.addEventListener('WeixinJSBridgeReady', function onBridgeReady() {
+            MMallpay();
+        }, false);
+
+
+        function MMallpay() {
+            var url = 'MMall/Pay/GetPayToken_v2';
+            if (!util.isNullOrEmpty('@(ViewBag.api)')) {
+                url = '@(ViewBag.api)';
+            }
+            var param = '_at=1&_mc=&_pv=&_s=' + _type + '&curl=@ViewBag.murl&mid=@(ViewBag.mid)&murl=@ViewBag.murl&openid=@ViewBag.OpenID&orderId=@(ViewBag.oid)&orderNo=@ViewBag.OrderNo&pt=@((int)ViewBag.pt)&totalAmount=@ViewBag.Price&md5Str=@ViewBag.md5Str&createTime=@ViewBag.createTime';
+            var postData = {
+                Url: url,
+                Param: param
+            };
+
+            invokeAPI($SiteDomain_API + "PayService/GetPayTokenApiWithUID", postData, {
+                successCallback: function (res) {
+                    if (res.m == 1) {
+                        WeixinJSBridge.invoke('getBrandWCPayRequest', {
+                            "appId": res.d.appId,
+                            "timeStamp": res.d.timeStamp,
+                            "nonceStr": res.d.nonceStr,
+                            "package": res.d.package,
+                            "signType": "MD5",
+                            "paySign": res.d.paySign
+                        }, function (resD) {
+                            if (resD.err_msg == "get_brand_wcpay_request:ok") {
+                                app.gotoPage('@ViewBag.murl')
+                            }
+                            else {
+                                if (resD.err_msg == "get_brand_wcpay_request:cancel") {
+                                    ui_ctrl.mcAlert("<p style='text-align:center'>取消支付！</p>", "提示", function () { app.backPage(); }, "确定");
+                                }
+                                else {
+                                    ui_ctrl.mcAlert("<p style='text-align:center'>支付失败！</p>", "提示", function () { app.backPage(); }, "确定");
+                                }
+                            }
+                        });
+                    }
+                    else {
+                        ui_ctrl.showError(res);
+                    }
+                }
+            });
+        }
+
+</script>
+}
+

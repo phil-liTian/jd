@@ -1,0 +1,240 @@
+﻿@using Newtonsoft.Json;
+
+@{
+    ViewBag.Title = "批量更新会员头像";
+
+    Func<string, string> GetImgUrl = x =>
+    {
+        var defaultImg = CommonBLL.DynamicImagePath + WebConfig.img_folder + WebConfig.DefaultSrc;
+        if (x == "")
+        {
+            return defaultImg;
+        }
+        var imgUrl = Mc.Web.Util.ImageUtility.GetPhotoByUrl(x, 100, 1, Mc.Web.Util.PhotoResizeTypeEnum.WidthBase);
+        return string.IsNullOrEmpty(imgUrl) ? defaultImg : imgUrl;
+    };
+
+}
+
+@model Mc.Custom.Entity.BFC.BFCModifyUserAvatar
+
+@section css{
+    <style>
+        .gactive {
+            background-color: #d9eeff !important;
+            border: 1px solid #3e8acc !important;
+            color: #3e8acc !important;
+        }
+
+
+        .seller_SelShopCss {
+            display: inline-block;
+            margin-left: 10px;
+            margin-bottom: 5px;
+            color: #3D95E1;
+            font-size: 16px;
+            cursor: pointer;
+        }
+    </style>
+}
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-user"></i>@ViewBag.Title</div>
+            </div>
+            <div class="portlet-body form">
+                <!-- BEGIN FORM-->
+                <form id="formTemplate" class="form-horizontal">
+                    <input id="mallID" name="MallID" type="hidden" value="@ViewBag.MallID" />
+                    <div class="form-body">
+
+                        <div class="row">
+                            <div class="col-md-8">
+                                <div class="form-group">
+                                    <div class="control-label col-md-3"><span class="required red">*</span>会员头像:</div>
+                                    <div class="col-md-9">
+                                        @*<img id="BrightImageUrl_img" src="@GetImgUrl(Model.BrightImageUrl)" class="img-thumbnail" width="320" height="180" alt="" />*@
+                                        <div>
+                                            <input id="zipFile" name="zipFile" type="file"/>
+                                            @*<a href="javascript:void(0);" style="background-color: #e5e5e5; color: #333; width: 56px; height: 25px; text-align: center; line-height: 15px; vertical-align: middle; margin: 5px 10px; text-decoration: none; cursor: pointer; " class="btn btn-sm btn-default del-btn" onclick="page.delPhoto('BrightImageUrl');">删除</a>*@
+                                            @*<input id="BrightImageUrl" name="BrightImageUrl" type="hidden" class="m-wrap" value="@Model.BrightImageUrl">
+                                            <div id="divQueueForUploadifyBrightImageUrl" style="margin-top: 5px;"></div>*@
+                                        </div>
+                                        <div>
+                                            <span class="label label-sm label-warning">注意</span>
+                                            <span class="ml10" style="color: #737373; font-size: 12px;"> 请上传大小10M的压缩包，格式zip,内含手机号的会员头像。</span>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+
+                    </div>
+
+                    <div class="form-actions fluid">
+                        @*<div class="row">
+                            <div class="col-md-8">
+                                <div class="col-md-offset-3 col-md-9">
+                                    <button id="btnSave" class="btn green" type="button">保存</button>
+                                    <button type="button" class="btn" id="btnCancel">取消</button>
+
+                                </div>
+                            </div>
+                        </div>*@
+                    </div>
+
+                </form>
+            </div>
+
+
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>展示列表</div>
+                <div class="actions">
+                    <a href="javascript:void(0);" class="btn green btn-sm" onclick="List.getList();"><i class="icon-refresh"></i>刷新</a>
+                    <a href="javascript:void(0);" class="btn green btn-sm" onclick="List.clearList();"><i class="icon-trash"></i>清空</a>
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive" id="divList" style="overflow: hidden !important">
+
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+
+<div id="seller_Modal" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialogShop">
+        <div class="modal-content" id="seller_Content">
+        </div>
+    </div>
+</div>
+
+@section scripts
+{
+    <script type="text/javascript">
+        Window.appInit = function () {
+            List.init();
+        }
+        var List = function () {
+            var zipFile;
+            var pageContent = $('#formTemplate');
+            var save = function (pageIndex) {
+                if (!zipFile) {
+                    App.showTips("请上传zip文件");
+                    return false;
+                }
+                const formData = new FormData()
+                formData.append("zipFile", zipFile)
+                App.blockUI(pageContent, false);
+                $.ajax({
+                    type: "POST",
+                    data: formData,
+                    processData: false,
+                    contentType: false,
+                    url: "/BFC/BatchModifyUserAvatar?mallid=" + $("#mallID").val(),
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        if (res.Code == 1) {
+                            App.showTips('上传成功,请稍后点击刷新');
+                        } else {
+                            App.showTips(res.Message);
+                        }
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            };
+
+            var getList = function (pageIndex) {
+
+                var postData = {};
+                postData.mallId = $("#mallID").val()
+                postData.pageIndex = pageIndex || 1;
+                postData.pageSize = 10;
+                postData.jsFunc = "List.getList";
+                App.blockUI(pageContent, false);
+
+                $.ajax({
+                    type: "POST",
+                    data: postData,
+                    url: "/BFC/GetAvatarLogTableListView",
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+
+                        if (res != null && res != "") {
+                            $("#divList").html(res);
+                        }
+                        fixedTableColumn();
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+            };
+
+            var clearList = function () {
+                var pageContent = $('#formTemplate');
+                $.ajax({
+                    type: "POST",
+                    data: "",
+                    url: "/BFC/ClearList?mallid=" + $("#mallID").val(),
+                    async: false,
+                    success: function (res) {
+                        App.unblockUI(pageContent);
+                        getList()
+                    },
+                    error: function (res) {
+                        App.unblockUI(pageContent);
+                        App.showTips('操作失败，请重试！');
+                    }
+                });
+
+            };
+
+            var handleForm = function () {
+
+                $('#zipFile').on('change', function (e) {
+                    zipFile = e.target.files[0]
+                    save();
+                })
+  
+            }
+
+
+
+
+            var delPhoto = function (d) {
+                $("#" + d + "_img").attr("src", App.ImgBaseURL + "mc/35cab87c-dd16-4cca-8890-1d3f12ccd7f8_500x1_3_0_0.jpg").attr("srcvalue", App.ImgBaseURL + "mc/35cab87c-dd16-4cca-8890-1d3f12ccd7f8_500x1_3_0_0.jpg");
+                $("#" + d).val("");
+            };
+
+            return {
+                init: function () {
+                    handleForm();
+                    getList();
+                },
+                save: save,
+                getList: getList,
+                clearList: clearList,
+                delPhoto: delPhoto,
+            };
+        }();
+
+    </script>
+}

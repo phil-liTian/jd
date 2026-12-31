@@ -1,0 +1,89 @@
+@using Mc.ClientUser.Entity.AliPay
+@using Mc.ClientUser.MP.Business.AliPay
+@using Mc.ClientUser.Enum
+@model AliPayCardUpgradeDetail
+@{
+    var modern = ViewBag.Modern == true;
+    string When(DateTime? value) => value?.ToString("yyyy-MM-dd HH:mm:ss") ?? "—";
+    string Text(string value) => string.IsNullOrEmpty(value) ? "—" : value;
+    string OperationState(ProcessState state, string outcome) => outcome == "Skipped" ? "跳过"
+        : state switch { ProcessState.Fail => "失败", ProcessState.Success => "成功", ProcessState.Processing => "处理中", _ => "待处理" };
+}
+<div class="devcfg-detail-summary">
+    <div><span class="devcfg-muted">明细 ID</span><strong class="devcfg-data">@Model.ID</strong></div>
+    <span class="devcfg-detail-state is-@AliPayCardUpgradeDetailQuery.StatusKey(Model, modern)">@AliPayCardUpgradeDetailQuery.StatusName(Model, modern)</span>
+</div>
+<section class="devcfg-detail-section">
+    <h5>用户与会员卡</h5>
+    <dl class="devcfg-detail-fields">
+        <div><dt>用户 ID</dt><dd class="devcfg-data">@Model.UserID</dd></div>
+        <div><dt>商场 ID</dt><dd class="devcfg-data">@Model.MallID</dd></div>
+        <div><dt>卡关联</dt><dd class="devcfg-data">@Text(Model.RefID)</dd></div>
+        <div><dt>会员卡关联 ID</dt><dd class="devcfg-data">@Model.MallCardSNSID</dd></div>
+        <div class="devcfg-detail-wide"><dt>支付宝用户标识</dt><dd class="devcfg-data">@Text(Model.OpenID)</dd></div>
+        @if (modern)
+        {
+            <div class="devcfg-detail-wide"><dt>目标模板</dt><dd class="devcfg-data">@Text(Model.TargetTemplateID)</dd></div>
+        }
+    </dl>
+</section>
+<section class="devcfg-detail-section">
+    <h5>处理记录</h5>
+    <dl class="devcfg-detail-fields">
+        <div><dt>重试次数</dt><dd class="devcfg-data">@Model.RetryCount</dd></div>
+        <div><dt>重试上限</dt><dd class="devcfg-data">@Model.MaxRetry</dd></div>
+        @if (modern)
+        {
+            <div><dt>推送尝试次数</dt><dd class="devcfg-data">@Model.PushAttemptCount</dd></div>
+            <div><dt>处理尝试次数</dt><dd class="devcfg-data">@Model.AttemptCount</dd></div>
+            <div><dt>远端尝试次数</dt><dd class="devcfg-data">@(Model.RemoteAttemptCount?.ToString() ?? "未知")</dd></div>
+            <div><dt>首次交付</dt><dd class="devcfg-data">@When(Model.FirstDeliveredAt)</dd></div>
+            <div><dt>下次重试</dt><dd class="devcfg-data">@When(Model.NextRetryTime)</dd></div>
+            <div class="devcfg-detail-wide"><dt>最近推送错误</dt><dd class="devcfg-detail-text">@Text(Model.LastPushError)</dd></div>
+        }
+        <div class="devcfg-detail-wide"><dt>最近处理错误</dt><dd class="devcfg-detail-text">@Text(AliPayCardUpgradeDetailQuery.ProcessingError(Model, modern))</dd></div>
+        @if (!string.IsNullOrEmpty(Model.SkipReason))
+        {
+            <div class="devcfg-detail-wide"><dt>跳过原因</dt><dd class="devcfg-detail-text">@Model.SkipReason</dd></div>
+        }
+    </dl>
+</section>
+@if (Model.ManualOperations != null && Model.ManualOperations.Count > 0)
+{
+    <section class="devcfg-detail-section">
+        <h5>人工处置历史</h5>
+        @foreach (var operation in Model.ManualOperations)
+        {
+            <dl class="devcfg-detail-fields">
+                <div><dt>操作人</dt><dd class="devcfg-detail-text">@Text(operation.Operator)（@operation.OperatorID）</dd></div>
+                <div><dt>操作时间</dt><dd class="devcfg-data">@When(operation.Time)</dd></div>
+                <div><dt>操作前状态</dt><dd>@OperationState(operation.BeforeState, operation.BeforeOutcome) · @Text(operation.BeforeOutcome)</dd></div>
+                <div><dt>操作后状态</dt><dd>@OperationState(operation.AfterState, operation.AfterOutcome) · @Text(operation.AfterOutcome)</dd></div>
+                <div class="devcfg-detail-wide"><dt>跳过原因</dt><dd class="devcfg-detail-text">@Text(operation.Reason)</dd></div>
+                <div class="devcfg-detail-wide"><dt>原失败错误</dt><dd class="devcfg-detail-text">@Text(operation.Error)</dd></div>
+            </dl>
+        }
+    </section>
+}
+@if (modern)
+{
+    <section class="devcfg-detail-section">
+        <h5>回滚记录</h5>
+        <dl class="devcfg-detail-fields">
+            <div><dt>回滚状态</dt><dd>@AliPayCardUpgradeDetailQuery.RollbackStatusName(Model.RollbackState)</dd></div>
+            <div><dt>回滚尝试次数</dt><dd class="devcfg-data">@Model.RollbackAttemptCount</dd></div>
+            <div class="devcfg-detail-wide"><dt>回滚目标模板</dt><dd class="devcfg-data">@Text(Model.RollbackTargetTemplateID)</dd></div>
+            <div class="devcfg-detail-wide"><dt>最近回滚错误</dt><dd class="devcfg-detail-text">@Text(AliPayCardUpgradeDetailQuery.RollbackError(Model))</dd></div>
+            <div><dt>回滚时间</dt><dd class="devcfg-data">@When(Model.RollbackTime)</dd></div>
+        </dl>
+    </section>
+}
+<section class="devcfg-detail-section">
+    <h5>时间记录</h5>
+    <dl class="devcfg-detail-fields">
+        <div><dt>创建时间</dt><dd class="devcfg-data">@When(Model.CreateTime)</dd></div>
+        <div><dt>更新时间</dt><dd class="devcfg-data">@When(Model.UpdateTime)</dd></div>
+        <div><dt>最近开始</dt><dd class="devcfg-data">@When(Model.StartTime)</dd></div>
+        <div><dt>最近结束</dt><dd class="devcfg-data">@When(Model.EndTime)</dd></div>
+    </dl>
+</section>

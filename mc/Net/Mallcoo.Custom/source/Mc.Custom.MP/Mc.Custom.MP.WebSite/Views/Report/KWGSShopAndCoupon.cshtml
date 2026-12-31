@@ -1,0 +1,281 @@
+﻿@model List<Mc.Custom.MP.WebSite.Models.Report.KWG.ShopAndCoupon>
+@{
+    ViewBag.Title = "合景报表";
+}
+@section css{
+    <link href="/assets/css/report.css" rel="stylesheet" />
+    <style type="text/css">
+        #container > .footer {
+            display: none;
+        }
+
+        #dataTable thead > tr > th {
+            position: sticky;
+            background: #fff;
+            top: -1px;
+        }
+
+        .portlet {
+            margin-bottom: 0 !important;
+        }
+    </style>
+}
+
+<div class="row">
+    <div class="col-md-12">
+        @*@Html.Partial("NoticeView")*@
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>合景报表
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" id="formSearch" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="form-group">
+                            <label class="col-md-1 control-label">时间：</label>
+                            <div class="col-md-2">
+                                <input type="text" id="demo4" class="form-control daterangepicker-biglarge" readonly>
+                                <input id="StartDate" name="StartDate" type="hidden" size="16" value="" readonly class="form-control" placeholder="开始时间">
+                                <input id="EndDate" name="EndDate" type="hidden" size="16" readonly value="" class="form-control" placeholder="结束时间">
+                            </div>
+                            <label class="col-md-1 control-label">商场：</label>
+                            <div class="col-md-2">
+                                <select id="Malls" class="form-control select2me" name="Malls" multiple>
+                                    @if (ViewBag.Malls != null)
+                                    {
+                                        List<long> mallIds;
+                                        if (ViewBag.SelectMallIds != null)
+                                        {
+                                            mallIds = ViewBag.SelectMallIds as List<long>;
+                                        }
+                                        else
+                                        {
+                                            mallIds = new List<long>();
+                                        }
+                                        foreach (var item in ViewBag.Malls as List<Mc.Mall.Service.ContractModel.MallInfoSimpleModel>)
+                                        {
+                                            if (mallIds.Contains(item.MallID))
+                                            {
+                                                <option value="@item.MallID" selected="selected">@item.MallName</option>
+                                            }
+                                            else
+                                            {
+                                                <option value="@item.MallID">@item.MallName</option>
+                                            }
+                                        }
+                                    }
+                                </select>
+                            </div>
+                            <label class="col-md-1 control-label">券模板编号：</label>
+                            <div class="col-md-2">
+                                <input type="text" name="cvrs" id="cvrs" class="form-control">
+                            </div>
+                            <input type="hidden" id="MallID" name="MallID" value="@ViewBag.MallID" />
+                            <button class="btn btn-primary" type="button" onclick="List.getList();">查询</button>
+                        </div>
+                    </div>
+                </form>
+                @if (Model != null)
+                {
+                    <div class="table-responsive tableinner fixed_table" style="width:100%;">
+                        <table id="dataTable" class="table table-striped table-hover table-report">
+                            <thead>
+                                <tr>
+                                    <th>商场ID</th>
+                                    <th>商场名称</th>
+                                    <th>店铺号</th>
+                                    <th>店铺名称</th>
+                                    <th>活动名称</th>
+                                    <th>券名称</th>
+                                    <th>活动类型</th>
+
+                                    <th>页面ID</th>
+                                    <th>券ID</th>
+                                    <th>券模板编号</th>
+
+                                    <th>面值金额</th>
+                                    <th>单张成本</th>
+                                    <th>单张购买金额</th>
+                                    <th>发券张数</th>
+                                    <th>发券金额</th>
+                                    <th>收券张数</th>
+                                    <th>收券金额</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach (var item in Model)
+                                {
+                                    <tr>
+                                        <td>@item.MallID</td>
+                                        <td>@item.MallName</td>
+                                        <td>@item.ShopCode</td>
+                                        <td>@item.ShopName</td>
+                                        <td>@item.ActivityName</td>
+                                        <td>@item.CouponName</td>
+                                        <td>@item.ActivityType</td>
+
+                                        <td>@item.PageId</td>
+                                        <td>@item.CouponId</td>
+                                        <td>@item.CVRNo</td>
+
+                                        <td>@item.CouponAmount</td>
+                                        <td>@item.CouponCost</td>
+                                        <td>@item.CouponPrice</td>
+                                        <td>@item.Send</td>
+                                        <td>@item.SendAmount</td>
+                                        <td>@item.Used</td>
+                                        <td>@item.UsedAmount</td>
+                                    </tr>
+                                }
+                                <tr>
+                                    <td colspan="14" class="text-center">已到底</td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    </div>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+
+@section scripts
+{
+    <script src="~/assets/scripts/datetimeformat.js"></script>
+    <script src="/assets/scripts/Report/ReportCommon.js"></script>
+    <script type="text/javascript">
+        var a = null;
+        Window.appInit = function () {
+            List.init();
+            report_common.init();
+            report_common.reSize(function () {
+                $('#dataTable').parent().height((window.innerHeight - 185) / report_common.dppx);
+                $(window).resize(function () {
+                    $('#dataTable').parent().height((window.innerHeight - 185) / report_common.dppx);
+                });
+            });
+        }
+
+        var List = function () {
+
+            var pageContent = $('#divList');
+            var dateRangePicker = new Object();
+            var getList = function (pageIndex) {
+                //App.blockUI(pageContent, false);
+                var formJson = $('#formSearch').serializeObject();
+                if (!valid(formJson)) {
+                    return false;
+                }
+                var rqData = "";
+                $.each(formJson, function (i, v) {
+                    rqData += i + "=" + v + "&";
+                });
+                rqData += Math.random();
+                var url = location.origin + "/report/KWGSShopAndCoupon?" + rqData;
+                location.href = url;
+                return false;
+            };
+            var form = $("#formList");
+            var handleForm = function () {
+                var error = $('.alert-danger', form);
+                var success = $('.alert-success', form);
+
+                //当前日期
+                var now = new Date(new Date().toLocaleDateString());
+                //var startTime = new Date(now.getTime() - (7 * 86400000));
+                //var startTime = new Date(now.format('yyyy-MM-dd'));
+                var startTime = new Date(now).addDate(1 - now.getDate());
+                var endTime = now;
+                if (App.getQueryStringByName("StartDate")) {
+                    startTime = App.getQueryStringByName("StartDate");
+                }
+                if (App.getQueryStringByName("EndDate")) {
+                    endTime = App.getQueryStringByName("EndDate");
+                }
+                if (App.getQueryStringByName("cvrs")) {
+                    $('#cvrs').val(App.getQueryStringByName("cvrs"));
+                }
+                $('.daterangepicker-biglarge').daterangepicker({
+                    "startDate": startTime,
+                    "endDate": endTime,
+                    "maxDate": now,
+                    //"dateLimit": { month: 1 },
+                    "timePicker": false,
+                    "autoUpdateInput": true,
+                    "singleDatePicker": false,
+                    "showDropdowns": false,
+                    "locale": {
+                        "separator": "~",
+                        "applyLabel": "确认",
+                        "cancelLabel": "删除",
+                        "format": "YYYY-MM-DD"
+                    },
+                }
+                    //, function(start, end, label) {
+                    //alert('开始时间: ' + start.format('YYYY-MM-DD HH:mm:ss') + ' 至 ' + end.format('YYYY-MM-DD HH:mm:ss'));
+                    //}
+                );
+
+                $('#demo4').on('apply.daterangepicker', function (ev, picker) {
+                    $('#StartDate').val(picker.startDate.format('YYYY-MM-DD'));
+                    $('#EndDate').val(picker.endDate.format('YYYY-MM-DD'));
+                    $(this).val(picker.startDate.format('YYYY-MM-DD') + ' ~ ' + picker.endDate.format('YYYY-MM-DD'));
+                });
+
+                $('#demo4').on('cancel.daterangepicker', function (ev, picker) {
+                    $(this).val('');
+                });
+
+                $('#StartDate').val(startTime.format('yyyy-MM-dd'));
+                $('#EndDate').val(endTime.format('yyyy-MM-dd'));
+                $('#demo4').val(startTime.format('yyyy-MM-dd') + ' ~ ' + endTime.format('yyyy-MM-dd'));
+
+            }
+
+            return {
+                init: function () {
+                    handleForm();
+                    //getList();
+                },
+                getList: getList
+                //deleteConfig: deleteConfig
+            };
+        }();
+        var valid = function (postData) {
+            if (postData.StartDate === undefined || postData.EndDate === undefined || postData.StartDate.length === 0 || postData.EndDate.length === 0) {
+                App.showTips("请选择时间区间");
+                return false;
+            }
+            return true;
+        }
+
+        function createFile(str) {
+            var bytes = window.atob(str),
+                n = bytes.length,
+                u8arr = new Uint8Array(n);
+            while (n--) {
+                u8arr[n] = bytes.charCodeAt(n);
+            }
+            return new Blob([u8arr], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+        }
+
+        function createDownload(res) {
+            var a = document.createElement("a");
+            a.href = window.URL.createObjectURL(createFile(res.data)); //下载路径指向这个文件对象
+            a.download = res.name;
+            document.body.appendChild(a);
+            a.click();    //指定页面自动下载文件
+        }
+
+        function btnLoading(id) {
+            $('.btnDiv>button').attr('disabled', 'disabled');
+            $('#' + id).button('loading');
+        }
+        function btnReset(id) {
+            $('.btnDiv>button').removeAttr('disabled');
+            $('#' + id).button('reset');
+        }
+    </script>
+}

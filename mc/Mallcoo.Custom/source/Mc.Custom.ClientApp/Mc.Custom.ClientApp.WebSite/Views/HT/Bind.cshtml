@@ -1,0 +1,89 @@
+﻿@{
+    ViewBag.Title = "储值绑定";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+}
+@section styles{
+   <link href="@StyleUrl("~/assets/ht/css/index.css")" rel="stylesheet" type="text/css" />
+}
+
+<div class="wrap">
+    <header class="hd_nav">
+        <a data-back class="icon-back_previous"></a>
+        <h3 class="tit font18">@ViewBag.Title</h3>
+    </header>
+
+    <div class="cardbind">
+        <div class="bar">
+            <label>卡号</label>
+            <input type="text" id="svcCardNo" readonly/>
+        </div>
+        <div class="bar">
+            <label>密码</label>
+            <input type="password" id="password" readonly/>
+        </div>
+    </div>
+    <div class="dlb-btns">
+        <button class="btn1"  onclick="page.scanSvcCard()">再次扫码</button>
+        <button class="btn2" onclick="page.bindSvcCard()">确认绑卡</button>
+    </div>
+    <i class="bindbg"></i>
+</div>
+
+@section scripts{
+    <script>
+        var page = {
+            svcData:util.getQueryString("d"),
+            init: function () {
+                if (!$IsLogin) {
+                    app.gotoPage($login_url);
+                    return
+                }
+                var isval = false;
+                if (page.svcData) {
+                    var svcs = page.svcData.split("|")
+                    if (svcs.length == 2) {
+                        isval = true;
+                        $("#svcCardNo").val(svcs[0])
+                        $("#password").val(svcs[1])
+                    }
+                }
+                if (!isval) {
+                    lib.showError("无效的储值卡二维码!");
+                }
+            },
+            bindSvcCard: function () {
+                if (!page.svcData) {
+                    lib.showError("请先扫码获取储值卡卡号");
+                    return;
+                }
+                invokeAPI($SiteDomain_API + 'HT/BindSvcCard', { MallID: $mid, SvcCardData:page.svcData }, {
+                    successCallback: function (res) {
+                        app.gotoPage($SiteDomain + $mid + "/ht/BindResult?t=" + 1)
+                    }, errorCallback: function (res) {
+                        app.gotoPage($SiteDomain + $mid + "/ht/BindResult?t=" + 2)
+                    }
+                });
+            },
+            scanSvcCard: function () {
+                if (!$IsFromMp) {
+                    lib.showError("请在微信中使用扫码!");
+                    return;
+                }
+                else {
+                    mp.scanQRCode(1, 2, '', function callBack(res) {
+                        page.svcData = res
+                        page.init()
+                    });
+                }
+            }
+        }
+
+        app.onAction(function () {
+
+        })
+
+        app.onReady(function () {
+            page.init();
+        })
+    </script>
+}

@@ -1,0 +1,376 @@
+{% extends "layout.njk" %}
+
+{% set title = "区域数据管理" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box light-grey ">
+            <div class="portlet-title">
+                <div class="caption">
+                    <i class="icon-search"></i>查询
+                </div>
+                <div class="tools">
+                    <a class="collapse" href="javascript:;"></a>
+                </div>
+            </div>
+            <div class="portlet-body form">
+                <form role="form" class="form-horizontal">
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">省份名称</label>
+                                    <div class="col-md-9">
+                                        <select id="Province" class="form-control select2me" name="Province">
+                                            <option value="" selected="selected">全部</option>
+                                            {% if provinceList and provinceList.length > 0 %}
+                                                {% for province in provinceList %}
+                                                    <option value="{{ province.ID }}">{{ province.Name }}</option>
+                                                {% endfor %}
+                                            {% endif %}
+                                        </select>
+                                        <input type="hidden" id="ProvinceName" name="ProvinceName" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">城市名称</label>
+                                    <div class="col-md-9">
+                                        <select id="City" class="form-control select2me" name="City">
+                                            <option value="" selected="selected">全部</option>
+                                        </select>
+                                        <input type="hidden" id="CityName" name="CityName" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">级别</label>
+                                    <div class="col-md-9">
+                                        <select id="Depth" class="form-control select2me" name="Depth">
+                                            <option value="" selected="selected">全部</option>
+                                            <option value="1">省</option>
+                                            <option value="2">市</option>
+                                            <option value="3">区</option>
+                                        </select>
+                                        <input type="hidden" id="DepthName" name="DepthName" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">关键字</label>
+                                    <div class="col-md-9">
+                                        <input type="text" id="KeyWord" class="form-control" name="keyword" />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="row">
+                            <div class="col-md-6">
+                                <div class="form-group">
+                                    <label class="control-label col-md-3">状态</label>
+                                    <div class="col-md-9">
+                                        <select id="selStatus" class="form-control select2me">
+                                            <option value="1" selected>正常</option>
+                                            <option value="0">冻结</option>
+                                            <option value="-1">删除</option>
+                                        </select>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                    <div class="form-actions fluid form-body" style="padding-top:0px !important;">
+
+                        <div class="col-md-6">
+                            <div class="form-group">
+                                <label class="control-label col-md-3"></label>
+                                <div class="col-md-9">
+                                    <button id="btnSearch" class="btn green" type="button"><i class="icon-search"></i>查询</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-reorder"></i>区域数据列表</div>
+                <div class="actions">
+                    <a href="/a/mp/Region/RegionEdit" class="btn green btn-sm"><i class="icon-plus"></i>新增</a>
+                    <a href="javascript:void(0);" class="btn green btn-sm" onclick="getRegionList();"><i class="icon-refresh"></i>刷新</a>
+                    <a href="javascript:void(0);" class="btn green btn-sm" data-permission-cell data-permission="RegionSync" onclick="showRegionUrl();"><i class="icon-edit"></i>数据源地址</a>
+                    <a href="javascript:void(0);" id="btnSyncRefresh" class="btn green btn-sm" data-permission-cell data-permission="RegionSync" onclick="syncRegion();"><i class="icon-refresh"></i>同步数据</a>
+                </div>
+            </div>
+            <div class="portlet-body">
+                <div class="table-responsive">
+                    <div class="tableinner">
+                        <table class="table table-striped table-bordered table-hover">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>名称</th>
+                                    <th>级别</th>
+                                    <th>城市等级</th>
+                                    <th>邮编</th>
+                                    <th>是否是已开发城市</th>
+                                    <th>状态</th>
+                                    <th>创建时间</th>
+                                    <th>操作</th>
+                                </tr>
+                            </thead>
+                            <tbody id="divList">
+                            </tbody>
+                        </table>
+                    </div>
+                    <div id="pageContainer"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="divUpdateStatus" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">修改状态</h4>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <input type="hidden" id="selRegionID" />
+                    <button type="button" data-dismiss="modal" class="btn green" id="btnNormal">正常</button>
+                    <button type="button" data-dismiss="modal" class="btn yellow" id="btnFreezed">冻结</button>
+                    <button type="button" data-dismiss="modal" class="btn red" id="btnDelete">删除</button>
+                    <div class="help-block">只有正常状态的省市区数据才能被使用</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="divDeleteRegion" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">删除省市区数据</h4>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <input type="hidden" id="selDelRegionID" />
+                    <h3 style="text-align:center">数据删除后不可逆,确认删除吗？</h3>
+                    <div style="float:right;margin-right:15px;">
+                        <button type="button" data-dismiss="modal" style="margin-top: 20px;" class="btn green" id="btnSure">确认</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="divShowRegionSync" class="modal fade" tabindex="-1" data-backdrop="static" data-keyboard="false">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <button type="button" class="close" data-dismiss="modal" aria-hidden="true"></button>
+                <h4 class="modal-title">数据源地址【请勿随意修改】</h4>
+            </div>
+            <div class="modal-body">
+                <div class="row">
+                    <div>
+                        <input type="text" id="txtRegionSyncUrl" class="form-control"/>
+                    </div>
+                    <div style="float:right;margin-right:15px;">
+                        <button type="button" data-dismiss="modal" style="margin-top: 20px;" class="btn green" onclick="btnSaveRegionSync()">确认</button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- 列表数据模板 -->
+<script type="text/template" id="tbRegionList">
+{% raw %}
+{% for item in data %}
+<tr>
+    <td>{{ item.ID }}</td>
+    <td>{{ item.Name }}</td>
+    <td>
+        {% if item.Depth == 1 %}
+            省
+        {% elif item.Depth == 2 %}
+            市
+        {% elif item.Depth == 3 %}
+            区
+        {% endif %}
+    </td>
+    <td>
+        {% if item.Depth == 2 %}
+            {% if item.CityLevel %}
+                {% if item.CityLevel == 1 %}
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-xs btn-success dropdown-toggle" data-toggle="dropdown" data-hover="dropdown" data-delay="1000" data-close-others="true">{{ item.CityLevelName }}　<i class="icon-angle-down"></i></button>
+                        <ul class="dropdown-menu pull-right" role="menu">
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 1)"><i class=" icon-pencil"></i>一线城市</a></li>
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 2)"><i class=" icon-pencil"></i>二线城市</a></li>
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 3)"><i class=" icon-pencil"></i>三线城市</a></li>
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 4)"><i class=" icon-pencil"></i>四线城市</a></li>
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 5)"><i class=" icon-pencil"></i>五线城市</a></li>
+                        </ul>
+                    </div>
+                {% elif item.CityLevel == 2 %}
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-xs btn-success dropdown-toggle" data-toggle="dropdown" data-hover="dropdown" data-delay="1000" data-close-others="true">{{ item.CityLevelName }}　<i class="icon-angle-down"></i></button>
+                        <ul class="dropdown-menu pull-right" role="menu">
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 1)"><i class=" icon-pencil"></i>一线城市</a></li>
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 2)"><i class=" icon-pencil"></i>二线城市</a></li>
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 3)"><i class=" icon-pencil"></i>三线城市</a></li>
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 4)"><i class=" icon-pencil"></i>四线城市</a></li>
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 5)"><i class=" icon-pencil"></i>五线城市</a></li>
+                        </ul>
+                    </div>
+                {% elif item.CityLevel == 3 %}
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-xs btn-warning dropdown-toggle" data-toggle="dropdown" data-hover="dropdown" data-delay="1000" data-close-others="true">{{ item.CityLevelName }}　<i class="icon-angle-down"></i></button>
+                        <ul class="dropdown-menu pull-right" role="menu">
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 1)"><i class=" icon-pencil"></i>一线城市</a></li>
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 2)"><i class=" icon-pencil"></i>二线城市</a></li>
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 3)"><i class=" icon-pencil"></i>三线城市</a></li>
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 4)"><i class=" icon-pencil"></i>四线城市</a></li>
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 5)"><i class=" icon-pencil"></i>五线城市</a></li>
+                        </ul>
+                    </div>
+                {% elif item.CityLevel == 4 %}
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-xs btn-info dropdown-toggle" data-toggle="dropdown" data-hover="dropdown" data-delay="1000" data-close-others="true">{{ item.CityLevelName }}　<i class="icon-angle-down"></i></button>
+                        <ul class="dropdown-menu pull-right" role="menu">
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 1)"><i class=" icon-pencil"></i>一线城市</a></li>
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 2)"><i class=" icon-pencil"></i>二线城市</a></li>
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 3)"><i class=" icon-pencil"></i>三线城市</a></li>
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 4)"><i class=" icon-pencil"></i>四线城市</a></li>
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 5)"><i class=" icon-pencil"></i>五线城市</a></li>
+                        </ul>
+                    </div>
+                {% else %}
+                    <div class="btn-group">
+                        <button type="button" class="btn btn-xs default dropdown-toggle" data-toggle="dropdown" data-hover="dropdown" data-delay="1000" data-close-others="true">无　<i class="icon-angle-down"></i></button>
+                        <ul class="dropdown-menu pull-right" role="menu">
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 1)"><i class=" icon-pencil"></i>一线城市</a></li>
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 2)"><i class=" icon-pencil"></i>二线城市</a></li>
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 3)"><i class=" icon-pencil"></i>三线城市</a></li>
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 4)"><i class=" icon-pencil"></i>四线城市</a></li>
+                            <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 5)"><i class=" icon-pencil"></i>五线城市</a></li>
+                        </ul>
+                    </div>
+                {% endif %}
+            {% else %}
+                <div class="btn-group">
+                    <button type="button" class="btn btn-xs default dropdown-toggle" data-toggle="dropdown" data-hover="dropdown" data-delay="1000" data-close-others="true">无　<i class="icon-angle-down"></i></button>
+                    <ul class="dropdown-menu pull-right" role="menu">
+                        <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 1)"><i class=" icon-pencil"></i>一线城市</a></li>
+                        <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 2)"><i class=" icon-pencil"></i>二线城市</a></li>
+                        <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 3)"><i class=" icon-pencil"></i>三线城市</a></li>
+                        <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 4)"><i class=" icon-pencil"></i>四线城市</a></li>
+                        <li><a href="javascript:;" onclick="changeCityLevel({{ item.ID }}, 5)"><i class=" icon-pencil"></i>五线城市</a></li>
+                    </ul>
+                </div>
+            {% endif %}
+        {% else %}
+            无
+        {% endif %}
+    </td>
+    <td>{{ item.ZipCode }}</td>
+    <td>
+        {% if item.Depth == 2 %}
+            <div class="btn-group">
+                <button type="button" class="btn btn-xs {% if item.HasDeveloped %}btn-success{% else %}btn-default{% endif %} dropdown-toggle" data-toggle="dropdown" data-hover="dropdown" data-delay="1000" data-close-others="true">{% if item.HasDeveloped %}是{% else %}否{% endif %}　<i class="icon-angle-down"></i></button>
+                <ul class="dropdown-menu pull-right" role="menu">
+                    <li><a href="javascript:;" onclick="changeHasDeveloped({{ item.ID }},true)"><i class=" icon-pencil"></i>是</a></li>
+                    <li><a href="javascript:;" onclick="changeHasDeveloped({{ item.ID }}, false)"><i class=" icon-refresh"></i>否</a></li>
+                </ul>
+            </div>
+        {% else %}
+            -
+        {% endif %}
+    </td>
+    <td {% if hasEdit %}onclick="showChangeStatus({{ item.ID }});"{% endif %}>
+        {% if item.Status == 1 %}
+            <span class="badge badge-success" style="cursor:pointer">正常</span>
+        {% elif item.Status == 0 %}
+            <span class="badge badge-warning" style="cursor:pointer">冻结</span>
+        {% elif item.Status == -1 %}
+            <span class="badge" style="cursor:pointer">删除</span>
+        {% endif %}
+    </td>
+    <td>{{ item.CreateTime }}</td>
+    <td>
+        <a href="/a/mp/Region/RegionEdit?regionId={{ item.ID }}" class="btn default btn-xs purple" data-permission-cell data-permission="RegionEdit"><i class="icon-edit"></i>编辑</a>
+    </td>
+</tr>
+{% endfor %}
+{% if not data or data.length == 0 %}
+<tr>
+    <td colspan="9" style="text-align: center;">暂无数据</td>
+</tr>
+{% endif %}
+{% endraw %}
+</script>
+{% endblock %}
+
+{% block scripts %}
+<script type="text/javascript">
+    window.appInit = function () {
+        // 先加载省份列表数据
+        loadProvinceList();
+        
+        Tools.CreateJs('/a/mp/assets/scripts/region/list.js', function () {
+            List.init();
+        });
+    }
+    
+    function loadProvinceList() {
+        $.ajax({
+            type: "GET",
+            url: "/api/mp/Region/RegionList",
+            data: {},
+            success: function(res) {
+                if (res && res.m === 1 && res.d && res.d.Regions) {
+                    var provinces = res.d.Regions;
+                    var provinceSelect = document.getElementById('Province');
+                    
+                    // 清空现有选项（保留"请选择"）
+                    provinceSelect.innerHTML = '<option value="" selected="selected">全部</option>';
+                    
+                    // 添加省份选项
+                    for (var i = 0; i < provinces.length; i++) {
+                        var option = document.createElement('option');
+                        option.value = provinces[i].ID;
+                        option.textContent = provinces[i].Name;
+                        provinceSelect.appendChild(option);
+                    }
+                }
+            }
+        });
+    }
+</script>
+{% endblock %}

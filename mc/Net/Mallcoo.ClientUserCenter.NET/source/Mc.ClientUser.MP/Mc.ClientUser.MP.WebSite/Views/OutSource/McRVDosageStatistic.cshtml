@@ -1,0 +1,144 @@
+﻿@using Mc.ClientUser.Enum;
+@using Mc.Mall.Entity;
+@using Mc.ClientUser.ViewModel;
+@{
+    ViewBag.Title = "用量统计";
+    var mall = ViewBag.Mall == null ? new Mall() : ViewBag.Mall as Mall;
+    bool isHasPlatform = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.McReceiptVerifyRuleConfig);
+    bool isHasShop = Mc.ClientUser.MP.WebSite.Util.CheckLoginUtil.IsHasPermission(PermissionList.McRVShopRuleConfigList);
+
+    var aiRVMallPluginDetailModel = ViewBag.AIRVMallPluginDetailModel == null ? null : ViewBag.AIRVMallPluginDetailModel as AIRVMallPluginDetailModel;
+    var EndTime = DateTime.Now.Date.ToLocalTime().ToString("yyyy-MM-dd");
+    var StartTime = DateTime.Now.Date.AddMonths(-1).ToLocalTime().ToString("yyyy-MM-dd");
+
+    //启用相关状态
+    List<Mallcoo.PMS.Contract.Enums.MaintStatus> maintStatus = new List<Mallcoo.PMS.Contract.Enums.MaintStatus>()
+{
+                Mallcoo.PMS.Contract.Enums.MaintStatus.OnExpire,
+                Mallcoo.PMS.Contract.Enums.MaintStatus.Delayed,
+                Mallcoo.PMS.Contract.Enums.MaintStatus.Normal
+            };
+}
+@section css{
+    <style>
+        .page-con-left .pro-list li {
+            border: 0;
+            width: 100px;
+        }
+    </style>
+}
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-user"></i>系统/服务用量统计</div>
+            </div>
+            <div class="portlet-body form">
+                <form id="formInfo" action="#" class="form-horizontal">
+                    <input id="MallID" type="hidden" value="@ViewBag.smid"/>
+                    <div class="form-body">
+                        <div class="row">
+                            <div class="col-md-12">
+                                <div class="form-group">
+                                    <label class="control-label col-md-2">商场：</label>
+                                    <div class="col-md-6">
+                                        <p class="form-control-static">@(mall.ID>0?mall.Name+"("+mall.ID+")":"")</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        @*AI应用信息展示*@
+                        @if (aiRVMallPluginDetailModel != null)
+                        {
+                            var mallPluginStatus = aiRVMallPluginDetailModel.MaintStatus.HasValue && maintStatus.Contains(aiRVMallPluginDetailModel.MaintStatus.Value) ? "启用中" : "已过期";
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-2">当前系统/服务：</label>
+                                        <div class="col-md-6">
+                                            <p class="form-control-static">@(aiRVMallPluginDetailModel.ProdName)&nbsp;<span style="color:lawngreen;">@(mallPluginStatus)</span></p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="row">
+                                <div class="col-md-12">
+                                    <div class="form-group">
+                                        <label class="control-label col-md-2">有效期：</label>
+                                        <div class="col-md-6">
+                                            <p class="form-control-static">@(aiRVMallPluginDetailModel.StartTime.ToString("yyyyMMdd"))-@(aiRVMallPluginDetailModel.EndTime.ToString("yyyyMMdd"))</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        }
+                        <div class="row" style="padding-top:20px;">
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <label class="control-label col-md-4">
+                                        时间范围
+                                    </label>
+                                    <div class="input-group col-md-8">
+                                        <div class="input-group date-picker input-daterange" data-date="10/11/2012" data-date-format="mm/dd/yyyy">
+                                            <input type="text" id="StartTime" name="StartTime" class="form-control" value="@StartTime" readonly="">
+                                            <span class="input-group-addon" style="width:40px;height:34px;">至</span>
+                                            <input type="text" id="EndTime" name="EndTime" class="form-control" value="@EndTime" readonly="">
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-group">
+                                    <div class="input-group col-md-8">
+                                        <button class="btn green" type="button" id="btnSearch"><i class="icon-search"></i>查询用量</button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    @*<div class="form-actions fluid">
+                        <div class="form-group">
+                            <div class="col-md-4">
+                                <div class="col-md-offset-4 col-md-8">
+                                    <button class="btn green" type="button" id="btnSearch"><i class="icon-search"></i>查询用量</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>*@
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="portlet box green">
+            <div class="portlet-title">
+                <div class="caption"><i class="icon-user"></i>@ViewBag.Title</div>
+                <div class="actions">
+
+                </div>
+            </div>
+            <div id="list"></div>
+            @*<div class="portlet-body">
+                    <div class="table-responsive" id="list">
+
+                    </div>
+                </div>*@
+        </div>
+    </div>
+</div>
+
+@section scripts
+{
+    <script type="text/javascript">
+
+        Window.appInit = function () {
+            Tools.CreateJs(Menu.siteUrl + 'assets/scripts/outsource/mcrvdosagestatistic.js', function () {
+                List.init();
+            });
+        }
+    </script>
+}

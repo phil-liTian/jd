@@ -1,0 +1,204 @@
+﻿/// <reference path="../common.js" />
+/// <reference path="../zepto.min.js" />
+/// <reference path="../ejs.js" />
+/// <reference path="../app.js" />
+/// <reference path="../global.js" />
+;
+
+var pageIndex = 1, pageSize = 10;
+var over = false; //所有数据
+var loading = false; //加载状态
+//正常优惠是否存在数据
+var GetProIndexListData = true;
+
+var index = {
+    cateAndProList: function () {
+
+        var hasData = true;
+
+        var postData = {
+            MallID: $mid,
+            Type: _t
+        };
+
+        invokeAPI($SiteDomain_API + "Promotion/GetListIndex", postData, {
+            successCallback: function (res) {
+                if (res != null && res.d != null) {
+                    //$("title").html(res.d.Title);
+                    //IOS 修改微信title无效方案
+                    var $body = $('body');
+                    document.title = res.d.Title==null?(_t==1?"活动列表":"优惠列表"):res.d.Title;
+                    var $iframe = $("<iframe style='display:none;' src='//res-t.mallcoo.net/img/noimage2.png'></iframe>");
+                    $iframe.on('load', function () {
+                        setTimeout(function () {
+                            $iframe.off('load').remove();
+                        }, 0);
+                    }).appendTo($body);
+                    $('#proCateTitle').html(res.d.Title);
+                    $('#proCateImage').attr('src', util.formatImgUrl(res.d.Photo, 750, 340));
+                    $('tit font18').html(res.d.Title);
+
+
+                    var template = $("#ClassifyTemplate").html();
+                    var html = new EJS({ text: template }).render({ data: res.d });
+                    $('#proCateList').html(html);
+
+                    index.proMotionList(pageIndex);
+
+                }
+            }
+        });
+    },
+    //正常活动优惠列表
+    proMotionList: function (pindex) {
+        if (over) {
+            return false;
+        }
+        loading = true;
+        var postData = {
+            MallID: $mid,
+            Type: _t,
+            pageIndex: pindex,
+            pageSize: pageSize,
+            dataType: 0,
+            orderField:1
+        };
+        invokeAPI($SiteDomain_API + "Promotion/GetProIndexList", postData, {
+            successCallback: function (res) {
+                if (res.d.PromotionModelList == null || res.d.PromotionModelList.length == 0) {
+                    GetProIndexListData = false;
+                    index.proMotionListLast(pageIndex);
+                    over = true;
+                    return;
+                }
+
+                if (res.d.PromotionModelList.length < pageSize) {
+                    index.proMotionListLast(pageIndex);
+                    over = true;
+                }
+                pageIndex += 1;
+                //展示优惠活动列表
+                var proStr = '';// '<div class="imgtext_list">';
+                var proList = res.d.PromotionModelList;
+                var proTime = '';
+                if (res.d.IsSmallType) {//显示类型（true：图文模式，false：大图模式）
+
+                    var template = $("#SmallPictureTemplate").html();
+                    var html = new EJS({ text: template }).render({ data: res.d.PromotionModelList });
+
+                    $('#shoplistDiv').append(html);
+                }
+                else {
+
+                    var template = $("#BigPictureTemplate").html();
+                    var html = new EJS({ text: template }).render({ data: res.d.PromotionModelList });
+
+
+                    $('#proList').append(html);
+                }
+                loading = false;//加载结束
+            },
+            showLoadingFun: function () { $('#loadmsg').html('<span>正在加载中...</span>'); },
+            hideLoadingFun: function () { $('#loadmsg').html(''); }
+        }, 1);
+
+    },
+
+    //往期活动优惠列表
+    proMotionListLast: function (pindex) {
+        if (over) {
+            return false;
+        }
+        loading = true;
+        var postData = {
+            MallID: $mid,
+            Type: _t,
+            pageIndex: pindex,
+            pageSize: pageSize,
+            dataType: 1,
+            orderField:1
+        };
+        invokeAPI($SiteDomain_API + "Promotion/GetProIndexList", postData, {
+            successCallback: function (res) {
+                if ((res.d.PromotionModelList == null || res.d.PromotionModelList.length == 0) && GetProIndexListData == false) {
+                    $('#loadmsg').html('暂无数据');
+                    over = true;
+                    return;
+                }
+                if (res.d.PromotionModelList == null || res.d.PromotionModelList.length == 0) {
+                    over = true;
+                    $('#loadmsg').html('以上为全部');
+                    return;
+                }
+                if (res.d.PromotionModelList.length < pageSize) {
+                    over = true;
+                }
+                pageIndex += 1;
+                //展示优惠活动列表
+                var proStr = '';// '<div class="imgtext_list">';
+                var proList = res.d.PromotionModelList;
+                var proTime = '';
+                if (res.d.IsSmallType) {//显示类型（true：图文模式，false：大图模式）
+
+                    var template = $("#SmallPictureTemplate").html();
+                    var html = new EJS({ text: template }).render({ data: res.d.PromotionModelList });
+                    if (res.d.PromotionModelList.length > 0) {
+                        var strhtml = "<div class=\"pastreview font16\"><i class=\"Sicon-review\"></i>往期回顾</div>";
+                        $('#shoplistDiv').append(strhtml + html);
+                    }
+                }
+                else {
+                    var template = $("#BigPictureTemplate").html();
+                    var html = new EJS({ text: template }).render({ data: res.d.PromotionModelList });
+                    if (res.d.PromotionModelList.length > 0) {
+                        var strhtml = "<div class=\"pastreview font16\"><i class=\"Sicon-review\"></i>往期回顾</div>";
+
+                        $('#proList').append(strhtml + html);
+                    }
+                }
+                loading = false;//加载结束
+                if (over) {
+                    if ($('#thelist .nodata').length == 0) {
+                        $('#loadmsg').html('以上为全部');
+                    }
+                }
+            },
+            showLoadingFun: function () { $('#loadmsg').html('<span>正在加载中...</span>'); },
+            hideLoadingFun: function () { $('#loadmsg').html(''); }
+        }, 1);
+
+    },
+
+    detailHref: function (id) {
+        if (_t == 1) {//活动
+            return $SiteDomain + $mid + '/activity/detail?id=' + id + '&_st_rid=' + id;
+        }
+        else if (_t == 2) {//优惠
+            return $SiteDomain + $mid + '/promotion/detail?id=' + id + '&_st_rid=' + id;
+        }
+    },
+    listToHref: function (id) {//列表
+        return $SiteDomain + $mid + '/promotion/list?cateID=' + id + '&t=' + _t + '&orderF=5&subCateID=-1&_st_type=' + (util.getQueryString("_st_type") || '')+"&isNew=true";
+    },
+    getStatus: function (status) {//活动、优惠状态 (1:进行中；2：即将开始；3：已结束)
+        if (status == 1) {
+            return '进行中';
+        } else if (status == 2) {
+            return '即将开始';
+        } else if (status == 3) {
+            return '已结束';
+        }
+    }
+}
+
+var loadNew = function () {
+    var h = document.documentElement.clientHeight;
+    var h1 = document.documentElement.scrollHeight;
+    var h2 = document.body.scrollTop;
+    // 离底部100px && 非加载中状态
+    if (h2 >= h1 - h - 400 && !loading) {
+        index.proMotionList(pageIndex);
+    }
+}
+// 继续加载
+window.addEventListener('scroll', loadNew, false);

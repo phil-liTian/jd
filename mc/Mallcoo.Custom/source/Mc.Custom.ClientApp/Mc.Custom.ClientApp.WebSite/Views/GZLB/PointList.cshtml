@@ -1,0 +1,196 @@
+﻿@{
+    ViewBag.Title = "积分查询";
+    ViewBag.BodyClass = "bodyClass";
+    Layout = "~/Views/Shared/_LayoutV2.cshtml";
+
+}
+
+@section styles{
+    <link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)2.0.0/smc_user/css/smc_user.css">
+<link rel="stylesheet" href="@(BasicWebConfig.SiteDomain_Res)libs/mobiscroll/3.0/mobiscroll.custom-3.0.0-beta2.min.css">
+<style>
+    .timefilter { position: relative; }
+    .timefilter .arrow-r { display: inline-block; transform: rotate(135deg); margin-left: 5px; margin-top: -8px; border-color: #666; vertical-align: middle; }
+    .timefilter input, #fselect { background: transparent; color: transparent; position: absolute; right: 0; top: 0; border: 0; line-height: 40px; }
+    .mbsc-ios .mbsc-fr-w { padding-top: 0; padding-bottom: 3.333334em; }
+    .mbsc-ios .mbsc-fr-btn-cont { top: auto; bottom: 0; border-bottom: 0; }
+    .mbsc-ios .mbsc-fr-btn { color: #ff8500; font-size: 16px; height: 45px; padding: 0 20px; }
+    .mbsc-ios .mbsc-fr-btn-c { float: right; }
+    .mbsc-ios .mbsc-sc-whl-l { border-color: #ff8500; }
+</style>
+}
+<div class="wrap">
+    <header class="hd_nav">
+        <a href="javascript:void(0);" class="icon-back_previous" data-back></a>
+        <h3 class="tit font18">积分明细</h3>
+        <a class="icon-s-show" href="#"></a>
+    </header>
+    <div class="all-scroll">
+        <div class="jf-vu">
+            <div class="total-count">
+                <div class="t0">
+                    <span class="font16">总积分：</span>
+                    <div class="score fc_default font14">
+                        <em id="totalBonus">0</em>积分
+                    </div>
+                </div>
+            </div>
+            <h3 class="sec_tit font14">积分信息
+                <span class="timefilter fr">
+                    <em>时间段筛选</em>
+                    <i class="arrow-r"></i>
+                    <select id="fselect">
+                        <option value="1">1个月</option>
+                        <option value="3">3个月</option>
+                        <option value="6">6个月</option>
+                        <option value="12">1年</option>
+                    </select>
+                    <input type="hidden" id="fselectval" value="0" />
+                </span>
+            </h3>
+            <div class="jf-list">
+            </div>
+        </div>
+        <div class="loadnew" id="loadmsg" style="display: none">以上为全部</div>
+    </div>
+</div>
+
+<script type="text/x-dot-template" id="list">
+    {{if(it!=null && it.length>0){}}
+    {{for(var i=0; i<it.length; i++){}}
+    <div class="item">
+        <h3 class="font14 ellipsis">{{=it[i].ProductName}} {{=it[i].Type}}</h3>
+        <p>{{=it[i].TransactionTime}}</p>
+        <span class="score {{=(it[i].Bonus>=0?"f-green":"f-brown")}}">{{=(it[i].Bonus>=0?"+":"")}}{{=it[i].Bonus}}</span>
+    </div>
+    {{}}}
+    {{}}}
+</script>
+
+@section scripts{
+    <script type="text/javascript" src="@(BasicWebConfig.SiteDomain_Res)libs/dot/1.0.3/doT.min.js"></script>
+
+<script src="@(BasicWebConfig.SiteDomain_Res)libs/jquery/2.2.4/jquery.min.js"></script>
+<script src="@(BasicWebConfig.SiteDomain_Res)libs/mobiscroll/3.0/mobiscroll.custom-3.0.0-beta2.min.js"></script>
+<script>
+    $('#fselect').mobiscroll().select({
+        theme: 'ios',
+        display: 'bottom',
+        lang: "zh",
+        onSet: function () {
+            $(".timefilter em").text($(".timefilter input").val());
+        }
+    });
+    $('#fselect').change(function () {
+        $('#fselectval').val(this.value);
+        over = false;
+        pageIndex = 1;
+        page.getList(false);
+    });
+
+</script>
+<script>
+    var pageIndex = 1, pageSize = 10;
+    var over = false; //所有数据
+    var loading = false; //加载状态
+
+    var page = {
+        getList: function (isAppend) {
+            var _this = this;
+
+            if (over) {
+                return false;
+            }
+            var months = $('#fselectval').val();
+            loading = true;
+            var postData = {
+                MallID: $mid,//商场ID
+                pageIndex: pageIndex,
+                pageSize: pageSize,
+                Mobile: util.queryStringToObj(util.getCookie("_userInfo"))["mobile"],
+                Months: months
+            };
+            invokeAPI($SiteDomain_API + "GZLB/GetBonusList", postData, {
+                successCallback: function (res) {
+                    var Data = res.d.Details;
+
+                    // 最后一页
+                    if (Data != null) {
+                        if (Data.length < pageSize) {
+                            over = true;
+                            if (pageIndex != 1 && Data.length == 0) {
+                                return;
+                            }
+                        }
+                    }
+                    else {
+                        over = true;
+                        return;
+                    }
+
+                    pageIndex += 1;
+                    var str = '';
+
+                    if (Data != null && Data.length > 0) {
+                        var list = doT.template($('#list').html());
+                        str = list(Data);
+                    }
+                    else {
+                        str = "<div class=\"nodata\">暂无数据</div>";
+                    }
+                    if (isAppend) {
+                        $('.jf-list').append(str);
+                    } else {
+                        $('.jf-list').html(str);
+                    }
+                    // 加载结束
+                    loading = false;
+                    if (over && $(".nodata").length == 0) {
+                        $("#loadmsg").show();
+                    }
+                },
+                errorCallback: function (err) {
+                    //ui_ctrl.showTip(err.e);
+                    // 加载结束
+                    loading = false;
+                    var str = "<div class=\"nodata\">暂无数据</div>";
+                    $('.jf-list').html(str);
+                }
+            });
+        },
+        queryBonus: function () {
+            var postData = {
+                MallID: $mid//商场ID
+            };
+            invokeAPI($SiteDomain_API + "GZLB/QueryBonus", postData, {
+                successCallback: function (res) {
+                    //总积分
+                    $("#totalBonus").text(res.d);
+                },
+                errorCallback: function (res) {
+                    $("#totalBonus").text(0);
+                }
+            });
+        },
+    }
+
+    app.onReady(function () {
+        // 继续加载
+        window.addEventListener('scroll', loadNewList, false);
+    })
+    app.onAction(function () {
+        page.getList(true);
+        page.queryBonus();
+    })
+
+    var loadNewList = function () {
+        var h = document.documentElement.clientHeight;
+        var h1 = document.documentElement.scrollHeight;
+        var h2 = document.body.scrollTop || document.documentElement.scrollTop;
+        // 离底部100px && 非加载中状态
+        if (h2 >= h1 - h - 400 && !loading && !over) {
+            page.getList(true);
+        }
+    }
+</script>
+}
