@@ -1,0 +1,404 @@
+# Review package: Batch A (Task 3-7) — uncommitted working tree (no commits, user requires no git ops)
+
+## Files in this batch
+- NEW: mc-model-engine-service/src/main/java/com/jd/mallcoo/service/config/OkHttpConfig.java
+- NEW: mc-model-engine-service/src/main/java/com/jd/mallcoo/service/service/inference/invoker/OpenAiCompletionsInvoker.java
+- NEW: mc-model-engine-service/src/main/java/com/jd/mallcoo/service/service/inference/invoker/OpenAiEmbeddingInvoker.java
+- NEW: mc-model-engine-service/src/main/java/com/jd/mallcoo/service/service/inference/invoker/MallcooApiClientInvoker.java
+- MOD: mc-model-engine-common/src/main/java/com/jd/mallcoo/common/enums/CodeEnum.java (+MODEL_INVOKER_NOT_FOUND 2126)
+
+## Stat (tracked changes vs HEAD)
+ .../src/main/java/com/jd/mallcoo/common/enums/CodeEnum.java             | 2 ++
+ 1 file changed, 2 insertions(+)
+
+## Diff: CodeEnum.java (modified, tracked)
+diff --git a/mc-model-engine/mc-model-engine-common/src/main/java/com/jd/mallcoo/common/enums/CodeEnum.java b/mc-model-engine/mc-model-engine-common/src/main/java/com/jd/mallcoo/common/enums/CodeEnum.java
+index 97775e5..30987b5 100644
+--- a/mc-model-engine/mc-model-engine-common/src/main/java/com/jd/mallcoo/common/enums/CodeEnum.java
++++ b/mc-model-engine/mc-model-engine-common/src/main/java/com/jd/mallcoo/common/enums/CodeEnum.java
+@@ -68,6 +68,8 @@ public enum CodeEnum implements CommonEnum {
+     MODEL_PLAN_ONLINE_DELETE_FORBIDDEN(2124, "上线方案不可删除，请先停用"),
+     /** 上线路由模板不可删除，请先停用 */
+     MODEL_ROUTE_ONLINE_DELETE_FORBIDDEN(2125, "上线路由模板不可删除，请先停用"),
++    /** 调用器未找到（apiClientType 无对应 ModelInvoker 实现） */
++    MODEL_INVOKER_NOT_FOUND(2126, "调用器未找到"),
+     ;
+     private final Integer code;
+     private final String desc;
+
+## Diff: 4 new files (untracked, full content via --no-index)
+diff --git a/mc-model-engine-service/src/main/java/com/jd/mallcoo/service/config/OkHttpConfig.java b/mc-model-engine-service/src/main/java/com/jd/mallcoo/service/config/OkHttpConfig.java
+new file mode 100644
+index 0000000..e972c38
+--- /dev/null
++++ b/mc-model-engine-service/src/main/java/com/jd/mallcoo/service/config/OkHttpConfig.java
+@@ -0,0 +1,27 @@
++package com.jd.mallcoo.service.config;
++
++import okhttp3.OkHttpClient;
++import org.springframework.context.annotation.Bean;
++import org.springframework.context.annotation.Configuration;
++
++import java.util.concurrent.TimeUnit;
++
++/**
++ * OkHttpClient 配置（MallcooApiClientInvoker 底层 HTTP 客户端）。
++ *
++ * @author mallcoo
++ */
++@Configuration
++public class OkHttpConfig {
++
++    private static final long DEFAULT_CONNECT_TIMEOUT_SECONDS = 30L;
++    private static final long DEFAULT_READ_TIMEOUT_SECONDS = 60L;
++
++    @Bean
++    public OkHttpClient okHttpClient() {
++        return new OkHttpClient.Builder()
++                .connectTimeout(DEFAULT_CONNECT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
++                .readTimeout(DEFAULT_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
++                .build();
++    }
++}
+diff --git a/mc-model-engine-service/src/main/java/com/jd/mallcoo/service/service/inference/invoker/OpenAiCompletionsInvoker.java b/mc-model-engine-service/src/main/java/com/jd/mallcoo/service/service/inference/invoker/OpenAiCompletionsInvoker.java
+new file mode 100644
+index 0000000..f89f05a
+--- /dev/null
++++ b/mc-model-engine-service/src/main/java/com/jd/mallcoo/service/service/inference/invoker/OpenAiCompletionsInvoker.java
+@@ -0,0 +1,125 @@
++package com.jd.mallcoo.service.service.inference.invoker;
++
++import cn.hutool.core.util.StrUtil;
++import com.jd.mallcoo.common.enums.CodeEnum;
++import com.jd.mallcoo.common.enums.model.ApiClientTypeEnum;
++import com.jd.mallcoo.pojo.mongo.model.ModelEngineVersion;
++import com.jd.mallcoo.service.contract.InferenceRequest;
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++import org.springframework.ai.chat.messages.SystemMessage;
++import org.springframework.ai.chat.messages.UserMessage;
++import org.springframework.ai.chat.model.ChatResponse;
++import org.springframework.ai.chat.prompt.Prompt;
++import org.springframework.ai.content.Media;
++import org.springframework.ai.openai.OpenAiChatModel;
++import org.springframework.ai.openai.OpenAiChatOptions;
++import org.springframework.ai.openai.api.OpenAiApi;
++import org.springframework.core.io.ByteArrayResource;
++import org.springframework.core.io.UrlResource;
++import org.springframework.http.client.SimpleClientHttpRequestFactory;
++import org.springframework.retry.support.RetryTemplate;
++import org.springframework.stereotype.Component;
++import org.springframework.util.MimeType;
++import org.springframework.util.MimeTypeUtils;
++import org.springframework.web.client.RestClient;
++
++import java.util.ArrayList;
++import java.util.Base64;
++import java.util.List;
++import java.util.Map;
++
++/**
++ * OpenAI Completions 调用器（chat 调用）。
++ * prompt 从 version.userMessage/systemMessage 取；返回 chat 文本不解包。
++ *
++ * @author mallcoo
++ */
++@Component
++public class OpenAiCompletionsInvoker implements ModelInvoker {
++    private static final Logger logger = LoggerFactory.getLogger(OpenAiCompletionsInvoker.class);
++    private static final int DEFAULT_CONNECT_TIMEOUT = 3000;
++    private static final int DEFAULT_READ_TIMEOUT = 10000;
++    private static final MimeType IMAGE_MIME = MimeType.valueOf(MimeTypeUtils.IMAGE_JPEG_VALUE);
++
++    @Override
++    public ApiClientTypeEnum apiClientType() {
++        return ApiClientTypeEnum.OPEN_AI_COMPLETIONS;
++    }
++
++    @Override
++    public VersionInvokeResult invoke(ModelEngineVersion version, InferenceRequest request, String capabilityCode) {
++        try {
++            OpenAiChatModel chatModel = buildChatModel(version);
++            UserMessage userMessage = buildUserMessage(request, version.getUserMessage());
++            SystemMessage systemMessage = SystemMessage.builder().text(version.getSystemMessage()).build();
++            ChatResponse response = chatModel.call(new Prompt(List.of(userMessage, systemMessage)));
++            String content = response.getResult().getOutput().getText();
++            logger.debug("模型调用成功 modelVersionId={}, content={}", version.getId(), content);
++            return VersionInvokeResult.success(content);
++        } catch (Exception e) {
++            logger.error("模型调用失败 modelVersionId={}, apiUrl={}", version.getId(), version.getApiUrl(), e);
++            return VersionInvokeResult.fail(CodeEnum.MODEL_RESPONSE_ERROR.getCode());
++        }
++    }
++
++    /**
++     * 运行时构造 OpenAiChatModel（base-url=api_url、api-key=api_key、model=model_key、超时）
++     */
++    private OpenAiChatModel buildChatModel(ModelEngineVersion version) {
++        int connectTimeout = version.getConnectTimeout() == null
++                ? DEFAULT_CONNECT_TIMEOUT : version.getConnectTimeout();
++        int readTimeout = version.getReadTimeout() == null
++                ? DEFAULT_READ_TIMEOUT : version.getReadTimeout();
++
++        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
++        requestFactory.setConnectTimeout(connectTimeout);
++        requestFactory.setReadTimeout(readTimeout);
++
++        RestClient.Builder restClientBuilder = RestClient.builder()
++                .requestFactory(requestFactory)
++                .baseUrl(version.getApiUrl());
++
++        OpenAiApi api = OpenAiApi.builder()
++                .baseUrl(version.getApiUrl())
++                .apiKey(version.getApiKey())
++                .restClientBuilder(restClientBuilder)
++                .build();
++
++        OpenAiChatOptions options = OpenAiChatOptions.builder()
++                .model(version.getModelKey())
++                .topP(1.0)
++                .temperature(0.0)
++                .streamUsage(false)
++                .extraBody(Map.of("chat_template_kwargs", Map.of("enable_thinking", false)))
++                .build();
++
++        return OpenAiChatModel.builder()
++                .openAiApi(api)
++                .defaultOptions(options)
++                .retryTemplate(RetryTemplate.builder().maxAttempts(1).build())
++                .build();
++    }
++
++    /**
++     * 构造多模态 UserMessage（主图 + 可选对比图 + version.userMessage 文本）
++     */
++    private UserMessage buildUserMessage(InferenceRequest request, String promptText) {
++        List<Media> mediaList = new ArrayList<>();
++        if (StrUtil.isNotBlank(request.getImageByteData())) {
++            mediaList.add(new Media(IMAGE_MIME,
++                    new ByteArrayResource(Base64.getDecoder().decode(request.getImageByteData()))));
++        }
++        if (StrUtil.isNotBlank(request.getImageUrl())) {
++            mediaList.add(new Media(IMAGE_MIME, UrlResource.from(request.getImageUrl())));
++        }
++        if (StrUtil.isNotBlank(request.getCompareImageByteData())) {
++            mediaList.add(new Media(IMAGE_MIME,
++                    new ByteArrayResource(Base64.getDecoder().decode(request.getCompareImageByteData()))));
++        }
++        if (StrUtil.isNotBlank(request.getCompareImageUrl())) {
++            mediaList.add(new Media(IMAGE_MIME, UrlResource.from(request.getCompareImageUrl())));
++        }
++        return UserMessage.builder().text(promptText).media(mediaList).build();
++    }
++}
+diff --git a/mc-model-engine-service/src/main/java/com/jd/mallcoo/service/service/inference/invoker/OpenAiEmbeddingInvoker.java b/mc-model-engine-service/src/main/java/com/jd/mallcoo/service/service/inference/invoker/OpenAiEmbeddingInvoker.java
+new file mode 100644
+index 0000000..1732696
+--- /dev/null
++++ b/mc-model-engine-service/src/main/java/com/jd/mallcoo/service/service/inference/invoker/OpenAiEmbeddingInvoker.java
+@@ -0,0 +1,93 @@
++package com.jd.mallcoo.service.service.inference.invoker;
++
++import com.alibaba.fastjson2.JSON;
++import com.jd.mallcoo.common.enums.CodeEnum;
++import com.jd.mallcoo.common.enums.model.ApiClientTypeEnum;
++import com.jd.mallcoo.pojo.mongo.model.ModelEngineVersion;
++import com.jd.mallcoo.service.contract.InferenceRequest;
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++import org.springframework.ai.document.MetadataMode;
++import org.springframework.ai.openai.OpenAiEmbeddingModel;
++import org.springframework.ai.openai.OpenAiEmbeddingOptions;
++import org.springframework.ai.openai.api.OpenAiApi;
++import org.springframework.http.client.SimpleClientHttpRequestFactory;
++import org.springframework.retry.support.RetryTemplate;
++import org.springframework.stereotype.Component;
++import org.springframework.web.client.RestClient;
++
++import java.util.HashMap;
++import java.util.Map;
++
++/**
++ * OpenAI Embedding 调用器（openai 标准 /v1/embeddings）。
++ * 规整返回：float[] 向量 → {"embedding":[...]} 供 parser 按 mappingField 提取。
++ *
++ * @author mallcoo
++ */
++@Component
++public class OpenAiEmbeddingInvoker implements ModelInvoker {
++    private static final Logger logger = LoggerFactory.getLogger(OpenAiEmbeddingInvoker.class);
++    private static final int DEFAULT_CONNECT_TIMEOUT = 3000;
++    private static final int DEFAULT_READ_TIMEOUT = 30000;
++
++    @Override
++    public ApiClientTypeEnum apiClientType() {
++        return ApiClientTypeEnum.OPEN_AI_EMBEDDING;
++    }
++
++    @Override
++    public VersionInvokeResult invoke(ModelEngineVersion version, InferenceRequest request, String capabilityCode) {
++        try {
++            OpenAiEmbeddingModel embeddingModel = buildEmbeddingModel(version);
++            // 图片以 base64 字符串作为 embedding input 传入（外部服务支持）
++            float[] vector = embeddingModel.embed(request.getImageByteData());
++            String content = normalizeEmbedding(vector);
++            logger.debug("embedding 调用成功 modelVersionId={}, dims={}", version.getId(), vector.length);
++            return VersionInvokeResult.success(content);
++        } catch (Exception e) {
++            logger.error("embedding 调用失败 modelVersionId={}, apiUrl={}", version.getId(), version.getApiUrl(), e);
++            return VersionInvokeResult.fail(CodeEnum.MODEL_RESPONSE_ERROR.getCode());
++        }
++    }
++
++    /**
++     * 运行时构造 OpenAiEmbeddingModel
++     */
++    private OpenAiEmbeddingModel buildEmbeddingModel(ModelEngineVersion version) {
++        int connectTimeout = version.getConnectTimeout() == null
++                ? DEFAULT_CONNECT_TIMEOUT : version.getConnectTimeout();
++        int readTimeout = version.getReadTimeout() == null
++                ? DEFAULT_READ_TIMEOUT : version.getReadTimeout();
++
++        SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
++        requestFactory.setConnectTimeout(connectTimeout);
++        requestFactory.setReadTimeout(readTimeout);
++
++        RestClient.Builder restClientBuilder = RestClient.builder()
++                .requestFactory(requestFactory)
++                .baseUrl(version.getApiUrl());
++
++        OpenAiApi api = OpenAiApi.builder()
++                .baseUrl(version.getApiUrl())
++                .apiKey(version.getApiKey())
++                .restClientBuilder(restClientBuilder)
++                .build();
++
++        OpenAiEmbeddingOptions options = OpenAiEmbeddingOptions.builder()
++                .model(version.getModelKey())
++                .build();
++
++        return new OpenAiEmbeddingModel(api, MetadataMode.EMBED, options,
++                RetryTemplate.builder().maxAttempts(1).build());
++    }
++
++    /**
++     * 规整 float[] 向量为 {"embedding":[...]} JSON
++     */
++    private String normalizeEmbedding(float[] vector) {
++        Map<String, Object> result = new HashMap<>(1);
++        result.put("embedding", vector);
++        return JSON.toJSONString(result);
++    }
++}
+diff --git a/mc-model-engine-service/src/main/java/com/jd/mallcoo/service/service/inference/invoker/MallcooApiClientInvoker.java b/mc-model-engine-service/src/main/java/com/jd/mallcoo/service/service/inference/invoker/MallcooApiClientInvoker.java
+new file mode 100644
+index 0000000..ed773b4
+--- /dev/null
++++ b/mc-model-engine-service/src/main/java/com/jd/mallcoo/service/service/inference/invoker/MallcooApiClientInvoker.java
+@@ -0,0 +1,106 @@
++package com.jd.mallcoo.service.service.inference.invoker;
++
++import cn.hutool.core.convert.Convert;
++import com.alibaba.fastjson2.JSON;
++import com.alibaba.fastjson2.JSONObject;
++import com.jd.mallcoo.common.enums.CodeEnum;
++import com.jd.mallcoo.common.enums.model.ApiClientTypeEnum;
++import com.jd.mallcoo.common.utils.MultipartUtil;
++import com.jd.mallcoo.pojo.mongo.model.ModelEngineVersion;
++import com.jd.mallcoo.service.contract.InferenceRequest;
++import com.jd.mallcoo.service.service.capability.CapabilityIdResolver;
++import okhttp3.MultipartBody;
++import okhttp3.OkHttpClient;
++import okhttp3.Request;
++import okhttp3.Response;
++import org.slf4j.Logger;
++import org.slf4j.LoggerFactory;
++import org.springframework.beans.factory.annotation.Autowired;
++import org.springframework.stereotype.Component;
++
++import java.util.Base64;
++
++/**
++ * Mallcoo API 调用器（自定义 {"m":1,"d":{...}} 协议）。
++ * 按 capabilityCode 二次路由：category=单图，similarity=双图+角度。
++ *
++ * @author mallcoo
++ */
++@Component
++public class MallcooApiClientInvoker implements ModelInvoker {
++    private static final Logger logger = LoggerFactory.getLogger(MallcooApiClientInvoker.class);
++    private static final int SUCCESS_FLAG = 1;
++
++    @Autowired
++    private OkHttpClient okHttpClient;
++
++    @Override
++    public ApiClientTypeEnum apiClientType() {
++        return ApiClientTypeEnum.MALLCOO_API;
++    }
++
++    @Override
++    public VersionInvokeResult invoke(ModelEngineVersion version, InferenceRequest request, String capabilityCode) {
++        try {
++            MultipartBody.Builder bodyBuilder = buildRequest(version, request, capabilityCode);
++            Request httpRequest = new Request.Builder()
++                    .url(version.getApiUrl())
++                    .addHeader("Authorization", version.getApiKey())
++                    .post(bodyBuilder.build())
++                    .build();
++            try (Response response = okHttpClient.newCall(httpRequest).execute()) {
++                String raw = response.body() != null ? response.body().string() : null;
++                if (!response.isSuccessful()) {
++                    logger.error("mallcoo 调用 HTTP 失败 modelVersionId={}, apiUrl={}, code={}", version.getId(), version.getApiUrl(), response.code());
++                    return VersionInvokeResult.fail(CodeEnum.MODEL_RESPONSE_ERROR.getCode());
++                }
++                return parseResponse(raw, version);
++            }
++        } catch (Exception e) {
++            logger.error("mallcoo 调用失败 modelVersionId={}, apiUrl={}", version.getId(), version.getApiUrl(), e);
++            return VersionInvokeResult.fail(CodeEnum.MODEL_RESPONSE_ERROR.getCode());
++        }
++    }
++
++    /**
++     * 按 capabilityCode 构造 multipart 请求体。
++     */
++    private MultipartBody.Builder buildRequest(ModelEngineVersion version, InferenceRequest request, String capabilityCode) {
++        byte[] imageBytes = Base64.getDecoder().decode(request.getImageByteData());
++        MultipartBody.Builder builder = new MultipartBody.Builder().setType(MultipartBody.FORM);
++        if (CapabilityIdResolver.ABILITY_CODE_SIMILARITY.equals(capabilityCode)) {
++            // similarity：双图 + 角度
++            builder.addPart(MultipartUtil.getFilePart(imageBytes, "image1"));
++            if (request.getCompareImageByteData() != null) {
++                builder.addPart(MultipartUtil.getFilePart(
++                        Base64.getDecoder().decode(request.getCompareImageByteData()), "image2"));
++            }
++            builder.addFormDataPart("rotateAngle", Convert.toStr(request.getRotateAngle()));
++            builder.addFormDataPart("manualRotateAngle", Convert.toStr(request.getManualRotateAngle()));
++        } else {
++            // category（及未识别的 mallcoo 能力域）：单图 + model
++            builder.addPart(MultipartUtil.getImagePart(imageBytes));
++            builder.addFormDataPart("model", version.getModelKey());
++        }
++        return builder;
++    }
++
++    /**
++     * 解析 {"m":1,"d":{...}}：校验 m==1，解包 d 为干净业务 JSON。
++     */
++    private VersionInvokeResult parseResponse(String raw, ModelEngineVersion version) {
++        JSONObject root = JSON.parseObject(raw);
++        if (root == null) {
++            logger.warn("mallcoo 响应解析失败 modelVersionId={}, raw={}", version.getId(), raw);
++            return VersionInvokeResult.fail(CodeEnum.MODEL_RESPONSE_PARSE_ERROR.getCode());
++        }
++        Integer m = root.getInteger("m");
++        if (m == null || m != SUCCESS_FLAG) {
++            logger.error("mallcoo 调用业务失败 modelVersionId={}, m={}", version.getId(), m);
++            return VersionInvokeResult.fail(CodeEnum.MODEL_RESPONSE_ERROR.getCode());
++        }
++        Object d = root.get("d");
++        // 规整为干净业务 JSON（d 内容序列化），parser 按 mappingField 从中提取
++        return VersionInvokeResult.success(JSON.toJSONString(d));
++    }
++}

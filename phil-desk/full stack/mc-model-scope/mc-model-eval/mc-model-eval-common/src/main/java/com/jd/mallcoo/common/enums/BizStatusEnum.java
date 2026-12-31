@@ -1,0 +1,39 @@
+package com.jd.mallcoo.common.enums;
+
+/**
+ * 数据状态枚举
+ *
+ * @author mallcoo
+ */
+public enum BizStatusEnum implements CommonEnum {
+    /**
+     * 正常
+     */
+    NORMAL(1, "正常"),
+    /**
+     * 冻结
+     */
+    FROZEN(2, "冻结"),
+    /**
+     * 删除
+     */
+    DELETED(3, "删除");
+
+    private final Integer code;
+    private final String desc;
+
+    BizStatusEnum(Integer code, String desc) {
+        this.code = code;
+        this.desc = desc;
+    }
+
+    @Override
+    public Integer getCode() {
+        return code;
+    }
+
+    @Override
+    public String getDesc() {
+        return desc;
+    }
+}

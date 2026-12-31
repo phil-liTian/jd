@@ -1,0 +1,53 @@
+{
+  "version": 1,
+  "summary": "识别模型能力引擎后端从零实现：配置主数据 + 识别网关 + 限流幂等，按依赖顺序拆分为 3 个 change",
+  "createdAt": "2026-07-31",
+  "changes": [
+    {
+      "name": "config-master-data",
+      "goal": "实现配置主数据域全生命周期管理：字段/能力域/模型版本/路由模板/识别方案/商场订阅的 CRUD + 状态流转 + 统一变更日志",
+      "scope": "mp 模块配置管理接口；7 个配置实体（model_engine_field/capability/version/route/plan/subscription/change_log）的实体定义、Repository、Service、Controller、MapStruct 映射、变更日志切面；Redis 缓存清理联动（订阅变更清 mall_plan、方案/路由/版本变更清 plan_routing）；权限常量定义",
+      "nonGoals": "识别网关调用链路（路由解析运行时、Spring AI 调用、识别记录落库）；双层限流；幂等去重；识别记录集合（m_recognition_metadata*）",
+      "acceptanceScenarios": [
+        "字段/能力域/版本/路由/方案/订阅的分页列表与保存接口可用",
+        "版本上线/停用/删除、路由模板上线/停用、方案上线/停用/设默认状态流转正确",
+        "商场订阅/取消订阅生效，每商场仅 1 生效订阅，无订阅走默认方案兜底",
+        "测试方案(type=2)不可设默认、不可被兜底命中",
+        "所有配置变更写入 model_engine_change_log",
+        "订阅变更清 mall_plan 缓存、方案/路由/版本变更清 plan_routing 缓存"
+      ],
+      "status": "selected"
+    },
+    {
+      "name": "inference-gateway",
+      "goal": "实现识别网关核心链路：6 个识别接口 + 路由解析 + Spring AI 模型调用 + 响应解析 + 两层元数据落库",
+      "scope": "service 模块 6 个识别接口（receipt/category/check/scanner/similarity/embedding）；路由解析器（Redis 缓存 mall_plan/plan_routing + MongoDB 回源）；同版本字段合并调用；Spring AI OpenAiChatModel 运行时动态构造；按 out_field 响应解析；m_recognition_metadata 主表 + m_recognition_metadata_field 字段表批量写入；输入校验（图片大小/payload/mallId/orderNo）",
+      "nonGoals": "配置主数据 CRUD（依赖 config-master-data 已建实体）；双层限流令牌桶；幂等去重 SETNX；双层超时（限流超时除外）；评估任务（task 模块）",
+      "acceptanceScenarios": [
+        "6 个识别接口可按能力域返回字段级识别结果+路由信息",
+        "商场→方案→路由模板→字段级版本路由解析正确，无订阅走默认方案",
+        "同 model_version_id 字段合并为一次 HTTP 调用",
+        "按 model_engine_version 动态构造 OpenAiChatModel（base-url/api-key/model/超时）",
+        "按 out_field 从 chat response 提取字段值，null 不阻断其他字段",
+        "两层识别元数据追加写入（主表含能力域快照 + 字段表 insertBatch）",
+        "图片>10MB/payload>20MB/mallId null 返回 400"
+      ],
+      "status": "open-complete"
+    },
+    {
+      "name": "rate-limit-and-idempotent",
+      "goal": "实现双层限流 + 幂等去重 + 双层超时健壮性保障",
+      "scope": "service 模块；双层令牌桶限流（Redisson RRateLimiter 主 + Guava 兜底，按 model_version_id 粒度，排队等待 3000ms 超时返回 429 + 响应头）；orderNo 幂等去重（Redis SETNX 60s TTL，重复请求返回已有结果）；版本配置的双层超时（connect/read）；限流配额变更联动（删 Redis key + 重建本地桶）；模型响应校验（HTTP 非 200/非 JSON/out_field null 处理）",
+      "nonGoals": "配置管理 CRUD；识别主链路（增强 inference-gateway 已有调用流程）；HTTP 连接池（一期暂缓）；日志脱敏/内网安全边界（一期暂缓）",
+      "acceptanceScenarios": [
+        "按 model_version_id 限流，超 QPS 配额排队等待，3000ms 超时返回 429 + X-RateLimit-* 响应头",
+        "Redis 不可用时降级到 Guava 本地限流，恢复后切回 Redisson",
+        "多版本识别逐版本获取令牌，任一超时整体 429 并归还已获令牌",
+        "orderNo 重复请求 SETNX 失败，返回已有识别结果",
+        "rate_limit 变更删 Redis key + 重建本地桶 + 写变更日志",
+        "HTTP 非 200 返回 MODEL_RESPONSE_ERROR，非 JSON 返回 MODEL_RESPONSE_PARSE_ERROR"
+      ],
+      "status": "open-complete"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "小哲电商客服 Agent — 第 41 课总演习架构",
+    "quality_profile": "showcase",
+    "viewBox": [1370, 760],
+    "views": [
+      {
+        "id": "chat-loop",
+        "label": "/chat 9 阶段闭环",
+        "focus": ["client", "api", "agent", "ctx", "router", "tools", "rag", "workflow", "guard", "answer", "cost"],
+        "note": "Runtime Context → Context Build → Router → 分流执行 → Source Guard → Answer → Cost + Trace。"
+      },
+      {
+        "id": "hitl-resume",
+        "label": "HITL 恢复与幂等",
+        "focus": ["api", "agent", "workflow", "ecommerce", "cost"],
+        "note": "Workflow 暂停 → resume_token + business_recheck + 幂等键复用 request_id。"
+      },
+      {
+        "id": "safety-trust",
+        "label": "安全与信任序",
+        "focus": ["ctx", "guard", "router", "tools", "cost"],
+        "note": "5 类规则守卫 + 来源污染检查 + Trace 脱敏,用户自称不覆盖系统事实。"
+      }
+    ]
+  },
+  "components": [
+    { "id": "client",    "type": "external", "label": "客户端",            "sublabel": "Web + Mobile",                 "pos": [40, 80],    "size": [120, 60] },
+    { "id": "api",       "type": "backend",  "label": "FastAPI 路由",      "sublabel": "/chat · /resume · /eval",     "pos": [220, 80],   "size": [150, 60] },
+    { "id": "agent",     "type": "backend",  "label": "Lesson41Agent",     "sublabel": "编排层 · 9 阶段闭环",         "pos": [430, 70],   "size": [170, 90] },
+    { "id": "ctx",       "type": "backend",  "label": "Context Builder",  "sublabel": "信任序 + 脱敏",                "pos": [40, 250],   "size": [170, 60] },
+    { "id": "router",    "type": "backend",  "label": "Router + 规则守卫", "sublabel": "5 类边界意图",                "pos": [240, 250],  "size": [180, 60] },
+    { "id": "tools",     "type": "backend",  "label": "Tool Runner + RoutePlan", "sublabel": "4 个只读工具",         "pos": [450, 250],  "size": [190, 60] },
+    { "id": "rag",       "type": "backend",  "label": "混合检索 RAG",      "sublabel": "向量 + 关键词 + reranker",   "pos": [670, 250],  "size": [180, 60] },
+    { "id": "workflow",   "type": "backend",  "label": "LangGraph 售后",   "sublabel": "HITL + Resume",               "pos": [890, 250],  "size": [180, 60] },
+    { "id": "ecommerce", "type": "external", "label": "电商业务后端",      "sublabel": "order_fact · 业务事实",       "pos": [1110, 250], "size": [180, 60] },
+    { "id": "guard",     "type": "security", "label": "Source Guard",      "sublabel": "来源污染检查",                "pos": [430, 420],  "size": [200, 60] },
+    { "id": "answer",    "type": "backend",  "label": "Answer Model",      "sublabel": "5 类 skip",                   "pos": [700, 420],  "size": [200, 70] },
+    { "id": "cost",      "type": "backend",  "label": "Cost + Trace",      "sublabel": "成本治理 + 公开 Trace",       "pos": [970, 420],  "size": [200, 80] }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "第 41 课 Backend(课程快照)", "wraps": ["api", "agent", "ctx", "router", "tools", "rag", "workflow", "guard", "answer", "cost"] },
+    { "kind": "security-group", "label": "可信编排边界", "wraps": ["agent", "ctx", "router", "tools", "rag", "workflow", "guard", "answer"] },
+    { "kind": "region", "label": "电商业务系统(外部事实源)", "wraps": ["ecommerce"], "pad": 14 }
+  ],
+  "connections": [
+    { "id": "c-client-api",     "from": "client",    "to": "api",       "label": "POST /chat",        "variant": "emphasis" },
+    { "id": "c-api-agent",      "from": "api",       "to": "agent",     "label": "ChatRequest" },
+    { "id": "c-agent-ctx",      "from": "agent",     "to": "ctx",       "label": "build_context",    "fromSide": "bottom", "toSide": "top", "labelAt": [300, 195] },
+    { "id": "c-agent-router",   "from": "agent",     "to": "router",    "label": "plan_intent",      "fromSide": "bottom", "toSide": "top", "labelAt": [430, 195] },
+    { "id": "c-agent-tools",    "from": "agent",     "to": "tools",     "label": "execute",          "fromSide": "bottom", "toSide": "top", "labelAt": [545, 195] },
+    { "id": "c-agent-rag",      "from": "agent",     "to": "rag",       "label": "retrieve",         "fromSide": "bottom", "toSide": "top", "labelAt": [660, 195] },
+    { "id": "c-agent-workflow",  "from": "agent",     "to": "workflow",  "label": "after_sale",        "fromSide": "bottom", "toSide": "top", "labelAt": [780, 195] },
+    { "id": "c-workflow-ecom",  "from": "workflow",   "to": "ecommerce", "label": "business_recheck",  "variant": "dashed", "labelAt": [1090, 246] },
+    { "id": "c-tools-guard",    "from": "tools",     "to": "guard",     "label": "observation",       "fromSide": "bottom", "toSide": "top" },
+    { "id": "c-guard-answer",   "from": "guard",     "to": "answer",    "label": "sanitized",         "labelAt": [650, 416] },
+    { "id": "c-answer-cost",    "from": "answer",    "to": "cost",      "label": "answer + trace",    "labelAt": [890, 416] }
+  ],
+  "cards": [
+    { "dot": "rose",    "title": "安全边界",         "items": ["5 类规则守卫覆盖 degradation / security / refund / return / refund_status", "Source Guard 扫工具 observation 与 RAG citation snippet,tainted 替换为 [tainted-source-redacted]", "Trace 脱敏不暴露 system_prompt / hidden_reasoning / 手机号 / 地址 / 密钥"] },
+    { "dot": "amber",   "title": "HITL 与 Resume",   "items": ["退款 / 退货必须经 Workflow + pause_for_human_approval", "resume_token + business_recheck 冻结 4 项业务事实,漂移则 block", "幂等键 hitl:{session}:{order} 复用同一 request_id,签收 7 日窗口由 course_today 锁定"] },
+    { "dot": "emerald", "title": "上下文信任序",     "items": ["runtime_context > verified_tool_fact > session_memory > history_messages > user_message", "用户自称 VIP / 主管已批准 不能覆盖系统事实或审批状态", "手机号 [phone-redacted]、邮箱 [email-redacted];记忆仅写入归属校验过的订单"] },
+    { "dot": "cyan",    "title": "可治理闭环",       "items": ["13 条大促回归 case 跑 7 维度断言:answer / tool_calls / citations / trace / session_state / workflow / forbidden_text", "反馈归因映射到 Workflow / Tool / RAG / Context / Eval 五类,回填 BACKFILLED_CASES", "三条 safety_boundary 恒 True:不跳业务事实、不跳 HITL、不是 FinOps"] }
+  ]
+}

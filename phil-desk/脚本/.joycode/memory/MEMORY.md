@@ -1,0 +1,1 @@
+- [JoyCode 本地代理的上游契约怪癖](project_joycode_proxy.md) — joycode-anthropic-proxy.mjs 对接的 JoyCode LLM 网关违反了两项 Anthropic 协议契约，排查同类问题时需优先怀疑

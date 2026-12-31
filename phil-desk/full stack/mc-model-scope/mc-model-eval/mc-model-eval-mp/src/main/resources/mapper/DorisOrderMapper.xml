@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jd.mallcoo.mp.repository.doris.DorisOrderMapper">
+    <select id="getManualSampleBatch"
+            resultType="com.jd.mallcoo.mp.repository.doris.DorisOrderRow">
+        SELECT ranked.order_id AS orderId,
+               ranked.image_url AS imageUrl,
+               ranked.receipt_info_json AS receiptInfoJson
+        FROM (
+            SELECT o.id AS order_id,
+                   od.bill_photo AS image_url,
+                   o.receipt_info AS receipt_info_json,
+                   ROW_NUMBER() OVER (PARTITION BY o.id ORDER BY od.id ASC) AS detail_rank
+            FROM `order` o
+            INNER JOIN order_detail od
+                    ON od.order_no = o.order_no
+                   AND od.biz_status = #{bizStatus}
+            WHERE o.biz_status = #{bizStatus}
+              AND o.receipt_info IS NOT NULL
+              AND o.create_time BETWEEN #{request.createTimeStart} AND #{request.createTimeEnd}
+            <if test="lastId != null">
+              AND o.id &lt; #{lastId}
+            </if>
+            <if test="request.mainProcessStatus != null">
+              AND o.main_process_status = #{request.mainProcessStatus}
+            </if>
+              AND o.manual_identify_owner IN
+              <foreach collection="request.manualIdentifyOwner" item="owner" open="(" separator="," close=")">
+                #{owner}
+              </foreach>
+            <if test="request.aiIdentifyStatus != null">
+              AND o.ai_identify_status = #{request.aiIdentifyStatus}
+            </if>
+            <if test="request.consumeStatus != null">
+              AND o.consume_status = #{request.consumeStatus}
+            </if>
+            <if test="request.mallIdList != null and request.mallIdList.size() > 0">
+              AND o.mall_id IN
+              <foreach collection="request.mallIdList" item="mallId" open="(" separator="," close=")">
+                #{mallId}
+              </foreach>
+            </if>
+        ) ranked
+        WHERE ranked.detail_rank = 1
+        ORDER BY ranked.order_id DESC
+        LIMIT #{limit}
+    </select>
+</mapper>
